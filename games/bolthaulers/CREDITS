@@ -1,0 +1,14 @@
+Bolt Haulers (games/bolthaulers): credits and licences
+
+Inspired by Galaxy Trucker.
+
+Code, rules text, the tile set, the route cards and all art: this repository (MIT, see LICENSE). The tile faces,
+route cards and plaques are painted by code in src/view.c; the table, the hulls, the rocks and the tokens are built
+in code in src/main.c. The launcher art is captured from the game and composed by tools/make-art.sh.
+
+Logo font (launcher art only, not in the cart): Bungee (tools/fonts/Bungee-Regular.ttf), copyright 2023 The Bungee
+Project Authors, SIL Open Font License 1.1 (tools/fonts/Bungee-OFL.txt).
+
+In-game font: Fira Sans, the engine's built-in sans, SIL Open Font License 1.1.
+
+Engine: cartwheel-engine (MIT), with its own third-party notices.

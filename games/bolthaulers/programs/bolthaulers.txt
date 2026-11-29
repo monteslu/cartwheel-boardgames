@@ -1,0 +1,23 @@
+# r187 program states bolthaulers draws (cmake/programs.cmake, tools/programs.mjs)
+standard+l1001+xplain
+standard+l1001
+depth+instbig+xplain
+depth+xplain
+standard+shadow+l1001+xplain
+standard+map+shadow+l1001+xplain
+standard+map+instbig+shadow+l1001+xplain
+standard+instbig+l1001+xplain
+standard+shadow+l1001
+standard+map+shadow+l1001
+standard+map+instbig+shadow+l1001
+standard+instbig+l1001
+standard+instbig+shadow+l1001
+standard+instbig+shadow+l1001+xplain
+standard+map+instbig+l1001
+standard+map+instbig+l1001+xplain
+standard+map+l1001
+standard+map+l1001+xplain
+standard+map+trans+shadow+l1001+xplain
+standard+trans+shadow+l1001+xplain
+standard+map+trans+shadow+l1001
+standard+trans+shadow+l1001
