@@ -89,7 +89,7 @@ async function drive(gpu, { tag, env, inputs, maxDecisions = 900, shots = true, 
     for (let n = 0; n < limit && !s.ready && !s.over; n += 30) { await h.step(30); s = await st(); }
     return s;
   };
-  const press = async (button, frames = 8) => { const at = await h.now(); await h.timeline([tap(at + 2, button)], at + frames); };
+  const press = async (button, frames = 8) => { const at = await h.now(); await h.timeline([{ frame: at + 2, buttons: Array.isArray(button) ? button : [button], until: at + 5 }], at + frames); };
   const tapAt = async (i, frames = 8) => {
     const px = (await st()).target_px;
     const x = Math.round(px[2 * i] * k), y = Math.round(px[2 * i + 1] * k);
@@ -105,9 +105,18 @@ async function drive(gpu, { tag, env, inputs, maxDecisions = 900, shots = true, 
       const px = s.target_px, c = s.cursor;
       if (c < 0) { await press('right'); continue; }
       const dx = px[2 * i] - px[2 * c], dy = px[2 * i + 1] - px[2 * c + 1];
-      const order = Math.abs(dx) >= Math.abs(dy) ? [dx > 0 ? 'right' : 'left', dy > 0 ? 'down' : 'up'] : [dy > 0 ? 'down' : 'up', dx > 0 ? 'right' : 'left'];
-      await press(order[0]);
-      if ((await st()).cursor === c) await press(order[1]);
+      /* the way that points most nearly at it, then the diagonal (the d-pad held two ways), then the other way: the
+       * first press that lands nearer is taken */
+      const h1 = dx > 0 ? 'right' : 'left', v1 = dy > 0 ? 'down' : 'up';
+      const order = Math.abs(dx) >= Math.abs(dy) ? [h1, [h1, v1], v1] : [v1, [v1, h1], h1];
+      const dist = (q) => Math.hypot(q.target_px[2 * i] - q.target_px[2 * q.cursor], q.target_px[2 * i + 1] - q.target_px[2 * q.cursor + 1]);
+      const d0 = dist(s);
+      for (const way of order) {
+        await press(way);
+        const q = await st();
+        if (process.env.SP_PLAY_DEBUG) console.log(`  press ${JSON.stringify(way)}: cursor ${c} to ${q.cursor} (want ${i})`);
+        if (q.cursor === i || (q.cursor >= 0 && dist(q) < d0)) break;
+      }
     }
     return (await st()).cursor === i;
   };
@@ -115,7 +124,11 @@ async function drive(gpu, { tag, env, inputs, maxDecisions = 900, shots = true, 
   let stuck = 0;
   const pick = async (i, input) => {
     if (input === 'pointer') { await tapAt(i); if ((await st()).cursor === i) await tapAt(i); return true; }
-    if (!(await walk(i))) { stuck++; return false; }
+    if (!(await walk(i))) {
+      stuck++;
+      if (process.env.SP_PLAY_DEBUG) { const d = await st(); console.log(`  walk to ${i} failed: cursor ${d.cursor}, mode ${d.mode}, targets ${JSON.stringify(Array.from({ length: d.targets }, (_, j) => [d.target_kind[j], d.target_value[j], d.target_move[j], d.target_on[j], d.target_px[2 * j], d.target_px[2 * j + 1]]))}`); await h.shot(join(OUT, `stuck-${stuck}.png`)); }
+      return false;
+    }
     await press('south');
     return true;
   };
