@@ -52,7 +52,7 @@ typedef struct flyer {
 enum { D_NONE, D_ESTATE, D_STORE, D_DEPOT, D_MARKET };
 #define FLYERS 8
 
-typedef struct banner { t3_vec3 at; char text[48]; cw_color colour; int age, life; } banner;
+typedef struct banner { t3_vec3 at; char text[48]; cw_color colour; int age, life, seat; } banner; /* seat -1: the middle */
 #define BANNERS 8
 
 static struct {
@@ -524,7 +524,12 @@ static void paint_centre(float w, float h) {
   }
   /* the dice tray */
   cw_r2d_round_rect(cw_rect_make(CX(-5.6f), CY(8.75f), 11.2f * k, 2.6f * k), 0.35f * k, 10, hexc(0x5a3a22ff));
-  cw_r2d_round_rect(cw_rect_make(CX(-4.9f), CY(9.0f), 5.8f * k, 2.1f * k), 0.3f * k, 10, hexc(0x2c1c10ff));
+  cw_r2d_round_rect(cw_rect_make(CX(-5.35f), CY(8.95f), 10.7f * k, 2.2f * k), 0.3f * k, 10, hexc(0x2f5a42ff)); /* green felt */
+  cw_r2d_round_rect_lines(cw_rect_make(CX(-5.2f), CY(9.1f), 10.4f * k, 1.9f * k), 0.24f * k, 0.04f * k, 10, hexc(0x9cc49aff));
+  for (int d = 0; d < 3; d++) { /* each die's place */
+    ly_point p = ly_die(d);
+    cw_r2d_round_rect(cw_rect_make(CX(p.x - 0.7f), CY(p.z - 0.7f), 1.4f * k, 1.4f * k), 0.2f * k, 8, hexc(0x244a35ff));
+  }
 #undef CX
 #undef CY
 }
@@ -784,10 +789,10 @@ static bool landing_at(int kind, int seat, int index) {
 static cw_rect view_rect(void) { cw_vec2 sz = cw_r2d_canvas_size(); return (cw_rect){ 0, 0, sz.x, sz.y }; }
 static cw_vec2 project(t3_vec3 p) { return cw_camera3d_world_to_screen(V.camera, view_rect(), p, NULL); }
 
-static void add_banner(t3_vec3 at, const char *text, cw_color c) {
+static void add_banner(t3_vec3 at, const char *text, cw_color c, int seat) {
   for (int i = 0; i < BANNERS; i++)
     if (V.ban[i].life == 0) {
-      V.ban[i] = (banner){ at, "", c, 0, 150 };
+      V.ban[i] = (banner){ at, "", c, 0, 150, seat };
       snprintf(V.ban[i].text, sizeof V.ban[i].text, "%s", text);
       return;
     }
@@ -825,7 +830,7 @@ static void show_move(const mg_event *e, const lm_state *after) {
     if (lm_region_full(&after->p[seat], region)) { /* the banner carries the move's whole gain (no separate +N) */
       char line[48];
       snprintf(line, sizeof line, "%s filled  +%d", lm_kind_name[lm_region_kind[region]], (int)after->p[seat].points - (int)pb->points);
-      add_banner(v3(space_pos(seat, c0).x, 1.0f, space_pos(seat, c0).z), line, hexc(0xffe08aff));
+      add_banner(v3(space_pos(seat, c0).x, 1.0f, space_pos(seat, c0).z), line, hexc(0xffe08aff), seat);
     }
     break;
   }
@@ -840,7 +845,7 @@ static void show_move(const mg_event *e, const lm_state *after) {
     for (int k = 0; k < LM_MARKET; k++) V.rise_market[k] = 80 + 3 * k;
     char line[48];
     snprintf(line, sizeof line, "Season %d begins", after->season + 1);
-    add_banner(v3(0, 1.0f, -2.0f), line, hexc(0xfff4dcff));
+    add_banner(v3(0, 1.0f, -2.0f), line, hexc(0xfff4dcff), -1);
   }
   /* points: a rising +N where they were won */
   for (int i = 0; i < after->players; i++) {
@@ -856,11 +861,13 @@ static void show_move(const mg_event *e, const lm_state *after) {
 }
 
 static void throw_dice(const lm_state *s, int seat) {
-  ly_point from = ly_plate(&V.lay, seat);
+  (void)seat;
   for (int i = 0; i < 2; i++) {
     if (!s->dice[i]) continue;
     t3_vec3 to = at2(ly_die(i), BOARD_TOP + DIE_SIZE * 0.5f);
-    V.throw_[i] = bk_die_throw_make(v3(from.x * 0.4f, 2.0f, from.z * 0.4f), to, s->dice[i], lm_hash(s) + (uint64_t)i * 31);
+    /* dropped into the tray from just above it (they never cross the market) */
+    V.throw_[i] = bk_die_throw_make(v3(to.x + (i ? 0.9f : -0.9f), 2.2f, to.z + 0.35f), to, s->dice[i], lm_hash(s) + (uint64_t)i * 31);
+    V.throw_[i].height = 0.6f;
     V.throw_[i].seconds = 0.9f;
     V.throw_t[i] = 0;
     V.throwing[i] = true;
@@ -1001,7 +1008,8 @@ static void draw_table(const lm_state *s, const mg_game *g, float alpha) {
   }
   for (int i = 0; i < 2; i++) {
     bool live = g ? s->phase == ST_ACT || s->phase >= ST_BARGE : false;
-    bool on = s->dice[i] && (live || V.throwing[i]) && s->phase != ST_OVER;
+    int face = s->dice[i] ? s->dice[i] : V.die_face[i];
+    bool on = face > 0 && (live || V.throwing[i]) && s->phase != ST_OVER;
     set_visible(V.dice[i], on);
     if (!on) continue;
     t3_vec3 p;
@@ -1009,7 +1017,7 @@ static void draw_table(const lm_state *s, const mg_game *g, float alpha) {
     if (V.throwing[i]) bk_die_pose(&V.throw_[i], V.throw_t[i] + alpha / 60.0f, &p, &q);
     else {
       bk_die_throw rest = V.throw_[i];
-      if (rest.face != s->dice[i]) rest = bk_die_throw_make(at2(ly_die(i), 2), at2(ly_die(i), BOARD_TOP + DIE_SIZE * 0.5f), s->dice[i], (uint64_t)i * 77 + 5);
+      if (rest.face != face) rest = bk_die_throw_make(at2(ly_die(i), 2), at2(ly_die(i), BOARD_TOP + DIE_SIZE * 0.5f), face, (uint64_t)i * 77 + 5);
       bk_die_pose(&rest, 99.0f, &p, &q);
     }
     cw_node3d_set_position(V.dice[i], p);
@@ -1453,11 +1461,12 @@ void view_hud(const mg_game *g) {
   /* the dice's numbers under them; the sign's word */
   if (s->phase == ST_ACT || s->phase >= ST_BARGE)
     for (int i = 0; i < 3; i++) {
-      if (!s->dice[i] || V.throwing[i]) continue;
+      if (V.throwing[i] || (!s->dice[i] && (i == 2 || !V.die_face[i]))) continue;
       cw_vec2 q = project(v3(ly_die(i).x, BOARD_TOP, ly_die(i).z + 0.9f));
       if (i == 2) snprintf(line, sizeof line, "any");
+      else if (!s->dice[i]) snprintf(line, sizeof line, "used");
       else snprintf(line, sizeof line, "%d", s->dice[i]);
-      text(line, (cw_vec2){ q.x, q.y - 4 * u }, 20 * u, cream, CW_ALIGN_CENTER);
+      text(line, (cw_vec2){ q.x, q.y - 4 * u }, 20 * u, s->dice[i] ? cream : cw_rgba(0.7f, 0.68f, 0.62f, 1), CW_ALIGN_CENTER);
     }
   bool sign = false;
   for (int i = 0; i < g->ntargets; i++)
@@ -1518,9 +1527,30 @@ void view_hud(const mg_game *g) {
     float k = (float)b->age / (float)b->life;
     float al = k < 0.15f ? k / 0.15f : k > 0.7f ? (1 - k) / 0.3f : 1;
     cw_vec2 q = project(b->at);
+    int stack = 0, live = 1; /* newer banners of the same board sit below, older ones above */
+    for (int j = 0; j < BANNERS; j++)
+      if (j != i && V.ban[j].life && V.ban[j].seat == b->seat) {
+        live++;
+        if (V.ban[j].age < b->age || (V.ban[j].age == b->age && j > i)) stack++;
+      }
     cw_color c = b->colour;
     c.a = al;
-    put_text(b->text, (cw_vec2){ q.x, q.y - 40 * u - 30 * u * k }, (cw_text_style){ .size = 26 * u, .color = c, .align = CW_ALIGN_CENTER, .outline_width = 2 * u, .outline_color = cw_rgba(0.05f, 0.03f, 0.02f, al) });
+    cw_text_style ts = { .size = floor_size(24 * u), .color = c };
+    cw_text_metrics m = cw_font_measure(cw_ui_font_sans(), b->text, &ts);
+    float pw = m.width + 28 * u, ph = ts.size + 16 * u;
+    float lo = 8 * u, hi = sz.x - 8 * u, top = 8 * u;
+    if (b->seat >= 0) { /* inside the board's rectangle on screen */
+      ly_point o = V.lay.board[b->seat];
+      cw_vec2 a0 = project(v3(o.x, BOARD_TOP, o.z)), a1 = project(v3(o.x + LY_BOARD_W, BOARD_TOP, o.z + LY_BOARD_H));
+      lo = a0.x + 8 * u, hi = a1.x - 8 * u, top = a0.y + 40 * u;
+    }
+    float cx = clampf(q.x, lo + pw * 0.5f, hi - pw * 0.5f);
+    float bottom = fmaxf(q.y - 46 * u, top + ph * 0.5f + (float)(live - 1) * (ph + 6 * u));
+    float cy = bottom - (float)stack * (ph + 6 * u);
+    cw_rect pr = { cx - pw * 0.5f, cy - ph * 0.5f, pw, ph };
+    cw_r2d_round_rect(pr, ph * 0.5f, 10, cw_rgba(0.08f, 0.06f, 0.04f, 0.88f * al));
+    cw_r2d_round_rect_lines(pr, ph * 0.5f, 2 * u, 10, cw_rgba(0.95f, 0.78f, 0.42f, 0.9f * al));
+    put_text(b->text, (cw_vec2){ cx, cy - ts.size * 0.62f }, (cw_text_style){ .size = ts.size, .color = c, .align = CW_ALIGN_CENTER, .fixed_size = true });
   }
   bk_deltas_draw(&V.deltas, cw_ui_font_sans(), floor_size(24 * u));
   draw_info(g, sz);
