@@ -14,6 +14,8 @@ static const char *const LEVEL_NAMES[3] = { "Easy", "Normal", "Hard" };
 const char *tg_level_name(int l) { return l >= 0 && l < 3 ? LEVEL_NAMES[l] : "?"; }
 
 static void setup_done(tg_game *g);
+static bool test_kit, test_hide_keep;
+void tg_test_switches(bool kit, bool hide_keep) { test_kit = kit, test_hide_keep = hide_keep; }
 static int beat_ticks(const tg_game *g, int t) { return g->fast ? (t + 2) / 3 : t; }
 
 void tg_actions_init(tg_game *g) {
@@ -155,7 +157,7 @@ static void build_targets(tg_game *g) {
   if (g->mode == UI_SETUP) {
     for (int r = 0; r < SP_NMAPS; r++) add(g, (tg_target){ TG_SETUP, PL_ROUTE, r, BK_MOVE_NONE, true, false, { 0 }, tg_stage(g, 640 - 375 + 250 * (float)(r % 4), 300) });
     if (g->seats == 1) {
-      for (int k = 1; k <= 3; k++) add(g, (tg_target){ TG_SETUP, PL_RIVALS, k, BK_MOVE_NONE, true, false, { 0 }, tg_stage(g, 640 - 250 + 250 * (float)(k - 1), 392) });
+      for (int k = 1; k <= 3; k++) add(g, (tg_target){ TG_SETUP, PL_RIVALS, k, BK_MOVE_NONE, true, false, { 0 }, tg_stage(g, 640 - 250 + 250 * (float)(k - 1), 382) });
       for (int l = 0; l < 3; l++) add(g, (tg_target){ TG_SETUP, PL_LEVEL, l, BK_MOVE_NONE, true, false, { 0 }, tg_stage(g, 640 - 250 + 250 * (float)l, 470) });
     }
     add(g, (tg_target){ TG_SETUP, PL_BEGIN, 0, BK_MOVE_NONE, true, false, { 0 }, tg_stage(g, 640, 560) });
@@ -194,7 +196,7 @@ static void build_targets(tg_game *g) {
       }
       plate(g, PL_END, bk_move_pack(M_END, 0, 0, 0, 0, 0, 0, 0), true, LY_PLATE_X + LY_PLATE_W * 0.5f, LY_PLATE_Y0 + LY_PLATE_H * 0.5f);
       bk_move kp = bk_move_pack(M_END, 1, 0, 0, 0, 0, 0, 0);
-      plate(g, PL_KEEP, kp, listed(mv, n, kp), LY_PLATE_X + LY_PLATE_W * 0.5f, LY_PLATE_Y1 + LY_PLATE_H * 0.5f);
+      plate(g, PL_KEEP, kp, listed(mv, n, kp) && !test_hide_keep, LY_PLATE_X + LY_PLATE_W * 0.5f, LY_PLATE_Y1 + LY_PLATE_H * 0.5f);
       /* the cursor starts on the hint: its card, or the target that plays it */
       int hc = move_card(h);
       for (int i = 0; i < g->ntargets && keep < 0; i++) {
@@ -247,6 +249,11 @@ static void refresh_points(tg_game *g) {
   t3_vec3 pts[TG_MAX_TARGETS];
   for (int i = 0; i < g->ntargets; i++) pts[i] = (t3_vec3){ g->target[i].at.x, g->target[i].at.y, 0 };
   cw_cursors_set_points(bk_select_cursors(g->sel), pts, g->ntargets);
+}
+
+bool tg_ready(const tg_game *g) {
+  if (g->mode == UI_SETUP) return !g->help;
+  return g->match && !g->over && !g->help && !tg_busy(g) && !g->dirty && g->turn >= 0 && !tg_cpu(g, g->turn) && bk_match_turn(g->match) == g->turn;
 }
 
 int tg_cursor(const tg_game *g) { return g->sel ? bk_select_target(g->sel, tg_input_seat(g)) : -1; }
@@ -361,6 +368,7 @@ static void start_match(tg_game *g) {
   for (int l = 0; l < 3; l++) sp_search_game(&g->plan[l], g->players, l);
   sp_state init;
   sp_init(&init, g->players, g->route, g->seed);
+  if (test_kit) sp_test_kit(&init);
   g->match = bk_match_new(&g->rules, &init, bk_seed_mix(g->seed, 0x5e7a));
   for (int p = 0; p < g->players; p++)
     if (g->level[p] >= 0) {

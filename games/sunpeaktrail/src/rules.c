@@ -113,6 +113,11 @@ void sp_init(sp_state *s, int players, int map, uint64_t seed) {
   settle(s);
 }
 
+/* a test start (the play tests): every explorer also holds a guide, a botanist and a field diary in its deck */
+void sp_test_kit(sp_state *s) {
+  for (int p = 0; p < s->players; p++) s->zone[p][Z_DECK][C_GUIDE]++, s->zone[p][Z_DECK][C_BOTANIST]++, s->zone[p][Z_DECK][C_DIARY]++;
+}
+
 /* ── movement ──────────────────────────────────────────────────────── */
 
 static bool crosses_standing(const sp_state *s, const sp_map *m, int a, int b) {

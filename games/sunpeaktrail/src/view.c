@@ -593,6 +593,7 @@ static void hud_hand(const tg_game *g, float u) {
   bool paying = cur && (cur->kind == TG_MARKET || cur->kind == TG_RESERVE) && cur->on && !tg_busy(g);
   if (paying) sp_pay_plan(s, p, SP_CARDS[cur->value].cost, pay_h, pay_t);
   int i = 0, cur_i = tg_cursor(g);
+  bool chosen_drawn = false;
   bool choosing = !tg_busy(g) && !g->dirty && !g->over;
   for (int z = 0; z < 2; z++)
     for (int t = 0; t < SP_NCARDS; t++) {
@@ -611,8 +612,10 @@ static void hud_hand(const tg_game *g, float u) {
         if (spend) { if (z) pay_t[t]--; else pay_h[t]--; }
         float lift = hot ? 14 : spend ? 8 : 0;
         float a = !choosing || on || g->mode == UI_DEST ? 1.0f : 0.6f;
-        if (g->mode == UI_DEST && !(t == g->chosen && z == g->chosen_tray)) a = 0.5f;
-        card_face(t, x, y - lift, w, LY_CARD_H, a, hot || (g->mode == UI_DEST && t == g->chosen && z == g->chosen_tray), 0, 0);
+        bool picked = g->mode == UI_DEST && t == g->chosen && z == g->chosen_tray && !chosen_drawn;
+        if (picked) chosen_drawn = true;
+        if (g->mode == UI_DEST && !picked) a = 0.5f;
+        card_face(t, x, y - lift, w, LY_CARD_H, a, hot || picked, 0, 0);
         if (spend) {
           cw_r2d_round_rect((cw_rect){ x + 4, y - lift + LY_CARD_H * 0.62f, w - 8, 24 }, 6, 4, cw_rgba(0.95f, 0.75f, 0.2f, 0.95f));
           text("pays", x + w * 0.5f, y - lift + LY_CARD_H * 0.62f + 1, 17, cw_hex(0x2a1a08ff), CW_ALIGN_CENTER);
@@ -790,8 +793,8 @@ static void hud_setup(const tg_game *g) {
   text(line, 640, 182, 18, cw_hex(0xf0e8d8ff), CW_ALIGN_CENTER);
   text("Pick a route", 640, 230, 18, cw_hex(0xd8c8a0ff), CW_ALIGN_CENTER);
   if (g->seats == 1) {
-    text("Rivals", 640, 352 - 30, 18, cw_hex(0xd8c8a0ff), CW_ALIGN_CENTER);
-    text("Rival level", 640, 430 - 30, 18, cw_hex(0xd8c8a0ff), CW_ALIGN_CENTER);
+    text("Rivals", 640, 334, 18, cw_hex(0xd8c8a0ff), CW_ALIGN_CENTER);
+    text("Rival level", 640, 422, 18, cw_hex(0xd8c8a0ff), CW_ALIGN_CENTER);
   }
   int cur = tg_cursor(g);
   for (int i = 0; i < g->ntargets; i++) {
@@ -826,7 +829,7 @@ static const char *const HELP[] = {
 
 void view_help(const tg_game *g, cw_vec2 sz, bool close_prompt) {
   (void)g;
-  float u = sz.y / 720.0f, pw = 1120 * u, ph = 430 * u, px = sz.x * 0.5f - pw * 0.5f, py = sz.y * 0.5f - ph * 0.5f - 20 * u;
+  float u = sz.y / 720.0f, pw = 1120 * u, ph = 520 * u, px = sz.x * 0.5f - pw * 0.5f, py = sz.y * 0.5f - ph * 0.5f - 30 * u;
   panel(px, py, pw, ph, 1);
   panel(px, py, pw, ph, 1);
   for (unsigned i = 0; i < sizeof HELP / sizeof HELP[0]; i++)
@@ -835,11 +838,11 @@ void view_help(const tg_game *g, cw_vec2 sz, bool close_prompt) {
   static const int ICN[6] = { ART_JUNGLE, ART_WATER, ART_COIN, ART_RUBBLE, ART_CAMP, ART_SUN };
   static const char *const LAB[6] = { "jungle", "water", "village", "rubble", "camp", "terrace" };
   for (int i = 0; i < 6; i++) {
-    float x = px + 120 * u + (float)i * 170 * u, y = py + ph - 70 * u;
+    float x = px + 120 * u + (float)i * 170 * u, y = py + ph - 86 * u;
     icon(ICN[i], x, y, 40 * u, 1);
     text(LAB[i], x + 26 * u, y - 12 * u, 18 * u, cw_hex(0xf0ead8ff), CW_ALIGN_LEFT);
   }
-  if (close_prompt) cw_prompt_text(font(), "{choose} close", -1, cw_v2(sz.x * 0.5f, py + ph + 14 * u), 20 * u, cw_rgba(1, 1, 1, 1), CW_ALIGN_CENTER);
+  if (close_prompt) cw_prompt_text(font(), "{choose} close", -1, cw_v2(sz.x * 0.5f, py + ph - 40 * u), 20 * u, cw_rgba(1, 1, 1, 1), CW_ALIGN_CENTER);
 }
 
 void view_hud(const tg_game *g, float dt) {

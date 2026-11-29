@@ -3,16 +3,19 @@
 import { openCart } from './lib/romdev.mjs';
 const [app, gpu, framesArg, ...rest] = process.argv.slice(2);
 const env = rest.filter((a) => /^[A-Z_]+=/.test(a));
-const shots = [];
+const shots = [], presses = [];
+for (let i = 0; i < rest.length; i++) if (rest[i] === '--press') { const [f, b] = rest[++i].split(':'); presses.push({ frame: +f, buttons: [b], until: +f + 3 }); }
 for (let i = 0; i < rest.length; i++) if (rest[i] === '--shot') { const [f, file] = rest[++i].split(':'); shots.push({ f: +f, file }); }
 const h = await openCart(app, { gpu, seed: 1, tag: 'diag' });
 try {
   if (env.length) await h.command(`env ${env.join(' ')}`);
   const total = +framesArg;
+  const base = await h.now();
   let done = 0;
   while (done < total) {
-    const next = Math.min(total, done + 300, ...shots.filter((s) => s.f > done).map((s) => s.f));
-    await h.step(next - done);
+    const next = Math.min(total, done + 300, ...presses.filter((p) => p.frame > done).map((p) => p.frame + 6), ...shots.filter((s) => s.f > done).map((s) => s.f));
+    const mine = presses.filter((p) => p.frame > done && p.frame <= next);
+    if (mine.length) await h.timeline(mine.map((p) => ({ ...p, frame: p.frame + base, until: p.until + base })), next + base); else await h.step(next - done);
     done = next;
     const s = await h.state();
     const o = {};

@@ -7,6 +7,8 @@
  *   SUNPEAKTRAIL_LEVEL=0..2      their level (the setup card's default Normal)
  *   SUNPEAKTRAIL_SEED=<n>        the match's seed (default from the frame the match began)
  *   SUNPEAKTRAIL_FAST=1          short beats (a self-playing run)
+ *   SUNPEAKTRAIL_TEST_KIT=1      every deck also holds a guide, a botanist and a field diary (the play tests)
+ *   SUNPEAKTRAIL_TEST_HIDE_KEEP=1  the table never offers keeping the hand (a play test's control)
  *   BK_NO_HUD=1                  the table alone (the launcher art's key frames, tools/make-art.sh)
  * The sunpeaktrail_auto cart starts four Normal CPUs on Riverbend with short beats, match after match.
  *
@@ -15,7 +17,8 @@
  * .mode (UI_*), .help, .cursor (the target under it), .targets and per target (96): .target_px (canvas x then y),
  * .target_kind (TG_*), .target_value, .target_move (the move kind a confirm plays, 0 none), .target_on (legal);
  * .kinds (bit per move kind a person played; bit 30 a kept hand), .hand (cards in the hand of the explorer to move),
- * .togo (hexes to go per explorer, 4), and the replay check's .replaying, .replay_done, .replay_match,
+ * .togo (hexes to go per explorer, 4), .pos, .owned (cards with finds), .blocks (barriers kept), .bought, .ready (a person may
+ * choose now), and the replay check's .replaying, .replay_done, .replay_match,
  * .replay_hash_match (debug command `replay`). */
 #include <stdio.h>
 #include <stdlib.h>
@@ -43,6 +46,7 @@ static struct {
   int32_t done_once, ticks, games_done, round, phase, turn, decisions, cpu_moves, over, winner, reason, matches, moving;
   int32_t mode, targets, target_px[TG_MAX_TARGETS * 2], target_kind[TG_MAX_TARGETS], target_value[TG_MAX_TARGETS];
   int32_t target_move[TG_MAX_TARGETS], target_on[TG_MAX_TARGETS], help, cursor, kinds, hand, togo[SP_MAX_P];
+  int32_t ready, pos[SP_MAX_P], owned[SP_MAX_P], blocks[SP_MAX_P], bought;
   uint32_t hash;
   uint64_t frame_seed;
   int start_seats, start_lv[SP_MAX_P], start_route, start_rivals, start_level;
@@ -87,6 +91,7 @@ static void start(int players, void *user) {
   M.start_skip = skip;
   memcpy(M.start_lv, lv, sizeof lv);
   M.replaying = M.replay_done = 0;
+  tg_test_switches(cw_test_env("SUNPEAKTRAIL_TEST_KIT") != NULL, cw_test_env("SUNPEAKTRAIL_TEST_HIDE_KEEP") != NULL);
   tg_begin(&M.g, k, lv, route, rivals, level, seed, fast, skip);
   M.counted = false;
   view_start(&M.g);
@@ -196,6 +201,11 @@ static void init(void *user) {
   cw_debug_i32("sunpeaktrail.kinds", &M.kinds);
   cw_debug_i32("sunpeaktrail.hand", &M.hand);
   cw_debug_field("sunpeaktrail.togo", M.togo, CW_DBG_I32, SP_MAX_P);
+  cw_debug_i32("sunpeaktrail.ready", &M.ready);
+  cw_debug_field("sunpeaktrail.pos", M.pos, CW_DBG_I32, SP_MAX_P);
+  cw_debug_field("sunpeaktrail.owned", M.owned, CW_DBG_I32, SP_MAX_P);
+  cw_debug_field("sunpeaktrail.blocks", M.blocks, CW_DBG_I32, SP_MAX_P);
+  cw_debug_i32("sunpeaktrail.bought", &M.bought);
   cw_debug_i32("sunpeaktrail.replaying", &M.replaying);
   cw_debug_i32("sunpeaktrail.replay_done", &M.replay_done);
   cw_debug_i32("sunpeaktrail.replay_match", &M.replay_match);
@@ -245,6 +255,7 @@ static void fixed_update(void *user, double dt) {
     M.target_on[i] = in && t->on;
   }
   M.kinds = (int32_t)M.g.kinds_played;
+  M.ready = tg_ready(&M.g);
   if (!M.g.match) return;
   const sp_state *s = &M.g.shown;
   M.round = s->round;
@@ -256,7 +267,14 @@ static void fixed_update(void *user, double dt) {
   M.winner = s->winner;
   M.reason = s->reason;
   M.hand = s->cur >= 0 ? sp_count(s, s->cur, Z_HAND) : 0;
-  for (int p = 0; p < SP_MAX_P; p++) M.togo[p] = p < s->players ? sp_goal_distance(s, p) : -1;
+  for (int p = 0; p < SP_MAX_P; p++) {
+    bool in = p < s->players;
+    M.togo[p] = in ? sp_goal_distance(s, p) : -1;
+    M.pos[p] = in ? s->pos[p] : -1;
+    M.owned[p] = in ? sp_owned(s, p) + sp_count(s, p, Z_TRAY) : -1;
+    M.blocks[p] = in ? s->blocks_won[p] : -1;
+  }
+  M.bought = s->bought;
   M.hash = (uint32_t)bk_match_hash(M.g.match);
 }
 

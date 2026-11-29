@@ -282,7 +282,7 @@ function draw(img, cx, cy, s, col) { // drawing a card: a card and a plus
 
 const ICONS = [
   [leaf, 0x5aa83a], [paddle, 0x3aa0e0], [coin, 0xf0c040], [compass, 0xc070f0], [spyglass, 0x5a8aa0], [book, 0xb05a3a],
-  [flower, 0xf07aa0], [journal, 0x7a5a3a], [footprints, 0xe8d8b8], [gem, 0x7ae8ff], [rocks, 0x9a8e82], [tent, 0xe0d0a8],
+  [flower, 0xf07aa0], [journal, 0x7a5a3a], [footprints, 0x8a6440], [gem, 0x7ae8ff], [rocks, 0x9a8e82], [tent, 0xe0d0a8],
   [sun, 0xffc840], [cave, 0x7a726a], [gate, 0xa07a4a], [explorer, 0xf4ecd8], [remove, 0xff7a3a], [draw, 0x4ab8a0],
 ];
 function atlas() {

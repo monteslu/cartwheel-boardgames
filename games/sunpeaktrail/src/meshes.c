@@ -213,7 +213,7 @@ static void dress_hex(mb *props, mb *glow, mb *ground, const sp_map *m, int h) {
       t3_mat4 f = sp_xf(x + dx, y + 0.02f, z + dz, hf(seed, 500 + i) * 6.28f, 0.12f, 0.05f, 0.12f);
       mb_add(props, P.canopy, &f, 0x6aa848, 0x4a8838);
     }
-    if (e->start != SP_NO) mb_hex_ring(props, x, y + 0.012f, z, 0.62f, 0.74f, 0xe8e0c8);
+    if (e->start != SP_NO) mb_hex_ring(props, x, y + 0.012f, z, 0.64f, 0.72f, 0x8a7a5a);
     break;
   }
   case SP_WATER:

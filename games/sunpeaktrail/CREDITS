@@ -1,0 +1,12 @@
+Sunpeak Trail (sunpeaktrail)
+
+Inspired by The Quest for El Dorado.
+
+Game design, rules text, card names, map pieces, routes, code and art: Luis Montes. The rules are restated in our own
+words; the cards, pieces, routes, barriers and caves are our own. games/sunpeaktrail/src/maps.c lays the routes out
+from the game's own map pieces, src/meshes.c builds the 3D terrain from them, and
+games/sunpeaktrail/tools/make-textures.mjs draws the card icons and the table. The sounds are synthesised in code.
+
+Built with cartwheel-engine and three.c (MIT). The font is the engine's built-in sans (see the engine's NOTICE); the
+logo on the launcher art uses Fira Sans Bold (SIL Open Font License 1.1).
+Licence: MIT (the repository's LICENSE).

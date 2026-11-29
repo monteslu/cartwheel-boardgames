@@ -37,6 +37,7 @@ and open one in any wasmcart player.
 | [Larchmere](#larchmere) | 1-4 | roll two dice, take hex tiles and build a lakeside estate | playable |
 | [Northlight Fair](#northlight-fair) | 1-4 | draw goods onto a row and win it in open bids with numbered seal stones | playable |
 | [Sevenfold Vale](#sevenfold-vale) | 1-4 | reshape a valley of seven lands into your folk's home and build on it | playable |
+| [Sunpeak Trail](#sunpeak-trail) | 1-4 | race through jungle, rivers and villages, building a deck as you go | playable |
 
 <!-- One section per game, in the table's order. Template:
 ### <Title>
@@ -232,6 +233,18 @@ points wins.
 - **Players:** 2-4, any mix of people and computer opponents; one person plays a Normal computer opponent
 - **Folder:** `games/sevenfoldvale`
 - **Credits:** inspired by Terra Mystica
+
+### Sunpeak Trail
+
+![Riverbend in round 10: four expeditions spread along a river through hex jungle, rapids and lily pads, every explorer's open hand on the left, the market and the reserve on the right, and the hand of the explorer to move along the bottom](docs/screenshots/sunpeaktrail.jpg)
+Race your explorer from the landing to the sun terrace. Each card moves you through hexes of its own terrain (jungle,
+water or village coins), and you buy one better card a turn with the rest of your hand. Open barriers, climb rubble,
+leave weak cards behind at camps and raid caves on the way; the first to the terrace ends the race at the end of the
+round.
+
+- **Players:** 2-4, any mix of people and computer opponents; one person plays one to three computer rivals
+- **Folder:** `games/sunpeaktrail`
+- **Credits:** inspired by The Quest for El Dorado
 
 ## For developers
 

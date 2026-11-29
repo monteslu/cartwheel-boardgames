@@ -115,6 +115,8 @@ typedef struct sp_state {
 
 /* a fresh game on map `map` (SP_NMAPS) for 2..4 players; seed orders the cave finds */
 void sp_init(sp_state *s, int players, int map, uint64_t seed);
+/* a test start: a guide, a botanist and a field diary added to every deck (before the deal is resolved) */
+void sp_test_kit(sp_state *s);
 
 /* bk_game callbacks */
 int sp_moves(const void *state, bk_move *out, int cap, void *user);
