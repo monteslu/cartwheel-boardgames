@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.4.0
+
+Ten new games, so the collection now holds twenty. Each plays one to four seats on one shared screen, with computer
+players at Easy, Normal and Hard, every move on the pad and the pointer, a how-to card, and highlighted legal moves.
+
+- **Tramontane:** two fleets on a 5x5 sea chart, moved by sixteen wind cards that pass between the players; sink the
+  other flagship or sail yours into their harbour.
+- **Cupola:** step a builder, then build beside it on an island terrace; stepping up onto the third level wins. Two
+  players, three, or four in teams, with ten optional gifts that bend the rules.
+- **Larchmere:** roll two dice each turn and spend them to take, build and sell across a lakeside estate of hex
+  tiles over five seasons; fill regions early for the bigger bonus.
+- **Northlight Fair:** draw goods onto a row of stalls or ring the bell to auction the row with numbered seal stones,
+  over three seasons of a winter fair; every bid is in the open.
+- **Sevenfold Vale:** seven folks reshape a valley of seven kinds of land toward their home, build up from cottages,
+  move power between three bowls and send sages up four paths over six rounds.
+- **Sunpeak Trail:** a deck-building race across hex map pieces to a sun terrace, on four routes; every hand is shown.
+- **Bolt Haulers:** take turns bolting freighters together from an open yard of scrap modules, then fly a route of
+  rock showers, raiders and moons while pieces get knocked off; three rounds.
+- **Wealdmark:** lay land tiles edge to edge and stand wardens on lanes, towns, chapels and meadows; seventy-two tiles.
+- **Saltmark:** place and push traders on the routes between twenty-six real North Sea and Baltic towns, open
+  offices and raise five abilities.
+- **Cinder Run:** three-car crews race down a desert road whose rear falls away each round; ram, shove and shoot, and a
+  knocked-out crew rolls boulders from the ridge.
+- **Smokestack:** a crash when a new match started after the last one ended is fixed, with a test that restarts a match
+  under a memory checker.
+
 ## 0.3.1
 
 - **Kilowatt Country:** every city name now stands nearest its own city's dot, or has a leader line to it, so the
