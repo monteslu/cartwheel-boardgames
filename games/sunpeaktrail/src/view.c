@@ -483,10 +483,10 @@ static void card_face(int t, float x, float y, float w, float h, float a, bool h
   cw_r2d_round_rect((cw_rect){ x, y, w, h }, 9, 6, with_a(cw_hex(0xf6efdcff), a));
   cw_r2d_round_rect((cw_rect){ x, y, w, h * 0.2f }, 9, 6, band);
   cw_r2d_rect((cw_rect){ x, y + h * 0.12f, w, h * 0.08f }, band);
-  float fs = fminf(17.0f, w * 0.16f);
+  float fs = 17.0f;
   const char *nm = c->name;
   float tw = text_w(nm, fs);
-  if (tw > w - 8) fs *= (w - 8) / tw;
+  if (tw > w - 8) fs = fmaxf(15.0f, fs * (w - 8) / tw);
   text(nm, x + w * 0.5f, y + h * 0.1f - fs * 0.62f, fs, with_a(cw_hex(0xffffffff), a), CW_ALIGN_CENTER);
   float isz = fminf(w * 0.62f, h * 0.44f);
   if (t >= SP_FIRST_FIND) {
@@ -568,16 +568,15 @@ static void hud_market(const tg_game *g, float u, bool choosing) {
     if (hot) cw_r2d_round_rect((cw_rect){ x - 4, y - 4, LY_MKT_W + 8, LY_RES_H + 8 }, 8, 6, cw_rgba(1, 0.86f, 0.45f, 0.95f));
     cw_r2d_round_rect((cw_rect){ x, y, LY_MKT_W, LY_RES_H }, 6, 6, with_a(cw_hex(0xf6efdcff), a));
     cw_r2d_round_rect((cw_rect){ x, y, 6, LY_RES_H }, 3, 3, with_a(rgba(kind_rgba(t)), a));
-    icon(card_icon(t), x + 22, y + LY_RES_H * 0.5f, 26, a);
+    icon(card_icon(t), x + 17, y + LY_RES_H * 0.5f, 22, a);
     char lab[32];
     snprintf(lab, sizeof lab, "%s", SP_CARDS[t].name);
     float fs = 15;
-    if (text_w(lab, fs) > LY_MKT_W - 66) fs *= (LY_MKT_W - 66) / text_w(lab, fs);
-    text(lab, x + 38, y + 6, fs, with_a(cw_hex(0x1c1610ff), a), CW_ALIGN_LEFT);
+    text(lab, x + 30, y + 6, fs, with_a(cw_hex(0x1c1610ff), a), CW_ALIGN_LEFT);
     char num[8];
     snprintf(num, sizeof num, "%d", SP_CARDS[t].cost);
-    cw_r2d_circle(cw_v2(x + LY_MKT_W - 14, y + LY_RES_H * 0.5f), 12, 20, with_a(cw_hex(0xf0c040ff), a));
-    text(num, x + LY_MKT_W - 14, y + LY_RES_H * 0.5f - 10, 18, with_a(cw_hex(0x2a1a08ff), a), CW_ALIGN_CENTER);
+    cw_r2d_circle(cw_v2(x + LY_MKT_W - 13, y + LY_RES_H * 0.5f), 12, 20, with_a(cw_hex(0xf0c040ff), a));
+    text(num, x + LY_MKT_W - 13, y + LY_RES_H * 0.5f - 10, 18, with_a(cw_hex(0x2a1a08ff), a), CW_ALIGN_CENTER);
     r++;
   }
 }
@@ -876,7 +875,7 @@ void view_hud(const tg_game *g, float dt) {
     if (V.banner[0] && V.banner_t < 3.0f && !g->over) {
       float a = clampf(V.banner_t * 3, 0, 1) * clampf((3.0f - V.banner_t) * 2, 0, 1);
       float fs = 21, w = text_w(V.banner, fs) + 50;
-      if (w > 640) fs *= 590 / (w - 50), w = 640;
+      if (w > 640) fs = fmaxf(15.0f, fs * 590 / (w - 50)), w = text_w(V.banner, fs) + 50;
       panel(672 - w * 0.5f, 10, w, 40, a);
       text(V.banner, 672, 17, fs, with_a(rgba(V.banner_rgba), a), CW_ALIGN_CENTER);
     }

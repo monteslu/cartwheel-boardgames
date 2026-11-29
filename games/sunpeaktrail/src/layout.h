@@ -43,11 +43,11 @@ static inline float ly_hand_x(int i, int n) {
 #define LY_PLATE_Y0 574.0f
 #define LY_PLATE_Y1 640.0f
 /* the market: six places in two columns on the right, the reserve under it */
-#define LY_MKT_X 1010.0f
+#define LY_MKT_X 986.0f
 #define LY_MKT_Y 92.0f
-#define LY_MKT_W 124.0f
+#define LY_MKT_W 134.0f
 #define LY_MKT_H 118.0f
-#define LY_MKT_GAP 10.0f
+#define LY_MKT_GAP 8.0f
 static inline float ly_mkt_x(int i) { return LY_MKT_X + (float)(i % 2) * (LY_MKT_W + LY_MKT_GAP); }
 static inline float ly_mkt_y(int i) { return LY_MKT_Y + (float)(i / 2) * (LY_MKT_H + LY_MKT_GAP); }
 #define LY_RES_Y 508.0f
