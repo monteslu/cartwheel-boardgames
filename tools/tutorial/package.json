@@ -1,0 +1,11 @@
+{
+  "name": "boardgames-tutorial-tools",
+  "private": true,
+  "type": "module",
+  "description": "Tutorial videos for the games: narration (local text-to-speech), a speech-recognition check, the composer, contact sheets and the flash check. A dev tool, never shipped.",
+  "dependencies": {
+    "@huggingface/transformers": "3.8.1",
+    "@napi-rs/canvas": "1.1.1",
+    "kokoro-js": "1.2.1"
+  }
+}

@@ -1,0 +1,68 @@
+# Tutorial videos
+
+Each game can have a how-to-play video of at most four minutes: real play captured through romdev, a narrated walk
+through it with captions, highlight rings and arrows on what the narration names, a title card and an end card.
+These tools make it from one file per game, `games/<game>/tutorial/script.mjs`. Plain JavaScript, run on the CPU
+(the narration, the speech recognition and ffmpeg); only the gameplay capture uses a GPU, through romdev.
+
+```sh
+npm install --prefix tools/tutorial          # once: kokoro-js, transformers.js, @napi-rs/canvas (the CPU build only)
+node tools/tutorial/test/standin.mjs         # the tools end to end on a stand-in capture, with controls
+node tools/tutorial/scenario.mjs build <game>   # through the GPU pool: play the script's build(), write the pad schedule
+node tools/tutorial/scenario.mjs check <game> --control   # through the GPU pool: the schedule replays, screenshots
+node tools/tutorial/make.mjs <game>          # narration, speech check, video, flash check, contact sheet
+```
+
+The models are not downloaded by the tools (`allowRemoteModels` is off): copy Kokoro-82M-v1.0-ONNX and
+whisper-base.en (onnx-community builds) into `out/tutorial/models/onnx-community/`.
+
+## The tools
+
+| File | Does |
+|---|---|
+| `tts.mjs <game>` | speaks every line with Kokoro-82M, voice af_heart (never a British voice, never am_liam), cached per line; writes `narration.wav` and `timing.json` in `out/tutorial/<game>/` |
+| `asr.mjs <game>` | hears every line back with Whisper base.en and compares the words with its caption (numbers as words); control: each line against the next line's caption |
+| `scenario.mjs build\|check <game>` | the gameplay scenario through romdev: `build` plays the capture's `build(play)` and writes the pad schedule; `check` replays the fixed schedule in ranges, checks `expect`, takes `shots`; `--control` presses back for confirm and must miss the expect entries |
+| `compose.mjs <game>` | the video: cards, clips of each capture, captions, rings and arrows that follow the sidecar's boxes, eased zooms, crossfades; the game audio ducked under every line; H.264 crf 18 + AAC 192k 48 kHz, two-pass loudnorm to -16 LUFS; `--stills t,t` for a quick look |
+| `flash.mjs <video>` | the engine's flash check (`deps/cartwheel-engine/tools/lib/flash.mjs`) over every frame, with its 8 Hz strobe control |
+| `sheet.mjs <game>` | a contact sheet with a frame at every line, and those frames at full size in `out/tutorial/<game>/cues/` |
+| `make.mjs <game>` | all of the above in order; the video, sheet and transcript go to `videos/boardgames/<game>/` beside the main checkout (outside every repository; `TUTORIAL_VIDEO_DIR` moves it) |
+
+## The script
+
+```js
+export const meta = { game, title, cover: 'art/cover.jpg', logo: 'art/logo.png', background: 'art/background.jpg',
+  tagline, voice: 'af_heart', accent: '#rrggbb' };      // art paths relative to games/<game>
+export const captures = { main: { app, seed, env, frames, pad: [[frame, button, held = 3], ...], expect, shots, log, build } };
+export const targets = { name: { box: [x, y, w, h] } | { track: '<sidecar name>', box?, pad? } };
+export const scenes = [
+  { id: 'title', card: 'title', lines: [{ text: 'Welcome to ...' }] },
+  { id: 'auction', clip: { capture: 'main', from: 440, to?, speed? }, lines: [
+    { text: 'The caption, as spoken.', say: 'a spelling the voice gets right', ring: 'market', arrow: 'bid',
+      zoom: 'card', caption: 'top', hold: 0.5 },
+  ] },
+  { id: 'end', card: 'end', lines: [{ text: 'Have fun!' }] },
+];
+```
+
+- The narration drives the timeline: each line's spoken length sets where the next starts (`hold` adds a pause after
+  it). Every overlay keys off its line: it eases in as the line starts and out after it ends. `ring`, `arrow` and
+  `zoom` take a target name, a list, or `{ target, at, for, until: 'scene', side, scale }` (`at`: seconds after the
+  line starts).
+- A clip plays its capture from game frame `from` at normal speed and holds its last frame; with `to` it is sped or
+  slowed (0.5x to 4x) to fit the scene, and plays without game sound.
+- A capture is a replay: the cart, its `deterministicSeed`, the test switches (`env`) and a fixed pad schedule. Build
+  the schedule with `scenario.mjs build` (the person's presses chosen from what the screen shows), paste it into
+  `pad`, then `scenario.mjs check` proves it replays to the `expect` states.
+- Captions are plain, friendly American English, one idea a line, no button names or colours (the game shows the
+  prompts), no jargon. Every line must pass `asr.mjs`: rephrase a line Whisper mishears, or spell it in `say`.
+
+## Captures
+
+A capture is `out/tutorial/<game>/capture-<name>.mp4` (the game's frames with its sound, from one romdev run) and
+`capture-<name>.json`, its sidecar: `{ fps, width, height, firstFrame, frames: [{ frame, targets: { name: [x, y, w, h] } }] }`
+(`lib/sidecar.mjs`). They come from romdev's record op, never from a screenshot per frame. `compose.mjs --capture
+name=video.mp4,sidecar.json` takes them from elsewhere.
+
+Disk: raw frames are never kept; the composer streams frames through ffmpeg. Delete `out/tutorial/<game>/cues/` once
+looked at.
