@@ -1,0 +1,54 @@
+[
+  {
+    "name": "cinderrun-cpu-2p",
+    "app": "cinderrun_auto",
+    "frames": 14000,
+    "env": { "CINDERRUN_SEATS": "c2,c0", "CINDERRUN_SEED": "4" },
+    "controlEnv": { "CINDERRUN_SEATS": "c2,c0", "CINDERRUN_SEED": "5" },
+    "fields": ["cr.games_done", "cr.winner", "cr.points", "cr.hash", "cr.decisions", "cr.homes", "cr.wrecked", "cr.lost", "cr.explosions", "cr.scrolls"],
+    "expect": { "cr.games_done": 1 },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "note": "Two CPU crews (Hard against Easy), every choice entered by pressing the pad's actions toward the lit target: a whole race ends with a legal winner inside the frame budget, and every host reaches the same state hash, points, cars home, wrecks and losses. The control is another seed: another race."
+  },
+  {
+    "name": "cinderrun-cpu-3p",
+    "app": "cinderrun_auto",
+    "frames": 14000,
+    "env": { "CINDERRUN_SEATS": "c1,c0,c2", "CINDERRUN_SEED": "6" },
+    "controlEnv": { "CINDERRUN_SEATS": "c1,c0,c2", "CINDERRUN_SEED": "7" },
+    "fields": ["cr.games_done", "cr.winner", "cr.points", "cr.hash", "cr.decisions", "cr.homes", "cr.wrecked", "cr.lost", "cr.explosions", "cr.scrolls", "cr.boulders"],
+    "expect": { "cr.games_done": 1 },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "note": "Three CPU crews (Normal, Easy, Hard): a whole race ends with a legal winner, the same on every host. The control is another seed."
+  },
+  {
+    "name": "cinderrun-cpu-4p",
+    "app": "cinderrun_auto",
+    "frames": 14000,
+    "env": { "CINDERRUN_SEATS": "c1,c2,c0,c1", "CINDERRUN_SEED": "3" },
+    "controlEnv": { "CINDERRUN_SEATS": "c1,c2,c0,c1", "CINDERRUN_SEED": "8" },
+    "fields": ["cr.games_done", "cr.winner", "cr.points", "cr.hash", "cr.decisions", "cr.homes", "cr.wrecked", "cr.lost", "cr.explosions", "cr.scrolls", "cr.boulders"],
+    "expect": { "cr.games_done": 1 },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "note": "Four CPU crews, the most the game seats: a whole race ends with a legal winner, the same on every host. The control is another seed."
+  },
+  {
+    "name": "cinderrun-idle-seat",
+    "app": "cinderrun",
+    "frames": 20000,
+    "env": { "CINDERRUN_SEATS": "c1,p", "CINDERRUN_SEED": "2", "CINDERRUN_FAST": "1", "CINDERRUN_IDLE": "1" },
+    "controlEnv": { "CINDERRUN_SEATS": "c1,p", "CINDERRUN_SEED": "2", "CINDERRUN_FAST": "1", "CINDERRUN_IDLE": "0" },
+    "fields": ["cr.games_done", "cr.standin_turns", "cr.cpu_moves", "cr.pad_moves", "cr.hash"],
+    "expect": { "cr.games_done": 1 },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "note": "A person joins against a Normal CPU and never touches the pad (the how-to card stays open). After the idle time (one second here, 45 in play) the computer stands in for each of the person's turns, so the CPU is never stuck and the race ends. The control never stands in (CINDERRUN_IDLE=0): the race cannot end."
+  },
+  { "name": "cinderrun-play", "script": "tests/cinderrun-play.mjs",
+    "note": "romdev, GL and WebGPU: every kind of move through the pad and the pointer with the rules state checked after each, an undo, the match replayed from its recording; and a newcomer's whole race on the pad from what the screen offers, every kind of move used. Control: holding fire left off the table is never played." },
+  { "name": "cinderrun-flash", "script": "tests/cinderrun-flash.mjs",
+    "note": "romdev, GL and WebGPU: a stretch of CPU racing with blasts, fires and shots checked frame by frame against the photosensitive flash rules (the engine's flash-check), whose 8 Hz strobe control must fail." }
+]

@@ -86,8 +86,8 @@ static const pdesc DUST = { .shape = "SPHERE", .radius = 0.12f, .amount = 48, .l
 static const pdesc FIRE = { .shape = "SPHERE", .radius = 0.16f, .amount = 40, .lifetime = 0.75f, .lifetime_random = 0.3f,
                             .dir = { 0, 1, 0 }, .spread = 18, .speed_min = 0.5f, .speed_max = 1.1f, .gravity = { 0, 0.9f, 0 },
                             .damping = 1.0f, .turbulence = 0.5f, .size = 0.42f, .size_random = 0.35f, .size_curve = "0 0.6, 0.3 1, 1 0.2",
-                            .color_ramp = "0 1 0.75 0.3 0, 0.1 1 0.55 0.15 1, 0.6 0.9 0.25 0.05 0.7, 1 0.3 0.06 0.02 0",
-                            .energy = 3.2f, .blend = "ADD", .soft = 0.2f, .texture = "fx/flame.png" };
+                            .color_ramp = "0 1 0.7 0.3 0, 0.1 1 0.5 0.12 1, 0.6 0.85 0.22 0.04 0.7, 1 0.3 0.06 0.02 0",
+                            .energy = 2.4f, .blend = "ADD", .soft = 0.2f, .texture = "fx/flame.png" };
 /* its smoke: a dark column leaning with the wind */
 static const pdesc SMOKE = { .shape = "SPHERE", .radius = 0.2f, .amount = 36, .lifetime = 3.2f, .lifetime_random = 0.3f,
                              .dir = { 0.15f, 1, 0 }, .spread = 14, .speed_min = 0.6f, .speed_max = 1.0f, .gravity = { 0.25f, 0.2f, -0.05f },
@@ -141,7 +141,7 @@ static cw_node boom(cw_node parent, int k) {
   pdesc ball = { .shape = "SPHERE", .radius = 0.3f, .amount = 40, .lifetime = 1.0f, .lifetime_random = 0.3f, .explosiveness = 0.95f,
                  .dir = { 0, 1, 0 }, .spread = 180, .speed_min = 0.6f, .speed_max = 2.4f, .gravity = { 0, 1.6f, 0 }, .damping = 2.4f,
                  .turbulence = 0.6f, .size = 1.1f, .size_random = 0.35f, .size_curve = "0 0.4, 0.25 1, 1 1.3",
-                 .color_ramp = "0 1 0.9 0.6 0, 0.05 1 0.7 0.3 1, 0.5 0.9 0.3 0.06 0.8, 1 0.25 0.06 0.02 0", .energy = 3.5f, .blend = "ADD",
+                 .color_ramp = "0 1 0.75 0.4 0, 0.05 1 0.5 0.15 1, 0.45 0.85 0.22 0.04 0.85, 1 0.2 0.05 0.02 0", .energy = 2.2f, .blend = "ADD",
                  .soft = 0.3f, .seed = 11 + k, .texture = "fx/flame.png" };
   pdesc smoke = { .shape = "SPHERE", .radius = 0.4f, .amount = 40, .lifetime = 3.2f, .lifetime_random = 0.3f, .explosiveness = 0.8f,
                   .dir = { 0, 1, 0 }, .spread = 100, .speed_min = 0.8f, .speed_max = 2.8f, .gravity = { 0.2f, 0.7f, 0 }, .damping = 1.2f,

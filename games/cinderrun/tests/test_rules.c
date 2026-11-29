@@ -196,6 +196,13 @@ static void flow_tests(void) {
   s.phase = CR_P_PATH, s.team = 0, s.pick_car = 0, s.dice[0] = 2, s.die = 0;
   CR_RULES2.apply(&s, CR_MV(CR_M_PATH, 1, 0, 0), NULL);
   CHECK(cr_over(&s) && s.last_standing == 0 && s.points[0] == 8 && cr_winner(&s) == 0, "the last car wrecked: 3 for it, 5 for the last crew standing");
+  /* control: the same wreck with another car of that crew still racing: nobody is knocked out */
+  blank(&s, 2);
+  put(&s, 0, 5, 3), put(&s, 3, 6, 3), put(&s, 4, 12, 6);
+  s.car[3].hull = 1;
+  s.phase = CR_P_PATH, s.team = 0, s.pick_car = 0, s.dice[0] = 2, s.die = 0;
+  CR_RULES2.apply(&s, CR_MV(CR_M_PATH, 1, 0, 0), NULL);
+  CONTROL(!cr_over(&s) && s.last_standing < 0 && s.points[0] == 3, "a crew with a car left is still in the race");
   /* the ridge: a crew with nothing running rolls a boulder */
   blank(&s, 3);
   put(&s, 0, 5, 3), put(&s, 3, 6, 2);

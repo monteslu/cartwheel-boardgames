@@ -15,6 +15,7 @@
 #include "cartwheel/ui.h"
 #include "fx.h"
 #include "geo.h"
+#include "sound.h"
 
 /* item kinds */
 enum { I_OPEN, I_ROLL, I_PICK, I_DRIVE, I_AIM, I_SHOT, I_HOLD, I_ROCK, I_PASS, I_SCROLL };
@@ -151,7 +152,7 @@ static void build_materials(void) {
   m_tyre = std_mat(0.025f, 0.024f, 0.023f, 0.9f, 0);
   m_glass = std_mat(0.015f, 0.02f, 0.03f, 0.08f, 0.3f);
   m_light = std_mat(1, 0.9f, 0.7f, 0.3f, 0);
-  m_light->emissive = (t3_color){ 1, 0.8f, 0.5f }, m_light->emissive_intensity = 2.5f;
+  m_light->emissive = (t3_color){ 1, 0.8f, 0.5f }, m_light->emissive_intensity = 6.0f;
   m_char = std_mat(0.03f, 0.027f, 0.025f, 0.96f, 0.1f);
   m_stripe = std_mat(0.72f, 0.67f, 0.56f, 0.6f, 0.1f);
   m_rust = std_mat(0.24f, 0.11f, 0.05f, 0.8f, 0.4f);
@@ -280,7 +281,7 @@ static void build_cars(void) {
     snprintf(nm, sizeof nm, "Ghost%d", k);
     V.ghost[k] = car_group(V.road, nm, k, m_stripe, false, true);
     cw_node3d_set_scale(V.ghost[k], (t3_vec3){ 1.18f, 1.18f, 1.18f });
-    if (!bk_ghost_set(V.ghost[k], 0.42f)) CW_FATAL("cinderrun: the ghost car has no mesh");
+    if (!bk_ghost_set(V.ghost[k], 0.6f)) CW_FATAL("cinderrun: the ghost car has no mesh");
     cw_node_set(V.ghost[k], "visible", cw_val_bool(false));
   }
 }
@@ -351,6 +352,10 @@ static void build_road(void) {
     t3_material *m = std_mat(1, 1, 1, 0.88f, 0);
     t3_material_set_map(m, tex_from(art_road(768, 1152, 11u + (uint32_t)i * 7u, i == 2), 768, 1152, false, 1));
     t3_release(m->map);
+    t3_texture *glow = tex_from(art_road_glow(384, 576, 11u + (uint32_t)i * 7u), 384, 576, false, 1);
+    t3_material_set_texture(m, T3_EMISSIVE_MAP, glow);
+    t3_release(glow);
+    m->emissive = (t3_color){ 1, 1, 1 }, m->emissive_intensity = 1.6f;
     if (i < 2) V.road_mat[i] = m;
     else V.finish_mat = m;
   }
@@ -510,6 +515,7 @@ void view_init(cw_tree *tree, cw_node world, cw_node camera) {
   build_cars();
   build_marks();
   fx_init(world);
+  sound_init();
   bk_deltas_init(&V.deltas);
 }
 
@@ -618,6 +624,7 @@ static void item_effects(cr_game *g, item *it) {
       if (d->bump == CR_B_SWIPE || d->bump == CR_B_PINNED || d->bump == CR_B_SHOVED_OFF) at = cell(d->bump_row, d->bump_lane - d->steer * 0.45f), at.y = 0.2f;
       fx_sparks(at, (t3_vec3){ d->bump == CR_B_CRASH ? -1.0f : 0, 1, 0 });
       if (d->bump == CR_B_CRASH) fx_puff(at, 1);
+      sound_play(d->bump == CR_B_CRASH ? CR_SND_CRASH : CR_SND_CRUNCH, at.x / 9.0f);
       rumble_all(g, d->bump == CR_B_CRASH ? 0.5f : 0.4f, 0.35f, 180);
       if (d->bump == CR_B_RAM) V.st.rams++;
       else if (d->bump == CR_B_CRASH) V.st.crashes++;
@@ -649,6 +656,7 @@ static void item_effects(cr_game *g, item *it) {
         if (wrecked_now(a, b, c)) {
           t3_vec3 at = b->car[c].lane >= 0 && b->car[c].lane < CR_LANES ? car_world(&b->car[c], 0.25f) : cell(b->car[c].row, b->car[c].lane < 0 ? -1.2f : CR_LANES + 0.2f);
           fx_explode(at);
+          sound_play(CR_SND_BOOM, at.x / 9.0f);
           V.st.wrecks++, V.st.explosions++;
           rumble_all(g, 0.9f, 0.6f, 520);
           char line[96];
@@ -656,6 +664,7 @@ static void item_effects(cr_game *g, item *it) {
           set_banner(line);
         }
       if (d->home) {
+        sound_play(CR_SND_HORN, 0.8f);
         char line[96];
         snprintf(line, sizeof line, "%s's %s crosses the line", CREW[a->car[d->car].team], KIND_NAME[a->car[d->car].kind]);
         set_banner(line);
@@ -676,6 +685,7 @@ static void item_effects(cr_game *g, item *it) {
       t3_vec3 m = car_world(&a->car[sh], 0.46f), q = car_world(&a->car[tg], 0.22f);
       t3_vec3 dir = { q.x - m.x, q.y - m.y, q.z - m.z };
       fx_muzzle(m, dir);
+      sound_play(CR_SND_SHOT, m.x / 9.0f);
       int dmg = b->last_face <= 3 ? 0 : b->last_face <= 5 ? 1 : 2;
       if (dmg) fx_sparks(q, (t3_vec3){ -dir.x, 1, -dir.z }), V.st.hits++, rumble_all(g, 0.3f, 0.45f, 160);
       V.st.shots++;
@@ -689,6 +699,7 @@ static void item_effects(cr_game *g, item *it) {
       for (int c = 0; c < CR_MAX_CARS; c++)
         if (wrecked_now(a, b, c)) {
           fx_explode(car_world(&b->car[c], 0.25f));
+          sound_play(CR_SND_BOOM, (float)b->car[c].row / 9.0f - 1);
           V.st.wrecks++, V.st.explosions++;
           rumble_all(g, 0.9f, 0.6f, 520);
           char line[96];
@@ -702,6 +713,7 @@ static void item_effects(cr_game *g, item *it) {
       t3_vec3 at = cell(b->last_rock_row, b->last_rock_lane);
       at.y = 0.1f;
       fx_puff(at, 1);
+      sound_play(CR_SND_THUD, at.x / 9.0f);
       rumble_all(g, 0.6f, 0.2f, 220);
       V.st.boulders++;
       char line[96];
@@ -713,6 +725,7 @@ static void item_effects(cr_game *g, item *it) {
       it->fired |= 1;
       fx_collapse(cell(-0.5f, (CR_LANES - 1) * 0.5f));
       rumble_all(g, 0.55f, 0.15f, 700);
+      sound_play(CR_SND_RUMBLE, 0);
       V.st.scrolls++;
       int lost = 0;
       for (int c = 0; c < CR_MAX_CARS; c++) lost += a->car[c].state == CR_RUN && b->car[c].state == CR_LOST;
@@ -729,6 +742,7 @@ static void item_effects(cr_game *g, item *it) {
       V.throw_[i].seconds = V.fast ? 0.5f : 1.0f;
     }
     V.st.rolls++;
+    sound_play(CR_SND_DICE, -0.5f);
   }
   /* points: a pop where they were won */
   if (t == it->len - 1)
@@ -818,6 +832,13 @@ void view_place_targets(const cr_game *g) {
 /* ── per frame ── */
 typedef struct pose { t3_vec3 at; float yaw, roll, sink; bool shown, wreck, moving; float speed; } pose;
 
+/* where a car home is parked: past the finish line on the sand, in rows by its place in the finish order */
+static t3_vec3 pit_spot(const cr_state *s, int place) {
+  t3_vec3 p = cell((float)s->front_row + 1.9f + 1.15f * (float)(place / 7), (float)(1 + place % 7));
+  p.y = -0.32f;
+  return p;
+}
+
 static float yaw_of(float dx, float dz) { return atan2f(-dz, dx); }
 
 /* where car c is drawn now */
@@ -827,6 +848,11 @@ static pose car_pose(int c) {
   const cr_state *s = it ? &it->before : &V.shown;
   const cr_car *car = &s->car[c];
   float t = (float)V.t;
+  if (car->state == CR_HOME) { /* parked past the line (while the road moves, it moves with it) */
+    p.shown = true, p.at = pit_spot(s, car->by);
+    if (it && it->kind == I_SCROLL) p.at.x -= CR_SEC_ROWS * CR_CELL_X * ease((float)V.t / (float)it->len);
+    return p;
+  }
   if (car->state != CR_RUN && car->state != CR_WRECKED) return p;
   if (car->row < -10) return p;
   p.shown = true;
@@ -858,7 +884,12 @@ static pose car_pose(int c) {
         t3_vec3 q = cell(d->row[d->n - 1] + dr * lunge, d->lane[d->n - 1] + dl * lunge);
         p.at = q;
       }
-      if (d->home) p.at.x += clampf((t - bump_t) / 20.0f, 0, 1) * 1.2f;
+      if (d->home) { /* over the line and round into its place past it */
+        float k2 = ease(clampf((t - bump_t) / (float)fast_len(20), 0, 1));
+        t3_vec3 to = pit_spot(&it->after, it->after.car[c].by);
+        p.at.x += (to.x - p.at.x) * k2, p.at.y += (to.y - p.at.y) * k2, p.at.z += (to.z - p.at.z) * k2;
+        p.moving = k2 < 1, p.speed = p.moving ? 0.6f : 0;
+      }
       if (wrecked_now(&it->before, &it->after, c) && t > bump_t + bump_len * 0.5f) p.wreck = true;
     } else if (d->hit_car == c) {
       if (t >= bump_t) {
@@ -970,12 +1001,13 @@ static void draw_road(const cr_game *g) {
 }
 
 static void draw_cars(const cr_game *g, float dt) {
-  (void)g;
   const item *it = V.qn ? &V.q[0] : NULL;
+  float engine = 0, engine_pan = 0;
   for (int c = 0; c < CR_MAX_CARS; c++) {
     pose p = car_pose(c);
     cw_node_set(V.car[c], "visible", cw_val_bool(p.shown));
     fx_dust(c, p.shown && p.moving, (t3_vec3){ p.at.x - 0.42f * cosf(p.yaw), 0.08f, p.at.z + 0.42f * sinf(p.yaw) }, p.speed);
+    if (p.shown && p.moving && p.speed + 0.25f > engine) engine = p.speed + 0.25f, engine_pan = p.at.x / 9.0f;
     if (!p.shown) { fx_fire(c, false, p.at); V.fire_t[c] = 0; continue; }
     float target_yaw = p.yaw;
     if (!p.moving && !(it && it->kind == I_DRIVE && it->after.drive.car == c)) target_yaw = V.car_yaw[c] * 0.0f + p.yaw;
@@ -1013,6 +1045,7 @@ static void draw_cars(const cr_game *g, float dt) {
       cw_node3d_set_rotation(V.turret[c], (t3_vec3){ 0, V.turret_yaw[c], 0 });
     }
   }
+  sound_engine(engine > 1 ? 1 : engine, engine_pan);
 }
 
 static void draw_dice(const cr_game *g, float dt) {
@@ -1179,14 +1212,15 @@ cw_vec2 view_cell_px(float row, float lane, cw_vec2 canvas) {
 }
 
 /* ── the words on the table ── */
-static void pips(cw_vec2 at, int hull, int max, cw_color col, float u) {
+static void pips(cw_vec2 at, int hull, int max, cw_color col, float u, float alpha) {
+  col.a *= alpha;
   float w = u * 0.55f, gap = u * 0.18f, tot = (float)max * w + (float)(max - 1) * gap;
   float x = at.x - tot * 0.5f;
-  cw_r2d_rect(cw_rect_make(x - u * 0.2f, at.y - u * 0.2f, tot + u * 0.4f, u * 0.75f + u * 0.4f), cw_rgba(0.04f, 0.035f, 0.03f, 0.82f));
+  cw_r2d_rect(cw_rect_make(x - u * 0.2f, at.y - u * 0.2f, tot + u * 0.4f, u * 0.75f + u * 0.4f), cw_rgba(0.04f, 0.035f, 0.03f, 0.82f * alpha));
   for (int i = 0; i < max; i++) {
     cw_rect r = cw_rect_make(x + (float)i * (w + gap), at.y, w, u * 0.75f);
     if (i < hull) cw_r2d_rect(r, col);
-    else cw_r2d_rect_lines(r, u * 0.08f, cw_rgba(0.6f, 0.55f, 0.5f, 0.8f));
+    else cw_r2d_rect_lines(r, u * 0.08f, cw_rgba(0.6f, 0.55f, 0.5f, 0.8f * alpha));
   }
 }
 
@@ -1200,7 +1234,9 @@ void view_hud(const cr_game *g, cw_vec2 sz, float dt) {
     const cr_state *s = V.qn ? &V.q[0].before : &V.shown;
     if (!p.shown || p.wreck || s->car[c].state != CR_RUN) continue;
     cw_vec2 q = cw_camera3d_world_to_screen(V.cam, vp, (t3_vec3){ p.at.x, 0.8f, p.at.z }, NULL);
-    pips(cw_v2(q.x, q.y - u * 0.6f), s->car[c].hull, cr_hull_max(s->car[c].kind), bk_seat_color(c / CR_CARS_PER), u);
+    int turn = g->busy || bk_match_over(g->match) ? -1 : bk_match_turn(g->match);
+    float alpha = turn < 0 || c / CR_CARS_PER == turn ? 1.0f : 0.5f;
+    pips(cw_v2(q.x, q.y - u * 0.6f), s->car[c].hull, cr_hull_max(s->car[c].kind), bk_seat_color(c / CR_CARS_PER), u * 0.8f, alpha);
   }
   bk_deltas_draw(&V.deltas, cw_ui_font_sans(), u * 2.2f);
 }

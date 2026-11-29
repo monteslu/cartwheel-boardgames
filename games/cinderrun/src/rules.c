@@ -275,9 +275,9 @@ static void scroll(cr_state *s, int code) {
   }
 }
 
-/* the road falls away now: the last section is laid, or a car is in the front three rows */
+/* the road falls away now: the finish is laid and a section still lies behind it, or a car is in the front three rows */
 static bool road_moves(const cr_state *s) {
-  if (s->finish_laid) return true;
+  if (s->finish_laid) return s->front_row >= 2 * CR_SEC_ROWS - 1;
   for (int c = 0; c < s->teams * CR_CARS_PER; c++)
     if (s->car[c].state == CR_RUN && s->car[c].row >= CR_ROWS - 3) return true;
   return false;
@@ -339,6 +339,7 @@ static void apply_drive(cr_state *s, const cr_drive *d) {
   if (d->home) {
     car->state = CR_HOME;
     int place = s->homes++;
+    car->by = (int8_t)place; /* a car home keeps its place in the finish order here */
     static const int8_t HOME_POINTS[6] = { 10, 8, 6, 5, 4, 3 };
     s->points[me] += place < 6 ? HOME_POINTS[place] : 2;
     s->home_n[me]++;

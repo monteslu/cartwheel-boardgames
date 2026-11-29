@@ -54,7 +54,7 @@ uint8_t *art_road(int w, int h, uint32_t seed, bool finish) {
         r = mixf(r, 0.16f, rust * 0.35f), g = mixf(g, 0.07f, rust * 0.35f), b = mixf(b, 0.04f, rust * 0.35f);
         if (fine > 0.9975f) r = 0.9f, g = 0.32f, b = 0.06f; /* an ember */
       } else { /* packed black sand, sun-bleached, with tyre tracks along the lanes */
-        float k = 0.045f + 0.035f * n + 0.012f * fine;
+        float k = 0.035f + 0.028f * n + 0.01f * fine;
         r = k * 1.12f, g = k * 1.0f, b = k * 0.9f;
         float track = expf(-powf((fv - 0.3f) / 0.07f, 2)) + expf(-powf((fv - 0.7f) / 0.07f, 2));
         track *= 0.6f + 0.4f * fbm(u * 6.0f, v, seed + 7, 2);
@@ -88,6 +88,27 @@ uint8_t *art_road(int w, int h, uint32_t seed, bool finish) {
   return px;
 }
 
+/* the road's glow (the emissive map): the cinder at both edges still smouldering, embers and thin hot seams that
+ * breathe in the dark; black everywhere else */
+uint8_t *art_road_glow(int w, int h, uint32_t seed) {
+  uint8_t *px = malloc((size_t)w * (size_t)h * 4);
+  for (int j = 0; j < h; j++)
+    for (int i = 0; i < w; i++) {
+      float u = ((float)i + 0.5f) / (float)w * CR_SEC_ROWS, v = ((float)j + 0.5f) / (float)h * CR_LANES;
+      int lane = (int)v;
+      float g = 0;
+      if (lane == 0 || lane == CR_LANES - 1) {
+        float seam = clampf(1 - fabsf(fbm(u * 2.2f, v * 3.0f, seed + 31, 4) - 0.5f) * 16, 0, 1);
+        float fine = rnd2(i, j, seed + 33);
+        float patch = clampf((fbm(u * 1.3f, v * 1.3f, seed + 35, 3) - 0.45f) * 3, 0, 1);
+        g = seam * patch * 0.8f + (fine > 0.996f ? 0.9f : 0);
+      }
+      uint8_t *o = px + ((size_t)j * (size_t)w + (size_t)i) * 4;
+      put(o, g, g * g * 0.45f, g * g * g * 0.08f);
+    }
+  return px;
+}
+
 /* the dunes around the road: black volcanic sand and grey ash in broad soft drifts, wind-combed fine ripples, grit */
 uint8_t *art_ground(int n) {
   uint8_t *px = malloc((size_t)n * (size_t)n * 4);
@@ -96,10 +117,10 @@ uint8_t *art_ground(int n) {
       float x = (float)i / (float)n, y = (float)j / (float)n;
       float broad = fbm(x * 3, y * 3, 51u, 5);
       float rip = 0.5f + 0.5f * sinf((y * 90.0f + fbm(x * 6, y * 6, 52u, 3) * 9.0f) * 6.2831853f / 3.0f);
-      float k = 0.05f + 0.07f * broad + 0.008f * rip + 0.02f * rnd2(i, j, 55u);
+      float k = 0.025f + 0.045f * broad + 0.006f * rip + 0.012f * rnd2(i, j, 55u);
       float ash = clampf((fbm(x * 2.5f + 4, y * 2.5f, 57u, 4) - 0.48f) * 2.5f, 0, 1);
-      float r = mixf(k * 1.12f, 0.17f + 0.04f * broad, ash * 0.45f), g = mixf(k * 1.0f, 0.155f + 0.04f * broad, ash * 0.45f),
-            bl = mixf(k * 0.9f, 0.14f + 0.04f * broad, ash * 0.45f);
+      float r = mixf(k * 1.12f, 0.11f + 0.03f * broad, ash * 0.4f), g = mixf(k * 1.0f, 0.1f + 0.03f * broad, ash * 0.4f),
+            bl = mixf(k * 0.9f, 0.095f + 0.03f * broad, ash * 0.4f);
       put(px + ((size_t)j * (size_t)n + (size_t)i) * 4, r, g, bl);
     }
   return px;

@@ -2,7 +2,9 @@
 // stepped in ranges, never a call a frame). For looking at the table while working and for the art script.
 //
 //   node tests/cinderrun-shots.mjs [--app cinderrun_auto] [--gpu gl|webgpu] [--at 300,900,1500] [--out out/cinderrun-shots]
-//        [--tag name] [KEY=VALUE ...]   (test switches, e.g. CINDERRUN_SEATS=c1,c2 CINDERRUN_SEED=4 BK_NO_HUD=1)
+//        [--tag name] [--event field --after 4,14,40] [KEY=VALUE ...]   (test switches, e.g. CINDERRUN_SEATS=c1,c2 CINDERRUN_SEED=4 BK_NO_HUD=1)
+// --event cr.explosions: after the --at pictures, step on in short ranges until that field grows, then take pictures
+// that many frames after it (a blast, a ram: the moments the art wants).
 // Prints the cr.* debug fields at each picture.
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -32,6 +34,23 @@ try {
     const o = {};
     for (const [k, v] of Object.entries(s)) if (k.startsWith('cr.') && !/target_px|target_kind/.test(k)) o[k.slice(3)] = v;
     console.log(`${file}: ${JSON.stringify(o)}`);
+  }
+  const ev = opt('--event', null);
+  if (ev) {
+    const after = opt('--after', '4,14,40').split(',').map(Number);
+    let base = (await h.state())[ev];
+    for (let n = 0; n < 3000; n++) {
+      await h.step(6);
+      const v = (await h.state())[ev];
+      if (v > base) break;
+    }
+    const f0 = h.frame;
+    for (const a of after) {
+      if (f0 + a > h.frame) await h.step(f0 + a - h.frame);
+      const file = join(OUT, `${tag}-event-${String(h.frame).padStart(5, '0')}.png`);
+      await h.shot(file);
+      console.log(file);
+    }
   }
 } finally {
   await h.close();

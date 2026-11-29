@@ -24,6 +24,7 @@
 #include "cartwheel/scene_file.h"
 #include "cartwheel/ui.h"
 #include "game.h"
+#include "sound.h"
 #include "view.h"
 
 static const char *const SEAT_NAMES[CR_MAX_TEAMS] = { "Ember", "Tide", "Sage", "Brass" };
@@ -41,7 +42,7 @@ static struct {
   int32_t phase, turn, round, points[CR_MAX_TEAMS], decisions, cpu_moves, pad_moves, pointer_picks, standin_turns, undos,
       games_done, winner, busy, cursor, teams, target_px[2 * CR_TARGETS], target_kind[CR_TARGETS], kinds_used,
       pad_kinds[CR_K_COUNT], pointer_kinds[CR_K_COUNT], last_kind, homes, wrecked, lost, scrolls, items, explosions,
-      rumbles, ghosts, help_open, over, rams, shots, boulders, wins[CR_MAX_TEAMS + 1];
+      rumbles, ghosts, help_open, over, rams, shots, boulders, wins[CR_MAX_TEAMS + 1], drive[4], running[CR_MAX_TEAMS], rocks, pick;
   uint32_t hash;
   int32_t replaying, replay_done, replay_match, replay_hash_match;
   uint32_t want_hash, want_input;
@@ -210,6 +211,10 @@ static void init(void *user) {
   cw_debug_i32("cr.rams", &M.rams);
   cw_debug_i32("cr.shots", &M.shots);
   cw_debug_i32("cr.boulders", &M.boulders);
+  cw_debug_field("cr.drive", M.drive, CW_DBG_I32, 4);
+  cw_debug_field("cr.running", M.running, CW_DBG_I32, CR_MAX_TEAMS);
+  cw_debug_i32("cr.rocks", &M.rocks);
+  cw_debug_i32("cr.pick", &M.pick);
   cw_debug_i32("cr.replaying", &M.replaying);
   cw_debug_i32("cr.replay_done", &M.replay_done);
   cw_debug_i32("cr.replay_match", &M.replay_match);
@@ -236,6 +241,11 @@ static void publish(void) {
   for (int c = 0; c < s->teams * CR_CARS_PER; c++)
     M.homes += s->car[c].state == CR_HOME, M.wrecked += s->car[c].state == CR_WRECKED, M.lost += s->car[c].state == CR_LOST;
   M.scrolls = s->scrolls;
+  M.drive[0] = s->drive.car, M.drive[1] = s->drive.steer, M.drive[2] = s->drive.n, M.drive[3] = s->drive.bump;
+  for (int t = 0; t < CR_MAX_TEAMS; t++) M.running[t] = t < s->teams ? cr_running(s, t) : 0;
+  M.rocks = 0, M.pick = s->pick_car;
+  for (int r = 0; r < CR_ROWS; r++)
+    for (int l = 0; l < CR_LANES; l++) M.rocks += CR_TKIND(s->terrain[r][l]) == CR_T_ROCK;
   const cr_view_stats *vs = view_stats();
   M.items = vs->items, M.explosions = vs->explosions, M.rumbles = vs->rumbles, M.ghosts = vs->ghosts, M.rams = vs->rams;
   M.shots = vs->shots, M.boulders = vs->boulders;
@@ -283,7 +293,7 @@ static void fixed_update(void *user, double dt) {
   } else cr_game_tick(&M.g);
   if (bk_match_over(M.g.match) && M.g.over_ticks > (M.fast ? 150 : 300) && !M.g.busy) {
 #ifdef CINDERRUN_AUTOPILOT
-    start(M.g.teams, NULL); /* the next race */
+    if (!bk_lobby_started_by_test()) start(M.g.teams, NULL); /* the next race (a test's seats race once: the table holds still) */
 #else
     for (int p = 0; p < M.g.teams; p++)
       if (!cr_game_is_cpu(&M.g, p) && cw_action_just_pressed(p, M.g.ok)) { start(M.g.teams, NULL); break; }
@@ -296,6 +306,12 @@ static void fixed_update(void *user, double dt) {
 static void update(void *user, double dt) {
   (void)user;
   if (!M.playing || !M.g.match) return;
+  /* the cursor's clicks: a hop, a choice, a choice taken back */
+  static int32_t last_cursor = -1, last_decisions, last_undos;
+  if (M.cursor != last_cursor && M.cursor >= 0 && last_cursor >= 0 && M.decisions == last_decisions) sound_play(CR_SND_MOVE, 0);
+  if (M.decisions > last_decisions) sound_play(CR_SND_PICK, 0);
+  if (M.undos > last_undos) sound_play(CR_SND_BACK, 0);
+  last_cursor = M.cursor, last_decisions = M.decisions, last_undos = M.undos;
   int turn = bk_match_over(M.g.match) ? -1 : bk_match_turn(M.g.match);
   if (turn >= 0 && !cr_game_is_cpu(&M.g, turn)) bk_select_pointer(M.g.sel, turn, M.tree);
   bk_select_update(M.g.sel, (float)dt);
@@ -474,7 +490,8 @@ static void hud(cw_vec2 sz, float dt) {
         if (s->points[order[j]] > s->points[order[i]]) { int x = order[i]; order[i] = order[j]; order[j] = x; }
     for (int i = 0; i < s->teams; i++) {
       int t = order[i];
-      snprintf(line, sizeof line, "%s   %d points   %d home, %d wrecked%s", SEAT_NAMES[t], s->points[t], s->home_n[t], s->wrecks[t],
+      snprintf(line, sizeof line, "%s   %d points   %d car%s home, %d rival%s wrecked%s", SEAT_NAMES[t], s->points[t], s->home_n[t],
+               s->home_n[t] == 1 ? "" : "s", s->wrecks[t], s->wrecks[t] == 1 ? "" : "s",
                s->last_standing == t ? ", last standing" : "");
       text_c(f, line, sz.x * 0.5f, py + u * (4.6f + 2.0f * (float)i), u * 1.25f, bk_seat_color(t), 0);
     }
@@ -501,7 +518,7 @@ static void hud(cw_vec2 sz, float dt) {
   }
   const char *p = s->phase == CR_P_DIE ? "{left|right} choose a die    {ok} drive with it" :
                   s->phase == CR_P_CAR ? "{left|right} choose a car    {ok} drive it    {back} undo" :
-                  s->phase == CR_P_PATH ? "{left|right} choose the way    {ok} go    {back} undo" :
+                  s->phase == CR_P_PATH ? "{up|down} choose the way    {ok} go    {back} undo" :
                   s->phase == CR_P_ATTACK ? "{left|right} choose a target or hold fire    {ok} confirm    {back} undo" :
                   s->phase == CR_P_ROCK ? "{left|right} choose a lane or pass    {ok} roll it down" : "";
   snprintf(line, sizeof line, "%s: %s", SEAT_NAMES[turn], p);

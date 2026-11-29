@@ -5,7 +5,8 @@
  * sections of six rows in view. When a round ends with a car in the front section, the rear section falls away
  * behind (any car still on it is lost to the ash) and a new section is laid ahead (a chance draw from the section
  * layouts, some of them mirrored). The course is CR_COURSE sections; its last is the finish. Once the finish is
- * laid, the rear section falls away at the end of every round, whether anyone is near the front or not.
+ * laid, the rear section falls away at the end of every round, whether anyone is near the front or not, until the
+ * finish section is all that is left of the road.
  *
  * A turn: roll three movement dice (a chance node), then for each die in turn: choose the die, choose one of your
  * running cars that has not moved, choose a way (veer left, straight on, veer right: the veer is the first step).
@@ -83,7 +84,7 @@ enum { CR_B_NONE, CR_B_RAM, CR_B_SWIPE, CR_B_PINNED, CR_B_SHOVED_OFF, CR_B_CRASH
 typedef struct cr_car {
   int8_t row, lane;   /* row 0 is the rear of the road in view */
   int8_t hull, state; /* state: CR_RUN .. */
-  int8_t moved, kind, team, by; /* by: the crew that wrecked it (-1 none) */
+  int8_t moved, kind, team, by; /* by: the crew that wrecked it (-1 none); for a car home, its place in the finish order */
 } cr_car;
 
 /* a drive (the last one, for the view; or a preview): the cells the car occupies in turn (the first its start, the

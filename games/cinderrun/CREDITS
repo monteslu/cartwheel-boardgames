@@ -1,0 +1,17 @@
+Cinder Run
+==========
+
+Inspired by Thunder Road: Vendetta. The rules in the game are restated in our own words; the theme, the crews, the
+cars, the road and every name are this game's own.
+
+Game, code, rules, art and sound: Luis Montes (MIT, see LICENSE). The road, the cars, the hazards, every texture and
+every sound are made in code at load (games/cinderrun/src/art.c, src/view.c, src/sound.c); the particle sheets in
+assets/fx are drawn by games/cinderrun/tools/make-fx-textures.mjs, and the launcher art is composed from the game's
+own frames by games/cinderrun/tools/make-art.sh.
+
+The mesh builder (src/geo.c) comes from the same author's pinball in even-more-cartwheel-examples (MIT).
+
+Font: Fira Sans (the engine's built-in sans; the logo uses Fira Sans Bold), SIL Open Font License 1.1.
+
+Built on cartwheel-engine and three.c (MIT licence, Copyright 2026 Luis Montes), which carry three.js's MIT licence
+(Copyright 2010-2026 three.js authors) for the generated programs.

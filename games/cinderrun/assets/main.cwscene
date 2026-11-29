@@ -12,11 +12,11 @@ far = 180
 
 [node name="Sky" parent="." type="ProceduralSky"]
 sun = "../Sun"
-time_of_day = 17.45
+time_of_day = 17.7
 latitude = 30
 declination = 12
 north = 0
-sun_energy = 5
+sun_energy = 7
 rayleigh = 1.3
 mie = 1.8
 sun_disk_intensity = 0.03
@@ -34,12 +34,12 @@ energy = 0.55
 
 [node name="Env" parent="." type="WorldEnvironment"]
 ambient_color = color(0.85, 0.62, 0.5, 1)
-ambient_energy = 0.18
+ambient_energy = 0.12
 sky_color = color(0.55, 0.5, 0.6, 1)
 ground_color = color(0.14, 0.09, 0.06, 1)
-hemi_energy = 0.45
+hemi_energy = 0.32
 fog_mode = LINEAR
-fog_color = color(0.62, 0.42, 0.3, 1)
+fog_color = color(0.24, 0.15, 0.11, 1)
 fog_near = 26
 fog_far = 110
 

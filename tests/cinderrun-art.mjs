@@ -1,0 +1,91 @@
+// Cinder Run's frames for the launcher art (games/cinderrun/tools/make-art.sh composes them), through romdev on the dual
+// cart at 1920 x 1080, one session per picture set, frames stepped in ranges:
+//   play-1  four CPU crews mid-race, the HUD up
+//   play-2  a person choosing the way: the three marks, the see-through car where the way under the cursor ends, the
+//           words saying what it does
+//   play-3  a car going up: the blast swelling, the HUD up
+//   play-4  the road falling away behind the race
+//   play-5  the race over: the results
+//   key-1   a blast with no HUD (cover, icon); key-2 the pack mid-race with no HUD (background, title)
+//
+//   node tests/cinderrun-art.mjs [gl|webgpu]      pictures in out/art/cinderrun
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { openCart, ROOT } from './lib/romdev.mjs';
+
+if (!process.env.CW_GPU_SUITE_INNER) {
+  const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/with-gpu-suite.mjs'), 'cinderrun-art', process.execPath, ...process.argv.slice(1)],
+    { stdio: 'inherit', env: { ...process.env, CW_GPU_SUITE_INNER: '1' } });
+  process.exit(r.status ?? 1);
+}
+const gpu = process.argv[2] || 'gl';
+const OUT = join(ROOT, 'out/art/cinderrun');
+mkdirSync(OUT, { recursive: true });
+const size = { preferredSize: { width: 1920, height: 1080 } };
+
+async function open(app, env) {
+  const h = await openCart(app, { gpu, seed: null, tag: `art-${app}`, load: size });
+  await h.command(`env ${env}`);
+  const st = async () => { const s = await h.state(); const o = {}; for (const [k, v] of Object.entries(s)) if (k.startsWith('cr.')) o[k.slice(3)] = v; return o; };
+  /* step in short ranges until a field grows */
+  const until = async (field, limit = 30000) => {
+    const base = (await st())[field];
+    for (let n = 0; n < limit; n += 6) { await h.step(6); if ((await st())[field] > base) return true; }
+    return false;
+  };
+  return { h, st, until };
+}
+const shot = async (h, name) => { await h.shot(join(OUT, `${name}.png`)); console.log(`${name}: frame ${h.frame}`); };
+
+{ /* play-1: four crews mid-race */
+  const { h } = await open('cinderrun_auto', 'CINDERRUN_SEATS=c1,c2,c0,c1 CINDERRUN_SEED=3');
+  await h.step(2950);
+  await shot(h, 'play-1');
+  await h.close();
+}
+{ /* play-2: a person (the third crew, after two CPUs have driven) choosing the way */
+  const { h, st } = await open('cinderrun', 'CINDERRUN_SEATS=c1,c2,p CINDERRUN_SEED=9 CINDERRUN_FAST=1 CINDERRUN_IDLE=0');
+  const tap = async (b) => { const at = await h.now(); await h.timeline([{ frame: at + 2, buttons: [b], until: at + 5 }], at + 12); };
+  await h.step(90);
+  await tap('south'); /* the how-to card */
+  for (let n = 0; n < 6000; n += 20) { const s = await st(); if (!s.busy && s.turn === 2 && s.phase === 2) break; await h.step(20); }
+  await tap('south'); /* the die */
+  await tap('south'); /* the car */
+  await tap('right'); /* the way: off the suggestion */
+  await h.step(20);
+  await shot(h, 'play-2');
+  await h.close();
+}
+{ /* play-3 and key-1: a blast */
+  const { h, until } = await open('cinderrun_auto', 'CINDERRUN_SEATS=c1,c2,c0,c1 CINDERRUN_SEED=3');
+  await until('explosions');
+  await h.step(8);
+  await shot(h, 'play-3');
+  await h.close();
+  const k = await open('cinderrun_auto', 'CINDERRUN_SEATS=c1,c2,c0,c1 CINDERRUN_SEED=3 BK_NO_HUD=1');
+  await k.until('explosions');
+  await k.h.step(8);
+  await shot(k.h, 'key-1');
+  await k.h.close();
+}
+{ /* play-4: the road falls away */
+  const { h, until } = await open('cinderrun_auto', 'CINDERRUN_SEATS=c2,c1,c0 CINDERRUN_SEED=6');
+  await until('scrolls');
+  await h.step(26);
+  await shot(h, 'play-4');
+  await h.close();
+}
+{ /* key-2: the pack mid-race, no HUD */
+  const { h } = await open('cinderrun_auto', 'CINDERRUN_SEATS=c1,c2,c0,c1 CINDERRUN_SEED=3 BK_NO_HUD=1');
+  await h.step(2950);
+  await shot(h, 'key-2');
+  await h.close();
+}
+{ /* play-5: the results */
+  const { h, st } = await open('cinderrun_auto', 'CINDERRUN_SEATS=c2,c0 CINDERRUN_SEED=4');
+  for (let n = 0; n < 20000; n += 300) { await h.step(300); const s = await st(); if (s.over && !s.busy) break; }
+  await h.step(200);
+  await shot(h, 'play-5');
+  await h.close();
+}

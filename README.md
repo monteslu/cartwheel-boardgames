@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml/badge.svg)](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml)
 
-Ten tabletop games for one shared screen, built with
+Seventeen tabletop games for one shared screen, built with
 [cartwheel-engine](https://github.com/monteslu/cartwheel-engine). Every game:
 
 - plays on one screen with up to four people, even when they share a single gamepad;
@@ -41,6 +41,7 @@ and open one in any wasmcart player.
 | [Bolt Haulers](#bolt-haulers) | 1-4 | bolt a freighter together from scrap tiles, then fly it through rocks and raiders | playable |
 | [Wealdmark](#wealdmark) | 1-4 | lay land tiles into one countryside and stand wardens on its lanes, towns and meadows | playable |
 | [Saltmark](#saltmark) | 1-4 | trade along the routes of the North Sea and the Baltic and open offices in real towns | playable |
+| [Cinder Run](#cinder-run) | 1-4 | race three cars down a road through the ash that falls away behind you | playable |
 
 <!-- One section per game, in the table's order. Template:
 ### <Title>
@@ -260,7 +261,6 @@ wins.
 - **Players:** 1-4 (computer at Easy, Normal or Hard for any empty seat)
 - **Folder:** `games/bolthaulers`
 - **Credits:** inspired by Galaxy Trucker
-
 ### Wealdmark
 
 ![A countryside of square land tiles on an oak table: walled towns full of red-roofed houses, two chapels among green meadows, lanes winding between them, and wardens in four colours standing on what they claim](docs/screenshots/wealdmark.jpg)
@@ -286,6 +286,18 @@ abilities, the towns you hold and your widest chain of office towns.
 - **Map:** 26 real towns at their real places (coastlines from Natural Earth)
 - **Folder:** `games/saltmark`
 - **Credits:** inspired by Hansa Teutonica
+
+### Cinder Run
+
+![Four crews mid-race on a black-sand road at dusk: rams and dust in the pack, a wreck burning behind them, boulders and lava vents across the lanes, the dice on the dash](docs/screenshots/cinderrun.jpg)
+Each turn roll three dice and give one to each of your cars, then pick the way it drives: straight on, or veer to ram
+and shove rivals into boulders, lava vents and off the road's edge. Your Sting can fire after you drive. The road falls
+away behind the leaders and takes any car left on it. Score by crossing the finish line first, by wrecking rival cars,
+and by being the last crew left racing; a crew with no car left rolls boulders down from the ridge.
+
+- **Players:** 2-4 crews of three cars, any mix of people and computer opponents; one person races a Normal computer crew
+- **Folder:** `games/cinderrun`
+- **Credits:** inspired by Thunder Road: Vendetta
 
 ## For developers
 
