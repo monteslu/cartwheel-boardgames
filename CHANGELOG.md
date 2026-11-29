@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.1
+
+Every game on engine v0.92.0 (from v0.84.0).
+
+- **Lantern Harbor and Cupola:** the engine's newer water. Where a hull or the island's shore meets the surface the
+  line is the water's own: what is under the surface shows through it and fades with depth instead of being cut off,
+  the reflection meets a boat riding a swell, and at the High preset the outline under the surface stays sharp.
+- **Cinder Run:** on GL the explosions' particles simulate in a fragment pass instead of transform feedback, with the
+  same look; some drivers no longer stall on it.
+- Every cart's program table surveyed again on GL and WebGPU: no game draws a state its table lacks.
+
 ## 0.4.0
 
 Ten new games, so the collection now holds twenty. Each plays one to four seats on one shared screen, with computer
