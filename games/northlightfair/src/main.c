@@ -20,6 +20,7 @@
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
+#include "cartwheel/audio.h"
 #include "cartwheel/debug.h"
 #include "cartwheel/platform.h"
 #include "cartwheel/prompt.h"
@@ -62,6 +63,9 @@ static struct {
   bk_deltas deltas;
   cw_vec2 canvas;
   float t;
+  cw_sound snd[5]; /* tock (a good lands), clack (stones change hands), bell, chime (a season scored), thump (a hazard) */
+  bool sound_ok;
+  int want_snd[5]; /* sounds the tick asked for, played in the frame */
 } V;
 
 /* debug fields (nf.*): what gates and bots read */
@@ -229,6 +233,44 @@ static void place_targets(const nf_state *s) {
   }
 }
 
+/* ── sounds (synthesised) ── */
+
+enum { SND_TOCK, SND_CLACK, SND_BELL, SND_CHIME, SND_THUMP };
+static cw_sound synth(int kind) {
+  const int rate = 44100;
+  int n = rate * (kind == SND_BELL ? 20 : kind == SND_CHIME ? 14 : 4) / 10;
+  float *pcm = calloc((size_t)n, sizeof *pcm);
+  if (!pcm) CW_FATAL("northlightfair: no memory for a sound");
+  uint32_t r = 4242u + (uint32_t)kind * 7919u;
+  for (int i = 0; i < n; i++) {
+    float t = (float)i / (float)rate, v;
+    r = r * 1664525u + 1013904223u;
+    float noise = ((float)(r >> 9) / 4194304.0f) - 1.0f;
+    switch (kind) {
+    case SND_TOCK: v = sinf(6.2832f * 330 * t) * expf(-t * 45) * 0.6f + noise * expf(-t * 180) * 0.25f; break;
+    case SND_CLACK: v = (sinf(6.2832f * 1250 * t) * 0.35f + sinf(6.2832f * 1730 * t) * 0.25f) * expf(-t * 60) + noise * expf(-t * 260) * 0.3f; break;
+    case SND_BELL: /* a hand bell: inharmonic partials, a soft strike, a long fade */
+      v = (sinf(6.2832f * 660 * t) * 0.42f + sinf(6.2832f * 660 * 2.76f * t) * 0.2f * expf(-t * 3) + sinf(6.2832f * 660 * 5.4f * t) * 0.1f * expf(-t * 6)) *
+          expf(-t * 1.9f) * fminf(1, t * 200);
+      break;
+    case SND_CHIME: v = (sinf(6.2832f * 392 * t) * 0.4f + sinf(6.2832f * 494 * t) * 0.3f + sinf(6.2832f * 588 * t) * 0.25f) * expf(-t * 2.2f) * fminf(1, t * 25); break;
+    default: v = sinf(6.2832f * (110 - 50 * t) * t) * expf(-t * 14) * 0.8f + noise * expf(-t * 60) * 0.25f; break;
+    }
+    pcm[i] = v * 0.5f;
+  }
+  cw_sound snd = cw_sound_from_pcm(pcm, n, 1, rate, &(cw_sound_desc){ .max_voices = 6, .bus = cw_shell_sfx_bus() });
+  free(pcm);
+  return snd;
+}
+static void play_wanted(void) {
+  static const float VOL[5] = { 0.55f, 0.6f, 0.5f, 0.5f, 0.6f };
+  for (int k = 0; k < 5; k++)
+    if (V.want_snd[k]) {
+      if (V.sound_ok) cw_audio_play(V.snd[k], &(cw_play_desc){ .volume = VOL[k], .pitch = 1 });
+      V.want_snd[k] = 0;
+    }
+}
+
 /* ── the tick's changes as animations ── */
 
 static void fly_add(int kind, t3_vec3 from, t3_vec3 to, float delay, bool shrink) {
@@ -263,7 +305,12 @@ static void tick_changes(const nf_state *a, const nf_state *b) {
     }
     for (int i = 0; i < NF_LIGHTS; i++) V.light_t[i] = 1;
   }
-  if (a->phase != b->phase && b->phase == NF_BID && a->phase != NF_BID) V.bell_swing = 1; /* a sale opens: the bell rings */
+  if (a->phase != b->phase && b->phase == NF_BID && a->phase != NF_BID) V.bell_swing = 1, V.want_snd[SND_BELL] = 1; /* a sale opens: the bell rings */
+  if (b->sales > a->sales) {
+    V.want_snd[SND_CLACK] = 1;
+    for (int i = 0; i < a->track_n; i++) V.want_snd[SND_THUMP] |= nf_is_hazard(a->track[i]);
+  }
+  if (b->season != a->season || (b->phase == NF_OVER && a->phase != NF_OVER)) V.want_snd[SND_CHIME] = 1;
 }
 
 /* ── per frame: poses ── */
@@ -304,7 +351,9 @@ static void sync(float dt) {
     set_visible(V.track[i], on);
     if (!on) continue;
     bk_card_set_front(V.track[i], FACE_TILE + s->track[i]);
+    float was = V.track_t[i];
     V.track_t[i] = fminf(1, V.track_t[i] + dt / 0.7f);
+    if (was < 0.88f && V.track_t[i] >= 0.88f) V.want_snd[SND_TOCK] = 1;
     t3_vec3 rest = nf_slot_pos(i);
     rest.y = ROW_Y + TILE_T * 0.5f;
     float t = V.track_t[i];
@@ -464,8 +513,8 @@ static const char *effect_words(int k) {
   if (k == NF_BANNER) return "most +5, fewest -2, every season";
   if (k == NF_FIELD) return "1 point each in a season with rain";
   if (k == NF_RAIN) return "1 point each, and wakes your fields";
-  if (nf_is_craft(k)) return "a set: 3 kinds +5, 4 +10, 5 +15";
-  if (nf_is_land(k)) return "kept: kinds and sets score at the end";
+  if (nf_is_craft(k)) return "3 kinds +5, 4 +10, 5 +15, none -5";
+  if (nf_is_land(k)) return "kept, scored at the end by kinds and sets";
   if (k == NF_FEUD) return "the winner loses 2 banners";
   if (k == NF_FROST) return "the winner loses 2 rain or fields";
   if (k == NF_RAID) return "the winner loses 2 crafts";
@@ -615,6 +664,21 @@ static void hud_mats(const nf_state *s, float u, const int *worth) {
   }
 }
 
+/* the same in a lot panel's few words */
+static const char *short_words(int k) {
+  if (k == NF_AMBER) return "3 points each";
+  if (k == NF_BANNER) return "most +5, fewest -2";
+  if (k == NF_FIELD) return "1 each with rain";
+  if (k == NF_RAIN) return "1 each, wakes fields";
+  if (nf_is_craft(k)) return "sets of kinds";
+  if (nf_is_land(k)) return "kept to the end";
+  if (k == NF_FEUD) return "you lose 2 banners";
+  if (k == NF_FROST) return "you lose 2 rain/fields";
+  if (k == NF_RAID) return "you lose 2 crafts";
+  if (k == NF_STORM) return "you lose 2 landmarks";
+  return "";
+}
+
 /* the lot panel: the row's goods and what each does, for the trader deciding (on the bell, or bidding) */
 static void hud_lot(const nf_state *s, float u, int seat, const int *worth) {
   if (s->track_n == 0) return;
@@ -633,7 +697,7 @@ static void hud_lot(const nf_state *s, float u, int seat, const int *worth) {
     nf_icon(k, cw_v2(x + 40 * u, cy), 16 * u, 1);
     snprintf(b, sizeof b, "%d %s", count[k], nf_kind_name(k));
     nf_text(V.text, b, x + 72 * u, cy - 15 * u, 24 * u, CREAM, CW_ALIGN_LEFT);
-    nf_text(V.text, effect_words(k), x + 252 * u, cy - 15 * u, 22 * u, cw_rgba(0.85f, 0.85f, 0.8f, 1), CW_ALIGN_LEFT);
+    nf_text(V.text, short_words(k), x + 272 * u, cy - 15 * u, 22 * u, cw_rgba(0.85f, 0.85f, 0.8f, 1), CW_ALIGN_LEFT);
   }
   D.lot_panel++;
 }
@@ -680,7 +744,7 @@ static void hud_howto(float u, cw_vec2 cs, bool page) {
   }
   ly += 6 * u;
   static const int show[] = { NF_AMBER, NF_BANNER, NF_FIELD, NF_RAIN, NF_CRAFT0, NF_LAND0, NF_FEUD, NF_FROST, NF_RAID, NF_STORM };
-  static const char *const names[] = { "Amber", "Banners", "Fields", "Rain", "Crafts (5 kinds)", "Landmarks (8 kinds)", "Feud", "Frost", "Raid", "Storm" };
+  static const char *const names[] = { "Amber", "Banners", "Fields", "Rain", "Crafts", "Landmarks", "Feud", "Frost", "Raid", "Storm" };
   for (int i = 0; i < 10; i++) {
     float cx = x + 70 * u + (float)(i % 2) * (w * 0.5f - 20 * u), cy = ly + 22 * u + (float)(i / 2) * 50 * u;
     cw_r2d_circle(cw_v2(cx, cy), 21 * u, 20, cw_rgba(0.98f, 0.95f, 0.88f, 1));
@@ -1009,10 +1073,12 @@ static void init(void *user) {
   V.cam = cw_node_get(V.world, "Camera");
   cw_node3d_set_position(V.cam, v3(0, 12.4f, 9.6f));
   cw_node_set(V.cam, "fov", cw_val_float(36));
-  cw_node3d_look_at(V.cam, v3(0, 0, 0.55f), (t3_vec3){ 0, 1, 0 });
+  cw_node3d_look_at(V.cam, v3(0, 0, 0.3f), (t3_vec3){ 0, 1, 0 });
   bk_cards_init(V.tree, nf_paint, NULL);
   nf_game_init(&V.g);
   build_table();
+  for (int k = 0; k < 5; k++) V.snd[k] = synth(k);
+  V.sound_ok = true;
   debug_register();
   /* the table before a match: three traders set out, nobody to move */
   V.players = 3;
@@ -1039,9 +1105,15 @@ static void fixed_update_inner(void) {
   if (cw_canvas_views3d(V.tree, &view, 1) == 1)
     for (int p = 0; p < NF_MAX_SEATS; p++) cw_cursors_set_view(bk_select_cursors(V.g.sel), p, &view);
   bool person = false;
-  for (int p = 0; p < V.players; p++) person |= V.seats[p].kind != BK_SEAT_CPU;
+  int first_person = -1;
+  for (int p = 0; p < V.players; p++)
+    if (V.seats[p].kind != BK_SEAT_CPU) {
+      person = true;
+      if (first_person < 0) first_person = p;
+    }
+  /* the cards (how-to, a season, the results): a hot seat's shared pad answers for the first person */
+  if (V.flow != FLOW_PLAY) cw_shell_set_turn(first_person);
   if (V.flow == FLOW_HOWTO) {
-    cw_shell_set_turn(-1);
     for (int p = 0; p < V.players; p++)
       if (cw_action_just_pressed(p, V.g.ok)) V.flow = FLOW_PLAY;
     return;
@@ -1113,6 +1185,7 @@ static void update(void *user, double dt) {
   bk_deltas_update(&V.deltas, fdt);
   sync(fdt);
   sync_cursor(fdt);
+  play_wanted();
 }
 
 static void render(void *user, double alpha) {

@@ -104,13 +104,15 @@ async function play(gpu, { control = '' } = {}) {
       if (!okLit || on.length === 0) wrongLight++;
       for (let p = 0; p < f.players; p++) if (f.track_n > 0 && f.worth_shown[p] !== f.worth[p]) worthWrong++;
       if (f.ledger_mismatch) ledgerWrong++;
-      if (control === 'stale' && looks > 12) break;
+      if ((control === 'stale' || control === 'hide') && looks > 24) break;
+      if ((control === 'set' || control === 'pointer') && looks > 16) break;
       const seat = f.turn;
       /* a kind still lacking an input, offered now (the rarest first) */
       const offered = new Map();
       for (const t of on) { const k = kindOfTarget(t, f.phase); if (k >= 0 && !offered.has(k)) offered.set(k, t); }
       let pick = need().find(([k]) => offered.has(k));
       if (!pick) pick = [offered.has(0) ? 0 : offered.has(3) ? 3 : [...offered.keys()][0], 'pad'];
+      if (pick[0] === undefined) { bad.push(`nothing offered to seat ${f.turn} in phase ${f.phase}`); break; }
       /* a sale is worth having: ring once the row holds two goods */
       if (f.phase === PHASE.ACT && f.track_n >= 2 && offered.has(1) && (done.pad[1] === 0 || done.pointer[1] === 0)) pick = [1, done.pad[1] === 0 ? 'pad' : 'pointer'];
       const [kind, input] = pick;
@@ -129,7 +131,10 @@ async function play(gpu, { control = '' } = {}) {
       const before = f;
       const after = input === 'pad' ? await padTo(h, f, t) : await pointTo(h, f, t);
       if (!after) { bad.push(`${KIND[kind]} by ${input}: the cursor never reached target ${t}`); continue; }
-      if (landed(kind, before, after, seat)) done[input][kind]++;
+      /* the match counted a move of that kind from that input; when nothing else moved since, the rules show it too */
+      const by = input === 'pad' ? 'by_pad' : 'by_pointer';
+      const counted = after[by][kind] === before[by][kind] + 1;
+      if (counted && (after.moves !== before.moves + 1 || landed(kind, before, after, seat))) done[input][kind]++;
       else bad.push(`${KIND[kind]} by ${input} on target ${t}: the rules did not show it (moves ${before.moves} to ${after.moves}, phase ${after.phase})`);
     }
     f = await fields(h);

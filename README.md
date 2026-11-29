@@ -35,6 +35,7 @@ and open one in any wasmcart player.
 | [Tramontane](#tramontane) | 1-2 | sail ships by the wind cards you hold, then pass each wind on | playable |
 | [Cupola](#cupola) | 1-4 | build white towers on an island terrace and be first to step onto the third level | playable |
 | [Larchmere](#larchmere) | 1-4 | roll two dice, take hex tiles and build a lakeside estate | playable |
+| [Northlight Fair](#northlight-fair) | 1-4 | draw goods onto a row and win it in open bids with numbered seal stones | playable |
 
 <!-- One section per game, in the table's order. Template:
 ### <Title>
@@ -205,6 +206,18 @@ five seasons the most points wins.
 - **Players:** 2-4, any mix of people and computer opponents; one person plays a Normal computer opponent
 - **Folder:** `games/larchmere`
 - **Credits:** inspired by The Castles of Burgundy
+
+### Northlight Fair
+
+![SHOT_ALT](docs/screenshots/northlightfair.jpg)
+A winter fair over three seasons. On your turn draw a good from the bag onto the row, or ring the bell to sell the
+whole row: everyone bids once in the open with a numbered seal stone, and the best bid takes the row and swaps its
+stone for the one in the middle. Amber, banners, fields and rain, sets of crafts and landmarks score; hazards cost the
+winner, and the fourth northern light ends the season. Most points after three seasons wins.
+
+- **Players:** 1-4 (computer at Easy, Normal or Hard for any empty seat); one person plays two computer traders
+- **Folder:** `games/northlightfair`
+- **Credits:** inspired by Ra
 
 ## For developers
 
