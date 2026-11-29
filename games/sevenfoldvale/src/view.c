@@ -95,6 +95,12 @@ static t3_geometry *decor_geometry(int t, int variant) {
     case SV_T_DUNE:
       sv_gb_dome(b, p, 0.09f * s, 0.035f * s, 9, sv_shade(0xd8b56a, 0.95f + 0.1f * rnd(sd + (uint32_t)k)));
       break;
+    case SV_T_RIVER: /* ripples: pale bands drifting across the water */
+      if (k < 3) {
+        float zz = -0.22f + 0.2f * (float)k + 0.05f * rnd(sd + (uint32_t)k), xx = 0.08f * (rnd(sd + 7 + (uint32_t)k) - 0.5f);
+        sv_gb_box(b, (t3_vec3){ xx, 0.004f, zz }, (t3_vec3){ 0.16f + 0.06f * rnd(sd + 3 + (uint32_t)k), 0.003f, 0.012f }, 0.15f, 0x8cc4e8);
+      }
+      break;
     default: /* Redrock: small mesas */
       sv_gb_prism(b, p, 0.06f * s, 6, a, 0.0f, 0.08f * s, 0xc4643e, 0x8e3f24);
       break;
@@ -173,12 +179,12 @@ static t3_geometry *building_geometry(int kind) {
 }
 
 static cw_node building_node(cw_node parent, int kind, int seat) {
-  t3_material *mats[3] = { SV.wall[seat], SV.roof, SV.trim };
+  t3_material *mats[3] = { SV.wall[seat], SV.roof[seat], SV.trim };
   if (kind == SV_B_KEEP) mats[1] = SV.wall[seat]; /* the keep's banner is the owner's */
   return sv_mesh_node(parent, SV_BUILD_NAMES[kind], SV.bld_geo[kind], mats, 3, true);
 }
 
-static float bld_scale(int kind) { return kind == SV_B_COTTAGE ? 1.35f : kind == SV_B_MARKET ? 1.25f : 1.2f; }
+static float bld_scale(int kind) { return kind == SV_B_COTTAGE ? 1.75f : kind == SV_B_MARKET ? 1.55f : 1.45f; }
 
 /* ── the table ── */
 static void build_land(void) {
@@ -205,8 +211,7 @@ static void build_land(void) {
     SV.land_mat[t]->vertex_colors = true;
     SV.land_mat[t]->roughness = t == SV_T_RIVER ? 0.35f : 0.92f;
     SV.land_mat[t]->side = T3_DOUBLE_SIDE;
-    if (t < SV_LANDS)
-      for (int v = 0; v < 3; v++) SV.decor_geo[t][v] = decor_geometry(t, v);
+    for (int v = 0; v < 3; v++) SV.decor_geo[t][v] = decor_geometry(t, v);
   }
   sv_gb *rg = sv_gb_new();
   sv_gb_ring(rg, (t3_vec3){ 0, 0, 0 }, SV_HEX_SIZE * 0.74f, SV_HEX_SIZE * 0.88f, 6, (float)M_PI / 6, 0.006f, 0xffffff);
@@ -226,8 +231,11 @@ static void build_land(void) {
 
 static void build_pieces(void) {
   for (int k = 1; k < SV_B_KINDS; k++) SV.bld_geo[k] = building_geometry(k);
-  for (int p = 0; p < SV_MAX_PLAYERS; p++) SV.wall[p] = sv_flat_material(SV_SEAT_RGB[p], 0.82f, 0);
-  SV.roof = sv_flat_material(0x5d3b2c, 0.85f, 0);
+  /* walls in the seat's colour, roofs a deep shade of it: a building reads as its owner's from across the table */
+  for (int p = 0; p < SV_MAX_PLAYERS; p++) {
+    SV.wall[p] = sv_flat_material(SV_SEAT_RGB[p], 0.82f, 0);
+    SV.roof[p] = sv_flat_material(sv_mix(sv_shade(SV_SEAT_RGB[p], 0.45f), 0x3a2418, 0.35f), 0.85f, 0);
+  }
   SV.trim = sv_flat_material(0x2f251d, 0.8f, 0);
   /* ghosts: one of each building, and the land a reshape would make */
   for (int p = 0; p < SV_MAX_PLAYERS; p++)
@@ -264,14 +272,14 @@ static void paint(int face, cw_vec2 px, void *user) {
 static void build_side(void) {
   bk_cards_init(SV.tree, paint, NULL);
   /* the path board */
-  SV.paths = bk_card_new(SV.world, "Paths", &(bk_card_desc){ .width = 2.62f, .height = 6.25f, .thickness = 0.05f, .corner = 0.08f,
+  SV.paths = bk_card_new(SV.world, "Paths", &(bk_card_desc){ .width = SV_PATH_BOARD_W, .height = 6.25f, .thickness = 0.05f, .corner = 0.08f,
                                                               .front = SV_FACE_PATHS, .back = -1, .face_px = 1100,
                                                               .edge = { 0.36f, 0.25f, 0.16f, 1 } });
   t3_vec3 pb = sv_path_board_at();
   cw_node3d_set_position(SV.paths, (t3_vec3){ pb.x, pb.y, pb.z + 0.27f });
   for (int p = 0; p < SV_MAX_PLAYERS; p++)
     for (int t = 0; t < SV_PATHS; t++) {
-      SV.path_marker[p][t] = prim(SV.world, "PathMarker", "CYLINDER", (t3_vec3){ 0.15f, 0.07f, 0.15f }, SV_SEAT_RGB[p], 0.6f);
+      SV.path_marker[p][t] = prim(SV.world, "PathMarker", "CYLINDER", (t3_vec3){ 0.17f, 0.08f, 0.17f }, SV_SEAT_RGB[p], 0.6f);
       set_vis(SV.path_marker[p][t], false);
     }
   for (int a = 0; a < SV_POWER_ACTS; a++) {
@@ -313,8 +321,10 @@ void sv_view_init(cw_tree *tree, cw_node world, cw_node cam, sv_game *g) {
   bk_deltas_init(&SV.deltas);
   SV.deltas.rise = 0.03f;
   /* the camera frames the valley, the path board on the right and the rows on both edges */
-  float w = 15.4f, d = w * 0.5f / 0.682f * 1.17f;
-  t3_vec3 tgt = { -0.2f, 0, 0.35f };
+  /* framed (a numeric fit over the table's extents) between the player panels and the focus band, clear of the round
+   * tiles on the left */
+  float d = 14.15f;
+  t3_vec3 tgt = { -0.36f, 0, 0.34f };
   cw_node3d_set_position(SV.cam, (t3_vec3){ tgt.x, tgt.y + d * 0.86f, tgt.z + d * 0.5f });
   cw_node3d_look_at(SV.cam, tgt, (t3_vec3){ 0, 1, 0 });
 }
@@ -350,7 +360,7 @@ static void sync_land(float dt) {
       cw_node_free(SV.hex[h]);
       SV.hex[h] = sv_mesh_node(SV.world, "Hex", SV.hex_geo, &SV.land_mat[t], 1, false);
       if (cw_node_valid(SV.decor[h])) cw_node_free(SV.decor[h]), SV.decor[h] = (cw_node){ 0 };
-      if (t < SV_LANDS) {
+      {
         t3_material *dm = sv_vc_material(0.9f);
         SV.decor[h] = sv_mesh_node(SV.world, "Decor", SV.decor_geo[t][hash32((uint32_t)h) % 3], &dm, 1, true);
         t3_release(dm);
@@ -430,9 +440,10 @@ static void sync_side(float dt) {
       float k = 1 - expf(-dt * 5);
       SV.marker_y[p][t] += (target - SV.marker_y[p][t]) * k;
       t3_vec3 a = sv_path_step_at(t, 0);
-      float off = ((float)p - 0.5f * (float)(s->players - 1)) * 0.13f;
+      /* two by two in the cell, so markers on one step never hide each other */
+      float ox = ((float)(p % 2) - 0.5f) * 0.2f, oz = ((float)(p / 2) - 0.5f) * 0.2f;
       float hop = fabsf(target - SV.marker_y[p][t]) > 0.02f ? 0.12f * sinf(fmodf(SV.marker_y[p][t], 1.0f) * (float)M_PI) : 0;
-      cw_node3d_set_position(SV.path_marker[p][t], (t3_vec3){ a.x + off, a.y + 0.03f + hop + 0.02f * (float)p, a.z - SV.marker_y[p][t] * SV_PATH_STEP });
+      cw_node3d_set_position(SV.path_marker[p][t], (t3_vec3){ a.x + ox, a.y + 0.03f + hop, a.z + oz - SV.marker_y[p][t] * SV_PATH_STEP });
     }
   for (int a = 0; a < SV_POWER_ACTS; a++) {
     bool used = (s->power_used >> a) & 1;

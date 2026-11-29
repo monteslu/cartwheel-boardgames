@@ -12,6 +12,17 @@
 #include "boardkit/bk_match.h"
 #include "rules.h"
 
+/* tuning experiments: SV_TUNE_LEVEL (default 2) gets SV_TUNE_NODES, SV_TUNE_DEPTH (playouts), SV_TUNE_UCT, SV_TUNE_SCALE */
+static void tune(int level, cw_search_options *o) {
+  const char *lv = getenv("SV_TUNE_LEVEL");
+  if ((lv ? atoi(lv) : 2) != level) return;
+  const char *v;
+  if ((v = getenv("SV_TUNE_NODES"))) o->max_nodes = atoll(v);
+  if ((v = getenv("SV_TUNE_DEPTH"))) o->playout_depth = atoi(v);
+  if ((v = getenv("SV_TUNE_UCT"))) o->uct_c = (float)atof(v);
+  if ((v = getenv("SV_TUNE_SCALE"))) o->reward_scale = (float)atof(v);
+}
+
 /* the newcomer test seat as the game plays it (game.c start_value): the cursor starts on the rules' favourite, a
  * kind of move not made yet first (passing last, the boon with a free step while that step is untried), ties to the
  * first target in the layout's order (plaques, paths, power actions, boons, hexes) */
@@ -76,7 +87,45 @@ static int newcomer_sim(int games, int players, uint64_t seed0) {
   return 0;
 }
 
+/* a mixed table: Easy, Normal and Hard (and a second Normal at four) on every seat in turn; wins per level */
+static int table_bench(int games, int players, uint64_t seed0) {
+  static const int LV[4] = { 0, 1, 2, 1 };
+  int wins[3] = { 0 }, seats[3] = { 0 };
+  double pts[3] = { 0 };
+  for (int gi = 0; gi < games; gi++) {
+    int lv[4];
+    for (int i = 0; i < players; i++) lv[i] = LV[(i + gi) % players];
+    sv_state s0;
+    sv_setup(&s0, players, seed0 + (uint64_t)gi);
+    const bk_game *g = &SV_RULES[players];
+    bk_match *m = bk_match_new(g, &s0, seed0 + (uint64_t)gi);
+    while (!bk_match_over(m)) {
+      int seat = bk_match_turn(m);
+      cw_search_options o;
+      sv_cpu_options(lv[seat], &o);
+      tune(lv[seat], &o);
+      o.seed = bk_seed_mix(0x7ab1eu ^ (uint64_t)seat ^ (uint64_t)gi << 8, bk_match_hash(m));
+      cw_search *se = cw_search_new(g, &o);
+      bk_move mv;
+      if (!cw_search_run(se, bk_match_state(m), &mv)) CW_FATAL("bench: search refused");
+      cw_search_free(se);
+      if (!bk_match_play(m, mv)) CW_FATAL("bench: refused");
+    }
+    const sv_state *st = bk_match_state(m);
+    int w = sv_winner(st);
+    wins[lv[w]]++;
+    for (int i = 0; i < players; i++) seats[lv[i]]++, pts[lv[i]] += st->p[i].vp;
+    fprintf(stderr, "game %d: winner seat %d (level %d)\n", gi, w, lv[w]);
+    bk_match_free(m);
+  }
+  printf("mixed table, %d players, %d games: wins Easy %d, Normal %d, Hard %d (mean points %.1f, %.1f, %.1f)\n", players, games, wins[0], wins[1],
+         wins[2], pts[0] / (seats[0] ? seats[0] : 1), pts[1] / (seats[1] ? seats[1] : 1), pts[2] / (seats[2] ? seats[2] : 1));
+  return 0;
+}
+
 int main(int argc, char **argv) {
+  if (argc >= 2 && !strcmp(argv[1], "table"))
+    return table_bench(argc > 2 ? atoi(argv[2]) : 30, argc > 3 ? atoi(argv[3]) : 3, argc > 4 ? strtoull(argv[4], NULL, 10) : 7000);
   if (argc >= 2 && !strcmp(argv[1], "newcomer"))
     return newcomer_sim(argc > 2 ? atoi(argv[2]) : 10, argc > 3 ? atoi(argv[3]) : 2, argc > 4 ? strtoull(argv[4], NULL, 10) : 11);
   if (argc < 4) { fprintf(stderr, "usage: sevenfoldvale_cpu_bench <levelA> <levelB> <games> [players] [first-seed]\n"); return 2; }
@@ -84,6 +133,7 @@ int main(int argc, char **argv) {
   uint64_t seed0 = argc > 5 ? strtoull(argv[5], NULL, 10) : 5000;
   int wa = 0, wb = 0;
   double sa = 0, sb = 0;
+  int sn_a = 0, sn_b = 0;
   clock_t t0 = clock();
   for (int gi = 0; gi < games; gi++) {
     int lv[4];
@@ -96,6 +146,7 @@ int main(int argc, char **argv) {
       int seat = bk_match_turn(m);
       cw_search_options o;
       sv_cpu_options(lv[seat], &o);
+      tune(lv[seat], &o);
       o.seed = bk_seed_mix(0xbe5cu ^ (uint64_t)seat ^ (uint64_t)gi << 8, bk_match_hash(m));
       cw_search *se = cw_search_new(g, &o);
       bk_move mv;
@@ -107,16 +158,14 @@ int main(int argc, char **argv) {
     int w = sv_winner(st);
     if (((w + gi) % 2) == 0) wa++;
     else wb++;
-    int na = 0, nb = 0;
-    for (int i = 0; i < players; i++) (((i + gi) % 2) == 0 ? (sa += st->p[i].vp, na++) : (sb += st->p[i].vp, nb++));
+    for (int i = 0; i < players; i++) (((i + gi) % 2) == 0 ? (sa += st->p[i].vp, sn_a++) : (sb += st->p[i].vp, sn_b++));
     fprintf(stderr, "game %d: winner seat %d (level %d)", gi, w, lv[w]);
     for (int i = 0; i < players; i++)
       fprintf(stderr, " | L%d %s %d pts", lv[i], SV_FOLK[st->p[i].folk].name, st->p[i].vp);
     fprintf(stderr, "\n");
     bk_match_free(m);
   }
-  int na = (players + 1) / 2, nb = players / 2;
   printf("level %d vs level %d, %d players, %d games: %d to %d (mean score %.1f vs %.1f, %.1f s a game)\n", la, lb, players, games, wa, wb,
-         sa / games / na, sb / games / nb, (double)(clock() - t0) / CLOCKS_PER_SEC / games);
+         sa / (sn_a ? sn_a : 1), sb / (sn_b ? sn_b : 1), (double)(clock() - t0) / CLOCKS_PER_SEC / games);
   return 0;
 }

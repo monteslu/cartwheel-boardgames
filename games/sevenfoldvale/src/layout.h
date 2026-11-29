@@ -62,13 +62,15 @@ static inline t3_vec3 sv_opt_at(int i, int n) {
 /* the path board: right of the valley; four columns, step 0 nearest the players */
 #define SV_PATH_W 0.62f
 #define SV_PATH_STEP 0.5f
+#define SV_PATH_BOARD_W 3.1f   /* four columns and, on the left, the scale of steps with the power they pay */
+#define SV_PATH_GUTTER 0.5f
 static inline t3_vec3 sv_path_board_at(void) {
   cw_vec2 h = sv_board_half();
-  return (t3_vec3){ SV_BOARD_X + h.x + 1.55f, 0.02f, -0.15f };
+  return (t3_vec3){ SV_BOARD_X + h.x + 2.0f, 0.02f, -0.15f };
 }
 static inline t3_vec3 sv_path_step_at(int path, int step) {
   t3_vec3 c = sv_path_board_at();
-  return (t3_vec3){ c.x + ((float)path - 1.5f) * SV_PATH_W, 0.06f, c.z + 2.55f - (float)step * SV_PATH_STEP };
+  return (t3_vec3){ c.x + 0.5f * SV_PATH_GUTTER + ((float)path - 1.5f) * SV_PATH_W, 0.06f, c.z + 2.55f - (float)step * SV_PATH_STEP };
 }
 /* the path's target: its column's foot, under step 0 */
 static inline t3_vec3 sv_path_at(int path) {

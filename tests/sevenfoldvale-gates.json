@@ -1,0 +1,143 @@
+[
+  {
+    "name": "sevenfoldvale-cpu-game",
+    "app": "sevenfoldvale_auto",
+    "frames": 1300,
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "sv.games_done",
+      "sv.decisions",
+      "sv.cpu_moves",
+      "sv.pad_moves",
+      "sv.winner",
+      "sv.vp",
+      "sv.hash"
+    ],
+    "expect": {
+      "sv.games_done": 1,
+      "sv.pad_moves": 0
+    },
+    "note": "the self-playing cart: three CPUs (Normal, Hard, Easy) choose folks, settle the valley and play six rounds, every choice entered by pressing the pad's actions toward the lit hex, path, power action, boon or plaque; a full game ends with a legal winner inside the frame budget and both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
+  },
+  {
+    "name": "sevenfoldvale-cpu-game-4p",
+    "app": "sevenfoldvale_auto",
+    "frames": 1500,
+    "env": {
+      "SEVENFOLDVALE_SEATS": "c1,c2,c0,c1"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "sv.games_done",
+      "sv.decisions",
+      "sv.cpu_moves",
+      "sv.pad_moves",
+      "sv.winner",
+      "sv.vp",
+      "sv.hash"
+    ],
+    "expect": {
+      "sv.games_done": 1,
+      "sv.pad_moves": 0
+    },
+    "note": "four CPUs (Normal, Hard, Easy, Normal): a full four-player game ends with a legal winner, both GPU hosts agree. Control: the run one frame short differs"
+  },
+  {
+    "name": "sevenfoldvale-cpu-game-2p",
+    "app": "sevenfoldvale_auto",
+    "frames": 1100,
+    "env": {
+      "SEVENFOLDVALE_SEATS": "c2,c0"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "sv.games_done",
+      "sv.decisions",
+      "sv.cpu_moves",
+      "sv.pad_moves",
+      "sv.winner",
+      "sv.vp",
+      "sv.hash"
+    ],
+    "expect": {
+      "sv.games_done": 1,
+      "sv.pad_moves": 0
+    },
+    "note": "two CPUs (Hard, Easy): a full two-player game ends with a legal winner, both GPU hosts agree. Control: the run one frame short differs"
+  },
+  {
+    "name": "sevenfoldvale-idle-seat",
+    "app": "sevenfoldvale",
+    "frames": 600,
+    "env": {
+      "SEVENFOLDVALE_SEATS": "c1,p",
+      "SEVENFOLDVALE_SEED": "7"
+    },
+    "controlEnv": {
+      "SEVENFOLDVALE_SEATS": "p,c1",
+      "SEVENFOLDVALE_SEED": "7"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "sv.decisions",
+      "sv.cpu_moves",
+      "sv.turn",
+      "sv.help"
+    ],
+    "expect": {
+      "sv.decisions": 1,
+      "sv.cpu_moves": 1,
+      "sv.turn": 1,
+      "sv.help": 1
+    },
+    "note": "a CPU (Normal) first and a person who never touches the pad (the how-to-play card still up): the CPU chooses its folk under the card and the game waits for the person. Control: the person sits first instead, the idle seat is to choose, and nothing is played (0 decisions)"
+  },
+  {
+    "name": "sevenfoldvale-newcomer",
+    "app": "sevenfoldvale",
+    "frames": 4200,
+    "input": "sevenfoldvale-newcomer.json",
+    "controlInput": "sevenfoldvale-newcomer-control.json",
+    "env": {
+      "SEVENFOLDVALE_SEATS": "p,c0,c0",
+      "SEVENFOLDVALE_SEED": "24",
+      "SEVENFOLDVALE_FAST": "1",
+      "SEVENFOLDVALE_NEWCOMER": "1"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "sv.games_done",
+      "sv.decisions",
+      "sv.pad_moves",
+      "sv.cpu_moves",
+      "sv.kinds_missing",
+      "sv.pad_kinds",
+      "sv.hash"
+    ],
+    "expect": {
+      "sv.games_done": 1,
+      "sv.kinds_missing": 0
+    },
+    "note": "a newcomer on one pad against two Easy CPUs, using only what the screen offers: the confirm the how-to-play card and every prompt name, every 20 frames, which closes the card and then takes whatever the cursor starts on each time (the newcomer switch starts it on a kind of move not made yet); a full game ends inside the budget (every move legal by construction: only legal choices are lit) and the newcomer makes every kind of move at least once (sv.kinds_missing 0). Control: the same presses on the back action, which only closes the card and takes back a step of a turn, so no game is played"
+  }
+]

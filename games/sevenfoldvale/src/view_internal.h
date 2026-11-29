@@ -30,13 +30,13 @@ typedef struct sv_view_state {
   int shown_land[SV_MAX_HEX];
   float land_t[SV_MAX_HEX];                 /* time since the hex was reshaped (the pop) */
   t3_material *land_mat[SV_LANDS + 1], *ring_mat[1];
-  t3_geometry *hex_geo, *decor_geo[SV_LANDS][3];
+  t3_geometry *hex_geo, *decor_geo[SV_LANDS + 1][3];
   /* buildings */
   cw_node bld[SV_MAX_HEX];
   int shown_bld[SV_MAX_HEX], shown_owner[SV_MAX_HEX];
   float bld_t[SV_MAX_HEX];
   t3_geometry *bld_geo[SV_B_KINDS];
-  t3_material *wall[SV_MAX_PLAYERS], *roof, *trim;
+  t3_material *wall[SV_MAX_PLAYERS], *roof[SV_MAX_PLAYERS], *trim;
   cw_node town_flag[SV_MAX_HEX];
   /* previews and the cursor */
   cw_node ghost_bld[SV_MAX_PLAYERS][SV_B_KINDS], ghost_land, marker, pointer;

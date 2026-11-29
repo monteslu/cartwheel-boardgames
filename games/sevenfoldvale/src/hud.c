@@ -182,33 +182,38 @@ static void plaque(float w, float h, const char *label, int icon, int arg) {
 
 static void paint_paths(float w, float h) {
   cw_r2d_rect(cw_rect_make(0, 0, w, h), cw_hex(0x2d2a3aff));
-  /* rows run from step 10 at the far end to step 0 near the players (layout.h's spacing) */
-  float board_h = 6.25f, top_z = -2.855f; /* the face's top edge relative to the board's centre line, in metres */
-  (void)top_z;
-  float col_w = w * (0.62f / 2.62f);
+  /* rows run from step 10 at the far end to step 0 near the players (layout.h: 0.5 m a step on a 6.25 m board whose
+   * step 0 sits 5.405 m from its top edge); the scale of steps and the power they pay down the left, the four paths in
+   * columns to its right, the marked steps lit in each */
+  const float board_h = 6.25f, mpx = w / SV_PATH_BOARD_W, col_w = SV_PATH_W * mpx;
+  static const int AT[4] = { 3, 5, 7, 10 }, GAIN[4] = { 1, 2, 2, 3 };
+  float gx = 0.5f * SV_PATH_GUTTER * mpx;
+  for (int i = 0; i <= SV_PATH_TOP; i++) {
+    float fy = (5.405f - 0.5f * (float)i) / board_h * h;
+    int gain = 0;
+    for (int k = 0; k < 4; k++) gain = AT[k] == i ? GAIN[k] : gain;
+    char num[8];
+    snprintf(num, sizeof num, "%d", i);
+    text(gx - (gain ? gx * 0.38f : 0), fy - h * 0.028f, h * 0.048f, cw_hex(0xf1eaffff), num, 1, 0);
+    if (gain) {
+      icon_power(gx + gx * 0.5f, fy, h * 0.021f);
+      snprintf(num, sizeof num, "%d", gain);
+      text(gx + gx * 0.5f, fy - h * 0.016f, h * 0.028f, cw_hex(0xffffffff), num, 1, 0);
+    }
+  }
   for (int t = 0; t < SV_PATHS; t++) {
-    float cx = w * 0.5f + ((float)t - 1.5f) * col_w;
-    cw_r2d_rect(cw_rect_make(cx - col_w * 0.46f, h * 0.03f, col_w * 0.92f, h * 0.85f), rgb(SV_PATH_RGB[t], 0.22f));
+    float cx = (0.5f * SV_PATH_BOARD_W + 0.5f * SV_PATH_GUTTER + ((float)t - 1.5f) * SV_PATH_W) * mpx;
+    cw_r2d_rect(cw_rect_make(cx - col_w * 0.47f, h * 0.03f, col_w * 0.94f, h * 0.85f), rgb(SV_PATH_RGB[t], 0.2f));
     for (int i = 0; i <= SV_PATH_TOP; i++) {
       float fy = (5.405f - 0.5f * (float)i) / board_h * h;
       bool mark = i == 3 || i == 5 || i == 7 || i == 10;
-      cw_rect cell = cw_rect_make(cx - col_w * 0.42f, fy - h * 0.035f, col_w * 0.84f, h * 0.07f);
-      cw_r2d_round_rect(cell, h * 0.01f, 6, mark ? rgb(SV_PATH_RGB[t], 0.85f) : cw_rgba(0.95f, 0.92f, 0.85f, 0.14f));
-      char num[8];
-      snprintf(num, sizeof num, "%d", i);
-      text(cx, fy - h * 0.026f, h * 0.045f, mark ? cw_hex(0x1a1420ff) : cw_hex(0xe8e0f0ff), num, 1, 0);
+      cw_r2d_round_rect(cw_rect_make(cx - col_w * 0.43f, fy - h * 0.036f, col_w * 0.86f, h * 0.072f), h * 0.01f, 6,
+                        mark ? rgb(SV_PATH_RGB[t], 0.8f) : cw_rgba(0.95f, 0.92f, 0.85f, 0.12f));
     }
     /* its name at the foot, where the cursor stops to send a sage */
     float fy = (5.405f + 0.55f) / board_h * h;
-    cw_r2d_round_rect(cw_rect_make(cx - col_w * 0.47f, fy - h * 0.03f, col_w * 0.94f, h * 0.06f), h * 0.012f, 6, rgb(SV_PATH_RGB[t], 1));
-    fit_text(cx, fy - h * 0.024f, h * 0.04f, col_w * 0.86f, cw_hex(0x1a1420ff), SV_PATH_NAMES[t], 1, 0);
-  }
-  /* the power each marked step pays, on the left edge */
-  static const int AT[4] = { 3, 5, 7, 10 }, GAIN[4] = { 1, 2, 2, 3 };
-  for (int i = 0; i < 4; i++) {
-    float fy = (5.405f - 0.5f * (float)AT[i]) / board_h * h;
-    (void)fy;
-    (void)GAIN;
+    cw_r2d_round_rect(cw_rect_make(cx - col_w * 0.48f, fy - h * 0.032f, col_w * 0.96f, h * 0.064f), h * 0.012f, 6, rgb(SV_PATH_RGB[t], 1));
+    fit_text(cx, fy - h * 0.025f, h * 0.042f, col_w * 0.88f, cw_hex(0x1a1420ff), SV_PATH_NAMES[t], 1, 0);
   }
 }
 
@@ -306,7 +311,7 @@ int sv_option_face(const sv_state *s, bk_move m) {
 static cw_rect panel_rect(int seat) {
   cw_vec2 sz = cw_r2d_canvas_size();
   float w = sz.x * 0.232f, gap = sz.x * 0.008f, x0 = sz.x * 0.02f;
-  return cw_rect_make(x0 + (float)seat * (w + gap), sz.y * 0.012f, w, sz.y * 0.175f);
+  return cw_rect_make(x0 + (float)seat * (w + gap), sz.y * 0.01f, w, sz.y * 0.158f);
 }
 cw_vec2 sv_hud_vp_point(int seat) {
   cw_rect r = panel_rect(seat);
@@ -314,7 +319,7 @@ cw_vec2 sv_hud_vp_point(int seat) {
 }
 cw_vec2 sv_hud_bowl_point(int seat, int bowl) {
   cw_rect r = panel_rect(seat);
-  return cw_v2(r.x + r.w * (0.13f + 0.17f * (float)bowl), r.y + r.h * 0.77f);
+  return cw_v2(r.x + r.w * (0.12f + 0.14f * (float)bowl), r.y + r.h * 0.86f);
 }
 
 static void draw_bowl(cw_vec2 c, float r, int n, int which, bool lit) {
@@ -339,46 +344,48 @@ static void draw_panels(const char *const *names) {
     cw_r2d_round_rect(r, u * 0.1f, 6, cw_rgba(0.08f, 0.065f, 0.05f, now ? 0.92f : 0.78f));
     if (now) cw_r2d_round_rect_lines(r, u * 0.1f, u * 0.03f, 6, rgb(SV_SEAT_RGB[p], 1));
     cw_r2d_rect(cw_rect_make(r.x + u * 0.06f, r.y + u * 0.1f, u * 0.05f, u * 0.8f), rgb(SV_SEAT_RGB[p], 1));
-    /* name, folk and home land; points on the right */
-    float x = r.x + u * 0.17f;
-    if (pl->folk >= 0) icon_land(pl->folk, x + u * 0.08f, r.y + u * 0.17f, u * 0.09f), x += u * 0.21f;
+    /* the seat's name (and a CPU's level), its folk under it with the home land, points on the right */
     char line[96];
     const bk_seat *st = &SV.g->seat[p];
-    snprintf(line, sizeof line, "%s%s%s", names[p], st->kind == BK_SEAT_CPU ? " " : "", st->kind == BK_SEAT_CPU ? LEVEL_NAMES[st->level] : "");
-    float nw = fit_text(x, r.y + u * 0.05f, u * 0.17f, r.w * 0.5f, rgb(SV_SEAT_RGB[p], 1), line, 0, 0);
-    if (pl->folk >= 0) fit_text(x + nw + u * 0.08f, r.y + u * 0.07f, u * 0.14f, r.x + r.w * 0.74f - (x + nw + u * 0.08f), cw_hex(0xe0d4bcff), SV_FOLK[pl->folk].name, 0, 0);
+    float x = r.x + u * 0.17f;
+    float nw = fit_text(x, r.y + u * 0.03f, u * 0.19f, r.w * 0.42f, rgb(SV_SEAT_RGB[p], 1), names[p], 0, 0);
+    if (st->kind == BK_SEAT_CPU) text(x + nw + u * 0.07f, r.y + u * 0.07f, u * 0.14f, cw_hex(0xb9ad98ff), LEVEL_NAMES[st->level], 0, 0);
+    if (pl->folk >= 0) {
+      icon_land(pl->folk, x + u * 0.07f, r.y + u * 0.37f, u * 0.075f);
+      fit_text(x + u * 0.18f, r.y + u * 0.28f, u * 0.14f, r.w * 0.5f, cw_hex(0xe6dac2ff), SV_FOLK[pl->folk].name, 0, 0);
+    }
     snprintf(line, sizeof line, "%d", bk_counter_value(&SV.vp[p]));
-    float vw = text(r.x + r.w - u * 0.08f, r.y + u * 0.03f, u * 0.27f, cw_hex(0xf6e7bdff), line, 2, 0);
-    icon_star(r.x + r.w - u * 0.18f - vw, r.y + u * 0.18f, u * 0.08f, cw_hex(0xf2c64aff));
-    /* coins, workers, sages; shipping and digging */
+    float vw = text(r.x + r.w - u * 0.08f, r.y + u * 0.02f, u * 0.3f, cw_hex(0xf6e7bdff), line, 2, 0);
+    icon_star(r.x + r.w - u * 0.19f - vw, r.y + u * 0.19f, u * 0.09f, cw_hex(0xf2c64aff));
+    /* coins, workers, sages; shipping and the workers a reshaping step costs */
     int vals[3] = { pl->coins, pl->workers, pl->sages };
     for (int k = 0; k < 3; k++) {
-      float cx = r.x + u * 0.3f + (float)k * r.w * 0.2f, cy = r.y + u * 0.46f;
-      icon_res(k, cx, cy, u * 0.1f);
+      float cx = r.x + u * 0.29f + (float)k * r.w * 0.19f, cy = r.y + u * 0.6f;
+      icon_res(k, cx, cy, u * 0.095f);
       snprintf(line, sizeof line, "%d", vals[k]);
-      text(cx + u * 0.14f, cy - u * 0.12f, u * 0.2f, cw_hex(0xf4efe4ff), line, 0, 0);
+      text(cx + u * 0.13f, cy - u * 0.12f, u * 0.2f, cw_hex(0xf4efe4ff), line, 0, 0);
     }
-    float sx = r.x + r.w * 0.79f;
-    icon_boat(sx, r.y + u * 0.47f, u * 0.08f);
+    float sx = r.x + r.w * 0.8f;
+    icon_boat(sx, r.y + u * 0.6f, u * 0.08f);
     snprintf(line, sizeof line, "%d", pl->ship + (pl->boon == 6));
-    text(sx + u * 0.12f, r.y + u * 0.36f, u * 0.17f, cw_hex(0xd8e6f0ff), line, 0, 0);
-    icon_step(sx, r.y + u * 0.74f, u * 0.08f);
+    text(sx + u * 0.11f, r.y + u * 0.49f, u * 0.18f, cw_hex(0xd8e6f0ff), line, 0, 0);
+    icon_step(sx, r.y + u * 0.85f, u * 0.075f);
     snprintf(line, sizeof line, "%d", sv_step_workers(s, p));
-    text(sx + u * 0.12f, r.y + u * 0.64f, u * 0.17f, cw_hex(0xd8e6f0ff), line, 0, 0);
+    text(sx + u * 0.11f, r.y + u * 0.75f, u * 0.18f, cw_hex(0xd8e6f0ff), line, 0, 0);
     /* the power bowls, I to III, with arrows between */
     for (int b = 0; b < 3; b++) {
       cw_vec2 c = sv_hud_bowl_point(p, b);
-      draw_bowl(c, u * 0.12f, SV.shown_bowl[p][b], b, b == 2);
+      draw_bowl(c, u * 0.105f, SV.shown_bowl[p][b], b, b == 2);
       if (b < 2) {
         float ax = c.x + (sv_hud_bowl_point(p, b + 1).x - c.x) * 0.5f;
         cw_vec2 tri[3] = { { ax - u * 0.03f, c.y - u * 0.04f }, { ax + u * 0.03f, c.y }, { ax - u * 0.03f, c.y + u * 0.04f } };
         cw_r2d_polygon(tri, 3, cw_hex(0xb9a6d6ff));
       }
     }
-    if (pl->passed && s->phase != SV_PH_OVER) text(r.x + r.w * 0.6f, r.y + u * 0.66f, u * 0.15f, cw_hex(0xb8b0a0ff), "passed", 0, 0);
+    if (pl->passed && s->phase != SV_PH_OVER) text(r.x + r.w * 0.55f, r.y + u * 0.77f, u * 0.15f, cw_hex(0xb8b0a0ff), "passed", 0, 0);
     else if (pl->keys) {
       snprintf(line, sizeof line, "%d key%s", pl->keys, pl->keys > 1 ? "s" : "");
-      text(r.x + r.w * 0.6f, r.y + u * 0.66f, u * 0.15f, cw_hex(0xf2d27aff), line, 0, 0);
+      text(r.x + r.w * 0.55f, r.y + u * 0.77f, u * 0.15f, cw_hex(0xf2d27aff), line, 0, 0);
     }
   }
   /* tokens in flight: small orbs on an arc from bowl to bowl (a burnt token rises and fades) */
@@ -404,7 +411,7 @@ static void tile_reward_words(const sv_round_tile *rt, char *buf, size_t cap) {
 static void draw_rounds(void) {
   const sv_state *s = sv_game_state(SV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
-  float w = sz.x * 0.105f, h = sz.y * 0.088f, x = sz.x * 0.006f, y0 = sz.y * 0.22f;
+  float w = sz.x * 0.105f, h = sz.y * 0.086f, x = sz.x * 0.006f, y0 = sz.y * 0.255f;
   for (int i = 0; i < SV_ROUNDS; i++) {
     const sv_round_tile *rt = &SV_ROUND_TILE[s->tiles[i]];
     bool now = s->round == i + 1, past = s->round > i + 1;
@@ -424,16 +431,24 @@ static void draw_rounds(void) {
     else icon_sage(ix, iy, h * 0.2f);
     snprintf(line, sizeof line, "+%d", rt->vp);
     text(r.x + w * 0.62f, r.y + h * 0.06f, h * 0.36f, ink, line, 0, 0);
-    if (i < SV_ROUNDS - 1) {
-      tile_reward_words(rt, line, sizeof line);
-      fit_text(r.x + w * 0.5f, r.y + h * 0.6f, h * 0.27f, w * 0.92f, ink, line, 1, 0);
-    }
+    if (i < SV_ROUNDS - 1) tile_reward_words(rt, line, sizeof line);
+    else snprintf(line, sizeof line, "the last round");
+    fit_text(r.x + w * 0.5f, r.y + h * 0.6f, h * 0.27f, w * 0.92f, ink, line, 1, 0);
   }
 }
 
 /* ── what the cursor's choice does, in words ── */
-static void income_words(sv_income a, char *buf, size_t cap) {
-  snprintf(buf, cap, "%d workers, %d coins, %d sage%s, %d power", a.workers, a.coins, a.sages, a.sages == 1 ? "" : "s", a.power);
+/* next round's income after a choice, each part with its change: "7 workers (+1), 2 coins, 1 power" */
+static void income_words(sv_income was, sv_income a, char *buf, size_t cap) {
+  const int now[4] = { a.workers, a.coins, a.sages, a.power }, old[4] = { was.workers, was.coins, was.sages, was.power };
+  static const char *const ONE[4] = { "worker", "coin", "sage", "power" }, *const MANY[4] = { "workers", "coins", "sages", "power" };
+  size_t n = 0;
+  buf[0] = 0;
+  for (int i = 0; i < 4 && n < cap; i++) {
+    if (!now[i] && !old[i]) continue;
+    n += (size_t)snprintf(buf + n, cap - n, "%s%d %s", n ? ", " : "", now[i], now[i] == 1 ? ONE[i] : MANY[i]);
+    if (now[i] != old[i] && n < cap) n += (size_t)snprintf(buf + n, cap - n, " (%+d)", now[i] - old[i]);
+  }
 }
 static void cost_words(const sv_state *s, int seat, sv_cost c, char *buf, size_t cap) {
   char parts[96] = "";
@@ -468,7 +483,7 @@ static void choice_words(const sv_state *s, int seat, bk_move m, char *l1, char 
     } else if (steps == 0) {
       cost_words(s, seat, sv_build_cost(s, seat, SV_B_COTTAGE, a), c, sizeof c);
       snprintf(l1, cap, "Build a cottage here: %s", c);
-      income_words(sv_income_with(s, seat, SV_B_COTTAGE, 0), d, sizeof d);
+      income_words(sv_income_of(s, seat), sv_income_with(s, seat, SV_B_COTTAGE, 0), d, sizeof d);
       snprintf(l2, cap, "Income next round: %s", d);
     } else {
       cost_words(s, seat, (sv_cost){ 0, steps * sv_step_workers(s, seat), 0 }, c, sizeof c);
@@ -486,7 +501,7 @@ static void choice_words(const sv_state *s, int seat, bk_move m, char *l1, char 
     } else {
       cost_words(s, seat, sv_build_cost(s, seat, b, a), c, sizeof c);
       snprintf(l1, cap, "Upgrade the %s to a %s: %s", SV_BUILD_NAMES[from], SV_BUILD_NAMES[b], c);
-      income_words(sv_income_with(s, seat, b, from), d, sizeof d);
+      income_words(sv_income_of(s, seat), sv_income_with(s, seat, b, from), d, sizeof d);
       if (b == SV_B_KEEP) snprintf(l2, cap, "%s. Income next round: %s", SV_FOLK[p->folk].keep, d);
       else snprintf(l2, cap, "Income next round: %s", d);
     }
@@ -529,7 +544,7 @@ static void choice_words(const sv_state *s, int seat, bk_move m, char *l1, char 
   case SV_MV_BUILD:
     cost_words(s, seat, sv_build_cost(s, seat, SV_B_COTTAGE, s->pick_hex), c, sizeof c);
     snprintf(l1, cap, "Build a cottage on the new land: %s", c);
-    income_words(sv_income_with(s, seat, SV_B_COTTAGE, 0), d, sizeof d);
+    income_words(sv_income_of(s, seat), sv_income_with(s, seat, SV_B_COTTAGE, 0), d, sizeof d);
     snprintf(l2, cap, "Income next round: %s", d);
     break;
   case SV_MV_LEAVE: snprintf(l1, cap, "Leave the new land bare for now"); break;
@@ -674,12 +689,13 @@ void sv_view_hud(float dt, bool help, const char *const *names) {
   int turn = bk_match_turn(SV.g->match);
   char line[64];
   snprintf(line, sizeof line, "Round %d of %d", s->round < 1 ? 1 : s->round > SV_ROUNDS ? SV_ROUNDS : s->round, SV_ROUNDS);
-  if (s->round > 0) text(sz.x * 0.985f, sz.y * 0.2f, sz.y * 0.032f, cw_hex(0xf4efe4ff), line, 2, 2);
-  text(sz.x * 0.985f, sz.y * 0.245f, sz.y * 0.026f, cw_hex(0xe0d2b4ff), phase_name(s), 2, 2);
+  /* the round and phase, top right under the panels (the left column holds the round tiles) */
+  if (s->round > 0) text(sz.x * 0.006f, sz.y * 0.178f, sz.y * 0.03f, cw_hex(0xf4efe4ff), line, 0, 2);
+  text(sz.x * 0.006f, sz.y * 0.215f, sz.y * 0.024f, cw_hex(0xe0d2b4ff), phase_name(s), 0, 2);
   /* the focus band: what the choice does, what it costs and gives, and the prompt */
-  cw_r2d_rect(cw_rect_make(0, sz.y * 0.835f, sz.x, sz.y * 0.165f), cw_rgba(0.05f, 0.04f, 0.03f, 0.72f));
+  cw_r2d_rect(cw_rect_make(0, sz.y * 0.855f, sz.x, sz.y * 0.145f), cw_rgba(0.05f, 0.04f, 0.03f, 0.72f));
   cw_color ink = cw_rgba(1, 1, 1, 0.95f);
-  cw_vec2 at = cw_v2(sz.x * 0.5f, sz.y * 0.952f);
+  cw_vec2 at = cw_v2(sz.x * 0.5f, sz.y * 0.958f);
   if (bk_match_over(SV.g->match)) {
     draw_results(names);
     if (SV.g->over_ticks > 240) cw_prompt_text(f, "{ok} play again", -1, at, sz.y * 0.032f, ink, CW_ALIGN_CENTER);
@@ -691,17 +707,17 @@ void sv_view_hud(float dt, bool help, const char *const *names) {
     if (s->phase == SV_PH_LEECH) {
       int amt = s->lq_amt[s->lq_at], cost = s->p[turn].folk == SV_F_HEATHSEERS ? 0 : amt - 1;
       snprintf(l1, sizeof l1, "%s built next to %s: %d power for %d point%s?", names[s->actor], names[turn], amt, cost, cost == 1 ? "" : "s");
-      text(sz.x * 0.5f, sz.y * 0.78f, sz.y * 0.034f, rgb(SV_SEAT_RGB[turn], 1), l1, 1, 2.5f);
+      text(sz.x * 0.5f, sz.y * 0.8f, sz.y * 0.034f, rgb(SV_SEAT_RGB[turn], 1), l1, 1, 2.5f);
     }
     if (m != BK_MOVE_NONE) {
       choice_words(s, turn, m, l1, l2, sizeof l1);
-      fit_text(sz.x * 0.5f, sz.y * 0.842f, sz.y * 0.031f, sz.x * 0.96f, cw_hex(0xf6e9cbff), l1, 1, 0);
-      if (l2[0]) fit_text(sz.x * 0.5f, sz.y * 0.888f, sz.y * 0.026f, sz.x * 0.96f, cw_hex(0xcfc2a6ff), l2, 1, 0);
+      fit_text(sz.x * 0.5f, sz.y * 0.86f, sz.y * 0.03f, sz.x * 0.96f, cw_hex(0xf6e9cbff), l1, 1, 0);
+      if (l2[0]) fit_text(sz.x * 0.5f, sz.y * 0.9f, sz.y * 0.025f, sz.x * 0.96f, cw_hex(0xcfc2a6ff), l2, 1, 0);
       if (!help) hex_label(s, turn, m);
     }
     if (cpu) {
       snprintf(line, sizeof line, "%s is thinking", names[turn]);
-      text(sz.x * 0.5f, sz.y * 0.935f, sz.y * 0.032f, rgb(SV_SEAT_RGB[turn], 1), line, 1, 0);
+      text(sz.x * 0.5f, sz.y * 0.94f, sz.y * 0.032f, rgb(SV_SEAT_RGB[turn], 1), line, 1, 0);
     } else {
       cw_prompt_text(f, prompt_for(s, tg), turn, at, sz.y * 0.032f, ink, CW_ALIGN_CENTER);
     }

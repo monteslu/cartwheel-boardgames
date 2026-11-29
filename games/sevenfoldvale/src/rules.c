@@ -976,5 +976,9 @@ void sv_move_label(const void *st, bk_move m, char *buf, size_t cap, void *user)
 void sv_cpu_options(int level, cw_search_options *o) {
   cw_search_level_options(level, CW_SEARCH_MCTS, o);
   o->playout_depth = 30;
-  o->reward_scale = 4.0f;
+  /* the margin reward (a lead of reward_scale points is worth 0.73): CPU games between the levels end about 10 points
+   * apart, so a fifth of that. Normal searches half the engine's Normal budget: with the engine's, Normal and Hard
+   * played level at three seats (tests/cpu_bench.c table) */
+  o->reward_scale = 2.0f;
+  if (level == 1) o->max_nodes = 50000;
 }
