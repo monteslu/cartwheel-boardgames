@@ -89,7 +89,7 @@ int bh_card_help(int card, char lines[4][96]) {
     snprintf(lines[n++], 96, "No thrust at all: out of the run.");
     break;
   case BH_C_ROCKS: {
-    snprintf(lines[n++], 96, "%d rocks, each down a line rolled on two dice.", c->nshots);
+    snprintf(lines[n++], 96, "%d rocks, each down a line rolled on two dice:", c->nshots);
     char l[96] = "";
     for (int i = 0; i < c->nshots; i++) {
       char w[40];
@@ -97,8 +97,7 @@ int bh_card_help(int card, char lines[4][96]) {
       strncat(l, w, sizeof l - strlen(l) - 1);
     }
     snprintf(lines[n++], 96, "%s", l);
-    snprintf(lines[n++], 96, "Pebbles glance off smooth sides; deflectors stop them.");
-    snprintf(lines[n++], 96, "Boulders: only a cannon on that line stops them.");
+    snprintf(lines[n++], 96, "Pebbles glance off smooth sides. Boulders stop only for a cannon on their line.");
     break;
   }
   case BH_C_RAIDERS:

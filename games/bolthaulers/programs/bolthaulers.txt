@@ -21,3 +21,9 @@ standard+map+trans+shadow+l1001+xplain
 standard+trans+shadow+l1001+xplain
 standard+map+trans+shadow+l1001
 standard+trans+shadow+l1001
+# surveyed (tools/programs.mjs): 2 state(s) the runs drew
+standard+trans+l1001+xplain
+standard+trans+l1001
+# closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
+standard+map+trans+l1001
+standard+map+trans+l1001+xplain

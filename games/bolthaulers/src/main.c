@@ -86,7 +86,7 @@ static struct {
   /* debug */
   int32_t d_phase, d_round, d_turn, d_busy, d_finished, d_winners, d_credits[4], d_moves, d_cpu_moves, d_pad_moves,
       d_pointer_moves, d_kinds_pad, d_kinds_pointer, d_kinds_cpu, d_undos, d_turns, d_cursor, d_knocks, d_rocks_shown,
-      d_debris_shown, d_ask, d_nopts, d_hash_lo, d_hash_hi, d_matches, d_players, d_entries, d_held, d_seat_kind[4],
+      d_debris_shown, d_ask, d_nopts, d_hash_lo, d_hash_hi, d_matches, d_players, d_entries, d_held, d_held_kind, d_yard_fits, d_seat_kind[4],
       d_enabled[5], d_opt_kind[BH_MAX_OPTS], d_yard_kind[BH_YARD], d_hull_kinds, d_ghost_shown, d_flips, d_paydays, d_lost[4], d_tiles[4];
   int32_t target_px[2 * TG_COUNT];
 } V;
@@ -481,6 +481,19 @@ static void init(void *user) {
     snprintf(nm, sizeof nm, "Board%d", s);
     V.board[s] = mesh(V.world, nm, "BOX", (t3_vec3){ 0, -0.004f, 0 }, (t3_vec3){ BH_W * BH_CELL + 0.3f, 0.03f, BH_H * BH_CELL + 0.3f }, 0x191c1fff, 0.8f);
     cw_node_set(V.board[s], "receive_shadow", cw_val_bool(true));
+    { /* a raised steel rim with a bolt at each corner: the hull frame plate */
+      float bw = BH_W * BH_CELL + 0.3f, bd = BH_H * BH_CELL + 0.3f;
+      t3_vec3 at[4] = { { 0, 0.04f, -bd * 0.5f }, { 0, 0.04f, bd * 0.5f }, { -bw * 0.5f, 0.04f, 0 }, { bw * 0.5f, 0.04f, 0 } };
+      t3_vec3 sz[4] = { { bw + 0.1f, 0.07f, 0.08f }, { bw + 0.1f, 0.07f, 0.08f }, { 0.08f, 0.07f, bd }, { 0.08f, 0.07f, bd } };
+      for (int e = 0; e < 4; e++) {
+        snprintf(nm, sizeof nm, "Rim%d_%d", s, e);
+        cw_node r = mesh(V.board[s], nm, "BOX", at[e], sz[e], 0x3b4044ff, 0.45f);
+        cw_node_set(r, "metalness", cw_val_float(0.6f));
+        snprintf(nm, sizeof nm, "Bolt%d_%d", s, e);
+        cw_node b = mesh(V.board[s], nm, "CYLINDER", (t3_vec3){ (e & 1 ? 0.5f : -0.5f) * bw, 0.08f, (e & 2 ? 0.5f : -0.5f) * bd }, (t3_vec3){ 0.14f, 0.05f, 0 }, 0x8c7a52ff, 0.35f);
+        cw_node_set(b, "metalness", cw_val_float(0.8f));
+      }
+    }
     snprintf(nm, sizeof nm, "Strip%d", s);
     V.strip[s] = mesh(V.world, nm, "BOX", (t3_vec3){ 0, 0.01f, 0 }, (t3_vec3){ BH_W * BH_CELL + 0.3f, 0.02f, 0.12f }, 0xffffffff, 0.6f);
     for (int c = 0; c < BH_CELLS; c++) {
@@ -524,7 +537,7 @@ static void init(void *user) {
   }
   for (int s = 0; s < BK_MAX_SEATS; s++) {
     snprintf(nm, sizeof nm, "Token%d", s);
-    V.token[s] = mesh(V.world, nm, "BOX", (t3_vec3){ 0, 0.1f, 0 }, (t3_vec3){ 0.3f, 0.16f, 0.36f }, 0xffffffff, 0.5f);
+    V.token[s] = mesh(V.world, nm, "BOX", (t3_vec3){ 0, 0.1f, 0 }, (t3_vec3){ 0.34f, 0.16f, 0.4f }, 0xffffffff, 0.5f);
     set_color(V.token[s], bk_seat_color(s));
     cw_node_set(V.token[s], "cast_shadow", cw_val_bool(true));
     cw_node nose = mesh(V.token[s], "Nose", "CYLINDER", (t3_vec3){ 0, 0, -0.2f }, (t3_vec3){ 0.2f, 0.14f, 0 }, 0xe8e0d0ff, 0.4f);
@@ -583,6 +596,8 @@ static void init(void *user) {
   cw_debug_i32("bh.players", &V.d_players);
   cw_debug_i32("bh.entries", &V.d_entries);
   cw_debug_i32("bh.held", &V.d_held);
+  cw_debug_i32("bh.held_kind", &V.d_held_kind);
+  cw_debug_i32("bh.yard_fits", &V.d_yard_fits);
   cw_debug_i32("bh.ghost_shown", &V.d_ghost_shown);
   cw_debug_i32("bh.flips", &V.d_flips);
   cw_debug_i32("bh.paydays", &V.d_paydays);
@@ -635,8 +650,14 @@ static void publish(void) {
   V.d_matches = V.matches_done;
   V.d_players = V.players;
   V.d_held = st->held == BH_NONE ? -1 : st->held;
+  V.d_held_kind = st->held == BH_NONE ? -1 : bh_designs[st->held].kind;
   for (int i = 0; i < BH_MAX_OPTS; i++) V.d_opt_kind[i] = i < V.g.nopts ? bh_mv_kind(V.g.opts[i]) : 0;
   for (int i = 0; i < BH_YARD; i++) V.d_yard_kind[i] = st->yard[i] == BH_NONE ? -1 : bh_designs[st->yard[i]].kind;
+  V.d_yard_fits = 0; /* the yard tiles that fit the hull of the seat to move (the focus panel says when one does not) */
+  for (int i = 0; i < BH_YARD; i++) {
+    bk_move mv[BK_MAX_MOVES];
+    if (st->phase == BH_P_PICK && st->yard[i] != BH_NONE && bh_place_options(st, st->seat, st->yard[i], mv, BK_MAX_MOVES)) V.d_yard_fits |= 1 << i;
+  }
   V.d_hull_kinds = 0;
   for (int c = 0; c < BH_CELLS; c++)
     if (st->s[st->seat].cell[c].design != BH_NONE) V.d_hull_kinds |= 1 << bh_designs[st->s[st->seat].cell[c].design].kind;
@@ -688,7 +709,7 @@ static void update_tiles(float dt) {
     show(V.board[s], seat_on), show(V.strip[s], seat_on);
     if (seat_on) {
       cw_node3d_set_position(V.board[s], (t3_vec3){ b.x, -0.004f, b.z });
-      cw_node3d_set_position(V.strip[s], (t3_vec3){ b.x, 0.012f, b.z - BH_H * BH_CELL * 0.5f - 0.1f });
+      cw_node3d_set_position(V.strip[s], (t3_vec3){ b.x, 0.078f, b.z - BH_H * BH_CELL * 0.5f - 0.15f });
       cw_color c = bk_seat_color(s);
       set_color(V.strip[s], c);
       set_emissive(V.strip[s], (cw_color){ c.r * 0.25f, c.g * 0.25f, c.b * 0.25f, 1 });
@@ -953,12 +974,13 @@ static void seat_hud(int s, float ts) {
   const bk_seat *seat = &V.g.seat[s];
   snprintf(line, sizeof line, "%s", SEAT_NAMES[s]);
   const char *level = seat->kind == BK_SEAT_CPU ? (seat->level == 0 ? "CPU Easy" : seat->level == 1 ? "CPU Normal" : "CPU Hard") : seat->kind == BK_SEAT_HOT ? "Shared pad" : "";
-  float w = ts * 11.2f;
+  float w = ts * 13.4f;
   cw_rect r = cw_rect_make(top.x - w * 0.5f, top.y, w, ts * 2.5f);
   panel(r, ts);
   if (bh_game_turn(&V.g) == s && !bh_game_over(&V.g)) cw_r2d_round_rect_lines(r, ts * 0.4f, ts * 0.12f, 8, col);
   cw_text_style nm = { .size = ts * 0.85f, .color = col, .own_backdrop = true };
-  cw_r2d_text(f, line, cw_v2(r.x + ts * 0.4f, r.y + ts * 0.15f), &nm);
+  cw_text_metrics nmw = cw_r2d_text(f, line, cw_v2(r.x + ts * 0.4f, r.y + ts * 0.15f), &nm);
+  if (level[0]) cw_r2d_text(f, level, cw_v2(r.x + ts * 0.75f + nmw.width, r.y + ts * 0.35f), &(cw_text_style){ .size = ts * 0.62f, .color = cw_rgba(0.85f, 0.85f, 0.85f, 1), .own_backdrop = true });
   /* credits, big, with the coin */
   bh_icon(BH_ICON_COIN, cw_v2(r.x + r.w - ts * 2.9f, r.y + ts * 0.62f), ts * 0.9f, cw_hex(0xe3b43cff));
   snprintf(line, sizeof line, "%d", bk_counter_value(&V.credits[s]));
@@ -972,7 +994,7 @@ static void seat_hud(int s, float ts) {
   int icons[5] = { BH_ICON_THRUST, BH_ICON_FIRE, BH_ICON_CREW, BH_ICON_CARGO, BH_ICON_CLAMP };
   cw_color ic[5] = { cw_hex(0xf09a4aff), cw_hex(0xe06a6aff), cw_hex(0x8fd8dcff), cw_hex(0xd8b886ff), cw_hex(0xd8b04aff) };
   for (int i = 0; i < 5; i++) {
-    float x = r.x + ts * 0.7f + (float)i * ts * 1.8f, y = r.y + ts * 1.75f;
+    float x = r.x + ts * 0.7f + (float)i * ts * 1.65f, y = r.y + ts * 1.75f;
     bh_icon(icons[i], cw_v2(x, y), ts * 0.62f, ic[i]);
     snprintf(line, sizeof line, "%d", vals[i]);
     cw_r2d_text(f, line, cw_v2(x + ts * 0.45f, y - ts * 0.4f), &(cw_text_style){ .size = ts * 0.75f, .color = CW_WHITE, .own_backdrop = true });
@@ -985,9 +1007,11 @@ static void seat_hud(int s, float ts) {
       tag = buf;
     } else if (!p->locked && p->catchup != BH_NONE && !flying) tag = "Last builder";
     else if (flying && !p->flying) tag = p->out == BH_OUT_THRUST ? "Out: no thrust" : p->out == BH_OUT_COCKPIT ? "Out: cockpit lost" : "Out: no crew";
-    char both[64];
-    snprintf(both, sizeof both, "%s%s%s", level, level[0] && tag ? "   " : "", tag ? tag : "");
-    if (both[0]) text_c(f, both, cw_v2(top.x, r.y - ts * 1.0f), ts * 0.72f, col);
+    if (tag) {
+      cw_text_style ts2 = { .size = ts * 0.62f, .color = col, .own_backdrop = true };
+      cw_text_metrics tm = cw_font_measure(f, tag, &ts2);
+      cw_r2d_text(f, tag, cw_v2(r.x + r.w - ts * 0.4f - tm.width, r.y + ts * 1.45f), &ts2);
+    }
   }
 }
 
@@ -1023,7 +1047,7 @@ static void focus_panel(float ts) {
   cw_text_style body = { .size = ts * 0.72f, .color = CW_WHITE, .wrap_width = inner, .own_backdrop = true };
   float hl[4], total = 0;
   for (int i = 0; i < n; i++) hl[i] = cw_font_measure(f, lines[i], &body).height, total += hl[i] + ts * 0.15f;
-  cw_rect r = cw_rect_make(sz.x - w - ts * 0.6f, sz.y * 0.33f, w, ts * 1.75f + total + ts * 0.3f);
+  cw_rect r = cw_rect_make(sz.x - w - ts * 0.6f, sz.y * 0.29f, w, ts * 1.75f + total + ts * 0.3f);
   panel(r, ts);
   cw_r2d_text(f, title, cw_v2(r.x + ts * 0.5f, r.y + ts * 0.3f), &(cw_text_style){ .size = ts * 0.95f, .color = cw_hex(0xf2d27aff), .own_backdrop = true });
   float y = r.y + ts * 1.6f;

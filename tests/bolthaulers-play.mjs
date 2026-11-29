@@ -73,7 +73,7 @@ async function play(gpu, input, { control = false } = {}) {
       await tap(t);
     }
   };
-  let moves = 0, undid = false, turned = false, shots = 0;
+  let moves = 0, undid = false, turned = false, shots = 0, stuck = 0;
   const shot = async (name) => { if (!control && shots < 6) { shots++; await h.shot(join(OUT, `${tag}-${name}.png`)); } };
   try {
     await h.command(`env BOLTHAULERS_SEATS=p:c0 BOLTHAULERS_FAST=1 BOLTHAULERS_SEED=${SEED}${control ? ' BOLTHAULERS_TEST_HIDE=scrap' : ''}`);
@@ -89,12 +89,16 @@ async function play(gpu, input, { control = false } = {}) {
       if (s.phase === P_PICK) {
         let t = -1;
         const tiles = s.tiles[0];
-        if (on(s, TG_LOCK) && need(K.pass) && tiles >= 6) t = TG_LOCK;
+        const chargeReady = (s.hull_kinds & (1 << KIND.battery)) && (s.hull_kinds & ((1 << KIND.engine2) | (1 << KIND.cannon2)));
+        if (on(s, TG_LOCK) && need(K.pass) && tiles >= 6 && (!need(K.charge) || chargeReady || s.round >= 2)) t = TG_LOCK;
+        const fits = (i) => (s.yard_fits >> i) & 1;
         if (t < 0 && need(K.charge)) { /* a newcomer who has not charged anything yet looks for a battery and a twin module */
           const want = !(s.hull_kinds & (1 << KIND.battery)) ? [KIND.battery] : [KIND.engine2, KIND.cannon2];
-          for (let i = 0; i < YARD && t < 0; i++) if (on(s, TG_YARD + i) && want.includes(s.yard_kind[i])) t = TG_YARD + i;
+          for (let i = 0; i < YARD && t < 0; i++) if (on(s, TG_YARD + i) && fits(i) && want.includes(s.yard_kind[i])) t = TG_YARD + i;
         }
-        if (t < 0 && on(s, s.cursor)) t = s.cursor; /* the suggestion the cursor starts on */
+        if (t < 0 && on(s, s.cursor) && (s.cursor >= TG_YARD + YARD || fits(s.cursor - TG_YARD))) t = s.cursor; /* the suggestion the cursor starts on */
+        for (let i = 0; i < YARD && t < 0; i++) if (on(s, TG_YARD + i) && fits(i)) t = TG_YARD + i;
+        if (t < 0 && on(s, TG_LOCK)) t = TG_LOCK;
         for (let i = 0; i < YARD && t < 0; i++) if (on(s, TG_YARD + i)) t = TG_YARD + i;
         if (t === TG_LOCK && moves > 30 && shots < 6) await shot('lock');
         await choose(t);
@@ -105,7 +109,7 @@ async function play(gpu, input, { control = false } = {}) {
           undid = check(a.phase === P_PICK && a.undos >= 1, `${tag}: back puts the tile back in the yard (undos ${a.undos})`);
           continue;
         }
-        if (need(K.scrap) && on(s, TG_SCRAP) && moves > 6) { await choose(TG_SCRAP); }
+        if (need(K.scrap) && on(s, TG_SCRAP) && moves > 6 && ![KIND.battery, KIND.engine2, KIND.cannon2].includes(s.held_kind)) { await choose(TG_SCRAP); }
         else {
           const cell = s.cursor;
           if (!turned && on(s, TG_TURN)) {
@@ -115,8 +119,12 @@ async function play(gpu, input, { control = false } = {}) {
             turned = check(a.turns_pressed > t0, `${tag}: the tile turns (${t0} -> ${a.turns_pressed})`);
             if (shots < 6) await shot('ghost');
           }
-          const c2 = (await st()).cursor;
-          await choose(on(s, c2) && c2 >= TG_CELL && c2 < TG_LOCK ? c2 : cell);
+          const a2 = await st();
+          let c2 = a2.cursor;
+          if (!(on(a2, c2) && c2 >= TG_CELL && c2 < TG_LOCK)) { c2 = -1; for (let t = TG_CELL; t < TG_LOCK && c2 < 0; t++) if (on(a2, t)) c2 = t; }
+          if (c2 < 0) c2 = on(a2, TG_SCRAP) ? TG_SCRAP : -1;
+          if (c2 < 0) { if (control && ++stuck > 3) break; await press('east'); continue; } /* it fits nowhere and cannot be scrapped here: put it back */
+          await choose(c2);
         }
       } else if (s.phase === P_DECIDE) {
         let t = -1;
@@ -137,7 +145,7 @@ async function play(gpu, input, { control = false } = {}) {
   } finally { await h.close(); }
 }
 
-for (const gpu of gpusArg(argv)) {
+for (const gpu of gpusArg(process.argv)) {
   for (const input of INPUTS) {
     const r = await play(gpu, input);
     check(r.finished === 1 && r.winners > 0 && r.winners < 4, `${gpu} ${input}: a whole game against an Easy crew ends with a legal winner (winners ${r.winners}, ${r.moves} moves)`);
