@@ -10,12 +10,15 @@
 #include "cartwheel/render3d.h"
 #include "cartwheel/resource.h"
 #include "geom.h"
+#include "sound.h"
 #include "view_internal.h"
 
 sm_view_state SV;
 /* pieces that just left a post (a move, a push, a claim), for the next piece of that owner to come from */
 #define SM_VACATED 16
 static struct { t3_vec3 at; int owner; float age; bool live; } VAC[SM_VACATED];
+/* what the sounds follow: the seat to move, the end, the cursor (and the targets it was laid out for) */
+static struct { int turn, cursor, laid_for; bool over; } SNDW;
 
 const uint32_t SM_SEAT_RGB[SM_MAX_P] = { 0xd8322a, 0x2f6ae8, 0x27a84a, 0xf0aa18 };
 const char *const SM_SEAT_NAMES[SM_MAX_P] = { "Crimson", "Cobalt", "Moss", "Amber" };
@@ -134,6 +137,7 @@ void sm_view_init(cw_tree *tree, cw_node world, cw_node cam, sm_game *g) {
   SV.icons = cw_texture_load("textures/icons.png", &(cw_texture_desc){ .mipmaps = true });
   if (!SV.icons.id) CW_FATAL("saltmark: textures/icons.png did not load");
   bk_cards_init(tree, paint, NULL);
+  sm_sound_init();
   /* the table: oak planks */
   t3_texture *tt = texture("textures/table.png");
   tt->wrap_s = tt->wrap_t = T3_REPEAT;
@@ -246,6 +250,7 @@ void sm_view_start(void) {
   for (int p = 0; p < SM_MAX_P; p++) bk_counter_init(&SV.points[p], s->p[p].points), SV.dq_n[p] = 0;
   SV.event[0] = 0, SV.event_seat = -1, SV.event_age = 99;
   SV.last_decisions = s->decisions;
+  SNDW.turn = bk_match_turn(SV.g->match), SNDW.cursor = -1, SNDW.laid_for = -1, SNDW.over = false;
 }
 
 const sm_view_stats *sm_view_stats_get(void) { return &SV.stats; }
@@ -312,7 +317,7 @@ static void sync_pieces(float dt) {
     if (a->owner < 0) continue;
     float t0 = a->t;
     a->t = clampf(a->t + dt / 0.55f, 0, 1);
-    if (t0 < 1 && a->t >= 1) SV.stats.offices_landed++;
+    if (t0 < 1 && a->t >= 1) SV.stats.offices_landed++, sm_sound_play(SM_SND_OFFICE, 0.6f, 1);
     t3_vec3 to = ly_slot(k), p;
     float e = ease_out_back(a->t), u = a->t * a->t * (3 - 2 * a->t);
     p.x = a->from.x + (to.x - a->from.x) * u, p.z = a->from.z + (to.z - a->from.z) * u;
@@ -341,12 +346,17 @@ static void sync_pieces(float dt) {
         if (SM_POST_X[q] == VAC[i].at.x && SM_POST_Z[q] == VAC[i].at.z) k = q;
       if (k >= 0 && eff[k] < 0 && s->phase != SM_PH_DROP && s->phase != SM_PH_MOVEON) fly(VAC[i].at, VAC[i].owner), VAC[i].live = false;
     }
+  int knocks = 0;
   for (int k = 0; k < SM_NPOST; k++) {
     piece_anim *a = &SV.post[k];
     if (a->owner < 0) continue;
     float t0 = a->t;
     a->t = clampf(a->t + dt / 0.42f, 0, 1);
-    if (t0 < 1 && a->t >= 1) SV.stats.traders_landed++;
+    if (t0 < 1 && a->t >= 1) {
+      SV.stats.traders_landed++;
+      /* one knock a frame (blocks landing together sound as one), its pitch a little different post to post */
+      if (!knocks++) sm_sound_play(SM_SND_KNOCK, 0.55f, 0.92f + 0.16f * rnd((uint32_t)k * 13u + 5u));
+    }
     t3_vec3 to = ly_post(k), p;
     if (held[k]) to.y += 0.4f + 0.04f * sinf((float)cw_time() * 3.0f);
     float u = a->t * a->t * (3 - 2 * a->t);
@@ -485,6 +495,7 @@ static void sync_scores(float dt) {
       SV.dq_n[p]--;
       SV.dq_wait[p] = 0;
       if (d) bk_deltas_add(&SV.deltas, sm_hud_panel_point(p), d, cw_hex((SM_SEAT_RGB[p] << 8) | 0xff));
+      if (d > 0) sm_sound_play(SM_SND_COIN, 0.4f, 1);
     }
   }
   if (s->decisions != SV.last_decisions) {
@@ -492,12 +503,36 @@ static void sync_scores(float dt) {
     sm_event_words(NULL, s, SV.event, sizeof SV.event);
     SV.event_seat = s->last_seat;
     SV.event_age = 0;
+    switch (s->last_kind) { /* (a trader or an office landing has its own knock when it lands) */
+    case SM_MV_PUSH: sm_sound_play(SM_SND_PUSH, 0.55f, 1); break;
+    case SM_MV_LIFT: sm_sound_play(SM_SND_LIFT, 0.5f, 1); break;
+    case SM_MV_CLAIM: sm_sound_play(SM_SND_SEAL, 0.6f, 1); break;
+    case SM_MV_LEARN: sm_sound_play(SM_SND_LEARN, 0.5f, 1); break;
+    case SM_MV_INCOME: sm_sound_play(SM_SND_HOME, 0.5f, 1); break;
+    case SM_MV_END:
+    case SM_MV_STOP:
+    case SM_MV_POINT: sm_sound_play(SM_SND_CONFIRM, 0.5f, 1); break;
+    default: break;
+    }
   }
   SV.event_age += dt;
 }
 
+/* the turn passing, the end of the game, and a person's cursor stepping to another choice */
+static void sync_sound(void) {
+  int turn = bk_match_turn(SV.g->match);
+  bool over = bk_match_over(SV.g->match);
+  if (over && !SNDW.over) sm_sound_play(SM_SND_END, 0.55f, 1);
+  else if (!over && turn >= 0 && turn != SNDW.turn) sm_sound_play(SM_SND_TURN, sm_game_is_cpu(SV.g, turn) ? 0.28f : 0.42f, 1);
+  int cur = turn >= 0 && !over && !sm_game_is_cpu(SV.g, turn) && !SV.g->help_open ? bk_select_target(SV.g->sel, turn) : -1;
+  /* (only a step within one layout: a new layout places the cursor itself) */
+  if (cur >= 0 && SNDW.cursor >= 0 && cur != SNDW.cursor && SNDW.laid_for == SV.g->targets_for) sm_sound_play(SM_SND_PICK, 0.35f, 1);
+  SNDW.turn = turn, SNDW.over = over, SNDW.cursor = cur, SNDW.laid_for = SV.g->targets_for;
+}
+
 void sm_view_update(float dt) {
   if (!SV.g->match) return;
+  sync_sound();
   sync_pieces(dt);
   sync_targets(dt);
   sync_scores(dt);

@@ -2,9 +2,11 @@
  * how-to-play card and the results. Plain words for players; prompts name actions, never buttons. */
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "boardkit/bk_card.h"
+#include "cartwheel/debug.h"
 #include "cartwheel/prompt.h"
 #include "cartwheel/ui.h"
 #include "view_internal.h"
@@ -263,6 +265,186 @@ static void draw_help(cw_vec2 sz, bool prompt) {
   if (prompt) cw_prompt_text(cw_ui_font_sans(), "{ok} start playing", -1, cw_v2(sz.x * 0.5f, r.y + r.h - sz.y * 0.06f), sz.y * 0.032f, ink, CW_ALIGN_CENTER);
 }
 
+/* ── the band at the foot ─────────────────────────────────────────────
+ * Three columns that never run into each other at any length: the round (fixed words) on the left; whose turn, what
+ * the choice does and the prompt centred, each shrunk to fit the middle (down to the smallest size) and then cut with
+ * "..."; the last event right-aligned beside them, wrapped onto up to three lines, each only as wide as the room the
+ * middle row beside it leaves, shrunk and then cut the same way. Every box drawn goes to SV.foot (sm.foot). */
+#define FOOT_GAP 0.02f /* between columns, of the canvas width */
+static void foot_box(int i, float x, float y, float w, float h) {
+  float *r = &SV.foot[4 * i];
+  r[0] = x, r[1] = y, r[2] = w, r[3] = h;
+}
+static float line_h(float size) {
+  cw_text_style st = { .size = size, .fixed_size = true };
+  return cw_font_measure(cw_ui_font_sans(), "Ag", &st).height;
+}
+/* drop the last character of s (a whole UTF-8 sequence) */
+static void chop(char *s) {
+  size_t n = strlen(s);
+  while (n > 0 && ((unsigned char)s[n - 1] & 0xc0) == 0x80) n--;
+  if (n > 0) n--;
+  s[n] = 0;
+}
+/* s cut until s plus "..." fits max_w (the caller's copy) */
+static void cut_to(char *s, size_t cap, float size, float max_w) {
+  char t[256];
+  if (measure(size, s) <= max_w) return;
+  while (s[0]) {
+    chop(s);
+    size_t n = strlen(s);
+    while (n > 0 && s[n - 1] == ' ') s[--n] = 0;
+    snprintf(t, sizeof t, "%s...", s);
+    if (measure(size, t) <= max_w) break;
+  }
+  snprintf(t, sizeof t, "%s...", s);
+  if (measure(size, t) > max_w) t[0] = 0;
+  snprintf(s, cap, "%s", t);
+}
+/* the size at which s fits max_w (from size down to min_size), and s cut if it does not fit even then */
+static float fit(char *s, size_t cap, float size, float min_size, float max_w) {
+  while (size > min_size && measure(size, s) > max_w) size = fmaxf(min_size, size * 0.96f);
+  if (measure(size, s) > max_w) cut_to(s, cap, size, max_w);
+  return size;
+}
+/* the event's words over up to three lines of widths avail[]: 1 when they all fit, 0 when the last line had to be cut */
+static int wrap_lines(const char *src, float size, const float *avail, int nl, char lines[][320]) {
+  const char *p = src;
+  for (int i = 0; i < nl; i++) {
+    lines[i][0] = 0;
+    while (*p == ' ') p++;
+    if (!*p) continue;
+    char cur[160] = "";
+    while (*p) {
+      const char *e = p;
+      while (*e && *e != ' ') e++;
+      char t[160];
+      snprintf(t, sizeof t, "%s%s%.*s", cur, cur[0] ? " " : "", (int)(e - p), p);
+      if (measure(size, t) <= avail[i] || !cur[0]) {
+        if (!cur[0] && measure(size, t) > avail[i]) break; /* a word wider than the line: cut below */
+        snprintf(cur, sizeof cur, "%s", t);
+        p = e;
+        while (*p == ' ') p++;
+      } else break;
+    }
+    if (!cur[0] && *p) { /* the first word alone is too wide: as much of it as fits */
+      snprintf(cur, sizeof cur, "%s", p);
+      cut_to(cur, sizeof cur, size, avail[i]);
+      while (*p && *p != ' ') p++;
+    }
+    snprintf(lines[i], 320, "%s", cur);
+  }
+  while (*p == ' ') p++;
+  if (!*p) return 1;
+  /* words left over: the last line takes them and is cut */
+  char last[480];
+  snprintf(last, sizeof last, "%s %s", lines[nl - 1], p);
+  cut_to(last, sizeof last, size, avail[nl - 1]);
+  size_t ln = strlen(last) < 319 ? strlen(last) : 319; /* (cut_to made it fit a line: far shorter) */
+  memcpy(lines[nl - 1], last, ln), lines[nl - 1][ln] = 0;
+  return 0;
+}
+/* the test switch SALTMARK_TEST_FOOT=<n>: words padded out to n characters (the layout check) */
+static void foot_pad(char *s, size_t cap) {
+  const char *e = cw_test_env("SALTMARK_TEST_FOOT");
+  int n = e ? atoi(e) : 0;
+  if (n <= 0) return;
+  static const char *const MORE = " and on between Stockholm and Visby";
+  size_t len = strlen(s), k = 0;
+  while ((int)len < n && len + 1 < cap) s[len++] = MORE[k++ % strlen(MORE)];
+  s[len] = 0;
+}
+
+static void foot_draw(const sm_state *s, int turn, const char *const *names, cw_color ink) {
+  cw_vec2 sz = cw_r2d_canvas_size();
+  cw_font f = cw_ui_font_sans();
+  const float min_size = sz.y * 0.0205f, gap = sz.x * FOOT_GAP;
+  memset(SV.foot, 0, sizeof SV.foot);
+  SV.foot[SM_FOOT_BOXES * 4 + 2] = sz.x, SV.foot[SM_FOOT_BOXES * 4 + 3] = sz.y;
+  char line[256];
+  /* the left column */
+  snprintf(line, sizeof line, "Round %d of %d", s->round > s->rounds ? s->rounds : s->round, s->rounds);
+  float lw = text(sz.x * 0.015f, sz.y * 0.88f, sz.y * 0.03f, cw_hex(0xf6e6b8ff), line, 0, 0);
+  foot_box(0, sz.x * 0.015f, sz.y * 0.88f, lw, line_h(sz.y * 0.03f));
+  snprintf(line, sizeof line, "%d points ends it", SM_WIN_POINTS);
+  float lw2 = text(sz.x * 0.015f, sz.y * 0.92f, sz.y * 0.024f, cw_hex(0xd8ccb0ff), line, 0, 0);
+  foot_box(1, sz.x * 0.015f, sz.y * 0.92f, lw2, line_h(sz.y * 0.024f));
+  float left = sz.x * 0.015f + fmaxf(lw, lw2) + gap;
+  /* the middle: centred, at most as wide as the left column allows on both sides, and leaving the event a column */
+  float half = fminf(sz.x * 0.5f - left, sz.x * 0.3f);
+  static const float ROW_Y[3] = { 0.876f, 0.913f, 0.952f };
+  float row_w[3] = { 0, 0, 0 }, row_h[3] = { 0, 0, 0 };
+  cw_vec2 at = cw_v2(sz.x * 0.5f, sz.y * ROW_Y[2]);
+  bool over = bk_match_over(SV.g->match);
+  if (over) {
+    if (SV.g->over_ticks > 240) {
+      float ps = sz.y * 0.032f;
+      while (ps > min_size && cw_prompt_text_size(f, "{ok} play again", -1, ps).x > 2 * half) ps = fmaxf(min_size, ps * 0.96f);
+      cw_vec2 b = cw_prompt_text(f, "{ok} play again", -1, at, ps, ink, CW_ALIGN_CENTER);
+      row_w[2] = b.x, row_h[2] = b.y;
+    }
+  } else if (turn >= 0) {
+    bool cpu = sm_game_is_cpu(SV.g, turn);
+    phase_words(s, line, sizeof line);
+    foot_pad(line, sizeof line);
+    float ps = fit(line, sizeof line, sz.y * 0.027f, min_size, 2 * half);
+    row_w[0] = text(sz.x * 0.5f, sz.y * ROW_Y[0], ps, rgb(SM_SEAT_RGB[turn], 1), line, 1, sz.y * 0.002f), row_h[0] = line_h(ps);
+    int tg = bk_select_target(SV.g->sel, turn);
+    bk_move m = tg >= 0 ? SV.g->tmove[tg] : BK_MOVE_NONE;
+    if (m != BK_MOVE_NONE) {
+      choice_words(s, turn, m, line, sizeof line);
+      foot_pad(line, sizeof line);
+      float cs = fit(line, sizeof line, sz.y * 0.027f, min_size, 2 * half);
+      row_w[1] = text(sz.x * 0.5f, sz.y * ROW_Y[1], cs, cw_hex(0xf4e7c8ff), line, 1, 0), row_h[1] = line_h(cs);
+    }
+    if (cpu) {
+      snprintf(line, sizeof line, "%s is thinking", names[turn]);
+      float ts = fit(line, sizeof line, sz.y * 0.028f, min_size, 2 * half);
+      row_w[2] = text(sz.x * 0.5f, sz.y * ROW_Y[2], ts, rgb(SM_SEAT_RGB[turn], 1), line, 1, 0), row_h[2] = line_h(ts);
+    } else {
+      const char *pr = prompt_for(s);
+      float ps2 = sz.y * 0.028f;
+      while (ps2 > min_size && cw_prompt_text_size(f, pr, turn, ps2).x > 2 * half) ps2 = fmaxf(min_size, ps2 * 0.96f);
+      cw_vec2 b = cw_prompt_text(f, pr, turn, at, ps2, ink, CW_ALIGN_CENTER);
+      row_w[2] = b.x, row_h[2] = b.y;
+    }
+  }
+  for (int r = 0; r < 3; r++)
+    if (row_w[r] > 0) foot_box(2 + r, sz.x * 0.5f - row_w[r] * 0.5f, sz.y * ROW_Y[r], row_w[r], row_h[r]);
+  /* the event: right-aligned at the band's right edge, each line beside the middle rows it lies next to */
+  if (!(SV.event[0] && SV.event_age < 6 && SV.event_seat >= 0)) return;
+  char ev[256];
+  snprintf(ev, sizeof ev, "%s", SV.event);
+  foot_pad(ev, sizeof ev);
+  SV.foot[SM_FOOT_BOXES * 4 + 1] = measure(sz.y * 0.025f, ev); /* (how wide it drew on one line before) */
+  const float right = sz.x * 0.985f, top = sz.y * 0.878f, bottom = sz.y * 0.995f;
+  char lines[3][320];
+  float size = sz.y * 0.025f, lh = 0, avail[3];
+  int nl = 0;
+  for (;;) {
+    lh = line_h(size) * 1.02f;
+    nl = 0;
+    for (int i = 0; i < 3 && top + lh * (float)(i + 1) <= bottom; i++) {
+      float y0 = top + lh * (float)i, y1 = y0 + lh, from = sz.x * 0.5f; /* (the right half: the middle rows are centred) */
+      for (int r = 0; r < 3; r++) /* a middle row beside this line: the line starts past it */
+        if (row_w[r] > 0 && y0 < sz.y * ROW_Y[r] + row_h[r] && sz.y * ROW_Y[r] < y1) from = fmaxf(from, sz.x * 0.5f + row_w[r] * 0.5f);
+      avail[i] = fmaxf(0, right - from - gap);
+      nl++;
+    }
+    if (nl == 0) return;
+    if (wrap_lines(ev, size, avail, nl, lines) || size <= min_size) break;
+    size = fmaxf(min_size, size * 0.95f);
+  }
+  int used = 0;
+  for (int i = 0; i < nl; i++)
+    if (lines[i][0]) {
+      float w = text(right, top + lh * (float)i, size, rgb(SM_SEAT_RGB[SV.event_seat], 1), lines[i], 2, sz.y * 0.002f);
+      foot_box(5 + i, right - w, top + lh * (float)i, w, line_h(size));
+      used = i + 1;
+    }
+  SV.foot[SM_FOOT_BOXES * 4] = (float)used;
+}
+
 static void draw_results(const char *const *names) {
   const sm_state *s = sm_game_state(SV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
@@ -294,44 +476,16 @@ void sm_view_hud(float dt, bool help, const char *const *names) {
   if (!SV.g->match) return;
   const sm_state *s = sm_game_state(SV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
-  cw_font f = cw_ui_font_sans();
   draw_labels();
   draw_panels(names);
-  bk_deltas_draw(&SV.deltas, f, sz.y * 0.04f);
+  bk_deltas_draw(&SV.deltas, cw_ui_font_sans(), sz.y * 0.04f);
   int turn = bk_match_turn(SV.g->match);
   cw_color ink = cw_rgba(1, 1, 1, 0.95f);
-  /* the band at the foot: the last thing that happened, what the cursor's choice does, the prompt */
+  /* the band at the foot: the round on the left, whose turn, what the choice does and the prompt in the middle, the last
+   * thing that happened on the right (foot_draw keeps them apart) */
   cw_r2d_rect(cw_rect_make(0, sz.y * 0.87f, sz.x, sz.y * 0.13f), cw_rgba(0.07f, 0.05f, 0.035f, 0.82f));
-  char line[200];
-  snprintf(line, sizeof line, "Round %d of %d", s->round > s->rounds ? s->rounds : s->round, s->rounds);
-  text(sz.x * 0.015f, sz.y * 0.88f, sz.y * 0.03f, cw_hex(0xf6e6b8ff), line, 0, 0);
-  int lead = 0;
-  for (int p = 0; p < s->players; p++) lead = s->p[p].points > lead ? s->p[p].points : lead;
-  snprintf(line, sizeof line, "%d points ends it", SM_WIN_POINTS);
-  text(sz.x * 0.015f, sz.y * 0.92f, sz.y * 0.024f, cw_hex(0xd8ccb0ff), line, 0, 0);
-  if (SV.event[0] && SV.event_age < 6 && SV.event_seat >= 0)
-    text(sz.x * 0.985f, sz.y * 0.88f, sz.y * 0.025f, rgb(SM_SEAT_RGB[SV.event_seat], 1), SV.event, 2, sz.y * 0.002f);
-  cw_vec2 at = cw_v2(sz.x * 0.5f, sz.y * 0.955f);
-  if (bk_match_over(SV.g->match)) {
-    draw_results(names);
-    if (SV.g->over_ticks > 240) cw_prompt_text(f, "{ok} play again", -1, at, sz.y * 0.032f, ink, CW_ALIGN_CENTER);
-  } else if (turn >= 0) {
-    bool cpu = sm_game_is_cpu(SV.g, turn);
-    phase_words(s, line, sizeof line);
-    text(sz.x * 0.5f, sz.y * 0.876f, sz.y * 0.027f, rgb(SM_SEAT_RGB[turn], 1), line, 1, sz.y * 0.002f);
-    int tg = bk_select_target(SV.g->sel, turn);
-    bk_move m = tg >= 0 ? SV.g->tmove[tg] : BK_MOVE_NONE;
-    if (m != BK_MOVE_NONE) {
-      choice_words(s, turn, m, line, sizeof line);
-      text(sz.x * 0.5f, sz.y * 0.913f, sz.y * 0.027f, cw_hex(0xf4e7c8ff), line, 1, 0);
-    }
-    if (cpu) {
-      snprintf(line, sizeof line, "%s is thinking", names[turn]);
-      text(sz.x * 0.5f, sz.y * 0.952f, sz.y * 0.028f, rgb(SM_SEAT_RGB[turn], 1), line, 1, 0);
-    } else {
-      cw_prompt_text(f, prompt_for(s), turn, at, sz.y * 0.028f, ink, CW_ALIGN_CENTER);
-    }
-  }
+  foot_draw(s, turn, names, ink);
+  if (bk_match_over(SV.g->match)) draw_results(names);
   if (help) draw_help(sz, true);
 }
 

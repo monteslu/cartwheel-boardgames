@@ -7,7 +7,9 @@
  *
  * Test switches (cw_test_env): SALTMARK_SEATS=p,c1 (bk_lobby_test_start: p a pad, h a hot seat, c0..c2 a CPU),
  * SALTMARK_SEED=<n>, SALTMARK_FAST=1 (CPUs without pauses), SALTMARK_TEST_HIDE=<kind> (the table never offers that
- * kind of move: the every-move test's control), SALTMARK_HELP=0 (no how-to-play card at the start), BK_NO_HUD=1 (the launcher art: the table alone). Debug command
+ * kind of move: the every-move test's control), SALTMARK_HELP=0 (no how-to-play card at the start), SALTMARK_TEST_MUTE=1 (no sound is played: the
+ * sound check's control), SALTMARK_TEST_FOOT=<n> (the bottom band's event and turn lines padded to n characters: the
+ * layout check), BK_NO_HUD=1 (the launcher art: the table alone). Debug command
  * `replay`: replay the match so far from its own input recording and compare the state (sm.replay_match) and the
  * input hash (sm.replay_hash_match). */
 #include <math.h>
@@ -22,6 +24,7 @@
 #include "cartwheel/scene_file.h"
 #include "cartwheel/ui.h"
 #include "game.h"
+#include "sound.h"
 #include "view.h"
 #include "view_internal.h"
 
@@ -35,7 +38,8 @@ static struct {
       games_done, winner, help, target, target_kind, target_px[2], players, ntargets, cursor, last_kind, kinds_used;
   int32_t tkind[LY_TARGETS], tval[LY_TARGETS], tpx[LY_TARGETS * 2];
   int32_t pad_kinds[SM_KINDS], pointer_kinds[SM_KINDS], supply[SM_MAX_P], board[SM_MAX_P], offices[SM_MAX_P], ab[SM_MAX_P * SM_ABILITIES];
-  int32_t traders_landed, offices_landed, claims_shown, ghost_shown, pushes_shown, label_overlaps;
+  int32_t traders_landed, offices_landed, claims_shown, ghost_shown, pushes_shown, label_overlaps, sounds, sound_kinds;
+  float foot[SM_FOOT_FIELDS];
   uint32_t hash;
   int32_t replaying, replay_done, replay_match, replay_hash_match;
   uint32_t want_hash, want_input;
@@ -179,6 +183,9 @@ static void init(void *user) {
   cw_debug_i32("sm.ghost_shown", &V.ghost_shown);
   cw_debug_i32("sm.pushes_shown", &V.pushes_shown);
   cw_debug_i32("sm.label_overlaps", &V.label_overlaps);
+  cw_debug_i32("sm.sounds", &V.sounds);
+  cw_debug_i32("sm.sound_kinds", &V.sound_kinds);
+  cw_debug_field("sm.foot", V.foot, CW_DBG_F32, SM_FOOT_FIELDS);
   cw_debug_i32("sm.replaying", &V.replaying);
   cw_debug_i32("sm.replay_done", &V.replay_done);
   cw_debug_i32("sm.replay_match", &V.replay_match);
@@ -257,6 +264,8 @@ static void update(void *user, double dt) {
   const sm_view_stats *st = sm_view_stats_get();
   V.traders_landed = st->traders_landed, V.offices_landed = st->offices_landed, V.claims_shown = st->claims_shown;
   V.ghost_shown = st->ghost_shown, V.pushes_shown = st->pushes_shown, V.label_overlaps = st->label_overlaps;
+  V.sounds = sm_sound_count(), V.sound_kinds = sm_sound_kinds();
+  memcpy(V.foot, SV.foot, sizeof V.foot);
 }
 
 static void render(void *user, double alpha) {

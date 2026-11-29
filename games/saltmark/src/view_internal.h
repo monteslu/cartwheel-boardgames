@@ -6,6 +6,11 @@
 #include "view.h"
 
 #define SM_FLYERS 12
+/* the bottom band's layout, as drawn (sm.foot): 8 boxes [x, y, w, h] in canvas pixels (0 the round, 1 the points
+ * that end it, 2 whose turn, 3 what the choice does, 4 the prompt or "is thinking", 5..7 the event's lines; w 0: not
+ * drawn), then the event's line count, its one-line width at the size it had before the layout fix, and the canvas size */
+#define SM_FOOT_BOXES 8
+#define SM_FOOT_FIELDS (SM_FOOT_BOXES * 4 + 4)
 
 /* plaque faces */
 enum { SM_FACE_BTN0 = 0, SM_FACE_LAST = SM_FACE_BTN0 + LY_BTNS };
@@ -47,6 +52,7 @@ typedef struct sm_view_state {
   int event_seat;
   float event_age;
   int last_decisions;
+  float foot[SM_FOOT_FIELDS];
   sm_view_stats stats;
 } sm_view_state;
 

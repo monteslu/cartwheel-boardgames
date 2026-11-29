@@ -6,7 +6,7 @@
 #   saltmark_cpu_bench    CPU level against CPU level over seeded games (native only)
 set(SALTMARK_RULES src/rules.c)
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/main.c)
-  set(SALTMARK_SRC src/main.c src/game.c src/view.c src/hud.c src/geom.c ${SALTMARK_RULES})
+  set(SALTMARK_SRC src/main.c src/game.c src/view.c src/hud.c src/geom.c src/sound.c ${SALTMARK_RULES})
   set(SALTMARK_META TITLE "Saltmark" DESCRIPTION "Send traders along the medieval routes of the North Sea and the Baltic, push rivals aside, open offices in real trading towns and link them into the widest network, against friends or the computer." AUTHOR "Luis Montes")
   set(SALTMARK_ASSETS ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets)
   set(SALTMARK_ART)
