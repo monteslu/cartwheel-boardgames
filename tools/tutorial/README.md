@@ -8,6 +8,7 @@ These tools make it from one file per game, `games/<game>/tutorial/script.mjs`. 
 ```sh
 npm install --prefix tools/tutorial          # once: kokoro-js, transformers.js, @napi-rs/canvas (the CPU build only)
 node tools/tutorial/test/standin.mjs         # the tools end to end on a stand-in capture, with controls
+node tools/tutorial/test/flash.mjs           # the flash check on a still tutorial-like video, with controls
 node tools/tutorial/scenario.mjs build <game>   # through the GPU pool: play the script's build(), write the pad schedule
 node tools/tutorial/scenario.mjs check <game> --control   # through the GPU pool: the schedule replays, screenshots
 node tools/tutorial/capture.mjs <game> [--capture name]   # through the GPU pool: record each capture (romdev video op)
@@ -25,7 +26,7 @@ whisper-base.en (onnx-community builds) into `out/tutorial/models/onnx-community
 | `asr.mjs <game>` | hears every line back with Whisper base.en and compares the words with its caption (numbers as words); control: each line against the next line's caption |
 | `scenario.mjs build\|check <game>` | the gameplay scenario through romdev: `build` plays the capture's `build(play)` and writes the pad schedule; `check` replays the fixed schedule in ranges, checks `expect`, takes `shots`; `--control` presses back for confirm and must miss the expect entries |
 | `compose.mjs <game>` | the video: cards, clips of each capture, captions, rings and arrows that follow the sidecar's boxes, eased zooms, crossfades; the game audio ducked under every line; H.264 crf 18 + AAC 192k 48 kHz, two-pass loudnorm to -16 LUFS; `--stills t,t` for a quick look |
-| `flash.mjs <video>` | the engine's flash check (`deps/cartwheel-engine/tools/lib/flash.mjs`) over every frame, with its 8 Hz strobe control |
+| `flash.mjs <video>` | the engine's flash check (`deps/cartwheel-engine/tools/lib/flash.mjs`) over every frame, with its 8 Hz strobe control. A tutorial is mostly a still board and moves less than the engine's floor (0.0005 a frame), so here the control is the proof the check sees the video: it passes when no flash is found and the strobe over the same video fails, above a tutorial floor (`lib/flashjudge.mjs`) that only a frozen video stays under. `node tools/tutorial/test/flash.mjs` tests it, with controls |
 | `sheet.mjs <game>` | a contact sheet with a frame at every line, and those frames at full size in `out/tutorial/<game>/cues/` |
 | `make.mjs <game>` | all of the above in order; the video, sheet and transcript go to `videos/boardgames/<game>/` beside the main checkout (outside every repository; `TUTORIAL_VIDEO_DIR` moves it) |
 
