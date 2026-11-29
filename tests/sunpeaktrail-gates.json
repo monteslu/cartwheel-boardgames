@@ -27,12 +27,12 @@
   },
   {
     "name": "sunpeaktrail-newcomer",
-    "script": "tests/sunpeaktrail-play.mjs --part newcomer",
+    "script": "tests/sunpeaktrail-newcomer.mjs",
     "note": "a newcomer plays a whole game on a pad alone against an Easy CPU, from what the screen offers (romdev, GL and WebGPU), and plays every kind of move at least once, each changing the rules state as it should; both GPUs end in the same state. Control: a table that hides the keep plate, where keeping the hand is never played"
   },
   {
     "name": "sunpeaktrail-moves",
-    "script": "tests/sunpeaktrail-play.mjs --part title,moves",
+    "script": "tests/sunpeaktrail-moves.mjs",
     "note": "every kind of move through the pad and through the pointer on two hot seats, each changing the rules state as it should; the title's pages; the match replays from its own recording to the same state and input hash. Controls: no seats switch starts no match; the pointer left out of the recording makes the replay differ"
   }
 ]

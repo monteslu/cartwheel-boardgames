@@ -73,6 +73,10 @@ int n = bk_cpu_tick(cpu, match, seat, v, 4);
 cw_input_set_actions(seat, v, n);
 ```
 
+`cw_input_set_actions` sets the whole seat: each tick it releases everything the seat's devices hold, then sets the
+listed actions. A test bot that shares a seat with a pad (so a person's presses still count) must use
+`cw_input_set_action` per action instead, or it releases the pad every tick.
+
 `next_press` turns the chosen move into the next press: for a cursor game it is one call to
 `bk_cpu_press_toward`, which tries the eight stick ways through the engine's hop and walks the cursor there,
 then confirms. When the cursors refuse some targets (`cw_cursors_set_allow`, or `bk_select_set_enabled` through
