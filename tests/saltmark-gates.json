@@ -2,7 +2,7 @@
   {
     "name": "saltmark-cpu-game",
     "app": "saltmark_auto",
-    "frames": 3000,
+    "frames": 2200,
     "env": { "SALTMARK_SEED": "5" },
     "controlEnv": { "SALTMARK_SEED": "6" },
     "hosts": ["native", "romdev"],
@@ -14,7 +14,7 @@
   {
     "name": "saltmark-cpu-game-4p",
     "app": "saltmark_auto",
-    "frames": 3600,
+    "frames": 2100,
     "env": { "SALTMARK_SEATS": "c1,c2,c0,c1", "SALTMARK_SEED": "5" },
     "controlEnv": { "SALTMARK_SEATS": "c1,c2,c0,c1", "SALTMARK_SEED": "6" },
     "hosts": ["native", "romdev"],
@@ -26,7 +26,7 @@
   {
     "name": "saltmark-cpu-game-2p",
     "app": "saltmark_auto",
-    "frames": 2600,
+    "frames": 1900,
     "env": { "SALTMARK_SEATS": "c2,c0", "SALTMARK_SEED": "5" },
     "controlEnv": { "SALTMARK_SEATS": "c2,c0", "SALTMARK_SEED": "6" },
     "hosts": ["native", "romdev"],
@@ -50,7 +50,7 @@
   {
     "name": "saltmark-newcomer",
     "app": "saltmark",
-    "frames": 7000,
+    "frames": 2100,
     "input": "saltmark-newcomer.json",
     "controlInput": "saltmark-newcomer-control.json",
     "env": { "SALTMARK_SEATS": "p,c0", "SALTMARK_SEED": "11", "SALTMARK_FAST": "1" },

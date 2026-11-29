@@ -46,17 +46,29 @@ export async function driver(h) {
     await call('input', { op: 'pointer', x, y, left: false }, h.session);
     await h.step(frames);
   };
-  /* the pad: walk the cursor to target i with the direction actions, the way a person reads the screen */
+  /* the pad: walk the cursor to target i with the direction actions, the way a person reads the screen: the way
+   * (of eight: a diagonal is two directions held together) that points nearest the target first, the next nearest when
+   * that one does not move the cursor or leads back to a target already passed */
+  const WAYS = [['right'], ['right', 'down'], ['down'], ['left', 'down'], ['left'], ['left', 'up'], ['up'], ['right', 'up']];
+  const pressWay = async (buttons, frames = 8) => { const at = await h.now(); await h.timeline([{ frame: at + 2, buttons, until: at + 5 }], at + frames); };
   const walk = async (i) => {
-    for (let n = 0; n < 40; n++) {
+    const seen = new Set();
+    for (let n = 0; n < 60; n++) {
       const s = await st();
       if (s.cursor === i) return true;
+      seen.add(s.cursor);
       const px = s.tpx, c = s.cursor;
-      const dx = px[2 * i] - px[2 * c], dy = px[2 * i + 1] - px[2 * c + 1];
-      const order = Math.abs(dx) >= Math.abs(dy) ? [dx > 0 ? 'right' : 'left', dy > 0 ? 'down' : 'up'] : [dy > 0 ? 'down' : 'up', dx > 0 ? 'right' : 'left'];
-      await press(order[0]);
-      if ((await st()).cursor === c) await press(order[1]);
-      if ((await st()).cursor === c) { await press(order[0] === 'left' || order[0] === 'right' ? (dy > 0 ? 'down' : 'up') : (dx > 0 ? 'right' : 'left')); }
+      const ang = Math.atan2(px[2 * i + 1] - px[2 * c + 1], px[2 * i] - px[2 * c]);
+      const order = WAYS.map((w, k) => ({ w, d: Math.abs(((ang - (k * Math.PI) / 4 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) })).sort((p, q) => p.d - q.d);
+      let moved = false;
+      for (const { w, d } of order) {
+        if (d > Math.PI / 2 + 0.01) break;
+        await pressWay(w);
+        const now = (await st()).cursor;
+        if (now !== c && (!seen.has(now) || now === i)) { moved = true; break; }
+        if (now !== c) { moved = true; break; } /* (back over ground already crossed: still a move) */
+      }
+      if (!moved) return false;
     }
     return (await st()).cursor === i;
   };
