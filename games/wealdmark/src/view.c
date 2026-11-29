@@ -581,8 +581,8 @@ static void draw_help(cw_vec2 sz, bool prompt) {
     "stands on it yet. A warden stays until what it stands on is finished.",
     "Finished, it scores at once and the wardens come home. Lane: 1 a tile. Town (wall closed): 2 a tile, 2 a banner. "
     "Chapel with all eight tiles round it: 9. Most wardens on it takes the points; a tie shares them.",
-    "When the tiles run out, unfinished lanes, towns and chapels score half as much, and each meadow gives 3 for "
-    "every finished town it touches. Most points wins.",
+    "When the tiles run out, what is unfinished scores too: a lane 1 a tile, a town 1 a tile and 1 a banner, a chapel "
+    "1 plus 1 for each tile round it. Each meadow gives 3 for every finished town it touches. Most points wins.",
   };
   float y = r.y + 82 * u;
   for (int i = 0; i < 4; i++) {
