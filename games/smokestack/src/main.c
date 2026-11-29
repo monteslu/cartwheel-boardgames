@@ -55,6 +55,7 @@ static void start(int players, void *user) {
   V.start_seed = sd ? strtoull(sd, NULL, 10) : 2026u + (uint64_t)V.g.matches * 7919u + (uint64_t)cw_frame_index();
   rl_game_start(&V.g, V.start_seed, fast_mode());
   rl_view_start();
+  cw_info("smokestack: match %d begins (%d players)", V.g.matches + 1, V.g.players);
   V.fresh = true;
   V.replaying = V.replay_done = 0;
   cw_input_record_begin(); /* the whole match, CPU presses and pointer picks included */
@@ -183,7 +184,9 @@ static void fixed_update(void *user, double dt) {
   if (cw_canvas_views3d(V.tree, &view, 1) == 1)
     for (int p = 0; p < RL_MAX_PLAYERS; p++) cw_cursors_set_view(bk_select_cursors(V.g.sel), p, &view);
   rl_game_tick(&V.g);
-  const rl_state *s = rl_game_state(&V.g);
+#ifdef SMOKESTACK_CONTROL_STALE_STATE /* tests/smokestack-restart.mjs's control: the state read before a restart, as the old code did */
+  const rl_state *stale = rl_game_state(&V.g);
+#endif
   if (bk_match_over(V.g.match) && V.g.over_ticks > 300) {
 #ifdef SMOKESTACK_AUTO
     start(V.g.players, NULL); /* the next match */
@@ -192,6 +195,11 @@ static void fixed_update(void *user, double dt) {
       if (!rl_game_is_cpu(&V.g, p) && cw_action_just_pressed(p, V.g.ok)) { start(V.g.players, NULL); break; }
 #endif
   }
+#ifdef SMOKESTACK_CONTROL_STALE_STATE
+  const rl_state *s = stale;
+#else
+  const rl_state *s = rl_game_state(&V.g); /* after a restart: start() freed the match the frame began with */
+#endif
   V.players = s->players, V.phase = s->phase, V.round = s->round, V.turn = bk_match_turn(V.g.match);
   for (int p = 0; p < RL_MAX_PLAYERS; p++) V.score[p] = p < s->players ? rl_final_score(s, p) : 0;
   V.hash = (uint32_t)bk_match_hash(V.g.match);
