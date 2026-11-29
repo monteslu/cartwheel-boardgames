@@ -3,17 +3,32 @@
 [node name="World" type="Node3D"]
 
 [node name="Env" parent="." type="WorldEnvironment"]
-background = color(0.05, 0.055, 0.065, 1)
-ambient_energy = 0.12
-hemi_energy = 0.22
+background = color(0.012, 0.016, 0.03, 1)
+ambient_energy = 0.14
+sky_color = color(0.55, 0.65, 0.95, 1)
+ground_color = color(0.25, 0.18, 0.12, 1)
+hemi_energy = 0.3
 
 [node name="Sun" parent="." type="DirectionalLight3D"]
-rotation = vec3(-1.0, 0.45, 0)
-energy = 2.6
+rotation = vec3(-0.95, 0.5, 0)
+energy = 3.0
+color = color(1, 0.9, 0.78, 1)
 shadow = true
+
+[node name="Nebula" parent="." type="OmniLight3D"]
+position = vec3(-6, 6, -8)
+energy = 14
+color = color(0.55, 0.65, 1.0, 1)
+range = 30
+
+[node name="Berth" parent="." type="OmniLight3D"]
+position = vec3(4, 5, 5)
+energy = 7
+color = color(1.0, 0.72, 0.45, 1)
+range = 18
 
 [node name="Camera" parent="." type="Camera3D"]
 position = vec3(0, 11.2, 7.0)
 fov = 46
 near = 0.1
-far = 80
+far = 120

@@ -37,5 +37,5 @@ convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -30x-5 -fill "r
   \( "$ART/logo.png" -resize 1400x \) -gravity center -composite -quality 92 "$ART/title.jpg"
 # the icon: the right-hand hull, close
 convert "$OUT/key-1.png" -resize 3840x2160! -crop 940x940+2690+1010 +repage -resize 512x512! "$ART/icon.png"
-convert "$OUT/play-1.png" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/bolthaulers.jpg"
+convert "$OUT/play-1.png" -resize 1920x1080! -quality 90 "$ROOT/docs/screenshots/bolthaulers.jpg"
 ls -la "$ART"

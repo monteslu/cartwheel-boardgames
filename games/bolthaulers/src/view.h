@@ -12,6 +12,9 @@
 #define BH_TRACK 40       /* spaces on the route strip */
 #define BH_FACE_CARD 100  /* + card id */
 #define BH_FACE_PLAQUE 200 /* + plaque kind */
+#define BH_FACE_DECK 300   /* the dock deck the table is */
+#define BH_FACE_LANE 301   /* the route strip */
+#define BH_FACE_STARS 302  /* the starfield beyond the dock */
 
 t3_vec3 bh_board_pos(int players, int seat);
 t3_vec3 bh_cell_pos(int players, int seat, int cell);

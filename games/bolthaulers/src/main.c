@@ -37,7 +37,7 @@ static const char *const SEAT_NAMES[4] = { "Kite", "Heron", "Gecko", "Finch" };
 #define SPARKS 32
 
 typedef struct tile_nodes {
-  cw_node root, slab, nozzle[2], barrel[2], dome, peg[2], pip[3], crate[3], dish;
+  cw_node root, base, slab, nozzle[2], glow[2], barrel[2], turret, dome, ring, peg[2], truss[2], pip[3], crate[3], dish;
   int design;
 } tile_nodes;
 
@@ -64,7 +64,7 @@ static struct {
   cw_node world, cam;
   tile_nodes cell[BK_MAX_SEATS][BH_CELLS], yard[BH_YARD], fly, ghost;
   cw_node socket[BK_MAX_SEATS][BH_CELLS], board[BK_MAX_SEATS], strip[BK_MAX_SEATS];
-  cw_node track[BH_TRACK], token[BK_MAX_SEATS], card, plaque[3], opt[BH_MAX_OPTS], target[TG_COUNT], marker;
+  cw_node token[BK_MAX_SEATS], card, plaque[3], opt[BH_MAX_OPTS], target[TG_COUNT], marker;
   bool plaque_on[3], opt_on[BH_MAX_OPTS];
   bk_pose yard_pose[BH_YARD], token_pose[BK_MAX_SEATS];
   debris deb[DEBRIS];
@@ -116,42 +116,72 @@ static t3_quat turn_quat(int turn) { return yaw(-(float)turn * (float)M_PI * 0.5
 static float ease(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
 static t3_vec3 lerp3(t3_vec3 a, t3_vec3 b, float t) { return (t3_vec3){ a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t }; }
 
-/* a tile: a thick slab with the design's face and the 3D parts it carries */
+/* a tile: a thick bevelled slab with the design's face and the 3D parts it carries (a domed cockpit, thruster bells
+ * with a glow, cannon turrets and barrels, a deflector dish, battery cells, crates, a girder truss) */
 static void tile_make(tile_nodes *t, cw_node parent, const char *name, float scale) {
   char nm[96];
   t->root = cw_node_new("Node3D", name);
   cw_node_add_child(parent, t->root);
   cw_node3d_set_scale(t->root, (t3_vec3){ scale, scale, scale });
+  snprintf(nm, sizeof nm, "%s_base", name);
+  t->base = mesh(t->root, nm, "BOX", (t3_vec3){ 0, 0.035f, 0 }, (t3_vec3){ BH_TILE + 0.02f, 0.07f, BH_TILE + 0.02f }, 0x2b2724ff, 0.55f);
+  cw_node_set(t->base, "metalness", cw_val_float(0.5f));
+  cw_node_set(t->base, "cast_shadow", cw_val_bool(true));
   snprintf(nm, sizeof nm, "%s_slab", name);
-  t->slab = bk_card_new(t->root, nm, &(bk_card_desc){ .width = BH_TILE, .height = BH_TILE, .thickness = BH_TILE_T, .corner = 0.05f,
-                                                       .front = 1, .back = -1, .edge = cw_hex(0x26221fff), .face_px = 192 });
-  cw_node3d_set_position(t->slab, (t3_vec3){ 0, BH_TILE_T * 0.5f, 0 });
-  float top = BH_TILE_T;
+  t->slab = bk_card_new(t->root, nm, &(bk_card_desc){ .width = BH_TILE - 0.04f, .height = BH_TILE - 0.04f, .thickness = BH_TILE_T, .corner = 0.06f,
+                                                       .front = 1, .back = -1, .edge = cw_hex(0x4a423aff), .face_px = 192 });
+  cw_node3d_set_position(t->slab, (t3_vec3){ 0, 0.07f + BH_TILE_T * 0.5f, 0 });
+  float top = 0.07f + BH_TILE_T;
   for (int i = 0; i < 2; i++) {
     snprintf(nm, sizeof nm, "%s_noz%d", name, i);
-    t->nozzle[i] = mesh(t->root, nm, "CYLINDER", (t3_vec3){ 0, top * 0.6f, 0.31f }, (t3_vec3){ 0.2f, 0.16f, 0 }, 0x3a3836ff, 0.45f);
-    cw_node_set(t->nozzle[i], "metalness", cw_val_float(0.7f));
+    t->nozzle[i] = mesh(t->root, nm, "CYLINDER", (t3_vec3){ 0, top * 0.55f, 0.33f }, (t3_vec3){ 0.24f, 0.2f, 0 }, 0x3e3a37ff, 0.35f);
+    cw_node_set(t->nozzle[i], "metalness", cw_val_float(0.8f));
+    cw_node_set(t->nozzle[i], "cast_shadow", cw_val_bool(true));
     cw_node3d_set_quaternion(t->nozzle[i], t3_quat_from_axis_angle((t3_vec3){ 1, 0, 0 }, (float)M_PI * 0.5f));
+    snprintf(nm, sizeof nm, "%s_glow%d", name, i);
+    t->glow[i] = mesh(t->root, nm, "CYLINDER", (t3_vec3){ 0, top * 0.55f, 0.435f }, (t3_vec3){ 0.17f, 0.02f, 0 }, 0xff7a20ff, 0.4f);
+    cw_node_set(t->glow[i], "emissive", cw_val_color(0.95f, 0.35f, 0.06f, 1));
+    cw_node_set(t->glow[i], "cast_shadow", cw_val_bool(false));
+    cw_node3d_set_quaternion(t->glow[i], t3_quat_from_axis_angle((t3_vec3){ 1, 0, 0 }, (float)M_PI * 0.5f));
     snprintf(nm, sizeof nm, "%s_bar%d", name, i);
-    t->barrel[i] = mesh(t->root, nm, "CYLINDER", (t3_vec3){ 0, top + 0.05f, -0.26f }, (t3_vec3){ 0.08f, 0.32f, 0 }, 0x4a4744ff, 0.4f);
-    cw_node_set(t->barrel[i], "metalness", cw_val_float(0.8f));
+    t->barrel[i] = mesh(t->root, nm, "CYLINDER", (t3_vec3){ 0, top + 0.09f, -0.22f }, (t3_vec3){ 0.09f, 0.4f, 0 }, 0x55514dff, 0.3f);
+    cw_node_set(t->barrel[i], "metalness", cw_val_float(0.85f));
+    cw_node_set(t->barrel[i], "cast_shadow", cw_val_bool(true));
     cw_node3d_set_quaternion(t->barrel[i], t3_quat_from_axis_angle((t3_vec3){ 1, 0, 0 }, (float)M_PI * 0.5f));
   }
+  snprintf(nm, sizeof nm, "%s_turret", name);
+  t->turret = mesh(t->root, nm, "CYLINDER", (t3_vec3){ 0, top + 0.05f, 0.02f }, (t3_vec3){ 0.3f, 0.1f, 0 }, 0x6e3034ff, 0.45f);
+  cw_node_set(t->turret, "metalness", cw_val_float(0.4f));
+  cw_node_set(t->turret, "cast_shadow", cw_val_bool(true));
   snprintf(nm, sizeof nm, "%s_dome", name);
-  t->dome = mesh(t->root, nm, "SPHERE", (t3_vec3){ 0, top, 0 }, (t3_vec3){ 0.3f, 0.3f, 0.3f }, 0x6fb7d8ff, 0.15f);
-  cw_node3d_set_scale(t->dome, (t3_vec3){ 1, 0.55f, 1 });
+  t->dome = mesh(t->root, nm, "SPHERE", (t3_vec3){ 0, top, 0 }, (t3_vec3){ 0.4f, 0.4f, 0.4f }, 0x6fb7d8ff, 0.12f);
+  cw_node3d_set_scale(t->dome, (t3_vec3){ 1, 0.62f, 1 });
+  cw_node_set(t->dome, "cast_shadow", cw_val_bool(true));
+  snprintf(nm, sizeof nm, "%s_ring", name);
+  t->ring = mesh(t->root, nm, "CYLINDER", (t3_vec3){ 0, top + 0.01f, 0 }, (t3_vec3){ 0.46f, 0.04f, 0 }, 0x8c7a52ff, 0.35f);
+  cw_node_set(t->ring, "metalness", cw_val_float(0.8f));
   for (int i = 0; i < 2; i++) {
     snprintf(nm, sizeof nm, "%s_peg%d", name, i);
-    t->peg[i] = mesh(t->root, nm, "CYLINDER", (t3_vec3){ i ? 0.11f : -0.11f, top + 0.06f, 0.12f }, (t3_vec3){ 0.09f, 0.12f, 0 }, 0xf0e6d0ff, 0.6f);
+    t->peg[i] = mesh(t->root, nm, "CYLINDER", (t3_vec3){ i ? 0.12f : -0.12f, top + 0.08f, 0.13f }, (t3_vec3){ 0.1f, 0.16f, 0 }, 0xf0e6d0ff, 0.6f);
+    cw_node_set(t->peg[i], "cast_shadow", cw_val_bool(true));
+    snprintf(nm, sizeof nm, "%s_truss%d", name, i);
+    t->truss[i] = mesh(t->root, nm, "BOX", (t3_vec3){ 0, top + 0.03f, 0 }, (t3_vec3){ 0.06f, 0.06f, 0.6f }, 0x8a8f96ff, 0.4f);
+    cw_node_set(t->truss[i], "metalness", cw_val_float(0.7f));
+    cw_node_set(t->truss[i], "cast_shadow", cw_val_bool(true));
+    cw_node3d_set_quaternion(t->truss[i], yaw(i ? (float)M_PI * 0.25f : -(float)M_PI * 0.25f));
   }
   for (int i = 0; i < 3; i++) {
     snprintf(nm, sizeof nm, "%s_pip%d", name, i);
-    t->pip[i] = mesh(t->root, nm, "BOX", (t3_vec3){ -0.13f + 0.13f * (float)i, top + 0.02f, 0.17f }, (t3_vec3){ 0.09f, 0.04f, 0.07f }, 0x2a3a2aff, 0.5f);
+    t->pip[i] = mesh(t->root, nm, "BOX", (t3_vec3){ -0.14f + 0.14f * (float)i, top + 0.04f, 0 }, (t3_vec3){ 0.1f, 0.08f, 0.3f }, 0x2a3a2aff, 0.4f);
+    cw_node_set(t->pip[i], "cast_shadow", cw_val_bool(true));
     snprintf(nm, sizeof nm, "%s_crate%d", name, i);
-    t->crate[i] = mesh(t->root, nm, "BOX", (t3_vec3){ 0, top + 0.06f, 0 }, (t3_vec3){ 0.13f, 0.12f, 0.13f }, 0xaaaaaaff, 0.8f);
+    t->crate[i] = mesh(t->root, nm, "BOX", (t3_vec3){ 0, top + 0.08f, 0 }, (t3_vec3){ 0.15f, 0.15f, 0.15f }, 0xaaaaaaff, 0.8f);
+    cw_node_set(t->crate[i], "cast_shadow", cw_val_bool(true));
   }
   snprintf(nm, sizeof nm, "%s_dish", name);
-  t->dish = mesh(t->root, nm, "CYLINDER", (t3_vec3){ 0.1f, top + 0.03f, -0.1f }, (t3_vec3){ 0.24f, 0.05f, 0 }, 0xb4a8e8ff, 0.3f);
+  t->dish = mesh(t->root, nm, "SPHERE", (t3_vec3){ 0.1f, top + 0.02f, -0.1f }, (t3_vec3){ 0.32f, 0.32f, 0.32f }, 0xb4a8e8ff, 0.25f);
+  cw_node3d_set_scale(t->dish, (t3_vec3){ 1, 0.35f, 1 });
+  cw_node_set(t->dish, "emissive", cw_val_color(0.18f, 0.12f, 0.4f, 1));
   cw_node_set(t->dish, "cast_shadow", cw_val_bool(true));
   t->design = -1;
 }
@@ -169,37 +199,46 @@ static void tile_show(tile_nodes *t, const bh_cell *c, int seat) {
   int k = d->kind;
   bool eng = k == BH_K_ENGINE || k == BH_K_ENGINE2, gun = k == BH_K_CANNON || k == BH_K_CANNON2;
   int twin = k == BH_K_ENGINE2 || k == BH_K_CANNON2;
+  float top = 0.07f + BH_TILE_T;
   for (int i = 0; i < 2; i++) {
-    show(t->nozzle[i], eng && (i == 0 || twin));
+    bool n_on = eng && (i == 0 || twin);
+    show(t->nozzle[i], n_on), show(t->glow[i], n_on);
     show(t->barrel[i], gun && (i == 0 || twin));
-    float dx = twin ? (i ? 0.12f : -0.12f) : 0;
-    cw_node3d_set_position(t->nozzle[i], (t3_vec3){ dx, BH_TILE_T * 0.6f, 0.31f });
-    cw_node_set(t->nozzle[i], "size", cw_val_vec3(twin ? 0.15f : 0.22f, 0.16f, 0));
-    cw_node3d_set_position(t->barrel[i], (t3_vec3){ twin ? (i ? 0.09f : -0.09f) : 0, BH_TILE_T + 0.05f, -0.26f });
+    float dx = twin ? (i ? 0.13f : -0.13f) : 0;
+    cw_node3d_set_position(t->nozzle[i], (t3_vec3){ dx, top * 0.55f, 0.33f });
+    cw_node_set(t->nozzle[i], "size", cw_val_vec3(twin ? 0.18f : 0.26f, 0.2f, 0));
+    cw_node3d_set_position(t->glow[i], (t3_vec3){ dx, top * 0.55f, 0.435f });
+    cw_node_set(t->glow[i], "size", cw_val_vec3(twin ? 0.12f : 0.19f, 0.02f, 0));
+    cw_node3d_set_position(t->barrel[i], (t3_vec3){ twin ? (i ? 0.08f : -0.08f) : 0, top + 0.09f, -0.22f });
   }
-  show(t->dome, k == BH_K_COCKPIT);
+  show(t->turret, gun);
+  show(t->dome, k == BH_K_COCKPIT), show(t->ring, k == BH_K_COCKPIT);
   if (k == BH_K_COCKPIT && seat >= 0) {
     cw_color sc = bk_seat_color(seat);
-    set_color(t->dome, (cw_color){ 0.45f + sc.r * 0.4f, 0.55f + sc.g * 0.3f, 0.65f + sc.b * 0.3f, 1 });
+    set_color(t->dome, (cw_color){ 0.35f + sc.r * 0.5f, 0.45f + sc.g * 0.4f, 0.55f + sc.b * 0.4f, 1 });
+    set_emissive(t->dome, (cw_color){ sc.r * 0.35f, sc.g * 0.35f, sc.b * 0.35f, 1 });
   }
   bool bunk = k == BH_K_CABIN || k == BH_K_COCKPIT;
   for (int i = 0; i < 2; i++) {
     show(t->peg[i], bunk && c->crew > i);
     if (bunk && seat >= 0) set_color(t->peg[i], bk_seat_color(seat));
+    show(t->truss[i], k == BH_K_GIRDER);
   }
   for (int i = 0; i < 3; i++) {
     show(t->pip[i], k == BH_K_BATTERY && i < d->cap);
     if (k == BH_K_BATTERY) {
       bool lit = c->charge > i;
+      float x = ((float)i - (float)(d->cap - 1) * 0.5f) * 0.15f;
+      cw_node3d_set_position(t->pip[i], (t3_vec3){ x, top + 0.04f, 0 });
       set_color(t->pip[i], lit ? cw_hex(0x7be07bff) : cw_hex(0x24301fff));
-      set_emissive(t->pip[i], lit ? (cw_color){ 0.12f, 0.45f, 0.12f, 1 } : (cw_color){ 0, 0, 0, 1 });
+      set_emissive(t->pip[i], lit ? (cw_color){ 0.15f, 0.6f, 0.15f, 1 } : (cw_color){ 0, 0, 0, 1 });
     }
     bool cr = k == BH_K_HOLD && i < d->cap && c->cargo[i];
     show(t->crate[i], cr);
     if (cr) {
       set_color(t->crate[i], bh_good_color(c->cargo[i] - 1));
       float x = ((float)i - (float)(d->cap - 1) * 0.5f) * 0.17f;
-      cw_node3d_set_position(t->crate[i], (t3_vec3){ x, BH_TILE_T + 0.06f, 0 });
+      cw_node3d_set_position(t->crate[i], (t3_vec3){ x, top + 0.08f, 0 });
     }
   }
   show(t->dish, k == BH_K_SHIELD);
@@ -504,15 +543,25 @@ static void init(void *user) {
   V.world = cw_node_get(cw_tree_root(V.tree), "World");
   V.cam = cw_node_get(V.world, "Camera");
   cw_node3d_look_at(V.cam, (t3_vec3){ 0, 0, 0.55f }, (t3_vec3){ 0, 1, 0 });
-  /* the table: a dark steel workbench, a matte rubber mat on it */
-  mesh(V.world, "Table", "BOX", (t3_vec3){ 0, -0.26f, 0.4f }, (t3_vec3){ 24, 0.5f, 12 }, 0x1a1614ff, 0.75f);
-  cw_node mat = mesh(V.world, "Mat", "BOX", (t3_vec3){ 0, -0.012f, 0.35f }, (t3_vec3){ 22.4f, 0.02f, 10.6f }, 0x0e1718ff, 0.97f);
-  cw_node_set(mat, "receive_shadow", cw_val_bool(true));
+  /* the setting: a salvage dock out in space. The deck of steel plates the hulls are bolted on, its edge, and the
+   * starfield with a ringed planet beyond it */
   bk_cards_init(V.tree, bh_paint, NULL);
+  cw_node edge = mesh(V.world, "DeckEdge", "BOX", (t3_vec3){ 0, -0.3f, 0.35f }, (t3_vec3){ 23.2f, 0.56f, 11.4f }, 0x23262aff, 0.5f);
+  cw_node_set(edge, "metalness", cw_val_float(0.6f));
+  cw_node deckn = bk_card_new(V.world, "Deck", &(bk_card_desc){ .width = 22.6f, .height = 10.8f, .thickness = 0.04f, .corner = 0.2f,
+                                                               .front = BH_FACE_DECK, .back = -1, .face_px = 1024 });
+  cw_node3d_set_position(deckn, (t3_vec3){ 0, -0.03f, 0.35f });
+  cw_node sky = bk_card_new(V.world, "Stars", &(bk_card_desc){ .width = 80.0f, .height = 26.0f, .thickness = 0.1f, .corner = 0.0f,
+                                                              .front = BH_FACE_STARS, .back = -1, .face_px = 768 });
+  cw_node3d_set_position(sky, (t3_vec3){ 0, 4.0f, -14.0f });
+  cw_node3d_set_quaternion(sky, t3_quat_from_axis_angle((t3_vec3){ 1, 0, 0 }, (float)M_PI * 0.5f));
+  cw_node lanen = bk_card_new(V.world, "Lane", &(bk_card_desc){ .width = 20.0f, .height = 0.9f, .thickness = 0.03f, .corner = 0.1f,
+                                                               .front = BH_FACE_LANE, .back = -1, .face_px = 96 });
+  cw_node3d_set_position(lanen, (t3_vec3){ 0, 0.0f, bh_track_pos(0).z });
   char nm[48];
   for (int s = 0; s < BK_MAX_SEATS; s++) {
     snprintf(nm, sizeof nm, "Board%d", s);
-    V.board[s] = mesh(V.world, nm, "BOX", (t3_vec3){ 0, -0.004f, 0 }, (t3_vec3){ BH_W * BH_CELL + 0.3f, 0.03f, BH_H * BH_CELL + 0.3f }, 0x2e3236ff, 0.8f);
+    V.board[s] = mesh(V.world, nm, "BOX", (t3_vec3){ 0, -0.004f, 0 }, (t3_vec3){ BH_W * BH_CELL + 0.3f, 0.03f, BH_H * BH_CELL + 0.3f }, 0x131920ff, 0.7f);
     cw_node_set(V.board[s], "receive_shadow", cw_val_bool(true));
     { /* a raised steel rim with a bolt at each corner: the hull frame plate */
       float bw = BH_W * BH_CELL + 0.3f, bd = BH_H * BH_CELL + 0.3f;
@@ -531,7 +580,7 @@ static void init(void *user) {
     V.strip[s] = mesh(V.world, nm, "BOX", (t3_vec3){ 0, 0.01f, 0 }, (t3_vec3){ BH_W * BH_CELL + 0.3f, 0.02f, 0.12f }, 0xffffffff, 0.6f);
     for (int c = 0; c < BH_CELLS; c++) {
       snprintf(nm, sizeof nm, "Sock%d_%d", s, c);
-      V.socket[s][c] = mesh(V.world, nm, "BOX", (t3_vec3){ 0, 0.014f, 0 }, (t3_vec3){ BH_CELL - 0.05f, 0.012f, BH_CELL - 0.05f }, 0x15181bff, 0.9f);
+      V.socket[s][c] = mesh(V.world, nm, "BOX", (t3_vec3){ 0, 0.014f, 0 }, (t3_vec3){ BH_CELL - 0.05f, 0.012f, BH_CELL - 0.05f }, 0x0c1014ff, 0.9f);
       cw_node_set(V.socket[s][c], "receive_shadow", cw_val_bool(true));
       snprintf(nm, sizeof nm, "Tile%d_%d", s, c);
       tile_make(&V.cell[s][c], V.world, nm, 1.0f);
@@ -571,18 +620,19 @@ static void init(void *user) {
     show(V.spark[i].n, false);
   }
   for (int s = 0; s < BK_MAX_SEATS; s++) V.jolt_t[s] = 9;
-  for (int i = 0; i < BH_TRACK; i++) {
-    snprintf(nm, sizeof nm, "Track%d", i);
-    t3_vec3 p = bh_track_pos(i);
-    V.track[i] = mesh(V.world, nm, "BOX", (t3_vec3){ p.x, 0.012f, p.z }, (t3_vec3){ 0.42f, 0.02f, 0.5f }, i % 5 == 0 ? 0x5a4a2aff : 0x22282dff, 0.85f);
-  }
-  for (int s = 0; s < BK_MAX_SEATS; s++) {
+  for (int s = 0; s < BK_MAX_SEATS; s++) { /* each crew's hauler on the route: a little freighter with its thruster lit */
     snprintf(nm, sizeof nm, "Token%d", s);
-    V.token[s] = mesh(V.world, nm, "BOX", (t3_vec3){ 0, 0.1f, 0 }, (t3_vec3){ 0.34f, 0.16f, 0.4f }, 0xffffffff, 0.5f);
-    set_color(V.token[s], bk_seat_color(s));
-    cw_node_set(V.token[s], "cast_shadow", cw_val_bool(true));
-    cw_node nose = mesh(V.token[s], "Nose", "CYLINDER", (t3_vec3){ 0, 0, -0.2f }, (t3_vec3){ 0.2f, 0.14f, 0 }, 0xe8e0d0ff, 0.4f);
-    (void)nose;
+    V.token[s] = cw_node_new("Node3D", nm);
+    cw_node_add_child(V.world, V.token[s]);
+    cw_node body = mesh(V.token[s], "Body", "BOX", (t3_vec3){ 0, 0, 0 }, (t3_vec3){ 0.22f, 0.14f, 0.44f }, 0xffffffff, 0.45f);
+    set_color(body, bk_seat_color(s));
+    cw_node_set(body, "cast_shadow", cw_val_bool(true));
+    cw_node wing = mesh(V.token[s], "Wing", "BOX", (t3_vec3){ 0, -0.02f, 0.06f }, (t3_vec3){ 0.5f, 0.04f, 0.18f }, 0x3a3e44ff, 0.4f);
+    cw_node_set(wing, "metalness", cw_val_float(0.6f));
+    cw_node nose = mesh(V.token[s], "Nose", "SPHERE", (t3_vec3){ 0, 0.02f, -0.2f }, (t3_vec3){ 0.18f, 0.18f, 0.18f }, 0x9fd8ffff, 0.15f);
+    set_emissive(nose, (cw_color){ 0.1f, 0.25f, 0.35f, 1 });
+    cw_node jet = mesh(V.token[s], "Jet", "BOX", (t3_vec3){ 0, 0, 0.24f }, (t3_vec3){ 0.14f, 0.08f, 0.04f }, 0xffb060ff, 0.4f);
+    set_emissive(jet, (cw_color){ 1.4f, 0.6f, 0.15f, 1 });
   }
   V.card = bk_card_new(V.world, "Card", &(bk_card_desc){ .width = 4.2f, .height = 2.7f, .thickness = 0.04f, .corner = 0.16f,
                                                           .front = BH_FACE_CARD, .back = BK_FACE_BACK, .face_px = 360 });
@@ -918,8 +968,8 @@ static void update_flight(float dt) {
     int same = 0;
     for (int o = 0; o < s; o++) same += st->s[o].pos == st->s[s].pos;
     t3_vec3 p = bh_track_pos(st->s[s].pos);
-    bk_pose to = { { p.x, 0.1f + 0.17f * (float)same, p.z }, t3_quat_identity() };
-    if (!st->s[s].flying && flight) to.rot = t3_quat_from_axis_angle((t3_vec3){ 0, 0, 1 }, 1.2f), to.pos.z += 0.5f;
+    bk_pose to = { { p.x, 0.16f + 0.2f * (float)same, p.z }, yaw(-(float)M_PI * 0.5f) };
+    if (!st->s[s].flying && flight) to.rot = t3_quat_multiply(t3_quat_from_axis_angle((t3_vec3){ 1, 0, 0 }, 1.2f), to.rot), to.pos.z += 0.55f;
     V.token_pose[s] = bk_pose_approach(V.token_pose[s], to, 6.0f, dt);
     cw_node3d_set_position(V.token[s], V.token_pose[s].pos);
     cw_node3d_set_quaternion(V.token[s], V.token_pose[s].rot);
@@ -1031,7 +1081,7 @@ static void seat_hud(int s, float ts) {
   const bk_seat *seat = &V.g.seat[s];
   snprintf(line, sizeof line, "%s", SEAT_NAMES[s]);
   const char *level = seat->kind == BK_SEAT_CPU ? (seat->level == 0 ? "CPU Easy" : seat->level == 1 ? "CPU Normal" : "CPU Hard") : seat->kind == BK_SEAT_HOT ? "Shared pad" : "";
-  float w = ts * (V.players >= 4 ? 12.4f : 13.4f);
+  float w = ts * (V.players >= 4 ? 11.8f : 13.4f);
   cw_rect r = cw_rect_make(top.x - w * 0.5f, top.y, w, ts * 2.5f);
   panel(r, ts);
   if (bh_game_turn(&V.g) == s && !bh_game_over(&V.g)) cw_r2d_round_rect_lines(r, ts * 0.4f, ts * 0.12f, 8, col);
@@ -1051,10 +1101,10 @@ static void seat_hud(int s, float ts) {
   int icons[5] = { BH_ICON_THRUST, BH_ICON_FIRE, BH_ICON_CREW, BH_ICON_CARGO, BH_ICON_CLAMP };
   cw_color ic[5] = { cw_hex(0xf09a4aff), cw_hex(0xe06a6aff), cw_hex(0x8fd8dcff), cw_hex(0xd8b886ff), cw_hex(0xd8b04aff) };
   for (int i = 0; i < 5; i++) {
-    float x = r.x + ts * 0.7f + (float)i * ts * 1.65f, y = r.y + ts * 1.75f;
-    bh_icon(icons[i], cw_v2(x, y), ts * 0.62f, ic[i]);
+    float x = r.x + ts * 0.75f + (float)i * ts * (V.players >= 4 ? 2.15f : 2.45f), y = r.y + ts * 1.78f;
+    bh_icon(icons[i], cw_v2(x, y), ts * 0.78f, ic[i]);
     snprintf(line, sizeof line, "%d", vals[i]);
-    cw_r2d_text(f, line, cw_v2(x + ts * 0.45f, y - ts * 0.4f), &(cw_text_style){ .size = ts * 0.75f, .color = CW_WHITE, .own_backdrop = true });
+    cw_r2d_text(f, line, cw_v2(x + ts * 0.52f, y - ts * 0.5f), &(cw_text_style){ .size = ts * 0.88f, .color = CW_WHITE, .own_backdrop = true });
   }
   if (st->phase != BH_P_OVER) {
     const char *tag = NULL;
@@ -1064,10 +1114,12 @@ static void seat_hud(int s, float ts) {
       tag = buf;
     } else if (!p->locked && p->catchup != BH_NONE && !flying) tag = "Last builder";
     else if (flying && !p->flying) tag = p->out == BH_OUT_THRUST ? "Out: no thrust" : p->out == BH_OUT_COCKPIT ? "Out: cockpit lost" : "Out: no crew";
-    if (tag) {
-      cw_text_style ts2 = { .size = ts * 0.62f, .color = col, .own_backdrop = true };
+    if (tag) { /* a pill on the panel's top edge */
+      cw_text_style ts2 = { .size = ts * 0.68f, .color = cw_hex(0x15171aff), .own_backdrop = true };
       cw_text_metrics tm = cw_font_measure(f, tag, &ts2);
-      cw_r2d_text(f, tag, cw_v2(r.x + r.w - ts * 0.4f - tm.width, r.y + ts * 1.45f), &ts2);
+      cw_rect pr = cw_rect_make(r.x + r.w - tm.width - ts * 1.1f, r.y - ts * 0.62f, tm.width + ts * 0.8f, ts * 0.95f);
+      cw_r2d_round_rect(pr, ts * 0.45f, 8, col);
+      cw_r2d_text(f, tag, cw_v2(pr.x + ts * 0.4f, pr.y + ts * 0.08f), &ts2);
     }
   }
 }
@@ -1100,11 +1152,12 @@ static void focus_panel(float ts) {
     n = bh_card_help(card, lines);
   }
   if (!title) return;
-  float w = ts * 15.5f, inner = w - ts;
-  cw_text_style body = { .size = ts * 0.72f, .color = CW_WHITE, .wrap_width = inner, .own_backdrop = true };
+  bool wide = design < 0; /* a route card: a wide, short panel beside the card, clear of the hulls */
+  float w = wide ? sz.x * 0.375f : ts * 14.0f, inner = w - ts;
+  cw_text_style body = { .size = ts * 0.68f, .color = CW_WHITE, .wrap_width = inner, .own_backdrop = true };
   float hl[4], total = 0;
   for (int i = 0; i < n; i++) hl[i] = cw_font_measure(f, lines[i], &body).height, total += hl[i] + ts * 0.15f;
-  cw_rect r = cw_rect_make(sz.x - w - ts * 0.6f, sz.y * 0.29f, w, ts * 1.75f + total + ts * 0.3f);
+  cw_rect r = cw_rect_make(wide ? sz.x * 0.612f : sz.x - w - ts * 0.4f, sz.y * 0.29f, w, ts * 1.75f + total + ts * 0.3f);
   panel(r, ts);
   cw_r2d_text(f, title, cw_v2(r.x + ts * 0.5f, r.y + ts * 0.3f), &(cw_text_style){ .size = ts * 0.95f, .color = cw_hex(0xf2d27aff), .own_backdrop = true });
   float y = r.y + ts * 1.6f;
@@ -1159,7 +1212,7 @@ static void payday_panel(float ts) {
 static void hud(void) {
   cw_vec2 sz = cw_r2d_canvas_size();
   cw_font f = cw_ui_font_sans();
-  float ts = sz.y * 0.032f;
+  float ts = sz.y * 0.034f;
   const bh_state *st = bh_game_state(&V.g);
   for (int s = 0; s < V.players; s++) seat_hud(s, ts);
   labels(ts);
@@ -1172,12 +1225,23 @@ static void hud(void) {
     if (flight) snprintf(line, sizeof line, "Round %d of 3: flight, %d card%s to come", vs->round + 1, vs->cards_left, vs->cards_left == 1 ? "" : "s");
     else snprintf(line, sizeof line, "Round %d of 3: build", vs->round + 1);
     cw_r2d_text(f, line, cw_v2(ts * 0.7f, ts * 0.5f), &(cw_text_style){ .size = ts * 0.9f, .color = CW_WHITE, .outline_width = ts * 0.08f });
+    /* the key to the hull figures under each crew's name */
+    static const char *const KEY[5] = { "thrust", "firepower", "crew", "cargo space", "open clamps" };
+    static const int KI[5] = { BH_ICON_THRUST, BH_ICON_FIRE, BH_ICON_CREW, BH_ICON_CARGO, BH_ICON_CLAMP };
+    static const uint32_t KC[5] = { 0xf09a4aff, 0xe06a6aff, 0x8fd8dcff, 0xd8b886ff, 0xd8b04aff };
+    float kx = ts * 0.9f, ky = ts * 2.15f;
+    cw_r2d_round_rect(cw_rect_make(ts * 0.35f, ky - ts * 0.55f, ts * 26.5f, ts * 1.15f), ts * 0.4f, 8, cw_rgba(0.05f, 0.06f, 0.08f, 0.72f));
+    for (int i = 0; i < 5; i++) {
+      bh_icon(KI[i], cw_v2(kx, ky), ts * 0.7f, cw_hex(KC[i]));
+      cw_text_metrics km = cw_r2d_text(f, KEY[i], cw_v2(kx + ts * 0.5f, ky - ts * 0.45f), &(cw_text_style){ .size = ts * 0.72f, .color = CW_WHITE, .own_backdrop = true });
+      kx += km.width + ts * 1.5f;
+    }
   }
   if (V.launch) text_c(f, "Launch!", cw_v2(sz.x * 0.5f, sz.y * 0.3f), ts * 2.0f, cw_hex(0xf2d27aff));
   if (V.payday && V.impacted) payday_panel(ts);
   focus_panel(ts);
   cw_color ink = cw_rgba(1, 1, 1, 0.95f);
-  cw_vec2 at = cw_v2(sz.x * 0.5f, sz.y * 0.035f);
+  cw_vec2 at = cw_v2(sz.x * 0.5f, ts * 3.25f);
   int turn = bh_game_turn(&V.g);
   if (bh_game_over(&V.g) && !view_busy()) {
     int w = bh_winners(st);

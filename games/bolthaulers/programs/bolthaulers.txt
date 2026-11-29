@@ -27,3 +27,29 @@ standard+trans+l1001
 # closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
 standard+map+trans+l1001
 standard+map+trans+l1001+xplain
+# surveyed (tools/programs.mjs): 18 state(s) the runs drew
+standard+instbig+l1201+xplain
+standard+map+shadow+l1201+s100+xplain
+standard+shadow+l1201+s100+xplain
+standard+map+instbig+shadow+l1201+s100+xplain
+standard+l1201+xplain
+standard+instbig+shadow+l1201+s100+xplain
+standard+instbig+l1201
+standard+map+shadow+l1201+s100
+standard+shadow+l1201+s100
+standard+map+instbig+shadow+l1201+s100
+standard+l1201
+standard+instbig+shadow+l1201+s100
+standard+trans+l1201+xplain
+standard+map+trans+shadow+l1201+s100+xplain
+standard+trans+shadow+l1201+s100+xplain
+standard+trans+l1201
+standard+map+trans+shadow+l1201+s100
+standard+trans+shadow+l1201+s100
+# closure (tools/programs.mjs): 6 state(s), the surveyed materials in the environments surveyed for their class
+standard+map+instbig+l1201
+standard+map+instbig+l1201+xplain
+standard+map+l1201
+standard+map+l1201+xplain
+standard+map+trans+l1201
+standard+map+trans+l1201+xplain
