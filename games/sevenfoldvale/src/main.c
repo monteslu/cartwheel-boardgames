@@ -81,7 +81,8 @@ static void pause_item(int index, void *user) {
 static const char *const CREDIT_LINES[] = {
   "A game of land and building for two to four players, people or computer players.",
   "Code, rules, the valley map, the folks and all art: this repository (MIT). The map comes from "
-  "games/sevenfoldvale/tools/gen-map.mjs; the land, buildings, boards and tiles are drawn by code in games/sevenfoldvale/src.",
+  "games/sevenfoldvale/tools/gen-map.mjs; the land, buildings, boards and tiles are drawn by code in games/sevenfoldvale/src, and the "
+  "sounds are made by games/sevenfoldvale/src/sound.c.",
   "Font: Fira Sans (the engine's built-in sans), SIL Open Font License 1.1.",
   NULL,
 };

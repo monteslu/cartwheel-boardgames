@@ -4,7 +4,8 @@ Inspired by Terra Mystica. Our own rules text, valley map, folks, names, art and
 of the original is used.
 
 Code, rules and art: this repository (MIT, see LICENSE). The valley map is made by games/sevenfoldvale/tools/gen-map.mjs;
-the land, buildings, the path board, power actions, boons, plaques and tiles are drawn by code in games/sevenfoldvale/src.
+the land, buildings, the path board, power actions, boons, plaques and tiles are drawn by code in games/sevenfoldvale/src,
+and every sound is synthesised at load by games/sevenfoldvale/src/sound.c (no audio files).
 The launcher art is made from the game's own frames by games/sevenfoldvale/tools/make-art.sh. No third-party art or audio
 is shipped.
 
