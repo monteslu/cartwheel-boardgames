@@ -1,0 +1,25 @@
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "background.jpg",
+  "logo": "logo.png",
+  "title": "title.jpg",
+  "screenshots": [
+    {
+      "path": "shot-1.jpg",
+      "label": "Early on: a few walled towns and lanes on the oak table, wardens standing on a lane, a town and a meadow"
+    },
+    {
+      "path": "shot-2.jpg",
+      "label": "Half the tiles laid: two chapels among the meadows, a computer seat choosing where its tile goes"
+    },
+    {
+      "path": "shot-3.jpg",
+      "label": "Mid-game: three points rise from a finished feature while the countryside spreads across the table"
+    },
+    {
+      "path": "shot-4.jpg",
+      "label": "Six tiles left: big walled towns full of houses, wardens of four colours across the land"
+    }
+  ]
+}

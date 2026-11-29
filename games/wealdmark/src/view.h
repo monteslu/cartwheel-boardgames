@@ -1,0 +1,31 @@
+/* Wealdmark: the landscape in 3D and the HUD over it. The view reads the match (never changes it): tiles drop into
+ * place as they are laid, wardens step onto them and go home when their lane, town, chapel or meadow scores, the
+ * HUD shows the choices, the prompts and the scores. */
+#ifndef WEALDMARK_VIEW_H
+#define WEALDMARK_VIEW_H
+
+#include "cartwheel/render2d.h"
+#include "cartwheel/scene.h"
+#include "game.h"
+
+void view_init(cw_tree *t);
+/* a new match on the table */
+void view_start(const mg_game *g);
+/* per rendered frame: follow the match, animate (dt seconds) */
+void view_frame(const mg_game *g, float dt);
+/* the HUD, inside a cw_r2d pass */
+void view_hud(const mg_game *g, float dt);
+/* the title screens' table: a landscape half grown, the camera drifting over it */
+void view_attract(float dt);
+/* debug: tiles still dropping, a ghost shown, wardens standing in 3D */
+int view_tiles_moving(void);
+int view_ghosts_shown(void);
+int view_wardens_shown(void);
+/* the canvas point of a table point (tests tap there) */
+cw_vec2 view_project(t3_vec3 p);
+/* the How to play card as the title's page (no prompt line), inside the shell's 2D pass */
+void view_help_page(cw_vec2 canvas);
+/* the logic camera (game.c sets its pose each tick; the shown camera eases toward it) */
+cw_node view_logic_camera(void);
+
+#endif

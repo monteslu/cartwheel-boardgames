@@ -1,0 +1,31 @@
+# r187 program states wealdmark draws (cmake/programs.cmake, tools/programs.mjs)
+# surveyed (tools/programs.mjs): 11 state(s) the runs drew
+depth+instbig+xplain
+depth+xplain
+physical+instbig+shadow+cc+l2001+s100
+physical+instbig+shadow+cc+l2001+s100+xplain
+physical+map+instbig+shadow+l2001+s100
+physical+map+instbig+shadow+l2001+s100+xplain
+physical+map+rep+shadow+cc+l2001+s100
+physical+map+rep+shadow+cc+l2001+s100+xplain
+physical+map+shadow+l2001+s100
+physical+map+shadow+l2001+s100+xplain
+physical+map+trans+shadow+l2001+s100
+physical+map+trans+shadow+l2001+s100+xplain
+physical+shadow+cc+l2001+s100
+physical+shadow+cc+l2001+s100+xplain
+physical+trans+cc+l2001
+physical+trans+cc+l2001+xplain
+physical+vcol+instbig+shadow+l2001+s100
+physical+vcol+instbig+shadow+l2001+s100+xplain
+physical+vcol+shadow+l2001+s100
+physical+vcol+shadow+l2001+s100+xplain
+physical+vcol+trans+shadow+l2001+s100
+physical+vcol+trans+shadow+l2001+s100+xplain
+# closure (tools/programs.mjs): 6 state(s), the surveyed materials in the environments surveyed for their class
+physical+map+trans+l2001
+physical+map+trans+l2001+xplain
+physical+trans+shadow+cc+l2001+s100
+physical+trans+shadow+cc+l2001+s100+xplain
+physical+vcol+trans+l2001
+physical+vcol+trans+l2001+xplain

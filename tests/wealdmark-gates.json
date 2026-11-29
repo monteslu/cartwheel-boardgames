@@ -1,0 +1,166 @@
+[
+  {
+    "name": "wealdmark-cpu-game",
+    "note": "The self-playing cart: four computer seats (Hard, Normal, Normal, Easy) lay all 72 tiles by pressing the pad's actions and the game scores to its end (frame 3708), with the same scores and state natively and in the cart on GL and WebGPU. The control stops the same run at frame 3000, before the last tile is laid.",
+    "app": "wealdmark_auto",
+    "frames": 4000,
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "game.over",
+      "game.nplaced",
+      "game.discards",
+      "game.score",
+      "game.moves",
+      "game.matches_done",
+      "game.over_frame",
+      "game.state_hash"
+    ],
+    "expect": {
+      "game.over": 1,
+      "game.nplaced": 72,
+      "game.score": [
+        59,
+        58,
+        37,
+        34
+      ],
+      "game.moves": 142,
+      "game.matches_done": 1,
+      "game.over_frame": 3708
+    },
+    "controlFrames": 3000
+  },
+  {
+    "name": "wealdmark-two-seats",
+    "note": "Two computer seats (Hard against Easy, short waits, seed 4) play a whole game to its end (frame 3959), the same natively and in the cart. The control stops the run at frame 2000.",
+    "app": "wealdmark",
+    "frames": 4200,
+    "env": {
+      "WEALDMARK_SEATS": "c2,c0",
+      "WEALDMARK_FAST": "1",
+      "WEALDMARK_SEED": "4"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "game.over",
+      "game.nplaced",
+      "game.discards",
+      "game.score",
+      "game.moves",
+      "game.matches_done",
+      "game.over_frame",
+      "game.state_hash"
+    ],
+    "expect": {
+      "game.over": 1,
+      "game.nplaced": 72,
+      "game.score": [
+        67,
+        34,
+        0,
+        0
+      ],
+      "game.moves": 142,
+      "game.matches_done": 1,
+      "game.over_frame": 3959
+    },
+    "controlFrames": 2000
+  },
+  {
+    "name": "wealdmark-newcomer",
+    "note": "A newcomer on pad 1 who knows only what the screen shows (WEALDMARK_NEWCOMER: hop a few times along the lit squares, choose, again and again; curious once each about turning a tile with the turn buttons, each place a warden can stand, and taking a tile back) finishes a whole game against a Normal computer and makes every kind of move: tiles laid where they fit one way (23) and after choosing a turn (14), wardens (5, on a lane, a town, a meadow and a chapel: game.person_wardens 15), no warden (31), a tile taken back (1) and a turn by the turn buttons (1). The control is the same player lost (WEALDMARK_NEWCOMER=lost: it hops but never chooses), who never lays a tile.",
+    "app": "wealdmark",
+    "frames": 4300,
+    "env": {
+      "WEALDMARK_SEATS": "p,c1",
+      "WEALDMARK_NEWCOMER": "1",
+      "WEALDMARK_FAST": "1",
+      "WEALDMARK_SEED": "3"
+    },
+    "controlEnv": {
+      "WEALDMARK_SEATS": "p,c1",
+      "WEALDMARK_NEWCOMER": "lost",
+      "WEALDMARK_FAST": "1",
+      "WEALDMARK_SEED": "3"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "game.over",
+      "game.nplaced",
+      "game.newcomer_moves",
+      "game.moves",
+      "game.score",
+      "game.person_kinds",
+      "game.person_wardens",
+      "game.over_frame",
+      "game.state_hash"
+    ],
+    "expect": {
+      "game.over": 1,
+      "game.nplaced": 72,
+      "game.moves": 142,
+      "game.newcomer_moves": 87,
+      "game.score": [22, 100, 0, 0],
+      "game.person_kinds": [23, 14, 5, 31, 1, 1],
+      "game.person_wardens": 15,
+      "game.over_frame": 3837
+    }
+  },
+  {
+    "name": "wealdmark-idle-seat",
+    "note": "The newcomer game again with a second pad connected that belongs to no seat and presses every button all game: it must change nothing and block nothing (the same moves, scores and state as wealdmark-newcomer). The control gives that pad the second seat (two people, no computer): the same presses then play for it and the game differs.",
+    "app": "wealdmark",
+    "frames": 4300,
+    "env": {
+      "WEALDMARK_SEATS": "p,c1",
+      "WEALDMARK_NEWCOMER": "1",
+      "WEALDMARK_FAST": "1",
+      "WEALDMARK_SEED": "3"
+    },
+    "controlEnv": {
+      "WEALDMARK_SEATS": "p,p",
+      "WEALDMARK_NEWCOMER": "1",
+      "WEALDMARK_FAST": "1",
+      "WEALDMARK_SEED": "3"
+    },
+    "input": "wealdmark-idle-pad2.json",
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "game.over",
+      "game.nplaced",
+      "game.newcomer_moves",
+      "game.moves",
+      "game.score",
+      "game.person_kinds",
+      "game.person_wardens",
+      "game.over_frame",
+      "game.state_hash"
+    ],
+    "expect": {
+      "game.over": 1,
+      "game.nplaced": 72,
+      "game.moves": 142,
+      "game.newcomer_moves": 87,
+      "game.score": [22, 100, 0, 0],
+      "game.person_kinds": [23, 14, 5, 31, 1, 1],
+      "game.person_wardens": 15,
+      "game.over_frame": 3837
+    }
+  }
+]

@@ -1,0 +1,14 @@
+Wealdmark (folder wealdmark)
+
+Inspired by Carcassonne.
+
+Design, code and art: Luis Montes. Every tile's painted top, the oak table, and everything that stands on the tiles
+(town walls and houses, chapels, wells, banners, trees, sheep, hay) are drawn by the game's own code in
+games/wealdmark/src/art.c, from the same shapes the rules score (src/tiles.c). The sounds are synthesised in
+src/view.c. The launcher art is captured from the game by games/wealdmark/tools/make-art.sh.
+
+Built with cartwheel-engine and three.c (MIT; three.js is MIT, Copyright 2010-2026 three.js authors).
+The board-game kit (games/common/boardkit) is part of this repository (MIT).
+Font: Fira Sans (the engine's built-in sans), SIL Open Font License 1.1.
+Logo font (launcher art only, not in the cart): IM FELL English SC by Igino Marini, SIL Open Font License 1.1
+(games/wealdmark/tools/fonts/IMFellEnglishSC-OFL.txt).

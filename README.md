@@ -39,6 +39,7 @@ and open one in any wasmcart player.
 | [Sevenfold Vale](#sevenfold-vale) | 1-4 | reshape a valley of seven lands into your folk's home and build on it | playable |
 | [Sunpeak Trail](#sunpeak-trail) | 1-4 | race through jungle, rivers and villages, building a deck as you go | playable |
 | [Bolt Haulers](#bolt-haulers) | 1-4 | bolt a freighter together from scrap tiles, then fly it through rocks and raiders | playable |
+| [Wealdmark](#wealdmark) | 1-4 | lay land tiles into one countryside and stand wardens on its lanes, towns and meadows | playable |
 
 <!-- One section per game, in the table's order. Template:
 ### <Title>
@@ -258,6 +259,18 @@ wins.
 - **Players:** 1-4 (computer at Easy, Normal or Hard for any empty seat)
 - **Folder:** `games/bolthaulers`
 - **Credits:** inspired by Galaxy Trucker
+
+### Wealdmark
+
+![A countryside of square land tiles on an oak table: walled towns full of red-roofed houses, two chapels among green meadows, lanes winding between them, and wardens in four colours standing on what they claim](docs/screenshots/wealdmark.jpg)
+Each turn, draw a land tile and lay it so every edge matches its neighbours: lane to lane, town wall to town wall,
+meadow to meadow. Then you may stand one of your seven wardens on a lane, town, chapel or meadow of that tile.
+Finished lanes, towns and chapels score at once and send their wardens home; when the tiles run out, the rest and
+the meadows score, and the most points wins.
+
+- **Players:** 2-4, any mix of people and computer opponents; one person plays a Normal computer opponent
+- **Folder:** `games/wealdmark`
+- **Credits:** inspired by Carcassonne
 
 ## For developers
 
