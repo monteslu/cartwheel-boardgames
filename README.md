@@ -34,6 +34,7 @@ and open one in any wasmcart player.
 | [Fever Line](#fever-line) | 1-4 | work together to cure four fevers spreading across a map | playable |
 | [Tramontane](#tramontane) | 1-2 | sail ships by the wind cards you hold, then pass each wind on | playable |
 | [Cupola](#cupola) | 1-4 | build white towers on an island terrace and be first to step onto the third level | playable |
+| [Larchmere](#larchmere) | 1-4 | roll two dice, take hex tiles and build a lakeside estate | playable |
 
 <!-- One section per game, in the table's order. Template:
 ### <Title>
@@ -192,6 +193,18 @@ that cannot step and build is out. Optional gifts give each seat one rule to ben
 - **Players:** 2-4 (four as two teams), any mix of people and computer opponents; one person plays a Normal computer opponent
 - **Folder:** `games/cupola`
 - **Credits:** inspired by Santorini
+
+### Larchmere
+
+![Larchmere in its fourth season: four lakeside estates of hex tiles (red keeps, ochre workshops, blue barges, green flocks, grey quarries, violet scrolls) around the six numbered stalls, the season track with its shrinking bonuses and the market](docs/screenshots/larchmere.jpg)
+Each turn you roll two dice and use each one: take a hex tile from the stall with that number, build a stored tile
+on a space of its colour that shows that number, sell crates of that number, or hire farmhands, who turn a die up or
+down. Tiles act when built, and filling a whole region scores its size plus a bonus that shrinks each season. After
+five seasons the most points wins.
+
+- **Players:** 2-4, any mix of people and computer opponents; one person plays a Normal computer opponent
+- **Folder:** `games/larchmere`
+- **Credits:** inspired by The Castles of Burgundy
 
 ## For developers
 
