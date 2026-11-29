@@ -396,6 +396,8 @@ static void spawn_debris(int seat, int cell, const bh_cell *c, t3_vec3 push, flo
 
 /* start showing log entry e: apply it to the view's state and set up what it shows */
 static void start_entry(const bk_log_entry *e) {
+  /* the last entry's rocks are done: entries that follow on at once must not fly them again (or fill every slot) */
+  for (int i = 0; i < ROCKS; i++) V.rk[i].live = false;
   V.prev = V.vs;
   if (e->kind == BK_LOG_UNDO) {
     if (V.undo_n <= 0) CW_FATAL("bolthaulers view: an undo with nothing to take back");
