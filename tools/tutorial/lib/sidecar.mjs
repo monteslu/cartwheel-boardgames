@@ -2,11 +2,11 @@
 // AGENTS.md "Video recording"): the video's size, rate and first host frame, and per frame i its tracked targets' boxes
 //   { video: { width, height, fps, frames, firstHostFrame }, frames: [ { i, t, hash, targets: { <name>: { x, y, w, h,
 //     cx, cy, visible } } } ], marks: [...] }
-// in the video's pixels. Frame i of the video is the cart's frame firstHostFrame + i (the frame numbers the script's
+// in the video's pixels (a box with no width or height counts as not visible). Frame i of the video is the cart's frame firstHostFrame + i (the frame numbers the script's
 // clips and pad schedule use). A target that is not visible on a frame has no box there.
 import { readFileSync } from 'node:fs';
 
-/** @returns {{fps:number,width:number,height:number,firstFrame:number,frames:number,names:string[],marks:object[],box:(name:string,frame:number)=>number[]|null}} */
+/** @returns {{has:(name:string,frame:number)=>boolean,fps:number,width:number,height:number,firstFrame:number,frames:number,names:string[],marks:object[],box:(name:string,frame:number)=>number[]|null}} */
 export function readSidecar(file) {
   const j = JSON.parse(readFileSync(file, 'utf8'));
   if (j.format !== 'romdev-video-sidecar' || j.version !== 1) throw new Error(`${file}: not a romdev video sidecar (version 1)`);
@@ -19,7 +19,8 @@ export function readSidecar(file) {
     const t = {};
     for (const [n, b] of Object.entries(f.targets || {})) {
       names.add(n);
-      if (b && b.visible !== false && [b.x, b.y, b.w, b.h].every((x) => typeof x === 'number')) t[n] = [b.x, b.y, b.w, b.h];
+      // (a hidden node watched through the screen.box field comes back as an empty box: no box there either)
+      if (b && b.visible !== false && [b.x, b.y, b.w, b.h].every((x) => typeof x === 'number') && b.w > 0 && b.h > 0) t[n] = [b.x, b.y, b.w, b.h];
     }
     rows.set(f.i + v.firstHostFrame, t);
   }
@@ -33,5 +34,7 @@ export function readSidecar(file) {
     for (let d = 1; d <= 4; d++) { const c = rows.get(a - d)?.[name] || rows.get(b + d)?.[name]; if (c) return c; }
     return null;
   }
-  return { fps: v.fps, width: v.width, height: v.height, firstFrame: v.firstHostFrame, frames: j.frames.length, names: [...names], marks: j.marks || [], box };
+  /** whether the target has a box on exactly that cart frame */
+  const has = (name, frame) => !!rows.get(Math.round(frame))?.[name];
+  return { has, fps: v.fps, width: v.width, height: v.height, firstFrame: v.firstHostFrame, frames: j.frames.length, names: [...names], marks: j.marks || [], box };
 }

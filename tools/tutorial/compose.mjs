@@ -1,7 +1,7 @@
 // The composer: captured gameplay + its per-frame target boxes + the narration -> the finished tutorial video.
 //
 //   node tools/tutorial/compose.mjs <game> [--script FILE] [--capture name=video.mp4,sidecar.json ...] [--out FILE]
-//        [--from S --to S] [--stills t,t,...] [--no-duck]
+//        [--from S --to S] [--stills t,t,...] [--no-duck] [--game-audio FILE]
 //
 // Reads the game's script (scenes, lines, targets), timing.json and narration.wav (tts.mjs), and for each capture a video
 // (out/tutorial/<game>/capture-<name>.mp4) with its sidecar (capture-<name>.json; lib/sidecar.mjs reads it). Draws each
@@ -10,6 +10,8 @@
 // audio under every line; encodes H.264 (crf 18, yuv420p) with AAC 192k 48 kHz and +faststart, then normalises the
 // loudness (two-pass loudnorm to -16 LUFS, true peak -1.5 dB) with the video copied as it is.
 // --from/--to render part of the timeline (a quick look); --stills writes PNGs at those times instead of a video.
+// --game-audio FILE keeps the game's sound track as mixed under the narration (ducked, before the loudness pass): duck.mjs
+// measures it.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -145,6 +147,22 @@ function boxOf(p, target, gf) {
   if (Array.isArray(target) && typeof target[0] === 'number') return target;
   const def = targets[target];
   if (!def) throw new Error(`no target ${target}`);
+  // a union: the box around the members the sidecar has there (those whose centre lies in `within`, when given)
+  if (def.union) {
+    let u = null;
+    if (p.clip) for (const m of def.union) {
+      const b = boxOf(p, m, gf);
+      if (!b) continue;
+      const cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, w = def.within;
+      if (w && !(cx >= w[0] && cx < w[0] + w[2] && cy >= w[1] && cy < w[1] + w[3])) continue;
+      // (u holds the corners: x0, y0, x1, y1)
+      u = u ? [Math.min(u[0], b[0]), Math.min(u[1], b[1]), Math.max(u[2], b[0] + b[2]), Math.max(u[3], b[1] + b[3])] : [b[0], b[1], b[0] + b[2], b[1] + b[3]];
+    }
+    if (u) return [u[0], u[1], u[2] - u[0], u[3] - u[1]];
+    if (def.box) return def.box;
+    missingBoxes++;
+    return null;
+  }
   // the sidecar's box for it (capture.mjs records every target: fixed boxes as rects, sources tracked), else its own box
   if (p.clip) {
     const b = p.clip.cap.sc.box(def.track || target, gf);
@@ -153,6 +171,19 @@ function boxOf(p, target, gf) {
   if (def.box) return def.box;
   missingBoxes++;
   return null;
+}
+
+/** 0..1: a tracked piece's highlight swells in as the piece appears and fades as it goes (a piece that comes into view
+ * mid-line never pops its ring in): the frames it has been, and will stay, on the picture within 0.35 s */
+function shownFor(p, target, gf) {
+  const def = typeof target === 'string' ? targets[target] : null;
+  if (!p.clip || !def || !def.source || def.box) return 1;
+  const sc = p.clip.cap.sc, name = def.track || target, n = Math.round(0.35 * sc.fps);
+  if (!sc.has(name, gf)) return 0;
+  let back = 0, ahead = 0;
+  while (back < n && sc.has(name, gf - back - 1)) back++;
+  while (ahead < n && sc.has(name, gf + ahead + 1)) ahead++;
+  return smooth(Math.min(back, ahead) / n);
 }
 
 /** the view (source rect in output pixels) at scene time t: eased zooms */
@@ -251,7 +282,7 @@ async function drawClip(p, t, srcs) {
   }
   for (const it of p.items) {
     if (it.kind !== 'ring' && it.kind !== 'arrow') continue;
-    const a = window1(t, it.t0, it.t1, 0.35);
+    const a = window1(t, it.t0, it.t1, 0.35) * shownFor(p, it.target, gf);
     if (a <= 0) continue;
     const b0 = boxOf(p, it.target, gf);
     if (!b0) continue;
@@ -386,7 +417,7 @@ if (args.stills) {
 const from = +(args.from || 0), to = Math.min(TOTAL, +(args.to || TOTAL));
 const out = resolve(args.out || join(finalDir(game), `${game}.mp4`));
 mkdirSync(dirname(out), { recursive: true });
-const raw = join(WORK, 'compose-raw.mp4'), gameWav = join(WORK, 'game-audio.wav');
+const raw = join(WORK, 'compose-raw.mp4'), gameWav = args['game-audio'] ? resolve(args['game-audio']) : join(WORK, 'game-audio.wav');
 writeWav(gameWav, AR, gameAudio());
 const narr = join(WORK, 'narration.wav');
 const ff = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', String(FPS), '-i', '-',
@@ -416,5 +447,5 @@ const stderr = spawnSync('ffmpeg', ['-v', 'info', '-i', raw, '-vn', '-af', 'loud
 const js = JSON.parse(stderr.slice(stderr.lastIndexOf('{'), stderr.lastIndexOf('}') + 1));
 const ln = `loudnorm=I=-16:TP=-1.5:LRA=11:measured_I=${js.input_i}:measured_TP=${js.input_tp}:measured_LRA=${js.input_lra}:measured_thresh=${js.input_thresh}:offset=${js.target_offset}:linear=true`;
 run('ffmpeg', ['-y', '-v', 'error', '-i', raw, '-c:v', 'copy', '-af', ln, '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-metadata', `title=${meta.title}: how to play`, out]);
-rmSync(raw, { force: true }); rmSync(gameWav, { force: true });
+rmSync(raw, { force: true }); if (!args['game-audio']) rmSync(gameWav, { force: true });
 console.log(`wrote ${out}: ${(to - from).toFixed(1)} s, input loudness ${js.input_i} LUFS -> -16, in ${((Date.now() - t0) / 1000).toFixed(0)} s`);

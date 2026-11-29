@@ -6,8 +6,9 @@
 // 2. asr.mjs: every line heard back by speech recognition against its caption (with its control); the transcript goes
 //    next to the video as <game>-transcript.txt
 // 3. compose.mjs: the video, <game>.mp4 in the finished-video folder (videos/boardgames/<game>/ beside the main checkout)
-// 4. flash.mjs: the flash check over every frame of it, with its control
-// 5. sheet.mjs: <game>-sheet.png, a frame at every line, and the full-size frames in out/tutorial/<game>/cues/
+// 4. duck.mjs: the game's sound is heard under the narration and ducked while lines play, with its control
+// 5. flash.mjs: the flash check over every frame of it, with its control
+// 6. sheet.mjs: <game>-sheet.png, a frame at every line, and the full-size frames in out/tutorial/<game>/cues/
 // Stops at the first step that fails. Prints the video's length and size at the end.
 import { spawnSync } from 'node:child_process';
 import { statSync } from 'node:fs';
@@ -22,6 +23,7 @@ const steps = [
   ['tts.mjs', game],
   ['asr.mjs', game, '--transcript', join(dir, `${game}-transcript.txt`)],
   ['compose.mjs', game, '--out', video],
+  ['duck.mjs', game],
   ['flash.mjs', video],
   ['sheet.mjs', game, '--video', video, '--out', join(dir, `${game}-sheet.png`)],
 ];

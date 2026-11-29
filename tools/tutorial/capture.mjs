@@ -28,8 +28,10 @@ if (!cap) throw new Error(`${game}: no capture "${name}"`);
 if (!(cap.frames > 0)) throw new Error(`${game} ${name}: frames is not set`);
 const OUT = workDir(game);
 const mp4 = join(OUT, `capture-${name}.mp4`), side = join(OUT, `capture-${name}.json`);
-const commands = cap.env && Object.keys(cap.env).length ? ['env ' + Object.entries(cap.env).map(([k, v]) => `${k}=${v}`).join(' ')] : [];
-const tsrc = Object.entries(targets).map(([n, d]) => (d.source ? { name: n, ...d.source } : d.box ? { name: n, rect: { x: d.box[0], y: d.box[1], w: d.box[2], h: d.box[3] } } : null)).filter(Boolean);
+// the test switches, then the capture's own start commands (`screen watch <node> ...`: the engine boxes those nodes at every
+// frame's end into the debug field screen.box, 8 numbers a node, which `{ field: 'screen.box', index: 8 * k }` sources read)
+const commands = [...(cap.env && Object.keys(cap.env).length ? ['env ' + Object.entries(cap.env).map(([k, v]) => `${k}=${v}`).join(' ')] : []), ...(cap.commands || [])];
+const tsrc = Object.entries(targets).map(([n, d]) => (d.union ? null : d.source ? { name: n, ...d.source } : d.box ? { name: n, rect: { x: d.box[0], y: d.box[1], w: d.box[2], h: d.box[3] } } : null)).filter(Boolean);
 
 let first;
 if (!args['no-record']) {

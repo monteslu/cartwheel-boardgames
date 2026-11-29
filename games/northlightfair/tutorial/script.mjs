@@ -30,6 +30,13 @@ const T = {
 };
 const sec = (base, s) => base + Math.round(s * 60);
 
+// The pieces the overlays follow, boxed by the engine at every frame's end (`screen watch`, at most 16 nodes): the seal
+// stones by their number (Stone5 is the five wherever it goes), the first four stalls of the row (a stall's good flies
+// in from the bag on an arc) and the first three places on the sky board (a northern light flies up to its place)
+const WATCH = ['Stone1', 'Stone2', 'Stone3', 'Stone4', 'Stone5', 'Stone6', 'Stone7', 'Stone8', 'Stone9', 'Tile0', 'Tile1', 'Tile2', 'Tile3',
+  'Light0', 'Light1', 'Light2'];
+const STONES = WATCH.filter((n) => n.startsWith('Stone'));
+
 export const captures = {
   // A person (Ylva, the first seat) on one pad against a Normal computer trader (Bjorn), fair seed 1: the how-to-play
   // card, the first draws (a hall, a beacon, amber and a frost), the bell and a sale Ylva wins with her five, a northern
@@ -41,6 +48,7 @@ export const captures = {
     env: { NF_SEATS: 'p,c1', NF_SEED: '1' },
     log: LOG,
     frames: 9536,
+    commands: [`screen watch ${WATCH.join(' ')}`],
     pad: [[751,"south"], [2498,"right"], [2630,"left"], [2658,"south"], [3047,"south"], [4077,"right"], [4161,"south"], [4906,"left"], [5002,"south"], [6396,"south"], [7209,"south"], [7684,"south"], [7787,"south"], [7880,"south"], [7973,"south"], [8056,"right"], [8133,"south"], [8226,"south"], [8319,"south"], [8412,"south"], [8510,"left"], [8587,"south"], [8680,"south"], [8783,"south"]],
     expect: [
       { frame: 3080, state: { 'nf.track_n': 4, 'nf.turn': 0, 'nf.worth_shown': (w) => w[0] === 5 && w[1] === 5 }, why: 'two draws each, the row worth five to both' },
@@ -140,17 +148,18 @@ export const captures = {
   },
 };
 
-// Boxes [x, y, w, h] in the 1920x1080 frame: the camera never moves, so the table's parts stay put
+// Boxes [x, y, w, h] in the 1920x1080 frame: the camera never moves, so the table's parts and the HUD stay put. The
+// pieces are tracked: their boxes come from the capture's sidecar frame by frame. A union boxes the tracked members
+// whose centre lies `within` an area (the stones on a mat), so it follows them as they move.
 export const targets = {
+  ...Object.fromEntries(WATCH.map((n, k) => [n, { source: { field: 'screen.box', index: 8 * k } }])),
+  ylvaStones: { union: STONES, within: [440, 700, 320, 110], box: [455, 712, 300, 76] },
+  bjornStones: { union: STONES, within: [1045, 700, 320, 110], box: [1060, 712, 300, 76] },
   howto: { box: [339, 130, 1240, 820] },
   bag: { box: [200, 335, 235, 250] },
   row: { box: [400, 430, 1125, 126] },
   bell: { box: [1515, 345, 260, 205] },
   sky: { box: [782, 312, 585, 116] },
-  centre: { box: [586, 324, 112, 88] },
-  stonesYlva: { box: [455, 712, 300, 76] },
-  stonesBjorn: { box: [1060, 712, 300, 76] },
-  stoneFive: { box: [600, 712, 80, 76] },
   matYlva: { box: [410, 628, 465, 342] },
   chipYlva: { box: [694, 633, 104, 48] },
   chipBjorn: { box: [1275, 633, 104, 48] },
@@ -159,6 +168,11 @@ export const targets = {
   bidSpots: { box: [585, 548, 790, 64] },
   lightsHud: { box: [303, 34, 184, 48] },
   seasonCard: { box: [640, 305, 640, 455] },
+  // the season card's rows (it is drawn as HUD)
+  cardAmber: { box: [676, 462, 568, 46] },
+  cardBanners: { box: [676, 512, 568, 46] },
+  cardFields: { box: [676, 562, 568, 46] },
+  cardCrafts: { box: [676, 612, 568, 46] },
 };
 
 export const scenes = [
@@ -174,48 +188,49 @@ export const scenes = [
     { text: 'Here is the table. Goods come out of the bag onto the row of eight stalls.', ring: ['bag', { target: 'row', at: 2.4 }] },
     { text: 'The bell puts every good on the row up for sale.', ring: 'bell' },
     { text: 'Each player has four seal stones. Our stones, on the left, are nine, six, five and two. Bjorn has eight, seven, four and three.',
-      ring: ['stonesYlva', { target: 'stonesBjorn', at: 4.2 }] },
-    { text: 'The stone in the middle of the table, the one, is part of the deal too.', ring: 'centre' },
+      ring: ['ylvaStones', { target: 'bjornStones', at: 4.2 }] },
+    { text: 'The stone in the middle of the table, the one, is part of the deal too.', ring: 'Stone1' },
     { text: 'And the board above the row counts the northern lights drawn this season.', ring: ['sky', 'lightsHud'] },
   ] },
   { id: 'turn', clip: { capture: 'main', from: 2270 }, lines: [
     { text: 'On your turn, you do just one thing: draw one good from the bag, or ring the bell to sell the row.', ring: 'promptLong' },
-    { text: 'We draw first. Out comes a hall. That is a landmark.', ring: { target: 'row', at: 1.0 } },
-    { text: 'Then Bjorn draws a beacon, another landmark.' },
-    { text: 'We draw amber, worth three points each.', ring: { target: 'row', at: 1.0 } },
-    { text: 'Bjorn draws a frost. Frost is a hazard: whoever wins this row loses two rain or fields.', ring: { target: 'row', at: 1.0 } },
+    { text: 'We draw first. Out comes a hall. That is a landmark.', ring: { target: 'Tile0', at: 0.2 }, arrow: { target: 'Tile0', at: 0.6, side: 'above' } },
+    { text: 'Then Bjorn draws a beacon, another landmark.', ring: 'Tile1' },
+    { text: 'We draw amber, worth three points each.', ring: { target: 'Tile2', at: 0.2 } },
+    { text: 'Bjorn draws a frost. Frost is a hazard: whoever wins this row loses two rain or fields.', ring: 'Tile3' },
     { text: 'The chip on each mat shows what the row is worth to that trader right now. It is plus five for both of us.',
       ring: ['chipYlva', 'chipBjorn'] },
   ] },
   { id: 'sale', clip: { capture: 'main', from: 3993 }, lines: [
     { text: 'That is a good row, so we ring the bell.', ring: 'bell' },
     { text: 'Everyone bids once, starting with the trader after the ringer. The ringer bids last.', ring: { target: 'bidSpots', at: 1.0 } },
-    { text: 'A bid is one of your face-up stones, and it must beat the best bid so far. Or you can pass.', ring: 'stonesYlva' },
-    { text: 'Bjorn bid four, so we beat it with our five.', ring: 'stoneFive' },
+    { text: 'A bid is one of your face-up stones, and it must beat the best bid so far. Or you can pass.', ring: 'ylvaStones' },
+    { text: 'Bjorn bid four, so we beat it with our five.', ring: ['Stone4', { target: 'Stone5', at: 1.5, for: 5.2 }] },
     { text: 'The best bid takes the whole row. The frost costs us nothing, because we have no rain or fields yet.', ring: { target: 'matYlva', at: 1.2 } },
     { text: 'Our five goes to the middle, and we take the one that was there, face down. It is ours to use again next season.',
-      ring: ['centre', { target: 'stonesYlva', at: 3.0 }] },
+      ring: ['Stone5', { target: 'Stone1', at: 3.0 }] },
     { text: 'If nobody answers your bell, you must bid yourself, so only ring for a row you want.' },
   ] },
   { id: 'light', clip: { capture: 'main', from: 6174 }, lines: [
-    { text: 'Bjorn draws brewing, one of the five crafts.', ring: { target: 'row', at: 0.8 } },
-    { text: 'Now we draw, and out comes a northern light. It goes up on the sky board.', ring: { target: 'sky', at: 1.6 } },
+    { text: 'Bjorn draws brewing, one of the five crafts.', ring: { target: 'Tile0', at: 0.8 } },
+    { text: 'Now we draw, and out comes a northern light. It goes up on the sky board.', ring: { target: 'Light0', at: 0.2 }, arrow: { target: 'Light0', at: 0.6 } },
     { text: 'Drawing a light also opens the bidding, but the one who drew it may pass.', ring: 'promptShort' },
-    { text: 'Bjorn bid seven. Only our nine beats that, and one craft is not worth it, so we pass.', ring: ['stonesYlva', { target: 'bidSpots', at: 4.0 }] },
-    { text: 'The fourth light ends the season at once. So does the last face-up stone being spent.', ring: ['sky', 'lightsHud'] },
+    { text: 'Bjorn bid seven. Only our nine beats that, and one craft is not worth it, so we pass.', ring: ['Stone7', { target: 'Stone9', at: 2.0 }] },
+    { text: 'The fourth light ends the season at once. So does the last face-up stone being spent.', ring: ['Light0', 'lightsHud'] },
   ] },
-  { id: 'tips', clip: { capture: 'main', from: 7624, to: 8816 }, lines: [
+  { id: 'tips', clip: { capture: 'main', from: 7624, to: 8806 }, lines: [
     { text: 'Let us keep playing until the season ends. Here are two tips while it plays.' },
-    { text: 'First, a low stone can still win a row nobody else wants. Save your big stones for the big rows.', ring: 'stonesYlva' },
-    { text: 'Second, the stone you take from the middle can be a big one, so a strong row can pay twice.', ring: 'centre' },
-    { text: 'And when three lights are out, the next draw could end the season. Think about ringing the bell before it does.', ring: 'lightsHud' },
+    { text: 'First, a low stone can still win a row nobody else wants. Save your big stones for the big rows.', ring: 'ylvaStones' },
+    { text: 'Second, the stone you take from the middle can be a big one, so a strong row can pay twice.', ring: [{ target: 'Stone2', for: 4.2 }, { target: 'Stone9', at: 4.5 }] },
+    { text: 'And when three lights are out, the next draw could end the season. Think about ringing the bell before it does.',
+      ring: ['lightsHud', 'Light0', 'Light1', { target: 'Light2', at: 0.5 }] },
   ] },
   { id: 'scoring', clip: { capture: 'main', from: 8816 }, lines: [
     { text: 'Here the season ends because every face-up stone has been spent.', ring: 'seasonCard' },
-    { text: 'At the end of each season, everything you won is scored. Amber is worth three points each.' },
-    { text: 'The most banners scores five, and the fewest loses two.' },
-    { text: 'Fields and rain tiles score one each, but only if you have at least one rain tile.' },
-    { text: 'You score crafts by how many kinds you hold: three kinds score five, up to fifteen for all five. Holding none costs five.' },
+    { text: 'At the end of each season, everything you won is scored. Amber is worth three points each.', ring: { target: 'cardAmber', at: 2.6 } },
+    { text: 'The most banners scores five, and the fewest loses two.', ring: 'cardBanners' },
+    { text: 'Fields and rain tiles score one each, but only if you have at least one rain tile.', ring: 'cardFields' },
+    { text: 'You score crafts by how many kinds you hold: three kinds score five, up to fifteen for all five. Holding none costs five.', ring: 'cardCrafts' },
     { text: 'Then amber, rain and crafts are spent. Banners, fields and landmarks stay with you.' },
     { text: 'After the third season, landmarks score for different kinds and for sets of the same kind.' },
     { text: 'And the highest total of stone numbers scores five, while the lowest loses five.' },

@@ -26,9 +26,10 @@ whisper-base.en (onnx-community builds) into `out/tutorial/models/onnx-community
 | `asr.mjs <game>` | hears every line back with Whisper base.en and compares the words with its caption (numbers as words); control: each line against the next line's caption |
 | `scenario.mjs build\|check <game>` | the gameplay scenario through romdev: `build` plays the capture's `build(play)` and writes the pad schedule; `check` replays the fixed schedule in ranges, checks `expect`, takes `shots`; `--control` presses back for confirm and must miss the expect entries |
 | `compose.mjs <game>` | the video: cards, clips of each capture, captions, rings and arrows that follow the sidecar's boxes, eased zooms, crossfades; the game audio ducked under every line; H.264 crf 18 + AAC 192k 48 kHz, two-pass loudnorm to -16 LUFS; `--stills t,t` for a quick look |
+| `duck.mjs <game>` | the game's sound under the narration: heard (its loud moments within 30 dB of the voice) and ducked (8 dB or more under a `--no-duck` mix) while lines play; control: the `--no-duck` mix must not pass as ducked |
 | `flash.mjs <video>` | the engine's flash check (`deps/cartwheel-engine/tools/lib/flash.mjs`) over every frame, with its 8 Hz strobe control. A tutorial is mostly a still board and moves less than the engine's floor (0.0005 a frame), so here the control is the proof the check sees the video: it passes when no flash is found and the strobe over the same video fails, above a tutorial floor (`lib/flashjudge.mjs`) that only a frozen video stays under. `node tools/tutorial/test/flash.mjs` tests it, with controls |
 | `sheet.mjs <game>` | a contact sheet with a frame at every line, and those frames at full size in `out/tutorial/<game>/cues/` |
-| `make.mjs <game>` | all of the above in order; the video, sheet and transcript go to `videos/boardgames/<game>/` beside the main checkout (outside every repository; `TUTORIAL_VIDEO_DIR` moves it) |
+| `make.mjs <game>` | the narration, speech check, video, duck check, flash check and sheet in order; the video, sheet and transcript go to `videos/boardgames/<game>/` beside the main checkout (outside every repository; `TUTORIAL_VIDEO_DIR` moves it) |
 
 ## The script
 
@@ -70,7 +71,13 @@ and each target's `{x, y, w, h, visible}`). The pad schedule uses the cart's own
 `scenario.mjs` builds them); a two-frame probe call learns the host frame the recording starts on and shifts it. Every
 target with a `box` is recorded as a fixed rect; a target with `source` (a romdev target source: `{field}`,
 `{command, path}`, `{world, viewProj, box}`) is tracked frame by frame, and the composer reads its box from the
-sidecar by name. Piece positions come later (engine `screen <node>`); until then use fixed boxes.
+sidecar by name. Pieces: give the capture `commands: ['screen watch <node> ...']` (at most 16 nodes; the engine boxes
+them at every frame's end into the debug field `screen.box`, 8 numbers a node) and each piece a target
+`{ source: { field: 'screen.box', index: 8 * k } }`. A hidden node comes back as an empty box, which counts as not
+visible, and a ring or arrow on a piece swells in as it appears and fades as it goes. `{ union: [names], within: [x, y,
+w, h], box }` boxes the members whose centre lies in `within` (the stones on one mat), following them; `box` is the
+fallback. A numbered node is a slot, not an identity: pick the one the line names from the game state or its motion.
+HUDs are drawn directly, so HUD highlights stay fixed boxes.
 Then, here: `capture.mjs <game> --no-record --check f,f` compares the video with `scenario.mjs check`'s screenshots at
 those frames (with a control 30 frames off), so a shifted schedule cannot pass. Never a screenshot a frame for video.
 
