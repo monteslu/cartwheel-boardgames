@@ -838,8 +838,10 @@ static void cursor_hint(const cu_state *s, char *buf, size_t cap) {
     if (s->h[from] == 2 && s->h[to] == 3) snprintf(buf, cap, "onto level 3: wins");
     else if (cu_builder_at(s, to, NULL) >= 0) snprintf(buf, cap, cu_turn_gift(s) == CU_TIDE ? "swap places" : "push them on");
     else if (d > 0) snprintf(buf, cap, "up to level %d", s->h[to]);
-    else if (d < 0) snprintf(buf, cap, cu_turn_gift(s) == CU_DIVER && d <= -2 ? "dive down: wins" : "down to level %d", s->h[to]);
-    else snprintf(buf, cap, "across, level %d", s->h[to]);
+    else if (d < 0 && cu_turn_gift(s) == CU_DIVER && d <= -2) snprintf(buf, cap, "dive down: wins");
+    else if (d < 0) snprintf(buf, cap, s->h[to] ? "down to level %d" : "down to the ground", s->h[to]);
+    else if (s->h[to]) snprintf(buf, cap, "across, on level %d", s->h[to]);
+    else snprintf(buf, cap, "across, on the ground");
   } else if (V.g.op[t] == OP_PLAY && (cu_mk(m) == CU_MK_BUILD || cu_mk(m) == CU_MK_PREBUILD)) {
     int to = cu_mto(m);
     if (s->h[to] == 3) snprintf(buf, cap, "a cupola caps it");
@@ -950,7 +952,7 @@ static void draw_hud(void) {
     if (V.g.players == 4) snprintf(line, sizeof line, "Team %s wins: %s", cg_side_name(w), how);
     else snprintf(line, sizeof line, "%s wins: %s", cg_side_name(w), how);
     float a = fminf(V.banner_t / 0.6f, 1); /* swells in, never flashes */
-    cw_rect b = { sz.x * 0.5f - 380 * u, sz.y * 0.40f, 760 * u, 110 * u };
+    cw_rect b = { sz.x * 0.5f - 380 * u, 92 * u, 760 * u, 110 * u }; /* under the seats: the terrace stays in view */
     cw_r2d_round_rect(b, 14 * u, 8, rgba(0.06f, 0.08f, 0.11f, 0.86f * a));
     text(line, sz.x * 0.5f, b.y + 18 * u, 30 * u, rgba(1.0f, 0.86f, 0.50f, a), CW_ALIGN_CENTER);
     bool any = false;

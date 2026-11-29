@@ -1,0 +1,13 @@
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "background.jpg",
+  "logo": "logo.png",
+  "title": "title.jpg",
+  "screenshots": [
+    { "path": "shot-1.jpg", "label": "Two builders a side on the sandstone terrace, the first white towers rising, lit spaces and a gold arrow showing the choice" },
+    { "path": "shot-2.jpg", "label": "Four players in two teams, each seat holding a gift that bends one rule" },
+    { "path": "shot-3.jpg", "label": "Three sides at once: coral, ink and saffron builders climbing the towers" },
+    { "path": "shot-4.jpg", "label": "Four seats in two teams mid-game: lit spaces show where the next level may rise" }
+  ]
+}

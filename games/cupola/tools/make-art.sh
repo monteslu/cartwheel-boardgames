@@ -12,15 +12,15 @@ mkdir -p "$OUT" "$ART"
 shots() {
   s() { node "$ROOT/scripts/romdev-shot.mjs" "$@"; }
   # two seats, plain rules: the self-playing cart mid-game
-  s "$AUTO" "${F1:-1000}" "$OUT/play-1.png" CUPOLA_SEED="${S1:-2026}"
+  s "$AUTO" "${F1:-1150}" "$OUT/play-1.png" CUPOLA_SEED="${S1:-2026}"
   # four seats in two teams, with gifts
-  s "$GAME" "${F2:-1700}" "$OUT/play-2.png" CUPOLA_SEATS=c2,c1,c2,c1 CUPOLA_GIFTS=1 CUPOLA_SEED="${S2:-31}"
+  s "$GAME" "${F2:-2600}" "$OUT/play-2.png" CUPOLA_SEATS=c2,c1,c2,c1 CUPOLA_GIFTS=1 CUPOLA_SEED="${S2:-31}"
   # three seats, with gifts
   s "$GAME" "${F3:-1900}" "$OUT/play-3.png" CUPOLA_SEATS=c2,c1,c1 CUPOLA_GIFTS=1 CUPOLA_SEED="${S3:-12}"
-  # two seats later in a game: domes on the towers
-  s "$AUTO" "${F4:-1500}" "$OUT/play-4.png" CUPOLA_SEED="${S4:-2027}"
+  # four seats, earlier in the same game
+  s "$GAME" "${F4:-2100}" "$OUT/play-4.png" CUPOLA_SEATS=c2,c1,c2,c1 CUPOLA_GIFTS=1 CUPOLA_SEED="${S2:-31}"
   # the key frame: no HUD, 4K (cover, background, title, icon)
-  s "$AUTO" "${FK:-1500}" "$OUT/key-0.png" --size 3840x2160 BK_NO_HUD=1 CUPOLA_SEED="${S4:-2027}"
+  s "$GAME" "${FK:-2600}" "$OUT/key-0.png" --size 3840x2160 BK_NO_HUD=1 CUPOLA_SEATS=c2,c1,c2,c1 CUPOLA_GIFTS=1 CUPOLA_SEED="${S2:-31}"
 }
 if [ "${1:-}" = --shots-inner ]; then shots; exit 0; fi
 if [ "${1:-}" != --compose-only ]; then
@@ -42,7 +42,7 @@ convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -18x-5 -quality
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -25x-5 -fill "rgba(0,0,0,0.45)" \
   -draw "rectangle 0,380 1920,700" \( "$ART/logo.png" -resize 1300x \) -gravity center -composite -quality 92 "$ART/title.jpg"
 # the icon: a capped tower, close
-convert "$OUT/key-0.png" -crop ${ICON_S:-560}x${ICON_S:-560}+${ICON_X:-1640}+${ICON_Y:-700} +repage -resize 512x512! "$ART/icon.png"
+convert "$OUT/key-0.png" -crop ${ICON_S:-560}x${ICON_S:-560}+${ICON_X:-1640}+${ICON_Y:-640} +repage -resize 512x512! "$ART/icon.png"
 # the README screenshot: a mid-game frame with its HUD
 mkdir -p "$ROOT/docs/screenshots"
 convert "$OUT/play-${README_SHOT:-2}.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/cupola.jpg"

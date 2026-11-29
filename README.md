@@ -184,7 +184,7 @@ harbour, to win.
 
 ### Cupola
 
-![Four builders in two teams on a sandstone terrace high on a sunny island: white towers of one, two and three levels, blue cupolas capping two of them, a gold arrow over the space a builder is about to climb](docs/screenshots/cupola.jpg)
+![Four builders in two teams on a sandstone terrace high on a sunny island: white towers of one, two and three levels, a blue cupola capping one, a gold arrow over the space a builder is choosing](docs/screenshots/cupola.jpg)
 Each turn, step one of your builders to a space next to it, up one level at most, then build a level next to it.
 Step up onto a third level and you win at once, so cap the towers your rivals could climb with a cupola. A side
 that cannot step and build is out. Optional gifts give each seat one rule to bend.

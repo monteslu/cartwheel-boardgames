@@ -387,7 +387,7 @@ static float hill_y(float x, float z) {
 static void hill_col(float x, float y, float z, float out[3], const void *u) {
   (void)u;
   float n = fbm(x * 0.8f, z * 0.8f, 47);
-  float dry[3] = { 0.62f + 0.08f * n, 0.60f + 0.06f * n, 0.34f }, green[3] = { 0.42f, 0.52f + 0.06f * n, 0.26f };
+  float dry[3] = { 0.70f + 0.08f * n, 0.62f + 0.06f * n, 0.30f }, green[3] = { 0.36f, 0.56f + 0.08f * n, 0.22f };
   float rock[3] = { 0.60f + 0.1f * n, 0.53f + 0.08f * n, 0.46f + 0.06f * n }, sand[3] = { 0.92f, 0.84f, 0.66f };
   float g = fbm(x * 0.5f + 3, z * 0.5f, 49);
   float top[3];

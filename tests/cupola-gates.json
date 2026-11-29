@@ -2,7 +2,7 @@
   {
     "name": "cupola-cpu-game",
     "app": "cupola_auto",
-    "frames": 2400,
+    "frames": 1000,
     "hosts": [
       "native",
       "romdev"
@@ -21,8 +21,9 @@
       "cu.matches": 1,
       "cu.person_moves": 0
     },
-    "note": "the self-playing cart: CPU Hard (Coral) against CPU Normal (Ink), every decision entered by pressing the pad's actions; a full game ends with a winner inside the frame budget and both GPU hosts reach the same state hash. Control: the same run stopped at frame 600, mid-game (no game finished yet)",
-    "controlFrames": 600
+    "note": "the self-playing cart: CPU Hard (Coral) against CPU Normal (Ink), every decision entered by pressing the pad's actions; a full game ends with a winner inside the frame budget and both GPU hosts reach the same state hash. Control: the same run stopped at frame 400, mid-game (no game finished yet). Frames: one game ends near frame 650 and the next cannot end before frame 1300 (a 300-tick pause, then a game), so frame 1000 holds exactly one; the image bound allows 0.5% for the moving sea",
+    "controlFrames": 400,
+    "maxGt16": 0.005
   },
   {
     "name": "cupola-idle-seat",
@@ -51,7 +52,8 @@
       "cu.cpu_moves": 2,
       "cu.seat": 1
     },
-    "note": "a CPU (Normal) on Coral and a person on Ink who never touches the pad (the how-to-play card still open): the CPU sets out both its builders under the card and the game waits for the person. Control: the person takes Coral instead, the idle seat goes first, and nothing is played (ply 0)"
+    "note": "a CPU (Normal) on Coral and a person on Ink who never touches the pad (the how-to-play card still open): the CPU sets out both its builders under the card and the game waits for the person. Control: the person takes Coral instead, the idle seat goes first, and nothing is played (ply 0)",
+    "maxGt16": 0.005
   },
   {
     "name": "cupola-newcomer",
@@ -87,6 +89,7 @@
     "controlEnv": {
       "CUPOLA_SEATS": "p,c0",
       "CUPOLA_NEWCOMER": "lost"
-    }
+    },
+    "maxGt16": 0.005
   }
 ]

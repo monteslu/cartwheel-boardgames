@@ -162,6 +162,7 @@ async function play(gpu, { control = '' } = {}) {
     check(s.cpu_moves === 4 && s.seat === 0, `${gpu}: the CPU stepped and built through the pad's actions (cpu moves ${s.cpu_moves})`);
     await shot('6-after-cpu');
     /* the pointer: a builder, a space, a build */
+    const picks0 = s.pointer_picks;
     const pb = lit(s, OP_PICK);
     await take(pb);
     s = await g();
@@ -174,7 +175,7 @@ async function play(gpu, { control = '' } = {}) {
     await take(pbld);
     await h.step(30);
     s = await g();
-    check(s.person_moves === 6 && s.pointer_picks >= 6, `${gpu}: two taps on a lit space build there (person moves ${s.person_moves}, pointer picks ${s.pointer_picks})`);
+    check(s.person_moves === 6 && s.pointer_picks === picks0 + 3, `${gpu}: two taps on a lit space build there (person moves ${s.person_moves}, pointer choices ${picks0} -> ${s.pointer_picks}: builder, step, build)`);
     await h.step(600);
     s = await g();
     await shot('7-later');
