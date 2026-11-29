@@ -1,6 +1,6 @@
 // Bolt Haulers dev tool: the r187 program states the dual carts ask for and the table lacks, read from the carts
 // themselves on romdev (debug field cw.three.missing_states) after a whole fast game, on GL and WebGPU, at each
-// graphics preset. (The engine's programs.mjs --carts does the same; it stops at once in this SDK, see the report.)
+// graphics preset (what the engine's programs.mjs --carts reads).
 //   node games/bolthaulers/tools/missing-states.mjs [app ...]      prints one state per line, sorted
 import { openCart } from '../../../tests/lib/romdev.mjs';
 const apps = process.argv.slice(2).length ? process.argv.slice(2) : ['bolthaulers_auto', 'bolthaulers'];
