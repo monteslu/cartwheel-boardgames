@@ -75,7 +75,8 @@ static void pause_item(int index, void *user) {
 static const char *const CREDIT_LINES[] = {
   "A trading game for two to four players, people or computer players.",
   "Code, rules, the board and all art: this repository (MIT). The board is made by games/saltmark/tools/gen-map.mjs and painted by "
-  "games/saltmark/tools/make-textures.mjs; the towns, traders and offices are built by code in games/saltmark/src.",
+  "games/saltmark/tools/make-textures.mjs; the towns, traders and offices are built by code in games/saltmark/src, and the sounds are made by "
+  "games/saltmark/src/sound.c.",
   "Coastlines: Natural Earth (public domain).",
   "Font: Fira Sans (the engine's built-in sans), SIL Open Font License 1.1.",
   NULL,

@@ -5,7 +5,8 @@ or text of the original is used.
 
 Code, rules and art: this repository (MIT, see LICENSE). The board is made by games/saltmark/tools/gen-map.mjs (real
 towns at their real places, routes of our own choosing) and painted by games/saltmark/tools/make-textures.mjs; the
-towns, traders, offices and seals are built by code in games/saltmark/src. The launcher art is made from the game's own
+towns, traders, offices and seals are built by code in games/saltmark/src, and every sound is synthesised at load by
+games/saltmark/src/sound.c (no audio files). The launcher art is made from the game's own
 frames by games/saltmark/tools/make-art.sh. No third-party art or audio is shipped.
 
 Map data: coastlines from Natural Earth (naturalearthdata.com), public domain. Town positions are public facts
