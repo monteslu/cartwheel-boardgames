@@ -152,7 +152,15 @@ static void build_table(void) {
   mesh(V.world, "BagBody", "SPHERE", v3(b.x, 1.05f, b.z), v3(1.2f, 0.95f, 1.2f), 0x4a321cff, 1.0f, 0);
   V.bag_neck = mesh(V.world, "BagNeck", "CYLINDER", v3(b.x, 1.45f, b.z), v3(0.5f, 0.36f, 0.5f), 0x3e2914ff, 1.0f, 0);
   V.bag_tie = mesh(V.world, "BagTie", "CYLINDER", v3(b.x, 1.38f, b.z), v3(0.6f, 0.1f, 0.6f), 0xb8862eff, 0.6f, 0);
-  mesh(V.world, "BagMouth", "CYLINDER", v3(b.x, 1.66f, b.z), v3(0.78f, 0.12f, 0.78f), 0x3e2914ff, 1.0f, 0);
+  for (int i = 0; i < 7; i++) { /* the gathered cloth above the cord: short flaps leaning out */
+    char nm[16];
+    snprintf(nm, sizeof nm, "BagFlap%d", i);
+    float an = (float)i * 2 * PI / 7;
+    cw_node f = mesh(V.world, nm, "BOX", v3(b.x + 0.2f * cosf(an), 1.72f, b.z + 0.2f * sinf(an)), v3(0.26f, 0.42f, 0.06f), 0x4a321cff, 1.0f, 0);
+    t3_quat yaw = t3_quat_from_axis_angle((t3_vec3){ 0, 1, 0 }, -an + PI * 0.5f);
+    t3_quat lean = t3_quat_from_axis_angle((t3_vec3){ 1, 0, 0 }, -0.45f);
+    cw_node3d_set_quaternion(f, t3_quat_multiply(yaw, lean));
+  }
   /* the bell on its stand */
   t3_vec3 l = NF_BELL_POS;
   mesh(V.world, "BellBase", "CYLINDER", v3(l.x, 0.08f, l.z), v3(1.4f, 0.16f, 1.4f), 0x4a2e19ff, 0.6f, 0);
@@ -711,7 +719,7 @@ static void hud_caption(const nf_state *s, float u) {
   char b[64];
   move_words(m, s, b, sizeof b);
   t3_vec3 p = nf_target_pos(s, tgt);
-  cw_vec2 c = screen_of(v3(p.x, tgt == TG_BAG || tgt == TG_BELL ? 2.3f : 0.3f, p.z - (tgt >= TG_STONE0 ? 0.5f : 0)));
+  cw_vec2 c = screen_of(v3(p.x, tgt == TG_BAG || tgt == TG_BELL ? 2.3f : 0.3f, p.z + (tgt >= TG_STONE0 || tgt == TG_PASS ? 1.05f : 0)));
   cw_text_style st = { .size = 26 * u, .own_backdrop = true };
   cw_text_metrics tm = cw_font_measure(V.text, b, &st);
   cw_rect r = cw_rect_make(c.x - tm.width * 0.5f - 14 * u, c.y - 46 * u, tm.width + 28 * u, 40 * u);
@@ -829,11 +837,12 @@ static void hud_results(const nf_state *s, float u, cw_vec2 cs) {
 static void hud(float dt) {
   (void)dt;
   const nf_state *s = st_now();
-  float u = U();
-  cw_vec2 cs = V.canvas;
   int worth[NF_MAX_SEATS];
   nf_lot_worth(s, worth);
   cw_r2d_begin(&(cw_r2d_pass_desc){ 0 });
+  V.canvas = cw_r2d_canvas_size(); /* inside the pass: outside it, the size is the last pass's (a card face's target) */
+  float u = U();
+  cw_vec2 cs = V.canvas;
   hud_mats(s, u, worth);
   hud_top(s, u);
   if (V.flow == FLOW_PLAY) hud_caption(s, u);
@@ -1068,11 +1077,12 @@ static void init(void *user) {
   cw_font_preload_range(V.display, 32, 126);
   CREDITS.font = V.display;
   nf_art_fonts(V.display, V.text);
+  V.canvas = cw_v2(1280, 720); /* until the first HUD pass reads it */
   V.tree = cw_scene_app_tree();
   V.world = cw_node_get(cw_tree_root(V.tree), "World");
   V.cam = cw_node_get(V.world, "Camera");
   cw_node3d_set_position(V.cam, v3(0, 12.4f, 9.6f));
-  cw_node_set(V.cam, "fov", cw_val_float(36));
+  cw_node_set(V.cam, "fov", cw_val_float(37.5f));
   cw_node3d_look_at(V.cam, v3(0, 0, 0.3f), (t3_vec3){ 0, 1, 0 });
   bk_cards_init(V.tree, nf_paint, NULL);
   nf_game_init(&V.g);
@@ -1190,7 +1200,6 @@ static void update(void *user, double dt) {
 
 static void render(void *user, double alpha) {
   (void)user, (void)alpha;
-  V.canvas = cw_r2d_canvas_size();
   bool play = cw_shell_screen_now() == CW_SHELL_PLAY || cw_shell_screen_now() == CW_SHELL_PAUSE;
   if (V.in_match && play && cw_shell_hud_shown() && !bk_hud_hidden()) hud(1.0f / 60.0f);
   cw_shell_draw();
