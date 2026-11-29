@@ -147,5 +147,10 @@
         0
       ]
     }
+  },
+  {
+    "name": "lanternharbor-flash",
+    "script": "tests/lanternharbor-flash.mjs",
+    "note": "romdev, GL and WebGPU at High: twenty seconds of the self-playing cart over the moving sea, the planar reflection drawn, checked frame by frame against the photosensitive flash rules (the engine flash-check) held to 2 flashes a second, whose 8 Hz strobe control must fail; and the open water behind the title is lit, where the ripple grid size 0 of engines before v0.93 (control CW_TEST_WATER_RIPPLE_ZERO=1, which must fail) drew it black."
   }
 ]

@@ -7,7 +7,8 @@
     "webgpu": true,
     "fields": ["firsthearth.games_done", "firsthearth.matches", "firsthearth.cpu_moves", "firsthearth.decisions", "firsthearth.winner", "firsthearth.score", "firsthearth.hash"],
     "expect": { "firsthearth.games_done": 1 },
-    "note": "the self-playing cart: four Normal CPUs, every choice entered by pressing the pad's actions toward the highlighted place, count or option; a full game ends with a legal winner inside the frame budget, and both GPU hosts reach the same state hash and scores. Control: the run one frame short differs"
+    "note": "the self-playing cart: four Normal CPUs, every choice entered by pressing the pad's actions toward the highlighted place, count or option; a full game ends with a legal winner inside the frame budget, and both GPU hosts reach the same state hash and scores. Control: the same run stopped at frame 3600, mid-game (no game finished yet; the run one frame short, the control before 0.4.3, ends on the same quiet frame after the game and passed the WebGPU checks, so it could not fail there)",
+    "controlFrames": 3600
   },
   {
     "name": "firsthearth-idle-seat",
