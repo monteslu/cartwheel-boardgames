@@ -256,7 +256,7 @@ round.
 Each round you take tiles from an open yard one at a time and bolt them to your hull, clamp to clamp, then fly it
 along a route of rocks, raiders, depots and markets. Rocks and raider shots knock tiles off, and a hull can split in
 two. Payday pays for finish place, the tidiest hull and cargo, less every tile lost; most credits after three rounds
-wins.
+wins. Tiles clank and bolt home, rocks thud, cannons zap, a soft chime marks your turn and coins ring at payday.
 
 - **Players:** 1-4 (computer at Easy, Normal or Hard for any empty seat)
 - **Folder:** `games/bolthaulers`

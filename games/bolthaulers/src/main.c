@@ -29,6 +29,7 @@
 #include "cartwheel/scene_file.h"
 #include "cartwheel/ui.h"
 #include "game.h"
+#include "sound.h"
 #include "view.h"
 
 static const char *const SEAT_NAMES[4] = { "Kite", "Heron", "Gecko", "Finch" };
@@ -80,6 +81,8 @@ static struct {
   float impact;
   bool entry_live, impacted, fly_live, card_flip, payday, launch, over_shown;
   int fly_seat, fly_cell, fly_design, fly_turn;
+  /* sound: what the entry plays when its change lands, the cursor and seat last heard, turns pressed */
+  int land_snd, land_seat, snd_tg, snd_turn, snd_chimed, snd_turns;
   t3_vec3 fly_from;
   int last_card;
   float card_t;
@@ -270,6 +273,7 @@ static void start(int players, void *user) {
   V.anim_t = V.anim_len = 0;
   V.fly_live = V.card_flip = V.payday = V.launch = V.over_shown = false;
   V.last_card = -1;
+  V.land_snd = -1, V.snd_tg = -1, V.snd_turn = -1, V.snd_chimed = -1, V.snd_turns = V.g.turns_pressed;
   for (int s = 0; s < BK_MAX_SEATS; s++) bk_counter_init(&V.credits[s], 0);
   for (int i = 0; i < DEBRIS; i++) V.deb[i].live = false, show(V.deb[i].t.root, false);
   for (int i = 0; i < ROCKS; i++) V.rk[i].live = false;
@@ -328,6 +332,13 @@ static const bk_title TITLE = { .test_env = "BOLTHAULERS_SEATS", .credits = &CRE
 /* ── the view's replay of the log ── */
 
 static int entry_ticks(int base) { return V.fast ? (base + 3) / 4 : base; }
+
+/* a seat's sounds come from its side of the table */
+static float seat_pan(int seat) {
+  if (seat < 0 || seat >= V.players) return 0;
+  float x = bh_board_pos(V.players, seat).x / 14.0f;
+  return x < -0.6f ? -0.6f : x > 0.6f ? 0.6f : x;
+}
 
 static void spawn_rock(int seat, int side, int line, bool big, int kind, int cell) {
   for (int i = 0; i < ROCKS; i++) {
@@ -417,6 +428,18 @@ static void start_entry(const bk_log_entry *e) {
   } else if (k == BH_MV_CARD) len = 84, V.impact = 0.45f, V.card_flip = true, V.card_t = 0, V.d_flips++;
   else if (k == BH_MV_LINE) len = 62, V.impact = 0.5f;
   else len = 36, V.impact = 0.45f;
+  /* the sound of the move: now, or when its change lands */
+  V.land_snd = -1, V.land_seat = a->seat;
+  float pan = seat_pan(a->seat);
+  if (e->kind == BK_LOG_UNDO) bh_sound_play(BH_SND_BACK, 0.5f, 1.0f, pan);
+  else if (k == BH_MV_TILE) bh_sound_play(BH_SND_DEAL, a->opening ? 0.22f : 0.4f, 0.9f + 0.05f * (float)(V.d_entries % 5), 0);
+  else if (k == BH_MV_PICK) bh_sound_play(BH_SND_PICK, 0.55f, 1.0f, pan);
+  else if (k == BH_MV_PASS) bh_sound_play(BH_SND_CONFIRM, 0.55f, 0.84f, pan);
+  else if (k == BH_MV_PLACE) V.land_snd = BH_SND_BOLT;
+  else if (k == BH_MV_SCRAP) V.land_snd = BH_SND_SCRAP;
+  else if (k == BH_MV_CARD) bh_sound_play(BH_SND_CARD, 0.5f, 1.0f, 0);
+  else if (k == BH_MV_MOON) bh_sound_play(BH_SND_CONFIRM, 0.5f, 1.0f, pan), V.land_snd = BH_SND_LAND;
+  else if (k == BH_MV_CHARGE || k == BH_MV_YES || k == BH_MV_NO) bh_sound_play(BH_SND_CONFIRM, 0.5f, k == BH_MV_NO ? 0.89f : 1.0f, pan);
   /* rocks and shots: every hull whose hit count moved in this entry */
   int card = a->card != BH_NONE ? a->card : b->card;
   for (int s = 0; s < V.players; s++) {
@@ -429,7 +452,7 @@ static void start_entry(const bk_log_entry *e) {
     if (len < 62) len = 62;
   }
   if (b->phase != BH_P_PICK && b->phase != BH_P_PLACE && b->phase != BH_P_REFILL && (a->phase == BH_P_PICK || a->phase == BH_P_PLACE || a->phase == BH_P_REFILL) && b->round == a->round)
-    len += 60, V.launch = true;
+    len += 60, V.launch = true, bh_sound_play(BH_SND_LAUNCH, 0.55f, 1.0f, 0);
   if (b->round != a->round || (b->phase == BH_P_OVER && a->phase != BH_P_OVER)) len += 260, V.payday = true, V.d_paydays++;
   V.anim_len = entry_ticks(len);
   V.anim_t = 0;
@@ -455,6 +478,16 @@ static void spawn_sparks(t3_vec3 at, t3_vec3 push, int n, uint32_t seed) {
 /* the moment an entry's change lands: tiles fly off, numbers move */
 static void land_entry(void) {
   const bh_state *a = &V.prev, *b = &V.vs;
+  if (V.land_snd >= 0) bh_sound_play((bh_sound)V.land_snd, V.land_snd == BH_SND_BOLT ? 0.7f : 0.55f, 1.0f, seat_pan(V.land_seat));
+  for (int i = 0; i < ROCKS; i++) { /* the rock's sound, one per hull it met */
+    const rock *r = &V.rk[i];
+    if (!r->live) continue;
+    float pan = seat_pan(r->seat), pitch = r->big ? 0.85f : 1.0f;
+    if (r->kind == BH_HIT_KNOCK) bh_sound_play(BH_SND_THUD, 0.7f, pitch, pan);
+    else if (r->kind == BH_HIT_GLANCE) bh_sound_play(BH_SND_TINK, 0.5f, pitch, pan);
+    else if (r->kind == BH_HIT_SHOT_DOWN) bh_sound_play(BH_SND_ZAP, 0.5f, pitch, pan);
+    else if (r->kind == BH_HIT_DEFLECT) bh_sound_play(BH_SND_SHIELD, 0.5f, 1.0f, pan);
+  }
   for (int i = 0; i < ROCKS; i++) { /* a rock stopped by a cannon or a deflector, or glancing off, throws sparks too */
     rock *r = &V.rk[i];
     if (!r->live || r->kind == BH_HIT_MISS || r->kind == BH_HIT_KNOCK) continue;
@@ -526,6 +559,7 @@ static void init(void *user) {
   bk_lobby_desc(&d, 4, SEAT_NAMES, NULL);
   bk_title_desc(&d, &TITLE);
   cw_shell_init(&d);
+  bh_sound_init();
   bh_actions act;
   static const char *const NAMES[7] = { "left", "right", "up", "down", "ok", "back", "turn" };
   static const char *const BINDS[7] = {
@@ -775,8 +809,9 @@ static void fixed_update(void *user, double dt) {
     cw_vec2 q = cw_cursors_screen(bk_select_cursors(V.g.sel), 0, t);
     V.target_px[2 * t] = (int32_t)lroundf(q.x), V.target_px[2 * t + 1] = (int32_t)lroundf(q.y);
   }
+  if (V.g.turns_pressed != V.snd_turns) V.snd_turns = V.g.turns_pressed, bh_sound_play(BH_SND_TURN, 0.5f, 1.0f, seat_pan(bh_game_turn(&V.g)));
   if (bh_game_over(&V.g) && !view_busy()) {
-    if (!V.over_shown) V.over_shown = true, V.matches_done++;
+    if (!V.over_shown) V.over_shown = true, V.matches_done++, bh_sound_play(BH_SND_FANFARE, 0.6f, 1.0f, 0);
     if (V.g.over_ticks > 300) {
 #ifdef BOLTHAULERS_AUTO
       if (!V.one_match) start(V.players, NULL);
@@ -1013,6 +1048,10 @@ static void update_controls(void) {
   }
   /* the cursor's mark: a slab in the seat's colour under the target */
   int tg = idle ? bk_select_target(V.g.sel, turn) : -1;
+  if (tg >= 0 && V.snd_tg >= 0 && tg != V.snd_tg && turn == V.snd_turn) bh_sound_play(BH_SND_HOP, cpu ? 0.25f : 0.4f, 1.0f, seat_pan(turn));
+  if (tg >= 0) V.snd_tg = tg, V.snd_turn = turn;
+  if (person && V.snd_chimed != turn) bh_sound_play(BH_SND_CHIME, 0.4f, 1.0f, seat_pan(turn));
+  V.snd_chimed = person ? turn : idle ? -1 : V.snd_chimed;
   show(V.marker, tg >= 0);
   if (tg >= 0) {
     t3_vec3 at = cw_node3d_position(V.target[tg]);
@@ -1037,6 +1076,7 @@ static void update(void *user, double dt) {
   for (int s = 0; s < V.players; s++) {
     if (st->s[s].credits != V.credits[s].target && (!V.entry_live || V.impacted)) {
       int gain = st->s[s].credits - V.credits[s].target;
+      if (gain > 0) bh_sound_play(BH_SND_COIN, 0.45f, 1.0f + 0.06f * (float)s, seat_pan(s));
       bk_counter_set(&V.credits[s], st->s[s].credits);
       cw_vec2 sz = cw_r2d_canvas_size();
       t3_vec3 b = bh_board_pos(V.players, s);
