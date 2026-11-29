@@ -1,0 +1,19 @@
+
+# surveyed (tools/programs.mjs): 14 state(s) the runs drew
+depth+instbig+xplain
+depth+xplain
+standard+map+shadow+l1011+s100+xplain
+standard+map+instbig+shadow+l1011+s100+xplain
+standard+shadow+l1011+s100+xplain
+physical+shadow+sheen+l1011+s100+xplain
+standard+map+trans+shadow+l1011+s100+xplain
+standard+trans+shadow+l1011+s100+xplain
+standard+map+shadow+l1011+s100
+standard+map+instbig+shadow+l1011+s100
+standard+shadow+l1011+s100
+physical+shadow+sheen+l1011+s100
+standard+map+trans+shadow+l1011+s100
+standard+trans+shadow+l1011+s100
+# surveyed (tools/programs.mjs): 2 state(s) the runs drew
+standard+instbig+shadow+l1011+s100+xplain
+standard+instbig+shadow+l1011+s100

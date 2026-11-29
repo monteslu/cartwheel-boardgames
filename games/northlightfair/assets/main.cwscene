@@ -1,0 +1,31 @@
+[scene format=1]
+
+[node name="World" type="Node3D"]
+
+[node name="Env" parent="." type="WorldEnvironment"]
+background = color(0.02, 0.03, 0.05, 1)
+ambient_energy = 0.3
+hemi_energy = 0.6
+sky_color = color(0.45, 0.55, 0.7, 1)
+ground_color = color(0.12, 0.08, 0.05, 1)
+
+[node name="Key" parent="." type="DirectionalLight3D"]
+rotation = vec3(-1.05, 0.45, 0)
+energy = 2.6
+color = color(1, 0.92, 0.8, 1)
+shadow = true
+
+[node name="Lamp" parent="." type="SpotLight3D"]
+position = vec3(0, 10, 3)
+rotation = vec3(-1.4, 0, 0)
+energy = 34
+range = 30
+angle = 0.95
+penumbra = 0.6
+color = color(1, 0.86, 0.66, 1)
+
+[node name="Camera" parent="." type="Camera3D"]
+position = vec3(0, 13.2, 8.4)
+fov = 42
+near = 0.1
+far = 80

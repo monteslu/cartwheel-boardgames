@@ -1,0 +1,13 @@
+Northlight Fair (games/northlightfair): credits and licences
+
+Inspired by Ra.
+
+Code, rules text, the goods, the scoring and all art: this repository (MIT, see LICENSE). The goods' icons, the tiles,
+the seal stones, the seat boards, the row and the sky board are drawn by code in src/art.c; the table, the bag and the
+bell are built in code in src/main.c. The launcher art and screenshots are frames of the game composed by
+tools/make-art.sh.
+
+Font: Oswald (assets/fonts/Oswald-VF.ttf), copyright 2016 The Oswald Project Authors, SIL Open Font License 1.1
+(assets/fonts/Oswald-OFL.txt).
+
+Engine: cartwheel-engine (MIT), with its own third-party notices.
