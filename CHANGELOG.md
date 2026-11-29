@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.3
+
+Every game on engine v0.93.0 (from v0.92.0).
+
+- **Cupola and Lantern Harbor:** the sea behind the title menu drew black; it now shows the water, as in play. Their
+  program tables are regenerated for the engine's steadier water reflection, and each game has a new check that its
+  sea stays within the photosensitive flash limits in play and is drawn behind the title, on GL and WebGPU.
+- The engine's GL fix for textures marked as colour after loading changes no game here: every game marks its colour
+  textures before loading them, and its GL and WebGPU pictures match, as before.
+
 ## 0.4.2
 
 - **Sound for eight games that were silent:** Bolt Haulers, Cupola, Facet, Mandible, Saltmark, Sevenfold Vale,
