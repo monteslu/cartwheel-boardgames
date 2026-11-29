@@ -95,6 +95,29 @@ const CUES = [
   ['win', 0, 0.8, 20, { pick: 2.4 }],
 ];
 
+// The pieces the narration names, tracked on the screen frame by frame (screen watch, above). A piece's node is
+// Piece<id>, its id in the rules (src/rules.c sw_init: each side's 11 in kind order, Empress, Rams, Locusts, Weavers,
+// Runners; Ivory 0..10, Ebony 11..21), and a piece placed from the tray is the lowest id of its kind still there
+// (first_in_hand), so the ids below follow from TURNS.
+const WATCH = [
+  ['locustIvory', 3],    // turn 0: the first piece, in the middle; later under the Ram (holds the group together)
+  ['ramEbony', 12],      // turn 1
+  ['empressIvory', 0],   // turn 2
+  ['ramIvory', 1],       // turn 4; climbs onto the Locust on turn 10
+  ['runnerIvory', 8],    // turn 6; runs round on turns 8 and 12
+  ['empressEbony', 11],  // turn 7; steps on turn 9
+  ['runnerEbony', 19],   // turn 11, beside her own Empress
+  ['locustEbony', 15],   // turn 13
+  ['locustIvory2', 4],   // turn 14; jumps on turn 16
+  ['runnerEbony2', 20],  // turn 17
+  ['weaverIvory', 6],    // turn 18; walks three spaces to win on turn 20
+];
+// the game frame where the Weaver comes to rest on the winning move (from the capture's sidecar: its box stops
+// moving), and the frame the win scene holds: the clean surrounded board, before the end banner swells in (the game
+// waits 1.2 s after the last piece is at rest)
+const WIN_LANDED = 9880;
+const WIN_HOLD = WIN_LANDED + 55;
+
 const LOG = ['game.turn', 'game.ply', 'game.phase', 'game.cursor', 'game.picks', 'game.help', 'game.help_page', 'game.result', 'game.human_moves'];
 
 export const captures = {
@@ -104,6 +127,8 @@ export const captures = {
     env: { MANDIBLE_SEATS: 'h:h', MANDIBLE_SEED: '7' },
     log: LOG,
     frames: START.end,
+    // the engine boxes these pieces on the screen at every frame's end (the debug field screen.box, 8 numbers a node)
+    commands: [`screen watch ${WATCH.map(([, n]) => `Piece${n}`).join(' ')}`],
     // built by scenario.mjs build (the build() below), 97 presses
     pad: [
       [653, 'right'], [988, 'south'], [2623, 'r'], [2642, 'r'], [2667, 'south'], [2991, 'south'], [3255, 'r'], [3280, 'south'], [3346, 'south'], [3402, 'south'],
@@ -185,8 +210,9 @@ export const captures = {
   },
 };
 
-// Boxes [x, y, w, h] in the 1920x1080 frame, read off the replay's screenshots. The camera frames the group and
-// both trays and only moves after a move, so a box on the table holds for the line that names it.
+// Fixed boxes [x, y, w, h] in the 1920x1080 frame for what is drawn flat (the HUD, the card, the banner), read off the
+// replay's screenshots, and the one open space beside Ebony's Empress (a space, not a piece: the camera is at rest
+// while the lines that name it play).
 export const targets = {
   card: { box: [330, 178, 1280, 680] },
   panelIvory: { box: [22, 22, 560, 164] },
@@ -197,13 +223,10 @@ export const targets = {
   trayEbony: { box: [1200, 266, 266, 724] },
   prompt: { box: [630, 1000, 664, 64] },
   status: { box: [560, 12, 800, 52] },
-  lockLocust: { box: [800, 430, 150, 150] },     // Ivory's Locust holding the group together (group scene)
-  stack: { box: [796, 396, 158, 196] },          // the Ram on top of it
-  empressEbony: { box: [1002, 470, 136, 128] },  // Ebony's Empress, boxed in (gap scene)
-  gapSpace: { box: [1080, 384, 124, 112] },      // the one open space beside her
-  runnerEbony: { box: [932, 376, 124, 116] },    // the Runner she could move away
-  finish: { box: [980, 380, 400, 330] },         // Ebony's Empress, the open space and Ivory's Weaver (win scene)
-  banner: { box: [384, 432, 1152, 150] },
+  gapSpace: { box: [1080, 384, 124, 112] },
+  stack: { track: 'ramIvory', pad: 16 },       // the Ram on top of the Locust (its box, a little wider)
+  banner: { box: [589, 17, 742, 158] },          // the end banner, at the top between the panels
+  ...Object.fromEntries(WATCH.map(([name], k) => [name, { source: { field: 'screen.box', index: 8 * k }, pad: 4 }])),
 };
 
 export const scenes = [
@@ -225,46 +248,50 @@ export const scenes = [
   ] },
   { id: 'turn', clip: { capture: 'main', from: START.turn }, lines: [
     { text: 'On your turn, you do one thing: place a new piece from your tray, or move one of yours that is on the table.' },
-    { text: 'Choose a piece, and the spaces it can go to light up. A ghost shows where it will land.' },
-    { text: 'Then confirm, and the piece goes there. The very first piece goes in the middle.' },
+    { text: 'Choose a piece, and the spaces it can go to light up. A ghost shows where it will land.', ring: { target: 'locustIvory', at: 0.9 } },
+    { text: 'Then confirm, and the piece goes there. The very first piece goes in the middle.', ring: 'locustIvory' },
   ] },
   { id: 'placing', clip: { capture: 'main', from: START.placing }, lines: [
-    { text: 'The second piece just has to touch it.' },
+    { text: 'The second piece just has to touch it.', ring: { target: 'ramEbony', at: 0.4 } },
     { text: 'After that, a new piece must touch your own pieces, and it can\'t touch any of the other player\'s.' },
-    { text: 'So new pieces always join the group on your own side.' },
-    { text: 'Ivory has put her Empress down already. Ebony is saving her Empress for later.', hold: 1.0 },
+    { text: 'So new pieces always join the group on your own side.', ring: { target: 'ramIvory', at: 0.4 } },
+    { text: 'Ivory has put her Empress down already. Ebony is saving her Empress for later.', hold: 1.0,
+      ring: [{ target: 'empressIvory', for: 2.4 }, { target: 'empressEbony', at: 2.6 }] },
   ] },
   { id: 'empress', clip: { capture: 'main', from: START.empress }, lines: [
     { text: 'Your Empress must be on the table by your fourth turn. Until she is, none of your pieces can move.' },
-    { text: 'This is Ebony\'s fourth turn, so the game makes her place her Empress now.', ring: 'status', caption: 'bottom' },
+    { text: 'This is Ebony\'s fourth turn, so the game makes her place her Empress now.', ring: [{ target: 'status', for: 2.6 }, { target: 'empressEbony', at: 2.6 }], caption: 'bottom' },
   ] },
   { id: 'pieces', clip: { capture: 'main', from: START.pieces }, lines: [
     { text: 'Now the pieces can move, and each kind moves its own way.' },
-    { text: 'The Runner slides around the outside of the group as far as it likes.' },
-    { text: 'The Empress moves just one space at a time.' },
+    { text: 'The Runner slides around the outside of the group as far as it likes.', ring: { target: 'runnerIvory', at: 0.3 } },
+    { text: 'The Empress moves just one space at a time.', ring: { target: 'empressEbony', at: 0.3 } },
   ] },
   { id: 'group', clip: { capture: 'main', from: START.group }, lines: [
-    { text: 'Ivory\'s Locust doesn\'t light up. It holds the group together, and the group can never be split, not even for a moment.', ring: { target: 'lockLocust', at: 0.3 } },
-    { text: 'The Ram moves one space too, but it can climb on top of other pieces.' },
+    { text: 'Ivory\'s Locust doesn\'t light up. It holds the group together, and the group can never be split, not even for a moment.', ring: { target: 'locustIvory', at: 0.3 } },
+    { text: 'The Ram moves one space too, but it can climb on top of other pieces.', ring: { target: 'ramIvory', at: 0.3 } },
     { text: 'A piece with another on top of it is stuck until it\'s uncovered.', ring: 'stack' },
   ] },
   { id: 'closer', clip: { capture: 'main', from: START.closer }, lines: [
-    { text: 'Ebony places a Runner right next to her own Empress. Careful: your own pieces count against you too.' },
-    { text: 'Ivory\'s Runner races around to Ebony\'s other side.', hold: 0.8 },
-    { text: 'Ebony adds a Locust, and Ivory sets one down as well.', hold: 2.0 },
-    { text: 'The Locust jumps in a straight line over any number of pieces, and lands in the first empty space.' },
-    { text: 'Five sides are covered now, and Ebony\'s panel shows it.', ring: 'meterEbony' },
+    { text: 'Ebony places a Runner right next to her own Empress. Careful: your own pieces count against you too.', ring: { target: 'runnerEbony', at: 0.6 } },
+    { text: 'Ivory\'s Runner races around to Ebony\'s other side.', hold: 0.8, ring: { target: 'runnerIvory', at: 0.3 } },
+    { text: 'Ebony adds a Locust, and Ivory sets one down as well.', hold: 2.0, ring: [{ target: 'locustEbony', at: 0.3, for: 2.0 }, { target: 'locustIvory2', at: 2.5 }] },
+    { text: 'The Locust jumps in a straight line over any number of pieces, and lands in the first empty space.', ring: { target: 'locustIvory2', at: 0.6 } },
+    { text: 'Five sides are covered now, and Ebony\'s panel shows it.', ring: ['empressEbony', 'meterEbony'] },
   ] },
   { id: 'gap', clip: { capture: 'main', from: START.gap }, lines: [
-    { text: 'Ebony places another Runner, and Ivory brings in a Weaver.', hold: 1.5 },
-    { text: 'Now look at Ebony\'s Empress. One space beside her is still open.', ring: [{ target: 'empressEbony', at: 2.0, for: 7.0 }, { target: 'gapSpace', at: 3.2 }] },
+    { text: 'Ebony places another Runner, and Ivory brings in a Weaver.', hold: 1.5, ring: [{ target: 'runnerEbony2', at: 0.3, for: 2.0 }, { target: 'weaverIvory', at: 2.5 }] },
+    { text: 'Now look at Ebony\'s Empress. One space beside her is still open.', ring: [{ target: 'empressEbony', at: 0.4, for: 2.6 }, { target: 'gapSpace', at: 3.0 }] },
     { text: 'But pieces slide to move, and she can\'t squeeze through a gap that narrow. So she\'s stuck.', ring: 'gapSpace' },
     { text: 'Ebony could still open a space by moving her Runner away, but she misses it.', ring: { target: 'runnerEbony', at: 1.6, for: 2.2 } },
   ] },
-  { id: 'win', clip: { capture: 'main', from: START.win }, lines: [
-    { text: 'The Weaver always moves exactly three spaces around the group, no more and no less.', zoom: { target: 'finish', scale: 2.4 }, ring: { target: 'gapSpace', at: 1.0 } },
-    { text: 'Six sides covered, so Ivory wins the game!', ring: 'banner', caption: 'bottom' },
-    { text: 'If both Empresses are surrounded at the same time, or the same position comes up three times, the game is a draw.' },
+  // the winning move, then the clean surrounded board held while the win is said; the banner comes after
+  { id: 'win', clip: { capture: 'main', from: START.win, to: WIN_HOLD }, lines: [
+    { text: 'The Weaver always moves exactly three spaces around the group, no more and no less.', zoom: { target: 'empressEbony', scale: 7 }, ring: { target: 'weaverIvory', at: 1.0 } },
+    { text: 'Six sides covered, so Ivory wins the game!', zoom: { target: 'empressEbony', scale: 7 }, ring: 'empressEbony' },
+  ] },
+  { id: 'over', clip: { capture: 'main', from: WIN_HOLD }, lines: [
+    { text: 'If both Empresses are surrounded at the same time, or the same position comes up three times, the game is a draw.', ring: { target: 'banner', at: 1.1 } },
   ] },
   { id: 'tips', clip: { capture: 'main', from: START.tips }, lines: [
     { text: 'A few tips. Get your Empress down early, but keep some room around her.' },
