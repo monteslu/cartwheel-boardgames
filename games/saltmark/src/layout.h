@@ -51,7 +51,7 @@ static inline t3_vec3 ly_claim(int r) {
   return (t3_vec3){ m.x + nx * 0.36f * side, LY_BOARD_Y + 0.35f, m.z + nz * 0.36f * side };
 }
 static inline t3_vec3 ly_button(int i) {
-  return (t3_vec3){ 6.7f + 2.85f * (float)(i % 2), LY_BOARD_Y + 0.12f, 3.55f + 1.25f * (float)(i / 2) };
+  return (t3_vec3){ 6.65f + 2.9f * (float)(i % 2), LY_BOARD_Y + 0.12f, 3.55f + 1.3f * (float)(i / 2) };
 }
 
 #endif

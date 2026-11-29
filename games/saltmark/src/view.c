@@ -210,7 +210,7 @@ void sm_view_init(cw_tree *tree, cw_node world, cw_node cam, sm_game *g) {
   }
   /* the plaques under the board */
   for (int i = 0; i < LY_BTNS; i++) {
-    SV.plaque[i] = bk_card_new(world, "Plaque", &(bk_card_desc){ .width = 2.6f, .height = 0.95f, .thickness = 0.05f, .corner = 0.1f,
+    SV.plaque[i] = bk_card_new(world, "Plaque", &(bk_card_desc){ .width = 2.75f, .height = 1.0f, .thickness = 0.05f, .corner = 0.1f,
                                                                 .front = SM_FACE_BTN0 + i, .back = -1, .face_px = 320,
                                                                 .edge = { 0.3f, 0.2f, 0.12f, 1 } });
     show(SV.plaque[i], false);
