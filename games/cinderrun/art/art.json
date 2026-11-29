@@ -1,0 +1,14 @@
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "background.jpg",
+  "logo": "logo.png",
+  "title": "title.jpg",
+  "screenshots": [
+    { "path": "shot-1.jpg", "label": "Four crews mid-race: the pack bunched up ahead, a wreck burning behind it, boulders across the lanes and the cinder smouldering at both edges" },
+    { "path": "shot-2.jpg", "label": "A person choosing the way: three marks on the road, a see-through car where the way under the cursor ends, and the words saying what it does" },
+    { "path": "shot-3.jpg", "label": "A car going up: the blast swells over the road while the pad rumbles" },
+    { "path": "shot-4.jpg", "label": "The road falling away behind the race, the rear section sinking into the ash" },
+    { "path": "shot-5.jpg", "label": "The race over: each crew's points, cars home and rivals wrecked" }
+  ]
+}

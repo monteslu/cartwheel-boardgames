@@ -15,8 +15,9 @@ if (!process.env.CW_GPU_SUITE_INNER) {
 }
 let failed = 0;
 for (const gpu of gpusArg(process.argv)) {
-  /* seed 3, four crews: the first wreck goes up inside frames 1500..3600 (cr.explosions counts them) */
-  const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/flash-check.mjs'), '--app', 'cinderrun_auto', '--frames', '3600', '--from', '1500',
+  /* seed 3, four crews: three seconds round the first wreck going up (frame 1640 or so; cr.explosions counts them), when
+   * the table moves most: a stretch of turns with nothing happening would prove nothing */
+  const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/flash-check.mjs'), '--app', 'cinderrun_auto', '--frames', '1780', '--from', '1600',
     '--gpu', gpu, '--host', 'romdev', '--env', JSON.stringify({ CINDERRUN_SEATS: 'c1,c2,c0,c1', CINDERRUN_SEED: '3' }), '--label', `cinderrun ${gpu}`],
   { encoding: 'utf8', env: { ...process.env, CW_PROJECT_ROOT: ROOT } });
   const out = `${r.stdout || ''}${r.stderr || ''}`;

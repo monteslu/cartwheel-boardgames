@@ -138,18 +138,18 @@ static cw_node boom(cw_node parent, int k) {
   cw_node_set(b, "shake_amount", cw_val_float(1));
   cw_node_set(b, "shake_radius", cw_val_float(12));
   cw_node_set(b, "shake_time", cw_val_float(0.6));
-  pdesc ball = { .shape = "SPHERE", .radius = 0.3f, .amount = 40, .lifetime = 1.0f, .lifetime_random = 0.3f, .explosiveness = 0.95f,
-                 .dir = { 0, 1, 0 }, .spread = 180, .speed_min = 0.6f, .speed_max = 2.4f, .gravity = { 0, 1.6f, 0 }, .damping = 2.4f,
-                 .turbulence = 0.6f, .size = 1.1f, .size_random = 0.35f, .size_curve = "0 0.4, 0.25 1, 1 1.3",
-                 .color_ramp = "0 1 0.75 0.4 0, 0.05 1 0.5 0.15 1, 0.45 0.85 0.22 0.04 0.85, 1 0.2 0.05 0.02 0", .energy = 2.2f, .blend = "ADD",
-                 .soft = 0.3f, .seed = 11 + k, .texture = "fx/flame.png" };
+  pdesc ball = { .shape = "SPHERE", .radius = 0.35f, .amount = 64, .lifetime = 1.3f, .lifetime_random = 0.3f, .explosiveness = 0.9f,
+                 .dir = { 0, 1, 0 }, .spread = 180, .speed_min = 0.6f, .speed_max = 2.2f, .gravity = { 0, 1.4f, 0 }, .damping = 2.4f,
+                 .turbulence = 0.6f, .size = 1.5f, .size_random = 0.35f, .size_curve = "0 0.4, 0.25 1, 1 1.3",
+                 .color_ramp = "0 1 0.5 0.15 0, 0.04 1 0.38 0.07 0.9, 0.4 0.75 0.15 0.02 0.75, 1 0.15 0.03 0.01 0", .energy = 1.7f, .blend = "ADD",
+                 .soft = 0.3f, .seed = 11 + k, .texture = "fx/puff.png" };
   pdesc smoke = { .shape = "SPHERE", .radius = 0.4f, .amount = 40, .lifetime = 3.2f, .lifetime_random = 0.3f, .explosiveness = 0.8f,
                   .dir = { 0, 1, 0 }, .spread = 100, .speed_min = 0.8f, .speed_max = 2.8f, .gravity = { 0.2f, 0.7f, 0 }, .damping = 1.2f,
                   .turbulence = 1.0f, .size = 1.5f, .size_random = 0.35f, .size_curve = "0 0.4, 0.3 1, 1 1.8",
-                  .color_ramp = "0 0.5 0.35 0.25 0, 0.08 0.25 0.2 0.17 0.9, 0.5 0.13 0.12 0.12 0.7, 1 0.16 0.16 0.16 0", .soft = 0.5f,
+                  .color_ramp = "0 0.08 0.06 0.05 0, 0.2 0.08 0.065 0.055 0, 0.35 0.09 0.08 0.075 0.85, 0.7 0.12 0.11 0.11 0.6, 1 0.15 0.15 0.15 0", .soft = 0.5f,
                   .sort = true, .seed = 21 + k, .texture = "fx/puff.png" };
   pdesc sparks = SPARKS;
-  sparks.bursts = 0, sparks.amount = 260, sparks.spread = 180, sparks.speed_max = 9, sparks.seed = 31 + k;
+  sparks.bursts = 0, sparks.amount = 140, sparks.spread = 180, sparks.speed_max = 8, sparks.energy = 3, sparks.seed = 31 + k;
   pdesc debris = { .shape = "SPHERE", .radius = 0.15f, .amount = 24, .lifetime = 1.6f, .explosiveness = 1, .dir = { 0, 1, 0 },
                    .spread = 60, .speed_min = 3, .speed_max = 7, .gravity = { 0, -9.8f, 0 }, .size = 0.12f, .size_random = 0.6f,
                    .draw_mode = "MESH", .blend = "OPAQUE", .spin = 6, .bounce = 0.3f, .seed = 41 + k };

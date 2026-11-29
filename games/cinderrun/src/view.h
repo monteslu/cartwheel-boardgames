@@ -15,7 +15,7 @@
 #define CR_CELL_Z 0.95f
 
 typedef struct cr_view_stats {
-  int32_t items, drives, rams, swipes, crashes, wrecks, explosions, shots, hits, boulders, scrolls, rolls, ghosts, rumbles;
+  int32_t items, drives, rams, swipes, crashes, wrecks, explosions, shots, hits, boulders, scrolls, rolls, ghosts, rumbles; /* scrolls: shown */
 } cr_view_stats;
 
 void view_init(cw_tree *tree, cw_node world, cw_node camera);

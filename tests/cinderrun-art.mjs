@@ -60,19 +60,19 @@ const shot = async (h, name) => { await h.shot(join(OUT, `${name}.png`)); consol
 { /* play-3 and key-1: a blast */
   const { h, until } = await open('cinderrun_auto', 'CINDERRUN_SEATS=c1,c2,c0,c1 CINDERRUN_SEED=3');
   await until('explosions');
-  await h.step(8);
+  await h.step(16);
   await shot(h, 'play-3');
   await h.close();
   const k = await open('cinderrun_auto', 'CINDERRUN_SEATS=c1,c2,c0,c1 CINDERRUN_SEED=3 BK_NO_HUD=1');
   await k.until('explosions');
-  await k.h.step(8);
+  await k.h.step(16);
   await shot(k.h, 'key-1');
   await k.h.close();
 }
 { /* play-4: the road falls away */
   const { h, until } = await open('cinderrun_auto', 'CINDERRUN_SEATS=c2,c1,c0 CINDERRUN_SEED=6');
-  await until('scrolls');
-  await h.step(26);
+  await until('shown_scrolls');
+  await h.step(30);
   await shot(h, 'play-4');
   await h.close();
 }

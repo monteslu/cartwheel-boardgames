@@ -29,7 +29,7 @@ for i in 1 2 3 4 5; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90
 convert "$OUT/key-1.png" -resize 1920x1080! -gravity center -crop 720x1080+120+0 +repage -resize 800x1200! -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 convert "$OUT/key-2.png" -resize 1920x1080! -brightness-contrast -22x-5 -quality 90 "$ART/background.jpg"
-convert "$OUT/key-2.png" -resize 1920x1080! -brightness-contrast -28x-5 -fill "rgba(0,0,0,0.5)" -draw "rectangle 0,370 1920,710" \
+convert "$OUT/key-2.png" -resize 1920x1080! -brightness-contrast -8x0 -fill "rgba(0,0,0,0.35)" -draw "rectangle 0,370 1920,710" \
   \( "$ART/logo.png" -resize 1500x \) -gravity center -composite -quality 92 "$ART/title.jpg"
 # the icon: the blast close
 convert "$OUT/key-1.png" -resize 1920x1080! -gravity center -crop 600x600+120+40 +repage -resize 512x512! "$ART/icon.png"

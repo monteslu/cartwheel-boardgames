@@ -35,14 +35,14 @@ static struct {
   cr_game g;
   cw_tree *tree;
   cw_node world, cam;
-  bool playing, fresh, started_by_env, fast, help;
+  bool playing, fresh, started_by_env, fast, help, help_at_start;
   uint64_t start_seed;
   bk_counter shown[CR_MAX_TEAMS];
   /* debug */
   int32_t phase, turn, round, points[CR_MAX_TEAMS], decisions, cpu_moves, pad_moves, pointer_picks, standin_turns, undos,
       games_done, winner, busy, cursor, teams, target_px[2 * CR_TARGETS], target_kind[CR_TARGETS], kinds_used,
       pad_kinds[CR_K_COUNT], pointer_kinds[CR_K_COUNT], last_kind, homes, wrecked, lost, scrolls, items, explosions,
-      rumbles, ghosts, help_open, over, rams, shots, boulders, wins[CR_MAX_TEAMS + 1], drive[4], running[CR_MAX_TEAMS], rocks, pick;
+      rumbles, ghosts, help_open, over, rams, shots, boulders, wins[CR_MAX_TEAMS + 1], drive[4], running[CR_MAX_TEAMS], rocks, pick, shown_scrolls;
   uint32_t hash;
   int32_t replaying, replay_done, replay_match, replay_hash_match;
   uint32_t want_hash, want_input;
@@ -75,7 +75,7 @@ static void start(int players, void *user) {
   M.replaying = M.replay_done = 0;
   bool person = false;
   for (int s = 0; s < M.g.teams; s++) person |= !cr_game_is_cpu(&M.g, s);
-  M.help = person && M.g.games_done == 0;
+  M.help = M.help_at_start = person && M.g.games_done == 0;
   cw_input_record_begin(); /* the whole match, CPU presses and pointer picks included */
 }
 
@@ -152,6 +152,7 @@ static void cmd_replay(int argc, const char **argv, cw_reply *r) {
   int32_t idle = M.g.idle_limit, hide = M.g.hide_kind;
   cr_game_start(&M.g, M.start_seed); /* the match from its start; the recording drives it */
   M.g.idle_limit = idle, M.g.hide_kind = hide;
+  M.help = M.help_at_start; /* the how-to card as the match began: the press that closed it replays as that */
   view_reset(&M.g);
   if (!cw_input_replay_begin(M.recording, M.recording_len)) {
     cw_reply_error(r, "the recording did not load");
@@ -215,6 +216,7 @@ static void init(void *user) {
   cw_debug_field("cr.running", M.running, CW_DBG_I32, CR_MAX_TEAMS);
   cw_debug_i32("cr.rocks", &M.rocks);
   cw_debug_i32("cr.pick", &M.pick);
+  cw_debug_i32("cr.shown_scrolls", &M.shown_scrolls);
   cw_debug_i32("cr.replaying", &M.replaying);
   cw_debug_i32("cr.replay_done", &M.replay_done);
   cw_debug_i32("cr.replay_match", &M.replay_match);
@@ -248,7 +250,7 @@ static void publish(void) {
     for (int l = 0; l < CR_LANES; l++) M.rocks += CR_TKIND(s->terrain[r][l]) == CR_T_ROCK;
   const cr_view_stats *vs = view_stats();
   M.items = vs->items, M.explosions = vs->explosions, M.rumbles = vs->rumbles, M.ghosts = vs->ghosts, M.rams = vs->rams;
-  M.shots = vs->shots, M.boulders = vs->boulders;
+  M.shots = vs->shots, M.boulders = vs->boulders, M.shown_scrolls = vs->scrolls;
 }
 
 static void fixed_update(void *user, double dt) {
@@ -263,6 +265,7 @@ static void fixed_update(void *user, double dt) {
     cw_info("cinderrun replay: state %s, input hash %s", M.replay_match ? "same" : "DIFFERENT", M.replay_hash_match ? "same" : "DIFFERENT");
   }
   /* the how-to card at the first match: any person's confirm closes it (and is not a move) */
+  bool card = M.help;
   if (M.help) {
     for (int s = 0; s < M.g.teams; s++)
       if (!cr_game_is_cpu(&M.g, s) && cw_action_just_pressed(s, M.g.ok)) M.help = false;
@@ -281,13 +284,12 @@ static void fixed_update(void *user, double dt) {
     }
   }
   view_tick(&M.g);
-  bool was_help = M.help;
-  if (was_help) M.g.busy = M.g.busy; /* the card only covers the table: CPUs play under it */
-  if (M.help && !cr_game_is_cpu(&M.g, bk_match_over(M.g.match) ? 0 : bk_match_turn(M.g.match))) {
-    /* a person's turn under the card: nothing reads their pad until it closes (the stand-in still steps in when idle) */
+  /* CPUs play under the card; a person's turn waits for it (the press that closes it is not a move), and when nobody
+   * closes it the card goes after the idle time, so the stand-in can play that turn */
+  if (card && !bk_match_over(M.g.match) && !cr_game_is_cpu(&M.g, bk_match_turn(M.g.match))) {
     bool busy = M.g.busy;
     M.g.busy = true;
-    if (M.g.idle_limit > 0 && ++M.g.idle_t >= M.g.idle_limit) M.help = false;
+    if (M.help && M.g.idle_limit > 0 && ++M.g.idle_t >= M.g.idle_limit) M.help = false, M.g.idle_t = 0;
     cr_game_tick(&M.g);
     M.g.busy = busy;
   } else cr_game_tick(&M.g);
@@ -456,11 +458,9 @@ static void hud(cw_vec2 sz, float dt) {
   {
     const cr_state *v = view_shown();
     char line[64];
-    int sec = v->placed - CR_SECS + 1 + (v->finish_laid ? v->scrolls - (CR_COURSE - CR_SECS) : 0);
-    (void)sec;
     if (v->finish_laid) snprintf(line, sizeof line, "Round %d   the finish is laid", v->round + 1);
     else snprintf(line, sizeof line, "Round %d   %d more section%s to the finish", v->round + 1, CR_COURSE - v->placed, CR_COURSE - v->placed == 1 ? "" : "s");
-    cw_text_style st = { .size = u * 1.05f, .color = cw_rgba(0.95f, 0.88f, 0.75f, 0.95f), .outline_width = 2 };
+    cw_text_style st = { .size = u * 1.15f, .color = cw_rgba(0.95f, 0.88f, 0.75f, 0.95f), .outline_width = 2 };
     cw_r2d_text(f, line, cw_v2(u * 0.8f, sz.y - u * 2.2f), &st);
   }
   /* the banner: the last thing that happened */
@@ -522,10 +522,7 @@ static void hud(cw_vec2 sz, float dt) {
                   s->phase == CR_P_ATTACK ? "{left|right} choose a target or hold fire    {ok} confirm    {back} undo" :
                   s->phase == CR_P_ROCK ? "{left|right} choose a lane or pass    {ok} roll it down" : "";
   snprintf(line, sizeof line, "%s: %s", SEAT_NAMES[turn], p);
-  cw_vec2 pw = cw_v2(sz.x * 0.5f, at.y);
-  cw_text_style st = { .size = u * 1.25f };
-  (void)st;
-  cw_prompt_text(f, line, turn, pw, u * 1.25f, ink, CW_ALIGN_CENTER);
+  cw_prompt_text(f, line, turn, at, u * 1.25f, ink, CW_ALIGN_CENTER);
 }
 
 static void render(void *user, double alpha) {

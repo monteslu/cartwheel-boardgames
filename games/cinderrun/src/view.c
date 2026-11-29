@@ -612,8 +612,6 @@ static t3_vec3 car_world(const cr_car *c, float yoff) {
 static void item_effects(cr_game *g, item *it) {
   int t = V.t;
   const cr_state *a = &it->before, *b = &it->after;
-  float road_y = 0;
-  (void)road_y;
   if (it->kind == I_DRIVE) {
     const cr_drive *d = &b->drive;
     int bump_t = fast_len((d->n - 1) * STEP_T);
@@ -1237,6 +1235,18 @@ void view_hud(const cr_game *g, cw_vec2 sz, float dt) {
     int turn = g->busy || bk_match_over(g->match) ? -1 : bk_match_turn(g->match);
     float alpha = turn < 0 || c / CR_CARS_PER == turn ? 1.0f : 0.5f;
     pips(cw_v2(q.x, q.y - u * 0.6f), s->car[c].hull, cr_hull_max(s->car[c].kind), bk_seat_color(c / CR_CARS_PER), u * 0.8f, alpha);
+  }
+  /* the token's word: what it does (hold fire, or pass from the ridge) */
+  if (!g->busy && !bk_match_over(g->match)) {
+    const cr_state *s = cr_game_state(g);
+    int t = s->phase == CR_P_ATTACK ? CR_T_HOLD : s->phase == CR_P_ROCK ? CR_T_PASS : -1;
+    if (t >= 0 && bk_select_enabled(g->sel, t)) {
+      const char *w = t == CR_T_HOLD ? "Hold fire" : "Pass";
+      cw_vec2 q = cw_camera3d_world_to_screen(V.cam, vp, (t3_vec3){ TOKEN_AT.x, 0.2f, TOKEN_AT.z + 0.75f }, NULL);
+      cw_text_style ts = { .size = u * 1.3f, .color = cw_rgba(1, 0.93f, 0.8f, 1), .outline_width = 3 };
+      cw_text_metrics m = cw_font_measure(cw_ui_font_sans(), w, &ts);
+      cw_r2d_text(cw_ui_font_sans(), w, cw_v2(q.x - m.width * 0.5f, q.y), &ts);
+    }
   }
   bk_deltas_draw(&V.deltas, cw_ui_font_sans(), u * 2.2f);
 }
