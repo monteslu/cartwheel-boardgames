@@ -36,7 +36,7 @@ static struct {
       winner, help, target, target_px[2], players, ntargets, nopts, over;
   int32_t pad_kinds[SV_MV_KINDS], pointer_kinds[SV_MV_KINDS];
   int32_t target_code[SV_TARGETS], tpx[SV_TARGETS * 2];
-  int32_t kinds_missing, reshapes_shown, buildings_landed, ghost_shown, tokens_flown, cost_shown;
+  int32_t kinds_missing, first_over, reshapes_shown, buildings_landed, ghost_shown, tokens_flown, cost_shown;
   uint32_t hash;
   int32_t replaying, replay_done, replay_match, replay_hash_match;
   uint32_t want_hash, want_input;
@@ -162,6 +162,7 @@ static void init(void *user) {
   cw_debug_field("sv.pad_kinds", V.pad_kinds, CW_DBG_I32, SV_MV_KINDS);
   cw_debug_field("sv.pointer_kinds", V.pointer_kinds, CW_DBG_I32, SV_MV_KINDS);
   cw_debug_i32("sv.kinds_missing", &V.kinds_missing);
+  cw_debug_i32("sv.first_over", &V.first_over);
   cw_debug_i32("sv.matches", &V.matches);
   cw_debug_i32("sv.games_done", &V.games_done);
   cw_debug_i32("sv.winner", &V.winner);
@@ -216,8 +217,9 @@ static void fixed_update(void *user, double dt) {
   V.cpu_moves = V.g.cpu_moves, V.matches = V.g.matches, V.games_done = V.g.games_done;
   memcpy(V.pad_kinds, V.g.pad_kinds, sizeof V.pad_kinds);
   memcpy(V.pointer_kinds, V.g.pointer_kinds, sizeof V.pointer_kinds);
-  V.kinds_missing = 0; /* kinds of move no person has made this match, on the pad or with the pointer */
-  for (int k = 1; k < SV_MV_KINDS; k++) V.kinds_missing += V.g.pad_kinds[k] + V.g.pointer_kinds[k] == 0;
+  V.kinds_missing = 0; /* kinds of move no person has made since the cart started, on the pad or with the pointer */
+  for (int k = 1; k < SV_MV_KINDS; k++) V.kinds_missing += V.g.kinds_ever[k] == 0;
+  if (!V.first_over && V.g.games_done) V.first_over = (int32_t)cw_frame_index(); /* the frame the first game ended (gate budgets) */
   V.winner = sv_winner(s);
   V.help = V.g.help_open;
   V.nopts = V.g.nopts;

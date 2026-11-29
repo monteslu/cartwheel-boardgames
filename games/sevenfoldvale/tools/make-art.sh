@@ -15,9 +15,9 @@ if [ "${1:-}" = --shots-inner ]; then # (inside the GPU lock)
   s() { node "$ROOT/scripts/romdev-shot.mjs" "$CART" "$@"; }
   s ${F0:-120} "$OUT/play-0.png" $SEATS $SEED
   s ${F1:-430} "$OUT/play-1.png" $SEATS $SEED
-  s ${F2:-700} "$OUT/play-2.png" $SEATS $SEED
-  s ${F3:-560} "$OUT/play-3.png" SEVENFOLDVALE_SEATS=c2:c1 SEVENFOLDVALE_SEED=9
-  s ${FK:-760} "$OUT/key-0.png" --size 3840x2160 $SEATS $SEED SEVENFOLDVALE_CLEAN=1
+  s ${F2:-780} "$OUT/play-2.png" $SEATS $SEED
+  s ${F3:-300} "$OUT/play-3.png" SEVENFOLDVALE_SEATS=c2:c1 SEVENFOLDVALE_SEED=9
+  s ${FK:-800} "$OUT/key-0.png" --size 3840x2160 $SEATS $SEED SEVENFOLDVALE_CLEAN=1
   exit 0
 fi
 if [ "${1:-}" != --compose-only ]; then
@@ -34,14 +34,14 @@ convert -size 3600x700 xc:none -font "$FONT" -pointsize 340 -gravity center \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 for i in 0 1 2 3; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
 # the cover: a portrait of the valley's middle, the name across the top
-convert "$OUT/key-0.png" -crop ${COVER_W:-1100}x${COVER_H:-1650}+${COVER_X:-1250}+${COVER_Y:-330} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
+convert "$OUT/key-0.png" -crop ${COVER_W:-1060}x${COVER_H:-1590}+${COVER_X:-560}+${COVER_Y:-420} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 # the background: the table, darkened; the title: the same with the name over a band
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -20x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -30x-5 -fill "rgba(0,0,0,0.55)" -draw "rectangle 0,390 1920,690" \
   \( "$ART/logo.png" -resize 1600x \) -gravity center -composite -quality 92 "$ART/title.jpg"
 # the icon: a close square of buildings on reshaped land
-convert "$OUT/key-0.png" -crop ${ICON_S:-620}x${ICON_S:-620}+${ICON_X:-1700}+${ICON_Y:-800} +repage -resize 512x512! "$ART/icon.png"
+convert "$OUT/key-0.png" -crop ${ICON_S:-600}x${ICON_S:-600}+${ICON_X:-670}+${ICON_Y:-960} +repage -resize 512x512! "$ART/icon.png"
 # the README screenshot: a mid-game frame with its HUD
 mkdir -p "$ROOT/docs/screenshots"
 convert "$OUT/play-1.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/sevenfoldvale.jpg"

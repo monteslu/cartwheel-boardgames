@@ -29,7 +29,8 @@ typedef struct sv_game {
   bool newcomer;             /* test switch: the cursor starts on a kind of move this seat has not made yet */
   bool kinds_done[SV_MAX_PLAYERS][SV_MV_KINDS];
   int32_t undos, pointer_picks, pad_moves, cpu_moves, decisions, matches, games_done, wins[SV_MAX_PLAYERS], over_ticks;
-  int32_t pad_kinds[SV_MV_KINDS], pointer_kinds[SV_MV_KINDS]; /* moves made by people, by kind and input */
+  int32_t pad_kinds[SV_MV_KINDS], pointer_kinds[SV_MV_KINDS]; /* moves made by people this match, by kind and input */
+  int32_t kinds_ever[SV_MV_KINDS]; /* moves made by people since the cart started, by kind (never reset) */
 } sv_game;
 
 void sv_game_init(sv_game *g, cw_node parent);           /* actions, the select cursor and its target nodes */

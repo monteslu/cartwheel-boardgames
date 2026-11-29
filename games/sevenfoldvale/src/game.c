@@ -201,8 +201,8 @@ void sv_game_tick(sv_game *g) {
       g->decisions++;
       g->kinds_done[turn][k] = true;
       if (g->cpu[turn]) g->cpu_moves++;
-      else if (e.pointer) g->pointer_picks++, g->pointer_kinds[k]++;
-      else g->pad_moves++, g->pad_kinds[k]++;
+      else if (e.pointer) g->pointer_picks++, g->pointer_kinds[k]++, g->kinds_ever[k]++;
+      else g->pad_moves++, g->pad_kinds[k]++, g->kinds_ever[k]++;
     }
   } else if (e.kind == BK_SEL_BACK && !g->cpu[turn] && bk_match_can_undo(g->match)) {
     if (bk_match_undo(g->match)) g->undos++;

@@ -15,7 +15,8 @@
       "sv.pad_moves",
       "sv.winner",
       "sv.vp",
-      "sv.hash"
+      "sv.hash",
+      "sv.first_over"
     ],
     "expect": {
       "sv.games_done": 1,
@@ -42,7 +43,8 @@
       "sv.pad_moves",
       "sv.winner",
       "sv.vp",
-      "sv.hash"
+      "sv.hash",
+      "sv.first_over"
     ],
     "expect": {
       "sv.games_done": 1,
@@ -53,7 +55,7 @@
   {
     "name": "sevenfoldvale-cpu-game-2p",
     "app": "sevenfoldvale_auto",
-    "frames": 1100,
+    "frames": 950,
     "env": {
       "SEVENFOLDVALE_SEATS": "c2,c0"
     },
@@ -69,13 +71,14 @@
       "sv.pad_moves",
       "sv.winner",
       "sv.vp",
-      "sv.hash"
+      "sv.hash",
+      "sv.first_over"
     ],
     "expect": {
       "sv.games_done": 1,
       "sv.pad_moves": 0
     },
-    "note": "two CPUs (Hard, Easy): a full two-player game ends with a legal winner, both GPU hosts agree. Control: the run one frame short differs"
+    "note": "two CPUs (Hard, Easy): a full two-player game ends with a legal winner (frame 351) and the next is in play at the budget, both GPU hosts agree. Control: the run one frame short differs"
   },
   {
     "name": "sevenfoldvale-idle-seat",
@@ -111,7 +114,7 @@
   {
     "name": "sevenfoldvale-newcomer",
     "app": "sevenfoldvale",
-    "frames": 4200,
+    "frames": 2000,
     "input": "sevenfoldvale-newcomer.json",
     "controlInput": "sevenfoldvale-newcomer-control.json",
     "env": {
@@ -132,12 +135,13 @@
       "sv.cpu_moves",
       "sv.kinds_missing",
       "sv.pad_kinds",
-      "sv.hash"
+      "sv.hash",
+      "sv.first_over"
     ],
     "expect": {
       "sv.games_done": 1,
       "sv.kinds_missing": 0
     },
-    "note": "a newcomer on one pad against two Easy CPUs, using only what the screen offers: the confirm the how-to-play card and every prompt name, every 20 frames, which closes the card and then takes whatever the cursor starts on each time (the newcomer switch starts it on a kind of move not made yet); a full game ends inside the budget (every move legal by construction: only legal choices are lit) and the newcomer makes every kind of move at least once (sv.kinds_missing 0). Control: the same presses on the back action, which only closes the card and takes back a step of a turn, so no game is played"
+    "note": "a newcomer on one pad against two Easy CPUs, using only what the screen offers: the confirm the how-to-play card and every prompt name, every 20 frames, which closes the card and then takes whatever the cursor starts on each time (the newcomer switch starts it on a kind of move not made yet); the first game ends at frame 1150 (every move legal by construction: only legal choices are lit), confirm starts the next game, still in play at the budget, and by then the newcomer has made every kind of move (sv.kinds_missing 0). Control: the same presses on the back action, which only closes the card and takes back a step of a turn, so no game is played"
   }
 ]

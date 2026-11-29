@@ -36,6 +36,7 @@ and open one in any wasmcart player.
 | [Cupola](#cupola) | 1-4 | build white towers on an island terrace and be first to step onto the third level | playable |
 | [Larchmere](#larchmere) | 1-4 | roll two dice, take hex tiles and build a lakeside estate | playable |
 | [Northlight Fair](#northlight-fair) | 1-4 | draw goods onto a row and win it in open bids with numbered seal stones | playable |
+| [Sevenfold Vale](#sevenfold-vale) | 1-4 | reshape a valley of seven lands into your folk's home and build on it | playable |
 
 <!-- One section per game, in the table's order. Template:
 ### <Title>
@@ -218,6 +219,19 @@ winner, and the fourth northern light ends the season. Most points after three s
 - **Players:** 1-4 (computer at Easy, Normal or Hard for any empty seat); one person plays two computer traders
 - **Folder:** `games/northlightfair`
 - **Credits:** inspired by Ra
+
+### Sevenfold Vale
+
+![Sevenfold Vale in the middle of a four-player game: a river valley of seven coloured lands, cottages, markets and a keep in each player's colour on reshaped hexes, the path board on the right and the player panels with their power bowls above](docs/screenshots/sevenfoldvale.jpg)
+Choose a folk with a home land, then reshape the hexes beside your buildings into that land and build on them:
+cottages grow into markets, shrines, a sanctum and your keep. Building beside a rival offers them power, which flows
+from bowl to bowl; send sages up four paths, join four buildings into a town, and score what each round's tile
+asks for. After six rounds the biggest joined group, each path's leaders and what you have left add up; the most
+points wins.
+
+- **Players:** 2-4, any mix of people and computer opponents; one person plays a Normal computer opponent
+- **Folder:** `games/sevenfoldvale`
+- **Credits:** inspired by Terra Mystica
 
 ## For developers
 
