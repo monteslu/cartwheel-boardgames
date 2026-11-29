@@ -35,7 +35,8 @@ try {
   if (env.length) await cart.command(`env ${env.join(' ')}`);
   if (presses.length) await cart.timeline(presses, Math.max(...presses.map((p) => p.until)) + 2);
   if (until) {
-    for (let n = 0; n < 60000; n += 10) {
+    for (let n = 0; ; n += 10) {
+      if (n > 12000) throw new Error(`${until.field} never passed ${until.value} in 12000 frames`);
       const v = (await cart.state())[until.field];
       if (v > until.value) break;
       await cart.step(10);

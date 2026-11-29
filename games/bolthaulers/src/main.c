@@ -34,6 +34,7 @@
 static const char *const SEAT_NAMES[4] = { "Kite", "Heron", "Gecko", "Finch" };
 #define DEBRIS 28
 #define ROCKS 4
+#define SPARKS 32
 
 typedef struct tile_nodes {
   cw_node root, slab, nozzle[2], barrel[2], dome, peg[2], pip[3], crate[3], dish;
@@ -67,6 +68,9 @@ static struct {
   bool plaque_on[3], opt_on[BH_MAX_OPTS];
   bk_pose yard_pose[BH_YARD], token_pose[BK_MAX_SEATS];
   debris deb[DEBRIS];
+  struct { cw_node n; bool live; t3_vec3 p, v; float age; } spark[SPARKS];
+  t3_vec3 jolt_dir[BK_MAX_SEATS];
+  float jolt_t[BK_MAX_SEATS];
   rock rk[ROCKS];
   bk_counter credits[BK_MAX_SEATS];
   bk_deltas deltas;
@@ -215,6 +219,10 @@ static void start(int players, void *user) {
   V.one_match = cw_test_env("BOLTHAULERS_ONE_MATCH") != NULL;
   bh_game_start(&V.g, V.start_seed);
   V.players = count_players();
+  /* four hulls side by side need the camera a little higher and further back */
+  float far = V.players >= 4 ? 1.21f : 1.0f;
+  cw_node3d_set_position(V.cam, (t3_vec3){ 0, 11.2f * far, 7.0f * far + (far - 1) * 0.6f });
+  cw_node3d_look_at(V.cam, (t3_vec3){ 0, 0, 0.55f }, (t3_vec3){ 0, 1, 0 });
   bh_new(&V.vs, V.players);
   V.prev = V.vs;
   V.undo_n = 0;
@@ -390,9 +398,30 @@ static void start_entry(const bk_log_entry *e) {
   V.entry_live = true;
 }
 
+static void spawn_sparks(t3_vec3 at, t3_vec3 push, int n, uint32_t seed) {
+  for (int i = 0; i < SPARKS && n > 0; i++) {
+    if (V.spark[i].live) continue;
+    seed = seed * 1664525u + 1013904223u;
+    float a = (float)(seed >> 8) / 16777216.0f * 6.2831853f;
+    seed = seed * 1664525u + 1013904223u;
+    float s = 1.0f + (float)(seed >> 8) / 16777216.0f * 1.6f;
+    V.spark[i].live = true;
+    V.spark[i].age = 0;
+    V.spark[i].p = (t3_vec3){ at.x, 0.25f, at.z };
+    V.spark[i].v = (t3_vec3){ push.x * 1.5f + cosf(a) * s, 1.4f + s * 0.8f, push.z * 1.5f + sinf(a) * s };
+    n--;
+  }
+}
+
 /* the moment an entry's change lands: tiles fly off, numbers move */
 static void land_entry(void) {
   const bh_state *a = &V.prev, *b = &V.vs;
+  for (int i = 0; i < ROCKS; i++) { /* a rock stopped by a cannon or a deflector, or glancing off, throws sparks too */
+    rock *r = &V.rk[i];
+    if (!r->live || r->kind == BH_HIT_MISS || r->kind == BH_HIT_KNOCK) continue;
+    spawn_sparks(r->to, (t3_vec3){ 0, 0, 0 }, r->kind == BH_HIT_GLANCE ? 3 : 6, (uint32_t)(i * 31 + V.d_entries * 977));
+    if (r->kind == BH_HIT_SHOT_DOWN || r->kind == BH_HIT_DEFLECT) cw_input_rumble(r->seat, 0.25f, 0.2f, 120);
+  }
   if (b->round == a->round && b->phase != BH_P_OVER)
     for (int s = 0; s < V.players; s++) {
       int hit = b->s[s].hit_serial != a->s[s].hit_serial && b->s[s].hit_kind == BH_HIT_KNOCK ? b->s[s].hit_cell : -1;
@@ -415,6 +444,10 @@ static void land_entry(void) {
             speed = 0.9f;
           }
           spawn_debris(s, c, &a->s[s].cell[c], push, speed);
+          if (c == hit) {
+            spawn_sparks(bh_cell_pos(V.players, s, c), push, 8, (uint32_t)(c * 7919 + s * 104729 + V.d_entries));
+            V.jolt_dir[s] = push, V.jolt_t[s] = 0; /* the hull recoils from the blow */
+          }
           any = true;
         }
       if (any) cw_input_rumble(s, 0.7f, 0.35f, 260); /* the hit, felt on that crew's pad (no screen shake) */
@@ -479,7 +512,7 @@ static void init(void *user) {
   char nm[48];
   for (int s = 0; s < BK_MAX_SEATS; s++) {
     snprintf(nm, sizeof nm, "Board%d", s);
-    V.board[s] = mesh(V.world, nm, "BOX", (t3_vec3){ 0, -0.004f, 0 }, (t3_vec3){ BH_W * BH_CELL + 0.3f, 0.03f, BH_H * BH_CELL + 0.3f }, 0x191c1fff, 0.8f);
+    V.board[s] = mesh(V.world, nm, "BOX", (t3_vec3){ 0, -0.004f, 0 }, (t3_vec3){ BH_W * BH_CELL + 0.3f, 0.03f, BH_H * BH_CELL + 0.3f }, 0x2e3236ff, 0.8f);
     cw_node_set(V.board[s], "receive_shadow", cw_val_bool(true));
     { /* a raised steel rim with a bolt at each corner: the hull frame plate */
       float bw = BH_W * BH_CELL + 0.3f, bd = BH_H * BH_CELL + 0.3f;
@@ -498,7 +531,7 @@ static void init(void *user) {
     V.strip[s] = mesh(V.world, nm, "BOX", (t3_vec3){ 0, 0.01f, 0 }, (t3_vec3){ BH_W * BH_CELL + 0.3f, 0.02f, 0.12f }, 0xffffffff, 0.6f);
     for (int c = 0; c < BH_CELLS; c++) {
       snprintf(nm, sizeof nm, "Sock%d_%d", s, c);
-      V.socket[s][c] = mesh(V.world, nm, "BOX", (t3_vec3){ 0, 0.014f, 0 }, (t3_vec3){ BH_CELL - 0.05f, 0.012f, BH_CELL - 0.05f }, 0x262c31ff, 0.9f);
+      V.socket[s][c] = mesh(V.world, nm, "BOX", (t3_vec3){ 0, 0.014f, 0 }, (t3_vec3){ BH_CELL - 0.05f, 0.012f, BH_CELL - 0.05f }, 0x15181bff, 0.9f);
       cw_node_set(V.socket[s][c], "receive_shadow", cw_val_bool(true));
       snprintf(nm, sizeof nm, "Tile%d_%d", s, c);
       tile_make(&V.cell[s][c], V.world, nm, 1.0f);
@@ -530,6 +563,14 @@ static void init(void *user) {
     set_emissive(V.rk[i].bolt, (cw_color){ 1.0f, 0.62f, 0.2f, 1 });
     show(V.rk[i].node, false), show(V.rk[i].bubble, false), show(V.rk[i].bolt, false);
   }
+  for (int i = 0; i < SPARKS; i++) {
+    snprintf(nm, sizeof nm, "Spark%d", i);
+    V.spark[i].n = mesh(V.world, nm, "BOX", (t3_vec3){ 0, -5, 0 }, (t3_vec3){ 0.06f, 0.06f, 0.06f }, 0xffb45aff, 0.4f);
+    set_emissive(V.spark[i].n, (cw_color){ 1.0f, 0.55f, 0.15f, 1 });
+    cw_node_set(V.spark[i].n, "cast_shadow", cw_val_bool(false));
+    show(V.spark[i].n, false);
+  }
+  for (int s = 0; s < BK_MAX_SEATS; s++) V.jolt_t[s] = 9;
   for (int i = 0; i < BH_TRACK; i++) {
     snprintf(nm, sizeof nm, "Track%d", i);
     t3_vec3 p = bh_track_pos(i);
@@ -552,7 +593,7 @@ static void init(void *user) {
   }
   for (int i = 0; i < BH_MAX_OPTS; i++) {
     snprintf(nm, sizeof nm, "Opt%d", i);
-    V.opt[i] = bk_card_new(V.world, nm, &(bk_card_desc){ .width = 1.5f, .height = 0.5f, .thickness = 0.06f, .corner = 0.08f,
+    V.opt[i] = bk_card_new(V.world, nm, &(bk_card_desc){ .width = 2.2f, .height = 0.55f, .thickness = 0.06f, .corner = 0.08f,
                                                           .front = BH_FACE_PLAQUE, .back = -1, .face_px = 96 });
   }
   for (int t = 0; t < TG_COUNT; t++) {
@@ -723,10 +764,26 @@ static void update_tiles(float dt) {
       tile_show(t, x, s);
       if (x && x->design != BH_NONE) {
         t3_vec3 p = bh_cell_pos(V.players, s, c);
+        if (V.jolt_t[s] < 0.8f) { /* a damped recoil of the whole hull, felt on the pad too; the camera never moves */
+          float k = 0.09f * expf(-6.0f * V.jolt_t[s]) * sinf(V.jolt_t[s] * 22.0f);
+          p.x += V.jolt_dir[s].x * k, p.z += V.jolt_dir[s].z * k;
+        }
         cw_node3d_set_position(t->root, p);
         cw_node3d_set_quaternion(t->root, turn_quat(x->turn));
       }
     }
+  }
+  for (int s = 0; s < BK_MAX_SEATS; s++) V.jolt_t[s] += dt;
+  for (int i = 0; i < SPARKS; i++) { /* sparks: arc out, shrink and are gone (no flash) */
+    if (!V.spark[i].live) { show(V.spark[i].n, false); continue; }
+    V.spark[i].age += dt;
+    V.spark[i].v.y -= 7.0f * dt;
+    V.spark[i].p.x += V.spark[i].v.x * dt, V.spark[i].p.y += V.spark[i].v.y * dt, V.spark[i].p.z += V.spark[i].v.z * dt;
+    float life = 1 - V.spark[i].age / 0.7f;
+    if (life <= 0 || V.spark[i].p.y < 0) { V.spark[i].live = false; show(V.spark[i].n, false); continue; }
+    show(V.spark[i].n, true);
+    cw_node3d_set_position(V.spark[i].n, V.spark[i].p);
+    cw_node3d_set_scale(V.spark[i].n, (t3_vec3){ life, life, life });
   }
   /* the yard: tiles rest in their slots, the taken one hovers over its slot */
   bool building = real->phase == BH_P_PICK || real->phase == BH_P_PLACE || real->phase == BH_P_REFILL;
@@ -912,7 +969,7 @@ static void update_controls(void) {
     float w = 0.66f, h = 0.66f;
     if (tg < TG_CELL) w = h = 0.66f * bh_yard_scale();
     else if (tg >= TG_LOCK && tg < TG_OPT) w = 1.3f, h = 0.56f;
-    else if (tg >= TG_OPT) w = 1.66f, h = 0.64f;
+    else if (tg >= TG_OPT) w = 2.36f, h = 0.7f;
     cw_node_set(V.marker, "size", cw_val_vec3(w, 0.02f, h));
     cw_node3d_set_position(V.marker, (t3_vec3){ at.x, 0.006f, at.z });
     cw_color c = bk_seat_color(turn);
@@ -974,7 +1031,7 @@ static void seat_hud(int s, float ts) {
   const bk_seat *seat = &V.g.seat[s];
   snprintf(line, sizeof line, "%s", SEAT_NAMES[s]);
   const char *level = seat->kind == BK_SEAT_CPU ? (seat->level == 0 ? "CPU Easy" : seat->level == 1 ? "CPU Normal" : "CPU Hard") : seat->kind == BK_SEAT_HOT ? "Shared pad" : "";
-  float w = ts * 13.4f;
+  float w = ts * (V.players >= 4 ? 12.4f : 13.4f);
   cw_rect r = cw_rect_make(top.x - w * 0.5f, top.y, w, ts * 2.5f);
   panel(r, ts);
   if (bh_game_turn(&V.g) == s && !bh_game_over(&V.g)) cw_r2d_round_rect_lines(r, ts * 0.4f, ts * 0.12f, 8, col);
@@ -1065,7 +1122,7 @@ static void labels(float ts) {
     char lab[40];
     bh_option_label(&V.g, i, lab, sizeof lab);
     cw_vec2 p = to_screen(cw_node3d_position(V.opt[i]));
-    text_c(f, lab, cw_v2(p.x, p.y - ts * 0.45f), ts * 0.8f, CW_WHITE);
+    text_c(f, lab, cw_v2(p.x, p.y - ts * 0.42f), ts * 0.72f, CW_WHITE);
   }
   (void)st;
   /* the route strip's ends and the round */

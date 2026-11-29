@@ -27,7 +27,7 @@ t3_vec3 bh_track_pos(int space) {
   return (t3_vec3){ -9.75f + 0.5f * (float)space, 0, -3.05f };
 }
 t3_vec3 bh_card_pos(void) { return (t3_vec3){ 0, 0, -1.25f }; }
-t3_vec3 bh_opt_pos(int i, int n) { return (t3_vec3){ ((float)i - (float)(n - 1) * 0.5f) * 1.7f, 0, 0.62f }; }
+t3_vec3 bh_opt_pos(int i, int n) { return (t3_vec3){ ((float)i - (float)(n - 1) * 0.5f) * 2.45f, 0, 0.6f }; }
 t3_vec3 bh_plaque_pos(int players, int seat, int which) {
   t3_vec3 b = bh_board_pos(players, seat);
   static const float DX[3] = { 0, -1.35f, 1.35f };

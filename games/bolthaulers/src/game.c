@@ -274,7 +274,7 @@ void bh_option_label(const bh_game *g, int i, char *buf, int cap) {
     else snprintf(buf, (size_t)cap, "Charge %d", a);
     break;
   case BH_MV_YES:
-    if (st->ask == BH_ASK_DEFEND) snprintf(buf, (size_t)cap, "%s", cd && cd->type != BH_C_RAIDERS && !(cd->shot[st->fl_shot] & BH_SHOT_BIG) ? "Raise deflector" : (cd && (cd->shot[st->fl_shot] & BH_SHOT_BIG)) ? "Fire twin cannon" : "Raise deflector");
+    if (st->ask == BH_ASK_DEFEND) snprintf(buf, (size_t)cap, "%s", cd && (cd->shot[st->fl_shot] & BH_SHOT_BIG) ? "Fire twin cannon" : "Raise deflector");
     else if (cd && cd->type == BH_C_DEPOT) snprintf(buf, (size_t)cap, "Strip it");
     else if (cd && cd->type == BH_C_HULK) snprintf(buf, (size_t)cap, "Trade crew");
     else snprintf(buf, (size_t)cap, "Take bounty");
