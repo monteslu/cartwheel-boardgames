@@ -596,7 +596,7 @@ static int list_moves(const sv_state *s, bk_move *out) {
         if (to > 0 && upg_ok(s, seat, h, to)) out[n++] = sv_mv(SV_MV_UPGRADE, h, to);
         else if (to == 0) {
           bool a = upg_ok(s, seat, h, SV_B_SHRINE), b = upg_ok(s, seat, h, SV_B_KEEP);
-          if (a || b) out[n++] = sv_mv(SV_MV_UPGRADE, h, a && b ? 0 : a ? SV_B_SHRINE : SV_B_KEEP);
+          if (a || b) out[n++] = sv_mv(SV_MV_UPGRADE, h, 0); /* which one: the next decision */
         }
       }
     }
@@ -617,8 +617,8 @@ static int list_moves(const sv_state *s, bk_move *out) {
     out[n++] = sv_mv(SV_MV_LEAVE, 0, 0);
     break;
   case SV_PH_UPG2:
-    out[n++] = sv_mv(SV_MV_SHRINE, 0, 0);
-    out[n++] = sv_mv(SV_MV_KEEP, 0, 0);
+    if (upg_ok(s, seat, s->pick_hex, SV_B_SHRINE)) out[n++] = sv_mv(SV_MV_SHRINE, 0, 0);
+    if (upg_ok(s, seat, s->pick_hex, SV_B_KEEP)) out[n++] = sv_mv(SV_MV_KEEP, 0, 0);
     break;
   case SV_PH_SPADE: {
     uint8_t reach[SV_MAX_HEX];
@@ -922,6 +922,10 @@ float sv_move_value(const sv_state *s, bk_move mv) {
   case SV_MV_DECLINE: return 0.5f;
   default: return 0;
   }
+}
+
+float sv_newcomer_bias(const sv_state *s, int seat, int hex) {
+  return 1.0f * (float)neighbours_of(s, hex, seat) + 1.2f * (float)(rivals_near(s, hex, seat) > 0);
 }
 
 static float priority(const void *st, bk_move m, void *u) { (void)u; return sv_move_value(st, m); }

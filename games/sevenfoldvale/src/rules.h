@@ -83,7 +83,7 @@ enum {
   SV_MV_PLACE,     /* a: the hex */
   SV_MV_BOON,      /* a: the boon */
   SV_MV_SETTLE,    /* a: the hex (reshape if needed, then the cottage or the question) */
-  SV_MV_UPGRADE,   /* a: the hex, b: the building it becomes (0: ask, for a market with two choices) */
+  SV_MV_UPGRADE,   /* a: the hex, b: the building it becomes (0 for a market: shrine or keep is the next decision) */
   SV_MV_PATH,      /* a: the path */
   SV_MV_SHIP,
   SV_MV_DIG,
@@ -205,6 +205,8 @@ int sv_leech_value(const sv_state *s, int seat, int hex);
 void sv_move_label(const void *state, bk_move m, char *buf, size_t cap, void *user);
 float sv_move_value(const sv_state *s, bk_move m);
 void sv_cpu_options(int level, cw_search_options *o);
+/* the newcomer test seat's lean when settling: beside its own buildings and its rivals' */
+float sv_newcomer_bias(const sv_state *s, int seat, int hex);
 /* the building a hex upgrades to when there is one way only (0 when it asks, -1 none) */
 int sv_upgrade_to(int bld);
 

@@ -1,0 +1,67 @@
+/* Sevenfold Vale view internals: shared by view.c (the 3D table) and hud.c (faces, the HUD). */
+#ifndef SV_VIEW_INTERNAL_H
+#define SV_VIEW_INTERNAL_H
+
+#include "boardkit/bk_view.h"
+#include "view.h"
+
+#define SV_TOKENS 48   /* power tokens in flight between bowls at once */
+
+/* painted faces */
+enum {
+  SV_FACE_SHIP, SV_FACE_DIG, SV_FACE_KEEPSTEP, SV_FACE_BOONSTEP, SV_FACE_PASS, SV_FACE_BUILD, SV_FACE_LEAVE, SV_FACE_SHRINE,
+  SV_FACE_KEEP, SV_FACE_TAKE, SV_FACE_DECLINE, SV_FACE_TOWN0,
+  SV_FACE_FOLK0 = SV_FACE_TOWN0 + SV_TOWN_KINDS,
+  SV_FACE_POWER0 = SV_FACE_FOLK0 + SV_FOLKS,
+  SV_FACE_BOON0 = SV_FACE_POWER0 + SV_POWER_ACTS,
+  SV_FACE_PATHS = SV_FACE_BOON0 + SV_BOONS,
+  SV_FACE_LAST,
+};
+
+/* a power token flying between two bowls of a seat's panel */
+typedef struct sv_token { int seat, from, to; float t, delay; bool live; } sv_token;
+
+typedef struct sv_view_state {
+  cw_tree *tree;
+  cw_node world, cam;
+  sv_game *g;
+  /* the land */
+  cw_node hex[SV_MAX_HEX], decor[SV_MAX_HEX], ring[SV_MAX_HEX];
+  int shown_land[SV_MAX_HEX];
+  float land_t[SV_MAX_HEX];                 /* time since the hex was reshaped (the pop) */
+  t3_material *land_mat[SV_LANDS + 1], *ring_mat[1];
+  t3_geometry *hex_geo, *decor_geo[SV_LANDS][3];
+  /* buildings */
+  cw_node bld[SV_MAX_HEX];
+  int shown_bld[SV_MAX_HEX], shown_owner[SV_MAX_HEX];
+  float bld_t[SV_MAX_HEX];
+  t3_geometry *bld_geo[SV_B_KINDS];
+  t3_material *wall[SV_MAX_PLAYERS], *roof, *trim;
+  cw_node town_flag[SV_MAX_HEX];
+  /* previews and the cursor */
+  cw_node ghost_bld[SV_MAX_PLAYERS][SV_B_KINDS], ghost_land, marker, pointer;
+  t3_material *ghost_land_mat;
+  /* side pieces */
+  cw_node paths, path_marker[SV_MAX_PLAYERS][SV_PATHS], power[SV_POWER_ACTS], power_used[SV_POWER_ACTS];
+  cw_node boon[SV_BOONS], boon_owner[SV_BOONS], boon_coin[SV_BOONS][9];
+  float marker_y[SV_MAX_PLAYERS][SV_PATHS];
+  cw_node opt[SV_OPTS];
+  int opt_face[SV_OPTS];
+  /* the HUD's numbers */
+  bk_counter vp[SV_MAX_PLAYERS];
+  bk_deltas deltas;
+  int shown_bowl[SV_MAX_PLAYERS][3];        /* the bowls as the HUD shows them (tokens in flight not yet landed) */
+  int known_bowl[SV_MAX_PLAYERS][3];        /* the rules' bowls when last looked at */
+  sv_token tok[SV_TOKENS];
+  float flash_bowl[SV_MAX_PLAYERS];
+  sv_view_stats stats;
+} sv_view_state;
+
+extern sv_view_state SV;
+
+void sv_paint_face(int face, cw_vec2 px);                 /* hud.c */
+int sv_option_face(const sv_state *s, bk_move m);         /* hud.c */
+cw_vec2 sv_hud_vp_point(int seat);                        /* hud.c: where a seat's points sit on the canvas */
+cw_vec2 sv_hud_bowl_point(int seat, int bowl);            /* hud.c: the centre of a seat's bowl */
+
+#endif
