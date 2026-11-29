@@ -12,4 +12,6 @@ author (MIT).
 Font: Cinzel (assets/fonts/Cinzel.ttf), copyright 2020 The Cinzel Project Authors, SIL Open Font License 1.1
 (assets/fonts/Cinzel-OFL.txt).
 
+Sound: every sound is made in code at load (src/sound.c, this repository, MIT); there are no audio files.
+
 Engine: cartwheel-engine (MIT), with its own third-party notices.

@@ -21,6 +21,7 @@
 #include "cuts.h"
 #include "game.h"
 #include "gemtrace.h"
+#include "sound.h"
 #include "cardgems.h"
 
 #define PI 3.14159265f
@@ -87,6 +88,10 @@ static struct {
   uint64_t start_seed; /* this match's seed and the flow it began in (a replay starts the same) */
   int start_flow;
   bool fresh;          /* the start tick: not recorded, play begins at the next */
+  int landed_now;      /* stones that settled in their settings this frame (sync), for the clink */
+  float land_quiet;    /* seconds until the next clink may sound */
+  /* what the sounds last heard (listen) */
+  struct { uint64_t match_no; int turns, npick, nret, mode, card, patron, cursor, seat, over, flow, points; bool have; } heard;
 } V;
 
 /* the replay check (debug command replay) */
@@ -122,6 +127,7 @@ static struct {
   int32_t tok[BK_MAX_SEATS * GM_NTOK]; /* the rules' stones per seat (seat * 6 + colour) */
   float pick_xy[6];                     /* where the picked stones float (canvas px; a tap there puts one back) */
   float active_xy[2 * TG_COUNT];
+  int32_t snd_kinds, snd_plays; /* the sounds played since load: a bit per kind (fs_sound), and how many */
 } D;
 
 static void cmd_replay(int argc, const char **argv, cw_reply *r);
@@ -172,6 +178,8 @@ static void debug_register(void) {
   cw_debug_i32("facet.prompt_back", &D.prompt_back);
   cw_debug_field("facet.tok", D.tok, CW_DBG_I32, BK_MAX_SEATS * GM_NTOK);
   cw_debug_field("facet.pick_xy", D.pick_xy, CW_DBG_F32, 6);
+  cw_debug_i32("facet.snd_kinds", &D.snd_kinds);
+  cw_debug_i32("facet.snd_plays", &D.snd_plays);
   cw_debug_i32("facet.replaying", &R.replaying);
   cw_debug_i32("facet.replay_done", &R.replay_done);
   cw_debug_i32("facet.replay_match", &R.replay_match);
@@ -916,8 +924,9 @@ static void sync(float dt) {
     set_visible(t->node, t->holder >= 0);
     if (t->holder < 0) continue;
     t3_vec3 home = token_home(st, t);
-    if (t->pos.x == 0 && t->pos.z == 0) t->pos = home;
+    if (t->pos.x == 0 && t->pos.z == 0) t->pos = home, t->landed = true; /* set out at the start: no clink */
     float d = dist3(t->pos, home);
+    if (!t->landed && d < 0.02f) t->landed = true, V.landed_now++;
     t3_vec3 p = approach(t->pos, home, 1 - expf(-dt * 9.0f));
     p.y = home.y + fminf(d, 2.5f) * 0.35f;
     t->pos = p;
@@ -977,6 +986,44 @@ static void sync(float dt) {
     float lit = (tgt == (i ? TG_ALT : TG_OK)) ? V.ring_glow * 0.55f : 0.0f;
     cw_node_set(V.plaque[i], "emissive", cw_val_color(0.9f * lit, 0.7f * lit, 0.35f * lit, 1));
   }
+}
+
+/* ── the sounds: what changed since the last frame (sound.c makes them) ─── */
+static void listen(const gm_state *st, float dt) {
+  fs_sound_update(dt);
+  V.land_quiet -= dt;
+  const gm_ui *u = &V.g.ui;
+  bool over = gm_game_over(&V.g);
+  int pts = 0;
+  for (int s = 0; s < st->players; s++) pts += st->s[s].points;
+  /* how deep the seat to move is into its turn: stones picked, stones handed back, a card or patron chosen */
+  int depth = u->npick + u->nret + (u->mode != UI_BROWSE) + (u->mode == UI_PATRON && u->patron >= 0);
+  int was = V.heard.npick + V.heard.nret + (V.heard.mode != UI_BROWSE) + (V.heard.mode == UI_PATRON && V.heard.patron >= 0);
+  if (V.in_match && V.heard.have && V.heard.match_no == V.match_no) {
+    bool person = !V.g.cpu[st->seat];
+    if (V.heard.flow == FLOW_HOWTO && V.flow == FLOW_PLAY) fs_sound_play(FS_CONFIRM, 0.8f, 1);
+    if (V.flow == FLOW_PLAY && !over && st->turns == V.heard.turns) {
+      if (depth > was) fs_sound_play(FS_PICK, person ? 0.9f : 0.6f, 1 + 0.06f * (float)(depth - 1 < 3 ? depth - 1 : 3));
+      else if (depth < was) fs_sound_play(FS_BACK, person ? 0.9f : 0.6f, 1);
+      else if (V.g.cursor_target != V.heard.cursor && V.g.cursor_target >= 0 && V.heard.cursor >= 0) fs_sound_play(FS_MOVE, person ? 0.8f : 0.45f, 1);
+    }
+    if (st->turns > V.heard.turns) {
+      fs_sound_play(FS_CONFIRM, 0.85f, 1);
+      int k = st->last_kind; /* a card fulfilled or set aside: it slides */
+      if (k == GM_MV_BUY || k == GM_MV_BUY_RES || k == GM_MV_RESERVE || k == GM_MV_RESERVE_DECK) fs_sound_later(FS_CARD, 0.9f, 1, 0.1f);
+    }
+    if (pts > V.heard.points) fs_sound_later(FS_SCORE, 0.85f, 1, 0.35f);
+    if (over && !V.heard.over) fs_sound_later(FS_END, 0.9f, 1, 0.8f);
+    else if (!over && V.flow == FLOW_PLAY && st->seat != V.heard.seat) fs_sound_later(FS_TURN, person ? 0.85f : 0.4f, 1, 0.55f);
+  }
+  if (V.landed_now && V.land_quiet <= 0 && V.in_match) { /* a handful landing together: one clink, a little brighter */
+    fs_sound_play(FS_LAND, V.landed_now > 1 ? 0.9f : 0.7f, 0.96f + 0.04f * (float)(V.landed_now % 3));
+    V.land_quiet = 0.07f;
+  }
+  V.heard.have = true, V.heard.match_no = V.match_no, V.heard.turns = st->turns, V.heard.npick = u->npick, V.heard.nret = u->nret;
+  V.heard.mode = u->mode, V.heard.patron = u->patron, V.heard.cursor = V.g.cursor_target, V.heard.seat = st->seat;
+  V.heard.over = over, V.heard.flow = V.flow, V.heard.points = pts;
+  D.snd_kinds = fs_sound_kinds(), D.snd_plays = fs_sound_plays();
 }
 
 /* ── the HUD ───────────────────────────────────────────────────────────────────────────────────── */
@@ -1479,6 +1526,7 @@ static void init(void *user) {
   bk_cards_init(V.tree, paint, NULL);
   gm_game_init(&V.g, &(gm_actions){a_left, a_right, a_up, a_down, a_pick, a_back});
   build_table();
+  fs_sound_init();
   gm_trace_init(V.tree);
   debug_register();
   /* the table before a match: a game set out, nobody to move */
@@ -1635,7 +1683,9 @@ static void render(void *user, double alpha) {
     }
     bk_deltas_update(&V.deltas, dt);
     V.last = *st;
+    V.landed_now = 0;
     sync(dt);
+    listen(st, dt);
   }
   gm_trace_bake_step();
   const char *nohud = cw_test_env("FACET_NO_HUD"); /* the art script's key frames: the table alone */
