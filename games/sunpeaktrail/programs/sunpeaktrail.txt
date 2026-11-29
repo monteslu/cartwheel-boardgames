@@ -1,0 +1,16 @@
+# r187 program states sunpeaktrail draws (cmake/programs.cmake, tools/programs.mjs)
+# surveyed (tools/programs.mjs): both apps' states, the self-playing cart's and a person's
+basic+instbig
+basic+trans
+basic+vcol
+depth+xplain
+physical+map+rep+shadow+l1001
+physical+map+rep+shadow+l1001+xplain
+physical+shadow+l1001
+physical+shadow+l1001+xplain
+physical+trans+shadow+l1001
+physical+trans+shadow+l1001+xplain
+physical+vcol+flat+shadow+l1001
+physical+vcol+flat+shadow+l1001+xplain
+physical+vcol+shadow+l1001
+physical+vcol+shadow+l1001+xplain
