@@ -49,6 +49,23 @@ const SCENE = {};
 // the job cards as the narration names them: [card, seconds into the jobs scene]
 const JOB_STEPS = [[0, 3.0], [1, 4.9], [2, 7.1], [3, 9.3], [4, 11.2], [5, 13.0]];
 
+// The pieces the highlights follow: the engine boxes these nodes on the picture at every frame (screen watch, into the
+// debug field screen.box, 8 numbers a node). Numbered nodes are slots: in this match the board's first five tiles are the
+// person's link (Tile, Tile2, Tile3, laid Tamwell to Wickgate) and the computer's (Tile4, Tile5), none torn up; Good21 and
+// Good22 are Tamwell's first two goods (settlement 5, four slots each), Good5 and Good6 Wickgate's (settlement 1); City6
+// is Tamwell, City2 Wickgate, City5 Pellmoor, City4 Holgate (the board builds settlements in map order). A tile's node is
+// made as it is laid, and a watch names nodes that exist: until then its slot watches the large valley's board, which is
+// hidden in a two-player game (so its box has the visible flag off), and the watch starts again just after each tile
+// appears (TILE_AT: five frames after a replay of this schedule saw rl.tiles_shown step to 1..5).
+const B = 'World/BoardSmall/';
+const WATCH = [['tile1', B + 'Tile'], ['tile2', B + 'Tile2'], ['tile3', B + 'Tile3'], ['tile4', B + 'Tile4'], ['tile5', B + 'Tile5'],
+  ['goodT1', B + 'Good21'], ['goodT2', B + 'Good22'], ['goodW1', B + 'Good5'], ['goodW2', B + 'Good6'],
+  ['loco', 'World/Train'], ['wagon', 'World/Wagon'], ['marker', 'World/Marker'],
+  ['tamwell', B + 'City6'], ['wickgate', B + 'City2'], ['pellmoor', B + 'City5'], ['holgate', B + 'City4']];
+const TILE_AT = [4660, 4980, 6350, 6540, 6625];
+const watchCmd = (tiles = 0) => 'screen watch ' + WATCH.map(([k, n], i) => (i < 5 && i >= tiles ? 'World/BoardLarge' : n)).join(' ');
+const watched = (name, extra = {}) => ({ source: { field: 'screen.box', index: 8 * WATCH.findIndex(([n]) => n === name) }, ...extra });
+
 export const captures = {
   // A person (Ember) on one pad against a Normal computer (Tide) on the two-player valley: the how-to-play card,
   // then round 1 choice by choice (the auction, a job, a link of three tiles with a share issued on the way, two
@@ -58,6 +75,8 @@ export const captures = {
     seed: 1,
     env: { SMOKESTACK_SEATS: 'p,c1', SMOKESTACK_SEED: '3' },
     log: LOG,
+    commands: [watchCmd(0)],
+    commandsAt: TILE_AT.map((f, i) => [f, watchCmd(i + 1)]),
     frames: 10040,
     // the pad schedule scenario.mjs build wrote from build() below (frames are game frames from the load)
     pad: [[688,"south"], [2525,"right"], [2651,"south"], [3094,"up"], [3111,"up"], [3128,"up"], [3145,"up"], [3162,"up"], [3208,"down"], [3340,"down"], [3472,"down"], [3586,"down"], [3694,"down"], [3832,"south"], [3975,"left"], [3996,"left"], [4017,"left"], [4038,"left"], [4059,"left"], [4080,"left"], [4101,"left"], [4122,"left"], [4143,"left"], [4164,"left"], [4185,"up"], [4206,"up"], [4227,"left"], [4248,"left"], [4269,"down"], [4491,"south"], [4575,"down"], [4653,"south"], [4851,"down"], [4872,"left"], [4893,"left"], [4971,"south"], [5819,"down"], [5840,"right"], [5861,"right"], [5975,"south"], [6245,"up"], [6266,"down"], [6341,"south"], [6425,"south"], [7315,"south"], [7381,"south"], [8161,"south"], [8485,"left"], [8575,"south"], [8635,"south"], [8737,"right"], [8797,"south"]],
@@ -193,6 +212,7 @@ export const captures = {
     seed: 1,
     env: { SMOKESTACK_SEATS: 'c1,c2', SMOKESTACK_SEED: '7', SMOKESTACK_FAST: '1' },
     log: ['rl.round', 'rl.phase', 'rl.games_done', 'rl.winner', 'rl.score'],
+    commands: [watchCmd(0)],
     frames: 1700,
     pad: [],
     expect: [
@@ -203,19 +223,26 @@ export const captures = {
   },
 };
 
-// Boxes [x, y, w, h] in the 1920x1080 frame: the camera never moves, so the table's parts stay put
+// Pieces follow their nodes (watched above; the box after each is where it stands when the sidecar has none). The HUD
+// is drawn directly, so its parts are fixed boxes [x, y, w, h] in the 1920x1080 frame (the camera never moves).
 export const targets = {
   helpCard: { box: [384, 173, 1152, 756] },
-  tamwell: { box: [238, 248, 150, 132] },       // a blue city, where the person's link starts
-  wickgate: { box: [352, 515, 152, 140] },      // a red city, where it ends
-  pellmoor: { box: [903, 333, 137, 137] },
-  holgate: { box: [1313, 518, 147, 137] },
-  fenby: { box: [188, 440, 142, 120] },         // the four towns
-  rookholm: { box: [578, 440, 142, 120] },
-  wickford: { box: [1098, 440, 142, 120] },
-  ellmoor: { box: [1023, 205, 127, 105] },
-  goodsTamwell: { box: [240, 328, 75, 48] },
-  goodsWickgate: { box: [348, 600, 82, 50] },
+  tamwell: watched('tamwell', { box: [217, 243, 169, 135] }),     // a blue city, where the person's link starts
+  wickgate: watched('wickgate', { box: [324, 496, 182, 160] }),   // a red city, where it ends
+  pellmoor: watched('pellmoor', { box: [911, 320, 123, 143] }),
+  holgate: watched('holgate', { box: [1307, 496, 171, 160] }),
+  fenby: { box: [165, 428, 171, 128] },         // the four towns (where the engine boxed them: they never move)
+  rookholm: { box: [572, 428, 144, 127] },
+  wickford: { box: [1103, 429, 136, 127] },
+  ellmoor: { box: [1030, 197, 115, 104] },
+  goodT1: watched('goodT1', { pad: 8 }), goodT2: watched('goodT2', { pad: 8 }),
+  goodW1: watched('goodW1', { pad: 8 }), goodW2: watched('goodW2', { pad: 8 }),
+  goodsTamwell: { union: ['goodT1', 'goodT2'], box: [240, 328, 75, 48] },
+  goodsWickgate: { union: ['goodW1', 'goodW2'], box: [348, 600, 82, 50] },
+  tile1: watched('tile1'), tile2: watched('tile2'), tile3: watched('tile3'), tile4: watched('tile4'), tile5: watched('tile5'),
+  loco: watched('loco', { pad: 10 }), wagon: watched('wagon', { pad: 10 }),
+  train: { union: ['loco', 'wagon'] },  // the train on its run: the locomotive and its wagon with the good
+  marker: watched('marker', { pad: 22 }),       // the cursor's ring on the board
   panelEmber: { box: [24, 16, 364, 146] },
   emberMoney: { box: [50, 66, 104, 56] },
   emberPoints: { box: [216, 66, 114, 56] },
@@ -234,9 +261,8 @@ export const targets = {
   freight: { box: [1462, 442, 255, 122] },
   leadBuilder: { box: [1498, 563, 270, 128] },
   leadShipper: { box: [1538, 708, 295, 145] },
-  litEdge: { box: [352, 292, 84, 78] },         // the edge out of Tamwell the link starts at
-  emberLink: { box: [330, 288, 180, 262] },     // the person's link, Tamwell to Wickgate
-  tideLinks: { box: [1160, 330, 235, 230] },
+  emberLink: { union: ['tile1', 'tile2', 'tile3'], box: [330, 288, 180, 262] }, // the person's link as its tiles land
+  tideLinks: { union: ['tile4', 'tile5'], box: [1160, 330, 235, 230] },
   issueShare: { box: [658, 820, 244, 84] },
   asIncome: { box: [533, 820, 249, 84] },
   asPoints: { box: [798, 832, 214, 72] },
@@ -278,9 +304,9 @@ export const scenes = [
   ] },
   { id: 'build', clip: clip('build'), caption: 'top', lines: [
     { text: 'Third, lay up to three tiles of track.', ring: 'roundInfo' },
-    { text: 'Start at a lit edge beside a town or city, then turn each tile the way you want to go.', ring: { target: 'litEdge', at: 3.4 } },
+    { text: 'Start at a lit edge beside a town or city, then turn each tile the way you want to go.', ring: { target: 'marker', at: 3.4 } },
     { text: 'We start from Tamwell, a blue city, and build toward Wickgate, a red city.', say: 'We start from Tamwell, a blue city, and build toward Wick-gate, a red city.', ring: [{ target: 'tamwell', at: 0.6 }, { target: 'wickgate', at: 2.7 }] },
-    { text: 'A tile costs two dollars on open ground, three in a forest or over the river, and four in the hills.', ring: [{ target: 'emberLink', at: 4.6 }, { target: 'emberMoney', at: 4.6 }] },
+    { text: 'A tile costs two dollars on open ground, three in a forest or over the river, and four in the hills.', ring: [{ target: 'tile1', at: 0.2, for: 3.2 }, { target: 'emberLink', at: 4.6 }, { target: 'emberMoney', at: 4.6 }] },
     { text: 'A link runs from one town or city to another, and it\'s yours once it reaches the far end.', ring: ['tamwell', 'wickgate'] },
     { text: 'An unfinished link must be continued next turn, or it\'s torn up.' },
   ] },
@@ -293,12 +319,12 @@ export const scenes = [
   { id: 'haul', clip: clip('haul'), caption: 'top', lines: [
     { text: 'Fourth, hauling goods. Everyone gets two turns.', ring: 'roundInfo' },
     { text: 'A good rides over finished links to the first city of its color.', ring: 'emberLink' },
-    { text: 'Tamwell has a red good. Our link ends at a red city, so our train takes it there.', ring: [{ target: 'goodsTamwell', at: 0.3, for: 2.2 }, { target: 'wickgate', at: 2.5 }] },
+    { text: 'Tamwell has a red good. Our link ends at a red city, so our train takes it there.', ring: [{ target: 'goodT1', at: 0.3, for: 2.2 }, { target: 'wickgate', at: 2.5, for: 1.0 }, { target: 'train', at: 3.5, for: 3.0 }] },
     { text: 'Each link it uses pays its owner one. On your own link, take a point, or a dollar more every round.', ring: [{ target: 'emberLink', for: 3.5 }, { target: 'asPoints', at: 3.5 }, { target: 'asIncome', at: 4.4 }] },
     { text: 'If your good uses someone else\'s link, they score the point.', ring: 'tideLinks' },
     { text: 'Early on, income is the better deal.', ring: [{ target: 'asIncome', for: 1.1 }, { target: 'emberIncome', at: 1.4 }] },
     { text: 'The computer grows its engine. Each car lets a good travel one more link.', ring: { target: 'tideEngine', at: 0.5 }, caption: 'bottom' },
-    { text: 'Our second turn brings a blue good back to Tamwell, and this time we take the point.', ring: [{ target: 'goodsWickgate', at: 0.6, for: 2.4 }, { target: 'tamwell', at: 2.0, for: 2.0 }, { target: 'emberPoints', at: 3.6 }] },
+    { text: 'Our second turn brings a blue good back to Tamwell, and this time we take the point.', ring: [{ target: 'goodW1', at: 0.2, for: 1.7 }, { target: 'train', at: 2.0, for: 3.3 }, { target: 'emberPoints', at: 3.6 }] },
   ] },
   { id: 'income', clip: clip('income'), lines: [
     { text: 'Fifth, income: two dollars, plus your income, minus a dollar for each share.', ring: { target: 'emberCash', at: 1.0 } },
