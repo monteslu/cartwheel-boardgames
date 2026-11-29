@@ -37,6 +37,7 @@
 #include "cartwheel/scene_file.h"
 #include "cartwheel/shell.h"
 #include "cartwheel/ui.h"
+#include "sound.h"
 
 #ifndef CUPOLA_AUTO
 #define CUPOLA_AUTO 0
@@ -87,6 +88,10 @@ static struct {
       cursor_t, setup_cursor, gifts, nplayers, ghost_shown, drops, hops, kinds_used, lit_n;
   int32_t target_px[2 * (T_TARGETS + S_TARGETS)], target_op[T_TARGETS], target_kind[T_TARGETS], pad_kinds[MT_COUNT], pointer_kinds[MT_COUNT], heights[CU_CELLS];
   uint32_t hash;
+  int32_t snd_kinds, snd_plays; /* the sounds played since load: a bit per kind (cs_sound), and how many */
+  int begun;                    /* matches begun (the sounds start over on a new one) */
+  /* what the sounds last heard (listen) */
+  struct { bool have; int begun, serial, undos, depth, cursor, scursor, gifts, seat, over, setup; } heard;
 } V;
 
 /* ── nodes ───────────────────────────────────────────────────────────── */
@@ -283,6 +288,8 @@ static void update_pieces(float dt) {
       if (was < FALL && (V.drop_t[c] >= FALL || V.drop_t[c] < 0)) {
         int lv = V.shown_h[c] == CU_DOME ? V.shown_under[c] : V.shown_h[c];
         dust_at(cell_pos(c, ART_LEVEL_Y[lv > 0 ? lv - 1 : 0]), 1);
+        if (V.shown_h[c] == CU_DOME) cs_sound_play(CS_DOME, 0.8f, 1);
+        else cs_sound_play(CS_LEVEL, 0.75f, 1 + 0.07f * (float)(lv > 0 ? lv - 1 : 0)); /* a little higher up the tower */
         rumble(V.g.last_seat, V.shown_h[c] == CU_DOME ? 0.55f : 0.4f);
       }
     }
@@ -330,6 +337,8 @@ static void update_pieces(float dt) {
           V.land_t[sd][b] = 0;
           V.bpos[sd][b] = to;
           dust_at(to, 0.7f);
+          cs_sound_play(CS_STEP, 0.7f, 1);
+          if (to.y > V.hop_from[sd][b].y + 0.1f && V.hop_from[sd][b].y <= 2.0f) cs_sound_later(CS_CLIMB, 0.8f, 1, 0.08f); /* up a level */
           rumble(V.g.last_seat, 0.35f);
         }
       } else {
@@ -484,6 +493,7 @@ static uint64_t env_seed(void) {
 
 static void begin(void) {
   cg_start(&V.g, V.players, V.lv, V.seed, V.gifts_env, CUPOLA_AUTO != 0, true);
+  V.begun++;
   snap_view();
   V.fresh = true;
   V.replaying = V.replay_done = 0;
@@ -687,6 +697,32 @@ static void fixed_update(void *user, double dt) {
   V.playing = true;
 }
 
+/* the sounds: what changed since the last frame (sound.c makes them) */
+static void listen(float dt) {
+  cs_sound_update(dt);
+  const cu_state *s = cg_state(&V.g);
+  cg_game *g = &V.g;
+  bool over = s && cu_terminal(s);
+  int seat = s ? s->seat : -1, cur = cg_cursor(g), sc = g->setup ? cg_setup_cursor(g) : -1;
+  int depth = (g->picked >= 0) + g->first_mode + (g->cap_cell >= 0);
+  bool person = seat >= 0 && seat < g->players && g->level[seat] < 0;
+  float v = person || g->setup ? 0.9f : 0.55f;
+  if (V.heard.have && V.heard.begun == V.begun) {
+    if (V.heard.setup && !g->setup) cs_sound_play(CS_CONFIRM, 0.9f, 1); /* Begin */
+    else if (g->undos > V.heard.undos) cs_sound_play(CS_BACK, v, 1);
+    else if (g->last_serial != V.heard.serial) cs_sound_play(CS_CONFIRM, v, 1);
+    else if (g->setup && (int)g->gifts != V.heard.gifts) cs_sound_play(CS_PICK, v, 1);
+    else if (depth > V.heard.depth) cs_sound_play(CS_PICK, v, 1);
+    else if (depth < V.heard.depth) cs_sound_play(CS_BACK, v, 1);
+    else if ((cur != V.heard.cursor && cur >= 0 && V.heard.cursor >= 0) || (sc != V.heard.scursor && sc >= 0 && V.heard.scursor >= 0))
+      cs_sound_play(CS_MOVE, person || g->setup ? 0.8f : 0.45f, 1);
+    if (over && !V.heard.over) cs_sound_later(CS_END, 0.9f, 1, 0.7f);
+    else if (!over && s && !g->setup && seat != V.heard.seat) cs_sound_later(CS_TURN, person ? 0.85f : 0.4f, 1, 0.55f);
+  }
+  V.heard = (typeof(V.heard)){true, V.begun, g->last_serial, g->undos, depth, cur, sc, g->gifts, seat, over, g->setup};
+  V.snd_kinds = cs_sound_kinds(), V.snd_plays = cs_sound_plays();
+}
+
 /* per frame: the pointer's hover, the motion */
 static void update(void *user, double dt) {
   (void)user;
@@ -697,6 +733,7 @@ static void update(void *user, double dt) {
   V.seen_serial = V.g.last_serial;
   float d = fminf((float)dt, 0.1f);
   update_pieces(d);
+  listen(d);
   for (int i = 0; i < DUSTS; i++)
     if (V.dust_t[i] >= 0) V.dust_t[i] += d;
   for (int sd = 0; sd < CU_MAX_SIDES; sd++)
@@ -1057,6 +1094,7 @@ static void init(void *user) {
   cw_shell_init(&d);
   cg_init(&V.g);
   build_scene();
+  cs_sound_init();
   cw_debug_i32("cu.phase", &V.phase);
   cw_debug_i32("cu.seat", &V.seat);
   cw_debug_i32("cu.ply", &V.ply);
@@ -1088,6 +1126,8 @@ static void init(void *user) {
   cw_debug_field("cu.pointer_kinds", V.pointer_kinds, CW_DBG_I32, MT_COUNT);
   cw_debug_field("cu.heights", V.heights, CW_DBG_I32, CU_CELLS);
   cw_debug_u32("cu.hash", &V.hash);
+  cw_debug_i32("cu.snd_kinds", &V.snd_kinds);
+  cw_debug_i32("cu.snd_plays", &V.snd_plays);
   cw_debug_i32("cu.replaying", &V.replaying);
   cw_debug_i32("cu.replay_done", &V.replay_done);
   cw_debug_i32("cu.replay_match", &V.replay_match);

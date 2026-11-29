@@ -91,5 +91,28 @@
       "CUPOLA_NEWCOMER": "lost"
     },
     "maxGt16": 0.005
+  },
+  {
+    "name": "cupola-sound",
+    "app": "cupola_auto",
+    "frames": 1000,
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "cu.matches",
+      "cu.snd_kinds"
+    ],
+    "expect": {
+      "cu.matches": 1,
+      "cu.snd_kinds": 955
+    },
+    "note": "the self-playing cart plays a whole game with every sound a plain game makes (cu.snd_kinds, a bit per kind, games/cupola/src/sound.h): cursor ticks, picks, confirms, builders landing, levels settling, turn bells, a climb and the win (no back, which CPUs never press, and no cupola in this game). Control: the sound muted (CUPOLA_TEST_MUTE) plays none. tests/cupola-sound.mjs hears the track",
+    "controlEnv": {
+      "CUPOLA_TEST_MUTE": "1"
+    },
+    "maxGt16": 0.005
   }
 ]

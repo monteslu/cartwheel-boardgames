@@ -8,3 +8,5 @@ own, made in code for this game (src/art.c, src/rules.c). No third-party art, fo
 (Oswald, SIL Open Font License 1.1) is used only to draw the launcher art and is not packed into the cart.
 
 Code: MIT (see LICENSE at the repository root).
+
+Sound: every sound is made in code at load (src/sound.c, this repository, MIT); there are no audio files.
