@@ -12,8 +12,8 @@
 #define LY_BOARD_W 22.0f
 #define LY_BOARD_D 12.4f
 #define LY_BOARD_Y 0.16f /* the board's top */
-#define LY_TRADER 0.22f  /* a trader block's edge */
-#define LY_SLOT 0.3f
+#define LY_TRADER 0.28f  /* a trader block's edge */
+#define LY_SLOT 0.38f
 
 /* the plaques: bring traders, end the turn, stop moving, take a point; in a 2 x 2 block on the open land south-east of
  * the Baltic, where no route runs */

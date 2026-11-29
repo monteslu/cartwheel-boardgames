@@ -17,7 +17,7 @@ sm_view_state SV;
 #define SM_VACATED 16
 static struct { t3_vec3 at; int owner; float age; bool live; } VAC[SM_VACATED];
 
-const uint32_t SM_SEAT_RGB[SM_MAX_P] = { 0xc8302a, 0x2f66d0, 0x2f8f48, 0xe0a21c };
+const uint32_t SM_SEAT_RGB[SM_MAX_P] = { 0xd8322a, 0x2f6ae8, 0x27a84a, 0xf0aa18 };
 const char *const SM_SEAT_NAMES[SM_MAX_P] = { "Crimson", "Cobalt", "Moss", "Amber" };
 
 static uint32_t hash32(uint32_t x) {
@@ -61,7 +61,11 @@ static cw_node piece_node(cw_node parent, const char *name, t3_geometry *g, t3_m
   *mat_out = m; /* (the mesh holds a reference; ours lives as long as the node) */
   return n;
 }
-static void tint(t3_material *m, int owner) { m->color = sm_lin(SM_SEAT_RGB[owner]); }
+static void tint(t3_material *m, int owner) {
+  m->color = sm_lin(SM_SEAT_RGB[owner]);
+  m->emissive = sm_lin(SM_SEAT_RGB[owner]);
+  m->emissive_intensity = 0.18f;
+}
 
 cw_vec2 sm_view_screen(t3_vec3 p) {
   cw_vec2 sz = cw_r2d_canvas_size();
@@ -73,9 +77,9 @@ cw_vec2 sm_view_screen(t3_vec3 p) {
 static t3_geometry *trader_geometry(void) {
   sm_gb *b = sm_gb_new();
   float h = LY_TRADER * 0.5f, e = 0.018f;
-  sm_gb_box(b, v3(0, h, 0), v3(h - e, h, h - e), 0, 0xe8e8e8);
-  sm_gb_box(b, v3(0, h, 0), v3(h, h - e, h - e), 0, 0xdcdcdc);
-  sm_gb_box(b, v3(0, h, 0), v3(h - e, h - e, h), 0, 0xdcdcdc);
+  sm_gb_box(b, v3(0, h, 0), v3(h - e, h, h - e), 0, 0xffffff);
+  sm_gb_box(b, v3(0, h, 0), v3(h, h - e, h - e), 0, 0xf0f0f0);
+  sm_gb_box(b, v3(0, h, 0), v3(h - e, h - e, h), 0, 0xf0f0f0);
   sm_gb_box(b, v3(0, LY_TRADER - 0.004f, 0), v3(h - e, 0.004f, h - e), 0, 0xffffff);
   t3_geometry *g = sm_gb_geometry(b);
   sm_gb_free(b);
@@ -84,9 +88,9 @@ static t3_geometry *trader_geometry(void) {
 /* an office: a little gabled trading house */
 static t3_geometry *office_geometry(void) {
   sm_gb *b = sm_gb_new();
-  sm_gb_box(b, v3(0, 0.075f, 0), v3(0.11f, 0.075f, 0.1f), 0, 0xf0f0f0);
-  sm_gb_gable(b, v3(0, 0, 0), 0.12f, 0.115f, 0.15f, 0.25f, 0, 0x9a9a9a);
-  sm_gb_box(b, v3(0, 0.05f, 0.101f), v3(0.028f, 0.05f, 0.002f), 0, 0x3a3a3a); /* the door */
+  sm_gb_box(b, v3(0, 0.1f, 0), v3(0.15f, 0.1f, 0.14f), 0, 0xffffff);
+  sm_gb_gable(b, v3(0, 0, 0), 0.165f, 0.16f, 0.2f, 0.33f, 0, 0xb0b0b0);
+  sm_gb_box(b, v3(0, 0.065f, 0.141f), v3(0.038f, 0.065f, 0.002f), 0, 0x2a2a2a); /* the door */
   t3_geometry *g = sm_gb_geometry(b);
   sm_gb_free(b);
   return g;
@@ -227,8 +231,8 @@ void sm_view_init(cw_tree *tree, cw_node world, cw_node cam, sm_game *g) {
   cw_node_set(SV.pointer, "size", cw_val_vec3(0.12f, 0.12f, 0.12f));
   cw_node_set(SV.pointer, "layers", cw_val_int(2));
   /* the camera frames the board with room for the HUD above and the plaques and prompt below */
-  cw_node3d_set_position(cam, v3(0, 21.9f, 11.5f));
-  cw_node3d_look_at(cam, v3(0, 0, 0.45f), v3(0, 1, 0));
+  cw_node3d_set_position(cam, v3(0, 22.3f, 11.5f));
+  cw_node3d_look_at(cam, v3(0, 0, 0.2f), v3(0, 1, 0));
   bk_deltas_init(&SV.deltas);
   SV.deltas.rise = 0.03f;
 }
@@ -418,7 +422,7 @@ static void sync_targets(float dt) {
       if (!lit) continue;
       t3_vec3 p = SV.g->tpos[t];
       cw_node3d_set_position(SV.hint[t], v3(p.x, LY_BOARD_Y + 0.002f, p.z));
-      float sc = (t >= LY_T_OFFICE0 ? 1.15f : 1.0f) * sw;
+      float sc = (t >= LY_T_OFFICE0 ? 1.35f : t < LY_T_CLAIM0 ? 1.12f : 1.0f) * sw;
       cw_node3d_set_scale(SV.hint[t], v3(sc, 1, sc));
       SV.hint_mat[t]->color = sm_lin(SM_SEAT_RGB[turn]);
       SV.hint_mat[t]->emissive = sm_lin(SM_SEAT_RGB[turn]);

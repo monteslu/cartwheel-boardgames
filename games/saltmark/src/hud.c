@@ -62,7 +62,7 @@ void sm_paint_face(int face, cw_vec2 px) {
 static cw_rect panel_rect(int seat) {
   cw_vec2 sz = cw_r2d_canvas_size();
   float gap = sz.x * 0.008f, w = (sz.x * 0.976f - gap * 3) / 4, x0 = sz.x * 0.012f;
-  return cw_rect_make(x0 + (float)seat * (w + gap), sz.y * 0.008f, w, sz.y * 0.128f);
+  return cw_rect_make(x0 + (float)seat * (w + gap), sz.y * 0.008f, w, sz.y * 0.152f);
 }
 cw_vec2 sm_hud_panel_point(int seat) {
   cw_rect r = panel_rect(seat);
@@ -71,43 +71,54 @@ cw_vec2 sm_hud_panel_point(int seat) {
 
 static void draw_panels(const char *const *names) {
   const sm_state *s = sm_game_state(SV.g);
+  cw_vec2 sz = cw_r2d_canvas_size();
   int turn = bk_match_turn(SV.g->match);
+  /* no word smaller than 22 px at 1080p */
+  const float small = sz.y * 0.0205f;
   for (int p = 0; p < s->players; p++) {
     cw_rect r = panel_rect(p);
     float u = r.h;
     bool now = p == turn && !bk_match_over(SV.g->match);
-    cw_r2d_round_rect(r, u * 0.1f, 6, cw_rgba(0.1f, 0.075f, 0.05f, now ? 0.92f : 0.78f));
-    if (now) cw_r2d_round_rect_lines(r, u * 0.1f, u * 0.03f, 6, rgb(SM_SEAT_RGB[p], 1));
-    cw_r2d_rect(cw_rect_make(r.x + u * 0.07f, r.y + u * 0.12f, u * 0.05f, u * 0.76f), rgb(SM_SEAT_RGB[p], 1));
+    cw_r2d_round_rect(r, u * 0.08f, 6, cw_rgba(0.1f, 0.075f, 0.05f, now ? 0.92f : 0.8f));
+    if (now) cw_r2d_round_rect_lines(r, u * 0.08f, u * 0.025f, 6, rgb(SM_SEAT_RGB[p], 1));
+    cw_r2d_rect(cw_rect_make(r.x + u * 0.05f, r.y + u * 0.1f, u * 0.04f, u * 0.8f), rgb(SM_SEAT_RGB[p], 1));
     const sm_player *pl = &s->p[p];
     char line[96];
     const bk_seat *st = &SV.g->seat[p];
+    /* the name and the points */
     snprintf(line, sizeof line, "%s%s", names[p], st->kind == BK_SEAT_CPU ? (st->level == 0 ? "  Easy" : st->level == 1 ? "  Normal" : "  Hard") : "");
-    text(r.x + u * 0.2f, r.y + u * 0.05f, u * 0.2f, rgb(SM_SEAT_RGB[p], 1), line, 0, u * 0.012f);
-    /* points: a coin and a big number */
+    text(r.x + u * 0.15f, r.y + u * 0.04f, u * 0.165f, rgb(SM_SEAT_RGB[p], 1), line, 0, u * 0.01f);
     snprintf(line, sizeof line, "%d", bk_counter_value(&SV.points[p]));
-    float pw = text(r.x + r.w - u * 0.08f, r.y + u * 0.0f, u * 0.32f, cw_hex(0xf6e6b8ff), line, 2, 0);
-    sm_hud_icon(7, cw_v2(r.x + r.w - u * 0.08f - pw - u * 0.15f, r.y + u * 0.19f), u * 0.22f, CW_WHITE);
-    /* abilities: icon and value */
+    float pw = text(r.x + r.w - u * 0.06f, r.y - u * 0.01f, u * 0.25f, cw_hex(0xf6e6b8ff), line, 2, 0);
+    sm_hud_icon(7, cw_v2(r.x + r.w - u * 0.06f - pw - u * 0.12f, r.y + u * 0.15f), u * 0.18f, CW_WHITE);
+    /* abilities: five columns, each an emblem and its value over its name */
+    float cw = (r.w - u * 0.17f) / 5.0f;
     for (int a = 0; a < SM_ABILITIES; a++) {
-      float x = r.x + u * 0.2f + (float)a * (r.w - u * 0.28f) / 5.0f;
+      float cx = r.x + u * 0.13f + cw * ((float)a + 0.5f);
       bool top = pl->ab[a] == sm_ab_levels(a) - 1;
-      sm_hud_icon(a, cw_v2(x + u * 0.1f, r.y + u * 0.5f), u * 0.2f, top ? cw_hex(0xffd860ff) : cw_hex(0xe8dcc0ff));
+      cw_color c = top ? cw_hex(0xffd860ff) : CW_WHITE;
       int v = sm_ab_value(a, pl->ab[a]);
       if (a == SM_AB_INCOME && v >= 99) snprintf(line, sizeof line, "all");
       else if (a == SM_AB_NETWORK) snprintf(line, sizeof line, "x%d", v);
       else snprintf(line, sizeof line, "%d", v);
-      text(x + u * 0.23f, r.y + u * 0.38f, u * 0.22f, top ? cw_hex(0xffd860ff) : CW_WHITE, line, 0, 0);
+      float vw = measure(u * 0.2f, line), iw = u * 0.18f, gap = u * 0.04f, x0 = cx - (iw + gap + vw) * 0.5f;
+      sm_hud_icon(a, cw_v2(x0 + iw * 0.5f, r.y + u * 0.42f), iw, top ? cw_hex(0xffd860ff) : cw_hex(0xe8dcc0ff));
+      text(x0 + iw + gap, r.y + u * 0.3f, u * 0.2f, c, line, 0, 0);
+      text(cx, r.y + u * 0.535f, small, top ? cw_hex(0xffd860ff) : cw_hex(0xcfc2a4ff), SM_AB_NAMES[a], 1, 0);
+      if (a > 0) /* a hairline between the columns, so each name reads as its own */
+        cw_r2d_rect(cw_rect_make(cx - cw * 0.5f, r.y + u * 0.3f, u * 0.008f, u * 0.4f), cw_rgba(0.85f, 0.75f, 0.55f, 0.35f));
     }
     /* traders ready, at home, offices */
-    sm_hud_icon(5, cw_v2(r.x + u * 0.3f, r.y + u * 0.82f), u * 0.17f, rgb(SM_SEAT_RGB[p], 1));
+    float y = r.y + u * 0.75f;
+    sm_hud_icon(5, cw_v2(r.x + u * 0.23f, y + small * 0.62f), small * 1.1f, rgb(SM_SEAT_RGB[p], 1));
     snprintf(line, sizeof line, "%d ready", pl->supply);
-    float w1 = text(r.x + u * 0.42f, r.y + u * 0.71f, u * 0.17f, CW_WHITE, line, 0, 0);
+    float w1 = text(r.x + u * 0.33f, y, small, CW_WHITE, line, 0, 0);
     snprintf(line, sizeof line, "%d at home", pl->reserve);
-    float w2 = text(r.x + u * 0.42f + w1 + u * 0.18f, r.y + u * 0.71f, u * 0.17f, cw_hex(0xd8ccb0ff), line, 0, 0);
-    sm_hud_icon(6, cw_v2(r.x + u * 0.42f + w1 + w2 + u * 0.5f, r.y + u * 0.8f), u * 0.17f, rgb(SM_SEAT_RGB[p], 1));
-    snprintf(line, sizeof line, "%d", sm_offices(s, p));
-    text(r.x + u * 0.42f + w1 + w2 + u * 0.62f, r.y + u * 0.71f, u * 0.17f, CW_WHITE, line, 0, 0);
+    float w2 = text(r.x + u * 0.33f + w1 + u * 0.14f, y, small, cw_hex(0xd8ccb0ff), line, 0, 0);
+    float ox = r.x + u * 0.33f + w1 + w2 + u * 0.3f;
+    sm_hud_icon(6, cw_v2(ox, y + small * 0.55f), small * 1.1f, rgb(SM_SEAT_RGB[p], 1));
+    snprintf(line, sizeof line, "%d office%s", sm_offices(s, p), sm_offices(s, p) == 1 ? "" : "s");
+    text(ox + small * 0.8f, y, small, CW_WHITE, line, 0, 0);
   }
 }
 

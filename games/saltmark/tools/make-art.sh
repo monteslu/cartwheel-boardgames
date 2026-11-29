@@ -38,5 +38,5 @@ convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -8x-5 -fill "rg
   \( "$ART/logo.png" -resize 1500x \) -gravity center -composite -quality 92 "$ART/title.jpg"
 # the icon: a town with traders and offices, close
 convert "$OUT/key-0.png" -crop ${ICON_S:-620}x${ICON_S:-620}+${ICON_X:-1934}+${ICON_Y:-878} +repage -resize 512x512! "$ART/icon.png"
-convert "$OUT/play-${README_SHOT:-2}.png" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/saltmark.jpg"
+convert "$OUT/play-${README_SHOT:-2}.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/saltmark.jpg"
 ls -la "$ART"

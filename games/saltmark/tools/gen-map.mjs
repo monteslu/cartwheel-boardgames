@@ -29,7 +29,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const GAME = join(HERE, '..');
 const BOARD_W = 22, BOARD_D = 12.4, MARGIN_X = 0.55, MARGIN_Z = 0.5;
 export const LON = [-2.4, 32.4], LAT = [50.35, 61.0];
-const MARKER_R = 0.3, POST_R = 0.14, POST_GAP = 0.34, SLOT = 0.3, SLOT_GAP = 0.04;
+const MARKER_R = 0.3, POST_R = 0.14, POST_GAP = 0.34, SLOT = 0.38, SLOT_GAP = 0.04;
 const LABEL_H = 0.3, CHAR_W = 0.15; // a name's box at the table camera (26 px text), for the layout only
 
 // Abilities (index): 0 actions, 1 income, 2 rank, 3 moves, 4 network.

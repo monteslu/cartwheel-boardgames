@@ -167,6 +167,7 @@ const wx = (x) => (x + MAP.board.w / 2) * KX, wz = (z) => (z + MAP.board.d / 2) 
 const P = MAP.proj;
 export const RANK_FACE = [0, 0xf3ead2, 0xe6cf98, 0xd9b0a0, 0xb9c4cc];
 const INK = 0x3a2a1c;
+const SLOT = 0.38; // an office square's side (gen-map.mjs, src/layout.h LY_SLOT)
 
 function board() {
   const img = image(BW, BH, [0, 0, 0, 1]);
@@ -234,7 +235,7 @@ function board() {
     }
   // a tether from each town to its row (under the seals), so a row never reads as a neighbour's
   for (const t of MAP.towns) {
-    const cx = wx(t.x), cy = wz(t.z), sw = (0.3 * KX) / 2, n = t.slotAt.length;
+    const cx = wx(t.x), cy = wz(t.z), sw = (SLOT * KX) / 2, n = t.slotAt.length;
     const rx0 = wx(t.slotAt[0][0]) - sw - 6, rx1 = wx(t.slotAt[n - 1][0]) + sw + 6, ry = wz(t.slotAt[0][1]);
     const bx = Math.max(rx0, Math.min(rx1, cx)), by = Math.max(ry - sw - 6, Math.min(ry + sw + 6, cy));
     line(img, cx, cy, bx, by, 5, hex(0x3d2a1c));
@@ -245,7 +246,7 @@ function board() {
     circle(img, cx + 3, cy + 4, 30, hex(0x000000, 0.25), 6);
     circle(img, cx, cy, 28, hex(0x26324a));
     ring(img, cx, cy, 23, 2.5, hex(0xe9c98a, 0.85));
-    const n = t.slots.length + (t.ability >= 0 ? 1 : 0), sw = (0.3 * KX) / 2;
+    const n = t.slots.length + (t.ability >= 0 ? 1 : 0), sw = (SLOT * KX) / 2;
     const rx0 = wx(t.slotAt[0][0]) - sw - 6, rx1 = wx(t.slotAt[n - 1][0]) + sw + 6, ry = wz(t.slotAt[0][1]);
     rbox(img, (rx0 + rx1) / 2 + 2, ry + 3, (rx1 - rx0) / 2, sw + 6, 7, hex(0x000000, 0.25), 4);
     rbox(img, (rx0 + rx1) / 2, ry, (rx1 - rx0) / 2, sw + 6, 7, hex(0x3d2a1c));
@@ -254,7 +255,7 @@ function board() {
       rbox(img, sx, sy, sw - 1, sw - 1, 4, hex(RANK_FACE[rk]));
       // pips: the rank needed, laid out as on a die
       const o = sw * 0.48, PIPS = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]] };
-      for (const [px, py] of PIPS[rk]) circle(img, sx + px * o, sy + py * o, 3.6, hex(INK));
+      for (const [px, py] of PIPS[rk]) circle(img, sx + px * o, sy + py * o, 4.6, hex(INK));
     });
     if (t.ability >= 0) {
       const [bx, bz] = t.slotAt[n - 1];
