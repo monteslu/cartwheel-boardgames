@@ -9,8 +9,8 @@
 //        replays the capture's fixed pad schedule from load to `frames`, in ranges of --every frames, logging the
 //        state fields the capture names (`log`) whenever they change, checking every `expect` entry, and saving a
 //        screenshot at each frame of `shots` (and --shots). Writes out/tutorial/<game>/<capture>-check.json.
-//        CONTROL (--control): the same run with the schedule's presses all one action off (confirm becomes back),
-//        whose expect entries must fail.
+//        CONTROL (--control): the same run with the schedule's presses all one action off (confirm becomes back), or
+//        with the capture's controlEnv switches (a capture with no presses), whose expect entries must fail.
 // Exit 0 when every expect entry holds (and with --control, when the control fails); 1 otherwise.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,9 +32,9 @@ mkdirSync(SHOTS, { recursive: true });
 export const timelineOf = (pad) => pad.map(([frame, b, len = 3]) => ({ frame, buttons: [b], until: frame + len }));
 const envCmd = (env) => 'env ' + Object.entries(env).map(([k, v]) => `${k}=${v}`).join(' ');
 
-async function open() {
+async function open(env = cap.env) {
   const h = await openCart(cap.app, { gpu: cap.gpu || 'gl', seed: cap.seed ?? 1, tag: `tut-${game}-${capName}` });
-  if (cap.env && Object.keys(cap.env).length) await h.command(envCmd(cap.env));
+  if (env && Object.keys(env).length) await h.command(envCmd(env));
   return h;
 }
 const pick = (s, keys) => Object.fromEntries(keys.map((k) => [k, s[k]]));
@@ -42,7 +42,7 @@ const pick = (s, keys) => Object.fromEntries(keys.map((k) => [k, s[k]]));
 if (mode === 'build') {
   if (typeof cap.build !== 'function') throw new Error(`${game}: capture "${capName}" has no build(play)`);
   const h = await open();
-  const pad = [], marks = [];
+  const pad = [], marks = [], late = [];
   const play = {
     h,
     state: () => h.state(),
@@ -53,6 +53,13 @@ if (mode === 'build') {
     /** press a button `after` frames from now, hold it `len` frames, then run `settle` frames more */
     async tap(button, { after = 4, len = 3, settle = 12 } = {}) {
       const f = await h.now(), at = f + after;
+      pad.push(len === 3 ? [at, button] : [at, button, len]);
+      await h.timeline([{ frame: at, buttons: [button], until: at + len }], at + len + settle);
+    },
+    /** press a button at an absolute frame (now + 4 when that frame has passed: logged as late) */
+    async tapAt(at, button, { len = 3, settle = 8 } = {}) {
+      const f = await h.now();
+      if (at < f + 1) { console.log(`  late: ${button} wanted at frame ${at}, pressed at ${f + 4}`); late.push({ button, want: at, got: f + 4 }); at = f + 4; }
       pad.push(len === 3 ? [at, button] : [at, button, len]);
       await h.timeline([{ frame: at, buttons: [button], until: at + len }], at + len + settle);
     },
@@ -71,9 +78,10 @@ if (mode === 'build') {
   try {
     await cap.build(play);
     const s = await h.state();
-    const out = { capture: capName, endFrame: s['cw.frame'], end: pick(s, cap.log || []), pad, marks };
+    const out = { capture: capName, endFrame: s['cw.frame'], end: pick(s, cap.log || []), pad, marks, late };
     writeFileSync(join(OUT, `${capName}-built.json`), JSON.stringify(out, null, 1));
-    console.log(`built: ${pad.length} presses to frame ${out.endFrame}; ${join(OUT, `${capName}-built.json`)}`);
+    console.log(`built: ${pad.length} presses to frame ${out.endFrame}, ${late.length} late; ${join(OUT, `${capName}-built.json`)}`);
+    console.log(`pad: ${JSON.stringify(pad)}`);
   } finally { await h.close(); }
   process.exit(0);
 }
@@ -81,9 +89,9 @@ if (mode === 'build') {
 // check: the fixed schedule, replayed in ranges
 async function replay({ control = false, shots = [] } = {}) {
   const swap = { south: 'east' };
-  const pad = control ? cap.pad.map(([f, b, l]) => [f, swap[b] || b, l]) : cap.pad;
+  const pad = control && !cap.controlEnv ? cap.pad.map(([f, b, l]) => [f, swap[b] || b, l]) : cap.pad;
   const tl = timelineOf(pad);
-  const h = await open();
+  const h = await open(control && cap.controlEnv ? { ...cap.env, ...cap.controlEnv } : cap.env);
   const every = +(args.every || 30);
   const stops = [...new Set([...(cap.expect || []).map((e) => e.frame), ...shots, cap.frames])].sort((a, b) => a - b);
   const log = [], fails = [];
@@ -125,8 +133,9 @@ console.log(`${bad ? 'FAIL' : 'ok  '} ${game} ${capName}: ${(cap.expect || []).l
 if (args.control) {
   const c = await replay({ control: true });
   const caught = c.fails.length > 0;
-  console.log(caught ? `ok   CONTROL: the schedule with confirm pressed as back misses ${c.fails.length} expect entries (${c.fails[0]})`
-    : 'FAIL CONTROL: the schedule with confirm pressed as back still met every expect entry: the entries check nothing');
+  const what = cap.controlEnv ? `the switches ${JSON.stringify(cap.controlEnv)}` : 'the schedule with confirm pressed as back';
+  console.log(caught ? `ok   CONTROL: ${what} misses ${c.fails.length} expect entries (${c.fails[0]})`
+    : `FAIL CONTROL: ${what} still met every expect entry: the entries check nothing`);
   if (!caught) bad++;
 }
 process.exit(bad ? 1 : 0);

@@ -38,8 +38,11 @@ run('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', `testsrc2=size=1920x108
   '-filter_complex', `[0:v]hue=s=0[g];[g][2:v]overlay=x='200+1300*n/${N - 1}':y=560:eval=frame[v]`, '-map', '[v]', '-map', '1:a',
   '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', capVideo]);
 const moverAt = (f) => [200 + (1300 * (f - 1)) / (N - 1), 560, 180, 130];
-writeFileSync(capSide, JSON.stringify({ fps: FPS, width: 1920, height: 1080, firstFrame: 1,
-  frames: Array.from({ length: N }, (_, i) => ({ frame: i + 1, targets: { mover: moverAt(i + 1).map((v) => Math.round(v * 10) / 10) } })) }));
+// the sidecar in romdev's video-op format, as a capture writes it (lib/sidecar.mjs)
+const boxOf = (b) => ({ x: b[0], y: b[1], w: b[2], h: b[3], cx: b[0] + b[2] / 2, cy: b[1] + b[3] / 2, visible: true });
+writeFileSync(capSide, JSON.stringify({ format: 'romdev-video-sidecar', version: 1,
+  video: { file: 'capture-main.mp4', width: 1920, height: 1080, fps: FPS, frames: N, firstHostFrame: 1 }, targets: [{ name: 'mover' }], marks: [],
+  frames: Array.from({ length: N }, (_, i) => ({ i, t: i / FPS, targets: { mover: boxOf(moverAt(i + 1).map((v) => Math.round(v * 10) / 10)) } })) }));
 
 check(node('tts.mjs', GAME, '--script', SCRIPT) === 0, 'tts: the fixture narration spoken');
 check(node('asr.mjs', GAME, '--script', SCRIPT, '--transcript', join(WORK, 'transcript.txt')) === 0, 'asr: every line heard as written, the control caught');

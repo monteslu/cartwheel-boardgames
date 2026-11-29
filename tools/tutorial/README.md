@@ -10,6 +10,7 @@ npm install --prefix tools/tutorial          # once: kokoro-js, transformers.js,
 node tools/tutorial/test/standin.mjs         # the tools end to end on a stand-in capture, with controls
 node tools/tutorial/scenario.mjs build <game>   # through the GPU pool: play the script's build(), write the pad schedule
 node tools/tutorial/scenario.mjs check <game> --control   # through the GPU pool: the schedule replays, screenshots
+node tools/tutorial/capture.mjs <game> [--capture name]   # through the GPU pool: record each capture (romdev video op)
 node tools/tutorial/make.mjs <game>          # narration, speech check, video, flash check, contact sheet
 ```
 
@@ -34,10 +35,10 @@ whisper-base.en (onnx-community builds) into `out/tutorial/models/onnx-community
 export const meta = { game, title, cover: 'art/cover.jpg', logo: 'art/logo.png', background: 'art/background.jpg',
   tagline, voice: 'af_heart', accent: '#rrggbb' };      // art paths relative to games/<game>
 export const captures = { main: { app, seed, env, frames, pad: [[frame, button, held = 3], ...], expect, shots, log, build } };
-export const targets = { name: { box: [x, y, w, h] } | { track: '<sidecar name>', box?, pad? } };
+export const targets = { name: { box: [x, y, w, h] } | { source: { field: 'x.box' }, box?, pad? } };
 export const scenes = [
   { id: 'title', card: 'title', lines: [{ text: 'Welcome to ...' }] },
-  { id: 'auction', clip: { capture: 'main', from: 440, to?, speed? }, lines: [
+  { id: 'auction', clip: { capture: 'main', from: 440, to?, fit?, speed? }, lines: [
     { text: 'The caption, as spoken.', say: 'a spelling the voice gets right', ring: 'market', arrow: 'bid',
       zoom: 'card', caption: 'top', hold: 0.5 },
   ] },
@@ -49,8 +50,9 @@ export const scenes = [
   it). Every overlay keys off its line: it eases in as the line starts and out after it ends. `ring`, `arrow` and
   `zoom` take a target name, a list, or `{ target, at, for, until: 'scene', side, scale }` (`at`: seconds after the
   line starts).
-- A clip plays its capture from game frame `from` at normal speed and holds its last frame; with `to` it is sped or
-  slowed (0.5x to 4x) to fit the scene, and plays without game sound.
+- A clip plays its capture from game frame `from` at normal speed and holds on frame `to` (or the capture's last
+  frame) while the narration goes on; with `fit: true` it is sped or slowed (0.5x to 4x) so `to` comes at the scene's
+  end, and plays without game sound. A clip that starts where the one before it stopped carries on with no crossfade.
 - A capture is a replay: the cart, its `deterministicSeed`, the test switches (`env`) and a fixed pad schedule. Build
   the schedule with `scenario.mjs build` (the person's presses chosen from what the screen shows), paste it into
   `pad`, then `scenario.mjs check` proves it replays to the `expect` states.
@@ -59,10 +61,17 @@ export const scenes = [
 
 ## Captures
 
-A capture is `out/tutorial/<game>/capture-<name>.mp4` (the game's frames with its sound, from one romdev run) and
-`capture-<name>.json`, its sidecar: `{ fps, width, height, firstFrame, frames: [{ frame, targets: { name: [x, y, w, h] } }] }`
-(`lib/sidecar.mjs`). They come from romdev's record op, never from a screenshot per frame. `compose.mjs --capture
-name=video.mp4,sidecar.json` takes them from elsewhere.
+`capture.mjs <game> [--capture name]` (through the GPU pool) records a capture with romdev's video op
+(`frame({op:'video'})`, romdevtools 0.157.0+, AGENTS.md "Video recording"): the cart reloaded with the capture's seed,
+its `env` as a start command, its pad schedule, straight to `out/tutorial/<game>/capture-<name>.mp4` (H.264, the game's
+audio from the same run) and `capture-<name>.json`, romdev's sidecar (`lib/sidecar.mjs` reads it: per frame `i`
+and each target's `{x, y, w, h, visible}`). The pad schedule uses the cart's own frame numbers (`cw.frame`, as
+`scenario.mjs` builds them); a two-frame probe call learns the host frame the recording starts on and shifts it. Every
+target with a `box` is recorded as a fixed rect; a target with `source` (a romdev target source: `{field}`,
+`{command, path}`, `{world, viewProj, box}`) is tracked frame by frame, and the composer reads its box from the
+sidecar by name. Piece positions come later (engine `screen <node>`); until then use fixed boxes.
+Then, here: `capture.mjs <game> --no-record --check f,f` compares the video with `scenario.mjs check`'s screenshots at
+those frames (with a control 30 frames off), so a shifted schedule cannot pass. Never a screenshot a frame for video.
 
 Disk: raw frames are never kept; the composer streams frames through ffmpeg. Delete `out/tutorial/<game>/cues/` once
 looked at.

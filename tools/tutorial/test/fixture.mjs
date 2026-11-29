@@ -5,7 +5,7 @@ export const meta = { game: 'tutorial-fixture', title: 'Fixture', tagline: 'The 
 export const captures = { main: { app: 'none' } };
 
 export const targets = {
-  mover: { track: 'mover' },
+  mover: { track: 'mover' }, // the sidecar's name for it (capture.mjs records it from a `source`)
   corner: { box: [1500, 120, 300, 200] },
 };
 

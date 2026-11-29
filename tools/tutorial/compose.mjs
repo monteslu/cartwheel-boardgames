@@ -104,7 +104,9 @@ const plan = scenes.map((sc, i) => {
   if (sc.clip) {
     const cap = caps[sc.clip.capture];
     const from = sc.clip.from, to = sc.clip.to ?? Infinity;
-    const speed = sc.clip.speed ?? (Number.isFinite(to) ? clamp((to - from) / cap.fps / tm.dur, 0.5, 4) : 1);
+    // at normal speed, held on `to` (or the capture's end); `fit: true` speeds or slows it so `to` comes at the scene's end
+    if (sc.clip.fit && !Number.isFinite(to)) throw new Error(`scene ${sc.id}: fit needs to`);
+    const speed = sc.clip.speed ?? (sc.clip.fit ? clamp((to - from) / cap.fps / tm.dur, 0.5, 4) : 1);
     p.clip = { cap, from, to, speed };
   }
   sc.lines.forEach((l, li) => {
@@ -125,6 +127,13 @@ const plan = scenes.map((sc, i) => {
   p.items = p.items.filter((x) => !x.dead);
   return p;
 });
+// a clip that carries on where the one before stopped (same capture, the next frame, nothing held) is not crossfaded
+for (let i = 1; i < plan.length; i++) {
+  const a = plan[i - 1], b = plan[i];
+  if (!a.clip || !b.clip || a.clip.cap !== b.clip.cap) continue;
+  const end = a.clip.from + a.dur * a.clip.cap.fps * a.clip.speed;
+  b.continues = end <= a.clip.to && Math.abs(b.clip.from - end) <= 3;
+}
 const TOTAL = timing.total;
 
 /** the game frame a clip shows at scene time t */
@@ -136,8 +145,9 @@ function boxOf(p, target, gf) {
   if (Array.isArray(target) && typeof target[0] === 'number') return target;
   const def = targets[target];
   if (!def) throw new Error(`no target ${target}`);
-  if (def.track && p.clip) {
-    const b = p.clip.cap.sc.box(def.track, gf);
+  // the sidecar's box for it (capture.mjs records every target: fixed boxes as rects, sources tracked), else its own box
+  if (p.clip) {
+    const b = p.clip.cap.sc.box(def.track || target, gf);
     if (b) { const k = W / p.clip.cap.sc.width; const pad = def.pad ?? 0; return [b[0] * k - pad, b[1] * k - pad, b[2] * k + 2 * pad, b[3] * k + 2 * pad]; }
   }
   if (def.box) return def.box;
@@ -307,13 +317,13 @@ async function render(T, srcs, state) {
   const i = sceneAt(T), p = plan[i], t = T - p.start;
   if (p.sc.card) drawCard(p, t); else await drawClip(p, t, srcs);
   // the crossfade: the last picture of the scene before, fading out over this one
-  if (i > 0 && t < XF && state.snapFor === i - 1) {
+  if (i > 0 && t < XF && state.snapFor === i - 1 && !p.continues) {
     ctx.save(); ctx.globalAlpha = 1 - smooth(t / XF); ctx.drawImage(snap, 0, 0); ctx.restore();
   }
   // keep this scene's picture (without its captions) for the next crossfade
   if (i < plan.length - 1 && T + 1 / FPS >= plan[i + 1].start) { snapCtx.drawImage(canvas, 0, 0); state.snapFor = i; }
   drawCaption(p, t);
-  if (i > 0 && t < XF) { // the previous scene's last caption fades with it
+  if (i > 0 && t < XF && !p.continues) { // the previous scene's last caption fades with it
     const q = plan[i - 1];
     ctx.save(); ctx.globalAlpha = 1; drawCaption(q, q.dur + t); ctx.restore();
   }
