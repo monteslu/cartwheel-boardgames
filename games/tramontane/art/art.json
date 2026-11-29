@@ -1,0 +1,13 @@
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "background.jpg",
+  "logo": "logo.png",
+  "title": "title.jpg",
+  "screenshots": [
+    { "path": "shot-1.jpg", "label": "The opening: Crimson and Cobalt fleets on their home rows, five wind cards beside the chart, dots marking where the chosen wind can sail" },
+    { "path": "shot-2.jpg", "label": "A ship chosen: a see-through ghost shows where it will sail before the move is made" },
+    { "path": "shot-3.jpg", "label": "Mid-game: the fleets close in, every lit ring a ship the chosen wind can move" },
+    { "path": "shot-4.jpg", "label": "Later in a game: Cobalt's flagship sails out to meet the Crimson line" }
+  ]
+}

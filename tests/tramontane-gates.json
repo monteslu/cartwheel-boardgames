@@ -1,0 +1,37 @@
+[
+  {
+    "name": "tramontane-cpu-game",
+    "app": "tramontane_auto",
+    "frames": 1000,
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "fields": ["game.games", "game.wins", "game.cpu_moves", "game.human_moves", "game.state_hash", "game.ply", "game.result", "game.end_reason"],
+    "expect": { "game.games": 1, "game.human_moves": 0 },
+    "note": "the self-playing cart: CPU Hard (Crimson) against CPU Normal (Cobalt), every move entered by pressing the pad's actions; the first game ends with a legal result inside the frame budget (the next one has begun, unfinished) and both GPU hosts reach the same state hash. Control: the same run stopped mid-game",
+    "controlFrames": 300
+  },
+  {
+    "name": "tramontane-idle-seat",
+    "app": "tramontane",
+    "frames": 400,
+    "env": { "TRAMONTANE_SEATS": "c1:p" },
+    "controlEnv": { "TRAMONTANE_SEATS": "p:c1" },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "fields": ["game.ply", "game.cpu_moves", "game.turn"],
+    "expect": { "game.ply": 1, "game.cpu_moves": 1, "game.turn": 1 },
+    "note": "a CPU (Normal) on Crimson, which sails first with this seed's deal, and a person on Cobalt who never touches the pad (the how-to-play card still open): the CPU sails under the card and the game waits for the person. Control: the person takes Crimson instead, the idle seat is first to sail, and nothing is played (ply 0)"
+  },
+  {
+    "name": "tramontane-newcomer",
+    "app": "tramontane",
+    "frames": 6000,
+    "env": { "TRAMONTANE_SEATS": "p:c0", "TRAMONTANE_NEWCOMER": "1" },
+    "controlEnv": { "TRAMONTANE_SEATS": "p:c0", "TRAMONTANE_NEWCOMER": "lost" },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "fields": ["game.games", "game.human_moves", "game.cpu_moves", "game.stray", "game.state_hash", "game.newcomer_moves", "game.newcomer_kinds", "game.person_kinds", "game.result"],
+    "expect": { "game.games": 1, "game.stray": 0, "game.newcomer_kinds": 2 },
+    "note": "a newcomer on Crimson's pad against CPU Easy, using only what the screen offers (TRAMONTANE_NEWCOMER): it closes the card, takes a lit wind, a lit ship and a lit square, preferring a kind of move it has not made yet (a sail onto open water, a sinking on a red square). A full game ends inside the frame budget with both kinds made (the harbour and the pass, which come only when the chart allows them, are driven by tests/tramontane-moves.mjs). Control: the same player lost (TRAMONTANE_NEWCOMER=lost), who closes the card and walks the cursor but never sails, so no game is played"
+  }
+]

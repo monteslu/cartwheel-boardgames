@@ -32,6 +32,7 @@ and open one in any wasmcart player.
 | [Kilowatt Country](#kilowatt-country) | 1-4 | bid on power plants, buy fuel and light up real cities on seven maps | playable |
 | [Mandible](#mandible) | 1-2 | surround the rival Empress with carved insect pieces | playable |
 | [Fever Line](#fever-line) | 1-4 | work together to cure four fevers spreading across a map | playable |
+| [Tramontane](#tramontane) | 1-2 | sail ships by the wind cards you hold, then pass each wind on | playable |
 
 <!-- One section per game, in the table's order. Template:
 ### <Title>
@@ -167,6 +168,18 @@ win together; eight outbreaks, an empty cube supply or an empty deck lose it.
   GeoNames, CC BY 4.0; coasts from Natural Earth)
 - **Folder:** `games/feverline`
 - **Credits:** inspired by Pandemic
+
+### Tramontane
+
+![Tramontane mid-game: Crimson and Cobalt ships on a teal five by five chart, two wind cards beside each fleet and a waiting wind further out, a see-through ghost showing where the chosen ship will sail](docs/screenshots/tramontane.jpg)
+Two fleets face each other across a five by five chart, with five wind cards between them. On your turn you pick one
+of your two winds and sail a ship along one of its arrows, onto open water or onto an enemy ship to sink it; the wind
+you used then goes to the other fleet. Sink the other flagship, or sail your own flagship into the other fleet's
+harbour, to win.
+
+- **Players:** 2, or 1 against the computer
+- **Folder:** `games/tramontane`
+- **Credits:** inspired by Onitama
 
 ## For developers
 
