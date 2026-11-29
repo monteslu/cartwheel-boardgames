@@ -40,7 +40,7 @@ export const scenes = [
   { id: 'title', card: 'title', lines: [{ text: 'Welcome to ...' }] },
   { id: 'auction', clip: { capture: 'main', from: 440, to?, fit?, speed? }, lines: [
     { text: 'The caption, as spoken.', say: 'a spelling the voice gets right', ring: 'market', arrow: 'bid',
-      zoom: 'card', caption: 'top', hold: 0.5 },
+      zoom: 'card', caption: 'top', hold: 0.5 },   // caption: 'top' moves it off what it covers (also per scene)
   ] },
   { id: 'end', card: 'end', lines: [{ text: 'Have fun!' }] },
 ];

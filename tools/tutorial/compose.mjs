@@ -111,7 +111,7 @@ const plan = scenes.map((sc, i) => {
   }
   sc.lines.forEach((l, li) => {
     const t0 = tm.lines[li].at, t1 = t0 + tm.lines[li].dur;
-    p.items.push({ kind: 'caption', text: l.text, pos: l.caption || sc.caption || (sc.card ? 'bottom' : 'bottom'), t0: t0 - 0.12, t1: t1 + 0.2 });
+    p.items.push({ kind: 'caption', text: l.text, pos: l.caption || sc.caption || 'bottom', t0: t0 - 0.12, t1: t1 + 0.2 });
     for (const kind of ['ring', 'arrow', 'zoom'])
       for (const o of [].concat(l[kind] || [])) {
         const spec = typeof o === 'string' || Array.isArray(o) ? { target: o } : o;
@@ -297,7 +297,13 @@ function drawCaption(p, t) {
     const a = window1(t, it.t0, it.t1, 0.18);
     if (a <= 0) continue;
     ctx.font = `${CAP_FONT}px "Tut Sans"`;
-    const lines = wrap(ctx, it.text, CAP_MAXW);
+    // balanced: the narrowest width that keeps the same number of lines (no lone word on the last line)
+    let lines = wrap(ctx, it.text, CAP_MAXW);
+    if (lines.length > 1) {
+      let lo = 300, hi = CAP_MAXW;
+      while (hi - lo > 8) { const mid = (lo + hi) / 2; if (wrap(ctx, it.text, mid).length > lines.length) lo = mid; else hi = mid; }
+      lines = wrap(ctx, it.text, hi);
+    }
     const bw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 64, bh = lines.length * CAP_LH + 34;
     const bx = (W - bw) / 2;
     const by = it.pos === 'top' ? 24 : (p.sc.card ? H - 60 - bh : H - 72 - bh); // above the game's prompt bar

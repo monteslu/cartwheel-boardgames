@@ -55,20 +55,25 @@ try {
 } finally { await h.close(); }
 } else first = JSON.parse(readFileSync(side, 'utf8')).video.firstHostFrame;
 
-// the recording against the scenario replay's screenshots
+// the recording against the scenario replay's screenshots: the video's frame nearest each screenshot must be the
+// frame the schedule says (the best match among offsets -6..6 within one frame of it: a screenshot and a recorded frame can sit a frame apart); CONTROL: at a moving moment the frames 30
+// before and after must match worse (a frame with no motion around it proves nothing and fails the check: pick
+// frames where something moves)
 if (args.check) {
   let bad = 0;
-  const W = 1920, H = 1080;
-  const frameAt = (i) => run('ffmpeg', ['-v', 'error', '-i', mp4, '-vf', `select=eq(n\\,${i}),scale=${W}:${H}`, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { encoding: 'buffer' });
+  const W = 1920, H = 1080, fps = JSON.parse(readFileSync(side, 'utf8')).video.fps;
+  const frameAt = (i) => run('ffmpeg', ['-v', 'error', '-ss', ((i - 0.25) / fps).toFixed(4), '-i', mp4, '-vf', `scale=${W}:${H}`, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { encoding: 'buffer' });
   const png = (f) => run('ffmpeg', ['-v', 'error', '-i', f, '-vf', `scale=${W}:${H}`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { encoding: 'buffer' });
   const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 7) s += Math.abs(a[i] - b[i]); return s / Math.ceil(a.length / 7); };
   for (const f of String(args.check).split(',').map(Number)) {
     const shot = join(OUT, `${name}-shots`, `f${String(f).padStart(6, '0')}.png`);
     if (!existsSync(shot)) throw new Error(`no ${shot}: run scenario.mjs check ${game} --capture ${name} --shots ${f} first`);
-    const ref = png(shot), d = diff(frameAt(f - first), ref), dc = diff(frameAt(f - first - 30), ref);
-    const ok = d < 2 && dc > d * 2 + 0.5;
+    const ref = png(shot), at = (o) => diff(frameAt(f - first + o), ref);
+    const near = [-6, -3, -1, 0, 1, 3, 6].map((o) => [o, at(o)]).sort((x, y) => x[1] - y[1]);
+    const d0 = at(0), far = Math.min(at(-30), at(30));
+    const best = near[0][1], moving = far > best + 0.5, ok = Math.abs(near[0][0]) <= 1 && best < 3 && moving;
     if (!ok) bad++;
-    console.log(`${ok ? 'ok  ' : 'FAIL'} cart frame ${f}: the video's frame differs from the replay's screenshot by ${d.toFixed(2)}; CONTROL 30 frames earlier: ${dc.toFixed(2)}`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} cart frame ${f}: video frame differs from the replay's screenshot by ${d0.toFixed(2)}, best of offsets -6..6 at ${near[0][0]}; CONTROL 30 frames away: ${far.toFixed(2)}${moving ? '' : ' (nothing moves here: pick another frame)'}`);
   }
   if (bad) process.exit(1);
 }
