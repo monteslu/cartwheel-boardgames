@@ -245,7 +245,8 @@ static void begin_turn(cr_state *s) {
   s->phase = cr_running(s, s->team) ? CR_P_ROLL : CR_P_ROCK;
 }
 
-static void scroll(cr_state *s) {
+/* the rear section falls away, the road shifts back a section, and a new one is laid ahead (code: the drawn layout) */
+static void scroll(cr_state *s, int code) {
   for (int c = 0; c < s->teams * CR_CARS_PER; c++) {
     cr_car *car = &s->car[c];
     if (car->state == CR_RUN || car->state == CR_WRECKED) {
@@ -270,9 +271,19 @@ static void scroll(cr_state *s) {
       lay_section(s, CR_SECS - 1, -1);
       s->section_layout[2] = -2;
       s->finish_laid = 1;
-    } else s->section_layout[2] = -3; /* to draw */
+    } else lay_section(s, CR_SECS - 1, code);
   }
 }
+
+/* the road falls away now: the last section is laid, or a car is in the front three rows */
+static bool road_moves(const cr_state *s) {
+  if (s->finish_laid) return true;
+  for (int c = 0; c < s->teams * CR_CARS_PER; c++)
+    if (s->car[c].state == CR_RUN && s->car[c].row >= CR_ROWS - 3) return true;
+  return false;
+}
+/* the coming scroll lays a drawn section (not the finish, not nothing past it) */
+static bool scroll_draws(const cr_state *s) { return !s->finish_laid && s->placed + 1 < CR_COURSE; }
 
 static void end_turn(cr_state *s) {
   check_end(s);
@@ -282,14 +293,8 @@ static void end_turn(cr_state *s) {
   /* the round is over: the road moves on */
   s->order_i = 0;
   s->round++;
-  bool lead_in_front = false;
-  for (int c = 0; c < s->teams * CR_CARS_PER; c++)
-    if (s->car[c].state == CR_RUN && s->car[c].row >= CR_ROWS - 3) lead_in_front = true;
-  if (s->finish_laid || lead_in_front) scroll(s);
-  check_end(s);
-  if (s->phase == CR_P_OVER) return;
   if (s->round >= CR_MAX_ROUNDS) { s->phase = CR_P_OVER; return; }
-  if (s->section_layout[CR_SECS - 1] == -3) { s->phase = CR_P_SECTION; return; }
+  if (road_moves(s)) { s->phase = CR_P_SECTION, s->pending_scroll = 1; return; } /* a chance event: the next section */
   begin_turn(s);
 }
 
@@ -415,7 +420,9 @@ static int g_outcomes(const void *st, bk_move *out, uint32_t *w, int cap, void *
   } else if (s->phase == CR_P_DAMAGE) { /* 1-3 a miss, 4-5 one hit, 6 two hits */
     for (int f = 1; f <= 6; f++) out[n] = CR_MV(CR_M_DAMAGE, f, 0, 0), w[n++] = 1;
   } else if (s->phase == CR_P_SECTION) {
-    for (int i = 0; i < CR_LAYOUTS * 2; i++) out[n] = CR_MV(CR_M_SECTION, i, 0, 0), w[n++] = 1;
+    if (s->pending_scroll && !scroll_draws(s)) out[n] = CR_MV(CR_M_SECTION, 255, 0, 0), w[n++] = 1; /* nothing to draw */
+    else
+      for (int i = 0; i < CR_LAYOUTS * 2; i++) out[n] = CR_MV(CR_M_SECTION, i, 0, 0), w[n++] = 1;
   }
   return n;
 }
@@ -427,6 +434,13 @@ static void g_apply(void *st, bk_move m, void *u) {
   switch (s->phase) {
   case CR_P_SECTION: {
     if (kind != CR_M_SECTION) CW_FATAL("cinderrun: move %d while a section is drawn", kind);
+    if (s->pending_scroll) {
+      s->pending_scroll = 0;
+      scroll(s, CR_MV_A(m));
+      check_end(s);
+      if (s->phase != CR_P_OVER) begin_turn(s);
+      break;
+    }
     int slot = -1;
     for (int i = 0; i < CR_SECS && slot < 0; i++)
       if (s->section_layout[i] == -3) slot = i;

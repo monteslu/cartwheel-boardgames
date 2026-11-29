@@ -112,7 +112,7 @@ typedef struct cr_state {
   int8_t homes;                          /* cars home so far (the finish order) */
   int8_t last_face, last_rock_row, last_rock_lane, last_standing;
   int8_t section_layout[CR_SECS];        /* each slot's layout (for the view's dressing): -1 start, -2 finish, else id*2+mirror */
-  int8_t scrolls, pad8;
+  int8_t scrolls, pending_scroll;           /* pending_scroll: the round is over and the road falls away at the next draw */
   int32_t moves;                         /* decisions played */
   int32_t events;                        /* a running count the view watches */
 } cr_state;

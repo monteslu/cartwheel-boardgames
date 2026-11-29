@@ -179,14 +179,16 @@ static void flow_tests(void) {
   put(&s, 0, 16, 3), put(&s, 3, 1, 3), put(&s, 4, 9, 5);
   s.phase = CR_P_ATTACK, s.team = 1, s.order_i = 1, s.round = 0;
   CR_RULES2.apply(&s, CR_MV(CR_M_HOLD, 0, 0, 0), NULL);
-  CHECK(s.scrolls == 1 && s.car[3].state == CR_LOST && s.car[0].row == 10 && s.phase == CR_P_SECTION,
-        "the rear section falls away: the car left on it is lost, the leader moves back a section, a new one is drawn");
+  CHECK(s.phase == CR_P_SECTION && cr_turn(&s) == BK_CHANCE && s.pending_scroll, "the round ends with a car in the front rows: the next section is drawn");
+  CR_RULES2.apply(&s, CR_MV(CR_M_SECTION, 3, 0, 0), NULL);
+  CHECK(s.scrolls == 1 && s.car[3].state == CR_LOST && s.car[0].row == 10 && s.phase == CR_P_ROLL && s.section_layout[2] == 3,
+        "the rear section falls away: the car left on it is lost, the leader moves back a section, the new one is laid");
   /* control: no car in the front three rows: nothing falls */
   blank(&s, 2);
   put(&s, 0, 10, 3), put(&s, 3, 1, 3);
   s.phase = CR_P_ATTACK, s.team = 1, s.order_i = 1;
   CR_RULES2.apply(&s, CR_MV(CR_M_HOLD, 0, 0, 0), NULL);
-  CONTROL(s.scrolls == 0 && s.car[3].state == CR_RUN, "with nobody in the front section the road stays");
+  CONTROL(s.scrolls == 0 && s.phase == CR_P_ROLL && s.car[3].state == CR_RUN, "with nobody in the front section the road stays");
   /* knocked out: the last crew standing scores 5 and the race ends */
   blank(&s, 2);
   put(&s, 0, 5, 3), put(&s, 3, 6, 3);
