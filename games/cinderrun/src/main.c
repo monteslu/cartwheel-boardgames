@@ -1,0 +1,538 @@
+/* Cinder Run: two to four crews of three cars race down a black-sand road through the ash badlands, one board
+ * section at a time, while the road falls away behind them (rules.h). People on pads, hot seats or CPUs at three
+ * levels, one shared screen.
+ *
+ *   cinderrun        the game
+ *   cinderrun_auto   CPU crews only, match after match, short beats (cart-smoke and the CPU-only gates)
+ *
+ * Test switches (cw_test_env): CINDERRUN_SEATS=p,c1 (bk_lobby_test_start: p a pad, h a hot seat, c0..c2 a CPU),
+ * CINDERRUN_SEED=<n>, CINDERRUN_FAST=1 (short beats), CINDERRUN_IDLE=<seconds> (a person's turn left alone this long
+ * is played by a stand-in CPU; 0 never; default 45), CINDERRUN_TEST_HIDE=<kind> (a control: that kind of move is never
+ * offered: die car straight veer fire hold rock pass), BK_NO_HUD=1 (art frames). Debug command `replay`: replay the
+ * match so far from its own input recording and compare the state (cr.replay_match) and the input hash. */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "boardkit/bk_view.h"
+#include "cartwheel/debug.h"
+#include "cartwheel/pick3d.h"
+#include "cartwheel/platform.h"
+#include "cartwheel/prompt.h"
+#include "cartwheel/render3d.h"
+#include "cartwheel/scene_file.h"
+#include "cartwheel/ui.h"
+#include "game.h"
+#include "view.h"
+
+static const char *const SEAT_NAMES[CR_MAX_TEAMS] = { "Ember", "Tide", "Sage", "Brass" };
+static const char *const KIND_NAME[3] = { "Dart", "Hammer", "Sting" };
+static const char *const KIND_WORD[CR_K_COUNT] = { "", "die", "car", "straight", "veer", "fire", "hold", "rock", "pass" };
+
+static struct {
+  cr_game g;
+  cw_tree *tree;
+  cw_node world, cam;
+  bool playing, fresh, started_by_env, fast, help;
+  uint64_t start_seed;
+  bk_counter shown[CR_MAX_TEAMS];
+  /* debug */
+  int32_t phase, turn, round, points[CR_MAX_TEAMS], decisions, cpu_moves, pad_moves, pointer_picks, standin_turns, undos,
+      games_done, winner, busy, cursor, teams, target_px[2 * CR_TARGETS], target_kind[CR_TARGETS], kinds_used,
+      pad_kinds[CR_K_COUNT], pointer_kinds[CR_K_COUNT], last_kind, homes, wrecked, lost, scrolls, items, explosions,
+      rumbles, ghosts, help_open, over, rams, shots, boulders, wins[CR_MAX_TEAMS + 1];
+  uint32_t hash;
+  int32_t replaying, replay_done, replay_match, replay_hash_match;
+  uint32_t want_hash, want_input;
+  uint8_t *recording;
+  size_t recording_len;
+} M;
+
+/* ── shell ── */
+static void start(int players, void *user) {
+  (void)players, (void)user;
+  const char *sd = cw_test_env("CINDERRUN_SEED");
+#ifdef CINDERRUN_AUTOPILOT
+  M.fast = true;
+#else
+  M.fast = cw_test_env("CINDERRUN_FAST") && strcmp(cw_test_env("CINDERRUN_FAST"), "0");
+#endif
+  M.g.fast = M.fast;
+  M.start_seed = sd ? strtoull(sd, NULL, 10) : 2026u + (uint64_t)M.g.games_done * 7919u + (uint64_t)cw_frame_index();
+  cr_game_start(&M.g, M.start_seed);
+  const char *idle = cw_test_env("CINDERRUN_IDLE");
+  if (idle) M.g.idle_limit = atoi(idle) * 60;
+  const char *hide = cw_test_env("CINDERRUN_TEST_HIDE");
+  M.g.hide_kind = CR_K_NONE;
+  if (hide)
+    for (int k = 1; k < CR_K_COUNT; k++)
+      if (!strcmp(hide, KIND_WORD[k])) M.g.hide_kind = k;
+  view_reset(&M.g);
+  for (int t = 0; t < CR_MAX_TEAMS; t++) bk_counter_init(&M.shown[t], 0);
+  M.fresh = true;
+  M.replaying = M.replay_done = 0;
+  bool person = false;
+  for (int s = 0; s < M.g.teams; s++) person |= !cr_game_is_cpu(&M.g, s);
+  M.help = person && M.g.games_done == 0;
+  cw_input_record_begin(); /* the whole match, CPU presses and pointer picks included */
+}
+
+static const char *const CREDIT_LINES[] = {
+  "An original racing board game for two to four crews.",
+  "Game, code, rules and art: Luis Montes (MIT). The road, the cars, the hazards and every texture are made in code",
+  "at load (games/cinderrun/src); there are no image or audio files in the cart.",
+  "The mesh builder (src/geo.c) comes from the same author's pinball in even-more-cartwheel-examples (MIT).",
+  "Built on cartwheel-engine and three.c (MIT), which carry three.js's MIT licence for the generated programs.",
+  "Font: Fira Sans (the engine's built-in sans), SIL Open Font License 1.1.",
+  NULL,
+};
+static const bk_credits CREDITS = { .title = "Cinder Run", .inspired_by = "Inspired by Thunder Road: Vendetta", .lines = CREDIT_LINES };
+
+static const char *const HOW[] = {
+  "Race your three cars down the ash road: a quick Dart, a Hammer that rams hard, a Sting with a gun.",
+  "Each turn roll three dice. Choose a die, then a car, then a way: veer left, straight on or veer right.",
+  "Drive into a car to ram it, veer into one to shove it aside, or off the road's edge to wreck it.",
+  "Boulders and wrecks stop you with a hit. Ash spins you to a stop. Lava burns as you pass.",
+  "After driving, your Sting may fire at a car in range: 4 or 5 hits once, 6 hits twice.",
+  "The road falls away behind the leaders: cars left on the last section are lost. Cars at the back drive two rows further.",
+  "Points: 10, 8, 6, 5, 4, 3 for crossing the line in order, 3 for each rival car you wreck, 5 for the last crew standing.",
+  "A crew with no car left on the road rolls boulders down from the ridge: a car that hits one gives it a point.",
+};
+
+static void how_card(cw_vec2 sz, bool prompt) {
+  cw_font f = cw_ui_font_sans();
+  float u = sz.y / 54.0f;
+  float w = sz.x * 0.78f, h = u * 25.5f, x = (sz.x - w) * 0.5f, y = sz.y * 0.13f;
+  cw_r2d_rect(cw_rect_make(x, y, w, h), cw_rgba(0.08f, 0.065f, 0.055f, 0.95f));
+  cw_r2d_rect(cw_rect_make(x, y, w, u * 0.3f), cw_rgba(0.95f, 0.45f, 0.12f, 1));
+  cw_color ink = cw_rgba(0.96f, 0.92f, 0.85f, 1);
+  cw_text_style ts = { .size = u * 2.0f, .color = ink, .wrap_width = w, .align = CW_ALIGN_CENTER };
+  cw_r2d_text(f, "How to play", cw_v2(x, y + u * 0.9f), &ts);
+  for (int i = 0; i < 8; i++) {
+    cw_text_style ls = { .size = u * 1.12f, .color = ink, .wrap_width = w - u * 3, .align = CW_ALIGN_LEFT };
+    cw_r2d_text(f, HOW[i], cw_v2(x + u * 1.5f, y + u * (4.4f + 2.45f * (float)i)), &ls);
+  }
+  if (prompt) cw_prompt_text(f, "{ok} start the race", -1, cw_v2(sz.x * 0.5f, y + h - u * 1.9f), u * 1.2f, cw_rgba(1, 0.8f, 0.5f, 1), CW_ALIGN_CENTER);
+}
+static void how_to_play(cw_vec2 sz, void *user) { (void)user; how_card(sz, false); }
+
+/* the self-playing cart starts four CPUs from the title (unless the test switch seated the match) */
+static void menu_update(cw_shell_screen screen, void *user) {
+  (void)user;
+#ifdef CINDERRUN_AUTOPILOT
+  if (screen == CW_SHELL_TITLE && !M.started_by_env && !bk_lobby_started_by_test() && cw_frame_index() >= 1) {
+    static const int cpu[4] = { 1, 2, 0, 1 };
+    cw_shell_start_seats(4, cpu);
+    M.started_by_env = true;
+  }
+#else
+  (void)screen;
+#endif
+}
+
+static const bk_title TITLE = { .test_env = "CINDERRUN_SEATS", .credits = &CREDITS, .how_to_play = how_to_play, .menu_update = menu_update };
+
+static void cmd_replay(int argc, const char **argv, cw_reply *r) {
+  (void)argc, (void)argv;
+  if (cw_shell_screen_now() != CW_SHELL_PLAY || !cw_input_recording_active()) {
+    cw_reply_error(r, "replay needs a match in play");
+    return;
+  }
+  M.want_hash = (uint32_t)bk_match_hash(M.g.match);
+  cw_input_record_end();
+  M.want_input = cw_input_record_hash();
+  size_t len = 0;
+  const uint8_t *d = cw_input_recording(&len);
+  free(M.recording);
+  M.recording = malloc(len ? len : 1);
+  memcpy(M.recording, d, len);
+  M.recording_len = len;
+  int32_t idle = M.g.idle_limit, hide = M.g.hide_kind;
+  cr_game_start(&M.g, M.start_seed); /* the match from its start; the recording drives it */
+  M.g.idle_limit = idle, M.g.hide_kind = hide;
+  view_reset(&M.g);
+  if (!cw_input_replay_begin(M.recording, M.recording_len)) {
+    cw_reply_error(r, "the recording did not load");
+    return;
+  }
+  M.replaying = 1;
+  M.replay_done = M.replay_match = M.replay_hash_match = 0;
+  cw_reply_printf(r, "{\"bytes\":%zu,\"state\":%u,\"input\":%u}", len, M.want_hash, M.want_input);
+}
+
+static void init(void *user) {
+  (void)user;
+  cw_shell_desc d = { .title = "Cinder Run", .subtitle = "three cars, one road, and it falls away behind you", .start = start };
+  bk_lobby_desc(&d, CR_MAX_TEAMS, SEAT_NAMES, NULL);
+  bk_title_desc(&d, &TITLE);
+  cw_shell_init(&d);
+  cr_game_init(&M.g);
+  M.tree = cw_scene_app_tree();
+  M.world = cw_node_get(cw_tree_root(M.tree), "World");
+  M.cam = cw_node_get(M.world, "Camera");
+  cw_node3d_look_at(M.cam, (t3_vec3){ 0, 0.2f, -0.2f }, (t3_vec3){ 0, 1, 0 });
+  view_init(M.tree, M.world, M.cam);
+  cw_cursors_set_nodes(bk_select_cursors(M.g.sel), view_target_nodes(), CR_TARGETS);
+  cw_debug_i32("cr.phase", &M.phase);
+  cw_debug_i32("cr.turn", &M.turn);
+  cw_debug_i32("cr.round", &M.round);
+  cw_debug_i32("cr.teams", &M.teams);
+  cw_debug_field("cr.points", M.points, CW_DBG_I32, CR_MAX_TEAMS);
+  cw_debug_u32("cr.hash", &M.hash);
+  cw_debug_i32("cr.decisions", &M.decisions);
+  cw_debug_i32("cr.cpu_moves", &M.cpu_moves);
+  cw_debug_i32("cr.pad_moves", &M.pad_moves);
+  cw_debug_i32("cr.pointer_picks", &M.pointer_picks);
+  cw_debug_i32("cr.standin_turns", &M.standin_turns);
+  cw_debug_i32("cr.undos", &M.undos);
+  cw_debug_i32("cr.games_done", &M.games_done);
+  cw_debug_field("cr.wins", M.wins, CW_DBG_I32, CR_MAX_TEAMS + 1);
+  cw_debug_i32("cr.winner", &M.winner);
+  cw_debug_i32("cr.over", &M.over);
+  cw_debug_i32("cr.busy", &M.busy);
+  cw_debug_i32("cr.help", &M.help_open);
+  cw_debug_i32("cr.cursor", &M.cursor);
+  cw_debug_field("cr.target_px", M.target_px, CW_DBG_I32, 2 * CR_TARGETS);
+  cw_debug_field("cr.target_kind", M.target_kind, CW_DBG_I32, CR_TARGETS);
+  cw_debug_i32("cr.kinds_used", &M.kinds_used);
+  cw_debug_field("cr.pad_kinds", M.pad_kinds, CW_DBG_I32, CR_K_COUNT);
+  cw_debug_field("cr.pointer_kinds", M.pointer_kinds, CW_DBG_I32, CR_K_COUNT);
+  cw_debug_i32("cr.last_kind", &M.last_kind);
+  cw_debug_i32("cr.homes", &M.homes);
+  cw_debug_i32("cr.wrecked", &M.wrecked);
+  cw_debug_i32("cr.lost", &M.lost);
+  cw_debug_i32("cr.scrolls", &M.scrolls);
+  cw_debug_i32("cr.items", &M.items);
+  cw_debug_i32("cr.explosions", &M.explosions);
+  cw_debug_i32("cr.rumbles", &M.rumbles);
+  cw_debug_i32("cr.ghosts", &M.ghosts);
+  cw_debug_i32("cr.rams", &M.rams);
+  cw_debug_i32("cr.shots", &M.shots);
+  cw_debug_i32("cr.boulders", &M.boulders);
+  cw_debug_i32("cr.replaying", &M.replaying);
+  cw_debug_i32("cr.replay_done", &M.replay_done);
+  cw_debug_i32("cr.replay_match", &M.replay_match);
+  cw_debug_i32("cr.replay_hash_match", &M.replay_hash_match);
+  cw_debug_command("replay", "replay: replay the match from its start out of its own recording, then compare (cr.replay_match)", cmd_replay);
+}
+
+static void publish(void) {
+  const cr_state *s = cr_game_state(&M.g);
+  M.phase = s->phase, M.round = s->round, M.teams = s->teams;
+  M.turn = bk_match_over(M.g.match) ? -1 : bk_match_turn(M.g.match);
+  for (int t = 0; t < CR_MAX_TEAMS; t++) M.points[t] = t < s->teams ? s->points[t] : 0;
+  M.hash = (uint32_t)bk_match_hash(M.g.match);
+  M.decisions = M.g.decisions, M.cpu_moves = M.g.cpu_moves, M.pad_moves = M.g.pad_moves, M.pointer_picks = M.g.pointer_picks;
+  M.standin_turns = M.g.standin_turns, M.undos = M.g.undos, M.games_done = M.g.games_done;
+  for (int i = 0; i <= CR_MAX_TEAMS; i++) M.wins[i] = M.g.wins[i];
+  M.winner = cr_winner(s), M.over = bk_match_over(M.g.match);
+  M.busy = M.g.busy, M.help_open = M.help;
+  M.cursor = M.turn >= 0 ? bk_select_target(M.g.sel, M.turn) : -1;
+  for (int t = 0; t < CR_TARGETS; t++) M.target_kind[t] = cr_game_target_on(&M.g, t) ? cr_game_target_kind(&M.g, t) : 0;
+  M.kinds_used = M.g.kinds_used, M.last_kind = M.g.last_kind;
+  for (int k = 0; k < CR_K_COUNT; k++) M.pad_kinds[k] = M.g.pad_kinds[k], M.pointer_kinds[k] = M.g.pointer_kinds[k];
+  M.homes = M.wrecked = M.lost = 0;
+  for (int c = 0; c < s->teams * CR_CARS_PER; c++)
+    M.homes += s->car[c].state == CR_HOME, M.wrecked += s->car[c].state == CR_WRECKED, M.lost += s->car[c].state == CR_LOST;
+  M.scrolls = s->scrolls;
+  const cr_view_stats *vs = view_stats();
+  M.items = vs->items, M.explosions = vs->explosions, M.rumbles = vs->rumbles, M.ghosts = vs->ghosts, M.rams = vs->rams;
+  M.shots = vs->shots, M.boulders = vs->boulders;
+}
+
+static void fixed_update(void *user, double dt) {
+  (void)user, (void)dt;
+  if (!cw_shell_update()) return;
+  if (M.fresh) { M.fresh = false; return; } /* the start tick is not recorded: play begins at the next */
+  if (M.replaying && !cw_input_replay_active()) {
+    M.replay_match = (uint32_t)bk_match_hash(M.g.match) == M.want_hash;
+    M.replay_hash_match = cw_input_replay_hash() == M.want_input;
+    M.replaying = 0;
+    M.replay_done = 1;
+    cw_info("cinderrun replay: state %s, input hash %s", M.replay_match ? "same" : "DIFFERENT", M.replay_hash_match ? "same" : "DIFFERENT");
+  }
+  /* the how-to card at the first match: any person's confirm closes it (and is not a move) */
+  if (M.help) {
+    for (int s = 0; s < M.g.teams; s++)
+      if (!cr_game_is_cpu(&M.g, s) && cw_action_just_pressed(s, M.g.ok)) M.help = false;
+    cw_pointer pt = cw_input_pointer();
+    if (pt.pressed) M.help = false;
+    if (!M.help) M.g.idle_t = 0;
+  }
+  /* the cursors read directions and taps on the camera's picture (set in the tick, before the CPUs walk their cursors) */
+  view_place_targets(&M.g);
+  cw_view3d view;
+  if (cw_canvas_views3d(M.tree, &view, 1) == 1) {
+    for (int p = 0; p < M.g.teams; p++) cw_cursors_set_view(bk_select_cursors(M.g.sel), p, &view);
+    for (int t = 0; t < CR_TARGETS; t++) {
+      cw_vec2 q = cw_cursors_screen(bk_select_cursors(M.g.sel), 0, t);
+      M.target_px[2 * t] = (int32_t)lroundf(q.x), M.target_px[2 * t + 1] = (int32_t)lroundf(q.y);
+    }
+  }
+  view_tick(&M.g);
+  bool was_help = M.help;
+  if (was_help) M.g.busy = M.g.busy; /* the card only covers the table: CPUs play under it */
+  if (M.help && !cr_game_is_cpu(&M.g, bk_match_over(M.g.match) ? 0 : bk_match_turn(M.g.match))) {
+    /* a person's turn under the card: nothing reads their pad until it closes (the stand-in still steps in when idle) */
+    bool busy = M.g.busy;
+    M.g.busy = true;
+    if (M.g.idle_limit > 0 && ++M.g.idle_t >= M.g.idle_limit) M.help = false;
+    cr_game_tick(&M.g);
+    M.g.busy = busy;
+  } else cr_game_tick(&M.g);
+  if (bk_match_over(M.g.match) && M.g.over_ticks > (M.fast ? 150 : 300) && !M.g.busy) {
+#ifdef CINDERRUN_AUTOPILOT
+    start(M.g.teams, NULL); /* the next race */
+#else
+    for (int p = 0; p < M.g.teams; p++)
+      if (!cr_game_is_cpu(&M.g, p) && cw_action_just_pressed(p, M.g.ok)) { start(M.g.teams, NULL); break; }
+#endif
+  }
+  publish();
+  M.playing = true;
+}
+
+static void update(void *user, double dt) {
+  (void)user;
+  if (!M.playing || !M.g.match) return;
+  int turn = bk_match_over(M.g.match) ? -1 : bk_match_turn(M.g.match);
+  if (turn >= 0 && !cr_game_is_cpu(&M.g, turn)) bk_select_pointer(M.g.sel, turn, M.tree);
+  bk_select_update(M.g.sel, (float)dt);
+  view_frame(&M.g, (float)dt);
+  const cr_state *s = view_shown();
+  for (int t = 0; t < CR_MAX_TEAMS; t++) {
+    if (t < s->teams && s->points[t] != M.shown[t].target) bk_counter_set(&M.shown[t], s->points[t]);
+    bk_counter_update(&M.shown[t], (float)dt);
+  }
+}
+
+/* ── the HUD ── */
+static void text_c(cw_font f, const char *s, float cx, float y, float size, cw_color c, float outline) {
+  cw_text_style st = { .size = size, .color = c, .outline_width = outline };
+  cw_text_metrics m = cw_font_measure(f, s, &st);
+  cw_r2d_text(f, s, cw_v2(cx - m.width * 0.5f, y), &st);
+}
+static void text_l(cw_font f, const char *s, float x, float y, float size, cw_color c) {
+  cw_text_style st = { .size = size, .color = c };
+  cw_r2d_text(f, s, cw_v2(x, y), &st);
+}
+static float text_w(cw_font f, const char *s, float size) {
+  cw_text_style st = { .size = size };
+  return cw_font_measure(f, s, &st).width;
+}
+
+static const char *seat_label(int t) {
+  static char buf[4][48];
+  const bk_seat *st = &M.g.seat[t];
+  snprintf(buf[t], sizeof buf[t], "%s%s", SEAT_NAMES[t],
+           st->kind == BK_SEAT_CPU ? (st->level == 0 ? "  CPU Easy" : st->level == 1 ? "  CPU Normal" : "  CPU Hard") : "");
+  return buf[t];
+}
+
+static void crew_panels(cw_vec2 sz, float u, int turn) {
+  cw_font f = cw_ui_font_sans();
+  const cr_state *s = view_shown();
+  int n = s->teams;
+  float pw = sz.x * 0.215f, gap = sz.x * 0.012f, tot = (float)n * pw + (float)(n - 1) * gap, x0 = (sz.x - tot) * 0.5f, y0 = u * 0.5f;
+  for (int t = 0; t < n; t++) {
+    float x = x0 + (float)t * (pw + gap);
+    cw_color c = bk_seat_color(t);
+    bool on = t == turn;
+    float h = u * 7.4f;
+    cw_r2d_rect(cw_rect_make(x, y0, pw, h), cw_rgba(0.05f, 0.04f, 0.035f, on ? 0.92f : 0.78f));
+    cw_r2d_rect(cw_rect_make(x, y0, pw, u * (on ? 0.45f : 0.22f)), c);
+    if (on) cw_r2d_rect_lines(cw_rect_make(x, y0, pw, h), u * 0.12f, c);
+    text_l(f, seat_label(t), x + u * 0.6f, y0 + u * 0.75f, u * 1.15f, c);
+    char pts[16];
+    snprintf(pts, sizeof pts, "%d", bk_counter_value(&M.shown[t]));
+    cw_text_style big = { .size = u * 2.3f, .color = CW_WHITE };
+    float pwid = cw_font_measure(f, pts, &big).width;
+    cw_r2d_text(f, pts, cw_v2(x + pw - pwid - u * 0.6f, y0 + u * 0.45f), &big);
+    for (int k = 0; k < CR_CARS_PER; k++) {
+      const cr_car *car = &s->car[t * CR_CARS_PER + k];
+      float ry = y0 + u * (2.75f + 1.5f * (float)k);
+      cw_color ink = car->state == CR_RUN ? cw_rgba(0.93f, 0.9f, 0.84f, 1) : cw_rgba(0.6f, 0.57f, 0.53f, 1);
+      text_l(f, KIND_NAME[k], x + u * 0.6f, ry, u * 1.1f, ink);
+      float px = x + u * 5.6f;
+      if (car->state == CR_RUN) {
+        int mx = cr_hull_max(k);
+        for (int i = 0; i < mx; i++) {
+          cw_rect r = cw_rect_make(px + (float)i * u * 0.75f, ry + u * 0.25f, u * 0.55f, u * 0.8f);
+          if (i < car->hull) cw_r2d_rect(r, c);
+          else cw_r2d_rect_lines(r, u * 0.08f, cw_rgba(0.6f, 0.55f, 0.5f, 0.9f));
+        }
+      } else {
+        const char *w = car->state == CR_HOME ? "home" : car->state == CR_WRECKED ? "wrecked" : "lost";
+        text_l(f, w, px, ry, u * 1.1f, car->state == CR_HOME ? cw_rgba(1, 0.85f, 0.4f, 1) : ink);
+      }
+    }
+  }
+}
+
+/* what the thing under the cursor would do, in plain words */
+static void focus_text(char *out, size_t cap, char *detail, size_t dcap) {
+  out[0] = detail[0] = 0;
+  const cr_state *s = cr_game_state(&M.g);
+  int turn = bk_match_turn(M.g.match);
+  int t = bk_select_target(M.g.sel, turn);
+  if (t < 0 || !cr_game_target_on(&M.g, t)) return;
+  bk_move m = cr_game_move_of(&M.g, t);
+  switch (CR_MV_KIND(m)) {
+  case CR_M_DIE: {
+    int v = s->dice[CR_MV_A(m)];
+    snprintf(out, cap, "Drive %d rows with this die", v);
+    snprintf(detail, dcap, "a Dart drives one row further; a car at the back rides the ash wind two further");
+    break;
+  }
+  case CR_M_CAR: {
+    const cr_car *c = &s->car[CR_MV_A(m)];
+    int reach = cr_reach(c->kind, s->dice[s->die]) + (c->row < CR_SEC_ROWS ? CR_TAILWIND : 0);
+    snprintf(out, cap, "%s's %s: up to %d rows", SEAT_NAMES[c->team], KIND_NAME[c->kind], reach);
+    snprintf(detail, dcap, "%s", c->kind == CR_DART ? "quick and light: one row further on every die" :
+                                 c->kind == CR_HAMMER ? "rams for two and takes nothing ramming" : "carries the gun: fires up to four rows");
+    break;
+  }
+  case CR_M_PATH: {
+    cr_drive d;
+    int a = CR_MV_A(m);
+    if (!cr_simulate(s, s->pick_car, s->dice[s->die], a - 1, &d)) return;
+    const char *way = a == 0 ? "Veer left" : a == 1 ? "Straight on" : "Veer right";
+    int rows = d.row[d.n - 1] - d.row[0];
+    if (d.home) snprintf(out, cap, "%s: across the finish line", way);
+    else snprintf(out, cap, "%s: %d row%s", way, rows, rows == 1 ? "" : "s");
+    if (d.hit_car >= 0) {
+      const cr_car *o = &s->car[d.hit_car];
+      const char *verb = d.bump == CR_B_RAM ? "rams" : d.bump == CR_B_SWIPE ? "shoves aside" : d.bump == CR_B_PINNED ? "pins" : "shoves off the road";
+      snprintf(detail, dcap, "%s %s's %s%s%s", verb, SEAT_NAMES[o->team], o->team == s->team ? "own " : "", KIND_NAME[o->kind],
+               d.wrecked_hit ? ": wrecks it" : d.hit_damage == 2 ? ": two hits" : ": one hit");
+    } else if (d.bump == CR_B_CRASH) snprintf(detail, dcap, "crashes into %s: one hit", CR_TKIND(s->terrain[d.bump_row][d.bump_lane]) == CR_T_WRECK ? "a wreck" : "a boulder");
+    else if (d.event[d.n - 1] == CR_E_SLICK) snprintf(detail, dcap, "spins to a stop on the ash");
+    else if (d.bump == CR_B_EDGE) snprintf(detail, dcap, "stops at the end of the laid road");
+    else if (d.bump == CR_B_STUCK) snprintf(detail, dcap, "bogs down in loose cinder");
+    if (d.self_damage && d.bump != CR_B_CRASH) {
+      size_t l = strlen(detail);
+      snprintf(detail + l, dcap - l, "%s%s", l ? "; " : "", d.wrecked_self ? "it is wrecked" : "it takes a hit");
+    }
+    break;
+  }
+  case CR_M_TARGET: {
+    const cr_car *o = &s->car[CR_MV_A(m)];
+    snprintf(out, cap, "Fire at %s's %s", SEAT_NAMES[o->team], KIND_NAME[o->kind]);
+    snprintf(detail, dcap, "roll the damage die: 4 or 5 one hit, 6 two hits (it has %d left)", o->hull);
+    break;
+  }
+  case CR_M_HOLD: snprintf(out, cap, "Hold fire and end the turn"); break;
+  case CR_M_ROCK: snprintf(out, cap, "Roll a boulder down here"); snprintf(detail, dcap, "a car that hits it gives you a point, three if it wrecks"); break;
+  case CR_M_PASS: snprintf(out, cap, "Pass: no boulder this turn"); break;
+  default: break;
+  }
+}
+
+static void hud(cw_vec2 sz, float dt) {
+  cw_font f = cw_ui_font_sans();
+  float u = sz.y / 54.0f;
+  const cr_state *s = cr_game_state(&M.g);
+  int turn = bk_match_over(M.g.match) ? -1 : bk_match_turn(M.g.match);
+  view_hud(&M.g, sz, dt);
+  crew_panels(sz, u, M.g.busy ? -1 : turn);
+  /* the road: how far along */
+  {
+    const cr_state *v = view_shown();
+    char line[64];
+    int sec = v->placed - CR_SECS + 1 + (v->finish_laid ? v->scrolls - (CR_COURSE - CR_SECS) : 0);
+    (void)sec;
+    if (v->finish_laid) snprintf(line, sizeof line, "Round %d   the finish is laid", v->round + 1);
+    else snprintf(line, sizeof line, "Round %d   %d more section%s to the finish", v->round + 1, CR_COURSE - v->placed, CR_COURSE - v->placed == 1 ? "" : "s");
+    cw_text_style st = { .size = u * 1.05f, .color = cw_rgba(0.95f, 0.88f, 0.75f, 0.95f), .outline_width = 2 };
+    cw_r2d_text(f, line, cw_v2(u * 0.8f, sz.y - u * 2.2f), &st);
+  }
+  /* the banner: the last thing that happened */
+  float ba;
+  const char *b = view_banner(&ba);
+  if (b[0]) {
+    float w = text_w(f, b, u * 1.5f) + u * 3;
+    cw_r2d_rect(cw_rect_make((sz.x - w) * 0.5f, sz.y * 0.205f, w, u * 2.6f), cw_rgba(0.06f, 0.045f, 0.035f, 0.82f * ba));
+    text_c(f, b, sz.x * 0.5f, sz.y * 0.205f + u * 0.45f, u * 1.5f, cw_rgba(1, 0.9f, 0.75f, ba), 0);
+  }
+  cw_color ink = cw_rgba(1, 0.96f, 0.9f, 1);
+  cw_vec2 at = cw_v2(sz.x * 0.5f, sz.y - u * 2.4f);
+  if (bk_match_over(M.g.match)) {
+    if (M.g.busy) return;
+    int w = cr_winner(s);
+    float pw = sz.x * 0.42f, ph = u * (7.5f + 2.0f * (float)s->teams), px = (sz.x - pw) * 0.5f, py = sz.y * 0.3f;
+    cw_r2d_rect(cw_rect_make(px, py, pw, ph), cw_rgba(0.06f, 0.05f, 0.04f, 0.94f));
+    cw_r2d_rect(cw_rect_make(px, py, pw, u * 0.35f), w == CR_DRAW ? cw_rgba(0.8f, 0.75f, 0.6f, 1) : bk_seat_color(w));
+    char line[80];
+    if (w == CR_DRAW) snprintf(line, sizeof line, "A dead heat");
+    else snprintf(line, sizeof line, "%s wins the run", SEAT_NAMES[w]);
+    text_c(f, line, sz.x * 0.5f, py + u * 1.2f, u * 2.4f, w == CR_DRAW ? ink : bk_seat_color(w), 0);
+    int order[CR_MAX_TEAMS];
+    for (int i = 0; i < s->teams; i++) order[i] = i;
+    for (int i = 0; i < s->teams; i++)
+      for (int j = i + 1; j < s->teams; j++)
+        if (s->points[order[j]] > s->points[order[i]]) { int x = order[i]; order[i] = order[j]; order[j] = x; }
+    for (int i = 0; i < s->teams; i++) {
+      int t = order[i];
+      snprintf(line, sizeof line, "%s   %d points   %d home, %d wrecked%s", SEAT_NAMES[t], s->points[t], s->home_n[t], s->wrecks[t],
+               s->last_standing == t ? ", last standing" : "");
+      text_c(f, line, sz.x * 0.5f, py + u * (4.6f + 2.0f * (float)i), u * 1.25f, bk_seat_color(t), 0);
+    }
+    if (M.g.over_ticks > (M.fast ? 150 : 300)) cw_prompt_text(f, "{ok} race again", -1, cw_v2(sz.x * 0.5f, py + ph - u * 1.6f), u * 1.2f, ink, CW_ALIGN_CENTER);
+    return;
+  }
+  if (M.g.busy || turn < 0) return;
+  char line[96];
+  if (cr_game_is_cpu(&M.g, turn) || M.g.standin_seat == turn) {
+    snprintf(line, sizeof line, M.g.standin_seat == turn ? "%s stepped away: the computer drives this turn" : s->phase == CR_P_ROCK ? "%s is up on the ridge" : "%s is driving", SEAT_NAMES[turn]);
+    cw_prompt_text(f, line, -1, at, u * 1.25f, ink, CW_ALIGN_CENTER);
+    return;
+  }
+  /* the focus panel: what the choice under the cursor does */
+  char focus[96], detail[128];
+  focus_text(focus, sizeof focus, detail, sizeof detail);
+  if (focus[0]) {
+    float w = fmaxf(text_w(f, focus, u * 1.55f), text_w(f, detail, u * 1.1f)) + u * 3;
+    float y = sz.y - u * 8.1f;
+    cw_r2d_rect(cw_rect_make((sz.x - w) * 0.5f, y, w, u * (detail[0] ? 4.4f : 2.7f)), cw_rgba(0.05f, 0.04f, 0.035f, 0.88f));
+    cw_r2d_rect(cw_rect_make((sz.x - w) * 0.5f, y, u * 0.3f, u * (detail[0] ? 4.4f : 2.7f)), bk_seat_color(turn));
+    text_c(f, focus, sz.x * 0.5f, y + u * 0.45f, u * 1.55f, CW_WHITE, 0);
+    if (detail[0]) text_c(f, detail, sz.x * 0.5f, y + u * 2.55f, u * 1.1f, cw_rgba(0.9f, 0.84f, 0.74f, 1), 0);
+  }
+  const char *p = s->phase == CR_P_DIE ? "{left|right} choose a die    {ok} drive with it" :
+                  s->phase == CR_P_CAR ? "{left|right} choose a car    {ok} drive it    {back} undo" :
+                  s->phase == CR_P_PATH ? "{left|right} choose the way    {ok} go    {back} undo" :
+                  s->phase == CR_P_ATTACK ? "{left|right} choose a target or hold fire    {ok} confirm    {back} undo" :
+                  s->phase == CR_P_ROCK ? "{left|right} choose a lane or pass    {ok} roll it down" : "";
+  snprintf(line, sizeof line, "%s: %s", SEAT_NAMES[turn], p);
+  cw_vec2 pw = cw_v2(sz.x * 0.5f, at.y);
+  cw_text_style st = { .size = u * 1.25f };
+  (void)st;
+  cw_prompt_text(f, line, turn, pw, u * 1.25f, ink, CW_ALIGN_CENTER);
+}
+
+static void render(void *user, double alpha) {
+  (void)user, (void)alpha;
+  static double last;
+  double now = cw_time();
+  float dt = last > 0 ? (float)(now - last) : 0;
+  last = now;
+  cw_shell_screen sc = cw_shell_screen_now();
+  if (M.playing && (sc == CW_SHELL_PLAY || sc == CW_SHELL_PAUSE) && cw_shell_hud_shown() && !bk_hud_hidden()) {
+    cw_r2d_begin(&(cw_r2d_pass_desc){ 0 });
+    cw_vec2 sz = cw_r2d_canvas_size();
+    hud(sz, dt);
+    if (M.help) how_card(sz, true);
+    cw_r2d_end();
+  }
+  cw_shell_draw();
+}
+
+cw_app_desc cw_main(int argc, char **argv) {
+  (void)argc, (void)argv;
+  static cw_app_desc base = { .title = "Cinder Run", .width = 1280, .height = 720, .init = init, .fixed_update = fixed_update,
+                              .update = update, .render = render, .debug = true };
+  base.save = cw_shell_save_region();
+  base.save_size = cw_shell_save_region_size();
+  return cw_scene_app("main.cwscene", &base);
+}

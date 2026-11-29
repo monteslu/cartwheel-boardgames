@@ -1,0 +1,58 @@
+[scene format=1]
+
+; Cinder Run's badlands at dusk: a camera over the road, the low sun the sky drives (warm, from the west, behind the
+; race), the haze over the far dunes. The road, the cars, the dunes and the hills are built in code (src/view.c) under World.
+[node name="World" type="Node3D"]
+
+[node name="Camera" parent="." type="Camera3D"]
+position = vec3(0, 10.2, 13.2)
+fov = 40
+near = 0.2
+far = 180
+
+[node name="Sky" parent="." type="ProceduralSky"]
+sun = "../Sun"
+time_of_day = 17.45
+latitude = 30
+declination = 12
+north = 0
+sun_energy = 5
+rayleigh = 1.3
+mie = 1.8
+sun_disk_intensity = 0.03
+
+[node name="Sun" parent="." type="DirectionalLight3D"]
+shadow = true
+shadow_extent = 16
+shadow_size = 2048
+
+; the sky's cool light from the east, no shadow
+[node name="Fill" parent="." type="DirectionalLight3D"]
+rotation = vec3(-0.9, -2.3, 0)
+color = color(0.5, 0.58, 0.85, 1)
+energy = 0.55
+
+[node name="Env" parent="." type="WorldEnvironment"]
+ambient_color = color(0.85, 0.62, 0.5, 1)
+ambient_energy = 0.18
+sky_color = color(0.55, 0.5, 0.6, 1)
+ground_color = color(0.14, 0.09, 0.06, 1)
+hemi_energy = 0.45
+fog_mode = LINEAR
+fog_color = color(0.62, 0.42, 0.3, 1)
+fog_near = 26
+fog_far = 110
+
+[node name="Post" parent="." type="PostProcess"]
+msaa = 4
+tonemap = AGX
+exposure = 1.0
+bloom = true
+bloom_intensity = 0.1
+bloom_threshold = 1.0
+ssao = true
+ssao_radius = 0.25
+ssao_intensity = 0.9
+vignette = true
+vignette_intensity = 0.4
+vignette_smoothness = 0.6

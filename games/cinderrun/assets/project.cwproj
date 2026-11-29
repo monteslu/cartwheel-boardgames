@@ -1,0 +1,8 @@
+; cinderrun project settings
+name = Cinder Run
+app = cinderrun
+main_scene = main.cwscene
+app_id = org.cartwheel.cinderrun
+render.width = 1280
+render.height = 720
+render.vsync = true

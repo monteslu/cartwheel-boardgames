@@ -189,6 +189,7 @@ void cr_game_start(cr_game *g, uint64_t seed) {
   for (int s = 0; s < CR_MAX_TEAMS; s++) bk_cpu_free(g->cpu[s]), g->cpu[s] = NULL;
   bk_cpu_free(g->standin), g->standin = NULL;
   int n = bk_lobby_seats(g->seat, CR_MAX_TEAMS);
+  if (n == 1) g->seat[1] = (bk_seat){ BK_SEAT_CPU, 1 }, n = 2; /* alone at the start line: a Normal CPU crew races too */
   if (n < 2 || n > CR_MAX_TEAMS) CW_FATAL("cinderrun: %d crews (2 to 4)", n);
   g->teams = n;
   g->seed = seed;
@@ -200,13 +201,15 @@ void cr_game_start(cr_game *g, uint64_t seed) {
     if (g->seat[s].kind == BK_SEAT_CPU) {
       cr_cpu_options(g->seat[s].level, 0, &opts[s]);
       g->cpu[s] = bk_cpu_new(cr_rules(n), &(bk_cpu_desc){ .level = g->seat[s].level, .options = &opts[s], .next_press = enter_move,
-                                                          .user = g, .seed = bk_seed_mix(seed, (uint64_t)s) });
+                                                          .user = g, .seed = bk_seed_mix(seed, (uint64_t)s),
+                                                          .think_ticks = g->fast ? 3 : 0, .press_gap = g->fast ? 2 : 0 });
     }
     bk_select_place(g->sel, s, -1);
   }
   cr_cpu_options(1, 0, &opts[CR_MAX_TEAMS]);
   g->standin = bk_cpu_new(cr_rules(n), &(bk_cpu_desc){ .level = 1, .options = &opts[CR_MAX_TEAMS], .next_press = enter_move,
-                                                       .user = g, .seed = bk_seed_mix(seed, 99) });
+                                                       .user = g, .seed = bk_seed_mix(seed, 99),
+                                                       .think_ticks = g->fast ? 3 : 0, .press_gap = g->fast ? 2 : 0 });
   g->over_ticks = 0;
   g->idle_t = 0, g->standin_seat = -1;
   place_cursor(g);

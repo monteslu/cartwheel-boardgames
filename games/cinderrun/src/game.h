@@ -45,6 +45,7 @@ typedef struct cr_game {
   bk_select *sel;
   cw_action left, right, up, down, ok, back;
   uint64_t seed;
+  bool fast;            /* short beats: CPUs think and press quickly (the self-playing cart, tests) */
   bool busy;            /* the view is still showing the last thing that happened: nobody moves */
   int idle_t, idle_limit, standin_seat; /* standin_seat: the idle person's seat the stand-in plays (-1 none) */
   int hide_kind;        /* a test control: this kind of move is never offered (CR_K_NONE: none hidden) */
