@@ -287,8 +287,8 @@ export const scenes = [
   ] },
   // the winning move, then the clean surrounded board held while the win is said; the banner comes after
   { id: 'win', clip: { capture: 'main', from: START.win, to: WIN_HOLD }, lines: [
-    { text: 'The Weaver always moves exactly three spaces around the group, no more and no less.', zoom: { target: 'empressEbony', scale: 7 }, ring: { target: 'weaverIvory', at: 1.0 } },
-    { text: 'Six sides covered, so Ivory wins the game!', zoom: { target: 'empressEbony', scale: 7 }, ring: 'empressEbony' },
+    { text: 'The Weaver always moves exactly three spaces around the group, no more and no less.', zoom: { target: 'empressEbony', scale: 3.6 }, ring: { target: 'weaverIvory', at: 1.0 } },
+    { text: 'Six sides covered, so Ivory wins the game!', zoom: { target: 'empressEbony', scale: 3.6 }, ring: 'empressEbony' },
   ] },
   { id: 'over', clip: { capture: 'main', from: WIN_HOLD }, lines: [
     { text: 'If both Empresses are surrounded at the same time, or the same position comes up three times, the game is a draw.', ring: { target: 'banner', at: 1.1 } },
