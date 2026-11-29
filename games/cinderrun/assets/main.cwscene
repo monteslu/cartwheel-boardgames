@@ -5,7 +5,7 @@
 [node name="World" type="Node3D"]
 
 [node name="Camera" parent="." type="Camera3D"]
-position = vec3(0, 10.2, 13.2)
+position = vec3(0, 9.9, 11.4)
 fov = 40
 near = 0.2
 far = 180
@@ -34,19 +34,19 @@ energy = 0.55
 
 [node name="Env" parent="." type="WorldEnvironment"]
 ambient_color = color(0.85, 0.62, 0.5, 1)
-ambient_energy = 0.12
+ambient_energy = 0.2
 sky_color = color(0.55, 0.5, 0.6, 1)
 ground_color = color(0.14, 0.09, 0.06, 1)
-hemi_energy = 0.32
+hemi_energy = 0.45
 fog_mode = LINEAR
-fog_color = color(0.24, 0.15, 0.11, 1)
-fog_near = 26
-fog_far = 110
+fog_color = color(0.55, 0.27, 0.12, 1)
+fog_near = 22
+fog_far = 75
 
 [node name="Post" parent="." type="PostProcess"]
 msaa = 4
 tonemap = AGX
-exposure = 1.0
+exposure = 1.2
 bloom = true
 bloom_intensity = 0.1
 bloom_threshold = 1.0

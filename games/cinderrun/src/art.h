@@ -12,5 +12,6 @@ uint8_t *art_slick(int n);
 uint8_t *art_vent(int n, bool glow);
 uint8_t *art_cinder(int n);
 uint8_t *art_road_glow(int w, int h, uint32_t seed);
+uint8_t *art_backdrop(int w, int h);
 
 #endif

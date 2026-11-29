@@ -33,5 +33,5 @@ convert "$OUT/key-2.png" -resize 1920x1080! -brightness-contrast -8x0 -fill "rgb
   \( "$ART/logo.png" -resize 1500x \) -gravity center -composite -quality 92 "$ART/title.jpg"
 # the icon: the blast close
 convert "$OUT/key-1.png" -resize 1920x1080! -gravity center -crop 600x600+120+40 +repage -resize 512x512! "$ART/icon.png"
-convert "$OUT/play-1.png" -resize 1600x900! -quality 88 "$ROOT/docs/screenshots/cinderrun.jpg" # four crews mid-race
+convert "$OUT/play-1.png" -resize 1920x1080! -quality 90 "$ROOT/docs/screenshots/cinderrun.jpg" # four crews mid-race
 ls -la "$ART"

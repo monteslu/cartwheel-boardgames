@@ -173,7 +173,7 @@ static void init(void *user) {
   M.tree = cw_scene_app_tree();
   M.world = cw_node_get(cw_tree_root(M.tree), "World");
   M.cam = cw_node_get(M.world, "Camera");
-  cw_node3d_look_at(M.cam, (t3_vec3){ 0, 0.2f, -0.2f }, (t3_vec3){ 0, 1, 0 });
+  cw_node3d_look_at(M.cam, (t3_vec3){ 0, 0, 0.2f }, (t3_vec3){ 0, 1, 0 });
   view_init(M.tree, M.world, M.cam);
   cw_cursors_set_nodes(bk_select_cursors(M.g.sel), view_target_nodes(), CR_TARGETS);
   cw_debug_i32("cr.phase", &M.phase);
@@ -348,41 +348,72 @@ static const char *seat_label(int t) {
   return buf[t];
 }
 
+/* a car in profile, facing right, w wide at (x, y) the top-left: the Dart low with a wing, the Hammer a tall cab behind a
+ * plough, the Sting a buggy with a gun on top */
+static void car_icon(int kind, float x, float y, float w, cw_color body, cw_color dark) {
+  float h = w * 0.5f, wr = w * 0.12f;
+  if (kind == CR_DART) {
+    cw_r2d_rect(cw_rect_make(x, y + h * 0.42f, w, h * 0.32f), body);
+    cw_r2d_rect(cw_rect_make(x + w * 0.3f, y + h * 0.22f, w * 0.32f, h * 0.24f), dark);
+    cw_r2d_rect(cw_rect_make(x, y + h * 0.12f, w * 0.18f, h * 0.1f), body);
+    cw_r2d_rect(cw_rect_make(x + w * 0.06f, y + h * 0.18f, w * 0.04f, h * 0.26f), dark);
+  } else if (kind == CR_HAMMER) {
+    cw_r2d_rect(cw_rect_make(x, y + h * 0.38f, w * 0.82f, h * 0.36f), body);
+    cw_r2d_rect(cw_rect_make(x + w * 0.38f, y + h * 0.04f, w * 0.34f, h * 0.38f), body);
+    cw_r2d_rect(cw_rect_make(x + w * 0.56f, y + h * 0.1f, w * 0.12f, h * 0.18f), dark);
+    cw_vec2 pl[3] = { { x + w * 0.82f, y + h * 0.3f }, { x + w, y + h * 0.78f }, { x + w * 0.82f, y + h * 0.78f } };
+    cw_r2d_polygon(pl, 3, dark);
+  } else {
+    cw_r2d_rect(cw_rect_make(x, y + h * 0.42f, w, h * 0.3f), body);
+    cw_r2d_rect_lines(cw_rect_make(x + w * 0.2f, y + h * 0.12f, w * 0.48f, h * 0.32f), w * 0.04f, dark);
+    cw_r2d_rect(cw_rect_make(x + w * 0.34f, y, w * 0.2f, h * 0.14f), body);
+    cw_r2d_rect(cw_rect_make(x + w * 0.5f, y + h * 0.03f, w * 0.34f, h * 0.06f), dark);
+  }
+  cw_r2d_circle(cw_v2(x + w * 0.2f, y + h * 0.8f), wr, 16, dark);
+  cw_r2d_circle(cw_v2(x + w * 0.78f, y + h * 0.8f), wr, 16, dark);
+}
+
 static void crew_panels(cw_vec2 sz, float u, int turn) {
   cw_font f = cw_ui_font_sans();
   const cr_state *s = view_shown();
   int n = s->teams;
-  float pw = sz.x * 0.215f, gap = sz.x * 0.012f, tot = (float)n * pw + (float)(n - 1) * gap, x0 = (sz.x - tot) * 0.5f, y0 = u * 0.5f;
+  float pw = sz.x * 0.205f, gap = sz.x * 0.01f, tot = (float)n * pw + (float)(n - 1) * gap, x0 = (sz.x - tot) * 0.5f, y0 = u * 0.5f;
   for (int t = 0; t < n; t++) {
     float x = x0 + (float)t * (pw + gap);
     cw_color c = bk_seat_color(t);
     bool on = t == turn;
-    float h = u * 7.4f;
-    cw_r2d_rect(cw_rect_make(x, y0, pw, h), cw_rgba(0.05f, 0.04f, 0.035f, on ? 0.92f : 0.78f));
-    cw_r2d_rect(cw_rect_make(x, y0, pw, u * (on ? 0.45f : 0.22f)), c);
-    if (on) cw_r2d_rect_lines(cw_rect_make(x, y0, pw, h), u * 0.12f, c);
-    text_l(f, seat_label(t), x + u * 0.6f, y0 + u * 0.75f, u * 1.15f, c);
+    float h = u * 5.6f;
+    cw_r2d_round_rect(cw_rect_make(x, y0, pw, h), u * 0.6f, 8, cw_rgba(0.07f, 0.05f, 0.045f, on ? 0.94f : 0.82f));
+    if (on) cw_r2d_round_rect_lines(cw_rect_make(x, y0, pw, h), u * 0.6f, u * 0.16f, 8, c);
+    cw_r2d_circle(cw_v2(x + u * 1.0f, y0 + u * 1.25f), u * 0.45f, 20, c);
+    text_l(f, seat_label(t), x + u * 1.8f, y0 + u * 0.55f, u * 1.2f, c);
     char pts[16];
     snprintf(pts, sizeof pts, "%d", bk_counter_value(&M.shown[t]));
-    cw_text_style big = { .size = u * 2.3f, .color = CW_WHITE };
+    cw_text_style big = { .size = u * 2.4f, .color = cw_rgba(1, 0.86f, 0.45f, 1) };
     float pwid = cw_font_measure(f, pts, &big).width;
-    cw_r2d_text(f, pts, cw_v2(x + pw - pwid - u * 0.6f, y0 + u * 0.45f), &big);
+    cw_r2d_text(f, pts, cw_v2(x + pw - pwid - u * 0.7f, y0 + u * 0.3f), &big);
+    /* the three cars: an icon each, the hull left beside it, or what became of it */
+    float cw = (pw - u * 1.2f) / 3.0f;
     for (int k = 0; k < CR_CARS_PER; k++) {
       const cr_car *car = &s->car[t * CR_CARS_PER + k];
-      float ry = y0 + u * (2.75f + 1.5f * (float)k);
-      cw_color ink = car->state == CR_RUN ? cw_rgba(0.93f, 0.9f, 0.84f, 1) : cw_rgba(0.6f, 0.57f, 0.53f, 1);
-      text_l(f, KIND_NAME[k], x + u * 0.6f, ry, u * 1.1f, ink);
-      float px = x + u * 5.6f;
+      float cx = x + u * 0.6f + cw * (float)k, cy = y0 + u * 2.65f, iw = u * 2.6f;
+      cw_color body = c, dark = cw_rgba(0.08f, 0.06f, 0.05f, 1);
+      if (car->state == CR_WRECKED) body = cw_rgba(0.22f, 0.2f, 0.19f, 1);
+      if (car->state == CR_LOST) body = cw_rgba(c.r, c.g, c.b, 0.3f), dark = cw_rgba(0.08f, 0.06f, 0.05f, 0.3f);
+      car_icon(k, cx, cy, iw, body, dark);
+      float tx = cx + iw + u * 0.25f;
       if (car->state == CR_RUN) {
-        int mx = cr_hull_max(k);
-        for (int i = 0; i < mx; i++) {
-          cw_rect r = cw_rect_make(px + (float)i * u * 0.75f, ry + u * 0.25f, u * 0.55f, u * 0.8f);
-          if (i < car->hull) cw_r2d_rect(r, c);
-          else cw_r2d_rect_lines(r, u * 0.08f, cw_rgba(0.6f, 0.55f, 0.5f, 0.9f));
-        }
-      } else {
-        const char *w = car->state == CR_HOME ? "home" : car->state == CR_WRECKED ? "wrecked" : "lost";
-        text_l(f, w, px, ry, u * 1.1f, car->state == CR_HOME ? cw_rgba(1, 0.85f, 0.4f, 1) : ink);
+        char hp[8];
+        snprintf(hp, sizeof hp, "%d", car->hull);
+        text_l(f, hp, tx, cy - u * 0.05f, u * 1.35f, car->hull * 2 > cr_hull_max(k) ? cw_rgba(0.95f, 0.92f, 0.86f, 1) : cw_rgba(1, 0.5f, 0.2f, 1));
+      } else if (car->state == CR_WRECKED) { /* a red cross over the burnt shell */
+        cw_r2d_line(cw_v2(cx + iw * 0.15f, cy - u * 0.1f), cw_v2(cx + iw * 0.85f, cy + iw * 0.5f + u * 0.1f), u * 0.28f, cw_rgba(0.95f, 0.2f, 0.12f, 1));
+        cw_r2d_line(cw_v2(cx + iw * 0.85f, cy - u * 0.1f), cw_v2(cx + iw * 0.15f, cy + iw * 0.5f + u * 0.1f), u * 0.28f, cw_rgba(0.95f, 0.2f, 0.12f, 1));
+      } else if (car->state == CR_HOME) { /* a little chequered flag */
+        for (int qy = 0; qy < 3; qy++)
+          for (int qx = 0; qx < 3; qx++)
+            cw_r2d_rect(cw_rect_make(tx + (float)qx * u * 0.35f, cy + u * 0.1f + (float)qy * u * 0.35f, u * 0.35f, u * 0.35f),
+                        (qx + qy) & 1 ? cw_rgba(0.1f, 0.1f, 0.1f, 1) : cw_rgba(0.95f, 0.95f, 0.9f, 1));
       }
     }
   }

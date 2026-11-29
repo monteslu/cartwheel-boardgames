@@ -38,7 +38,7 @@ typedef struct item {
 
 static struct {
   cw_tree *tree;
-  cw_node world, cam, road;
+  cw_node world, cam, road, backdrop;
   bool fast;
   /* the queue */
   item q[QMAX];
@@ -138,14 +138,17 @@ static t3_geometry *flat_plane(float w, float d) {
 }
 
 /* the crews' paint: the kit's seat colours, a little dusty */
-static t3_material *paint[CR_MAX_TEAMS], *m_metal, *m_tyre, *m_glass, *m_light, *m_char, *m_stripe, *m_rust, *m_ember;
+static t3_material *paint[CR_MAX_TEAMS], *underglow[CR_MAX_TEAMS], *m_metal, *m_tyre, *m_glass, *m_light, *m_char, *m_stripe, *m_rust, *m_ember;
 
 static void build_materials(void) {
   for (int t = 0; t < CR_MAX_TEAMS; t++) {
     cw_color c = bk_seat_color(t);
     t3_material *m = t3_mesh_physical_material_new(0xffffff);
-    m->color = (t3_color){ c.r * 0.82f, c.g * 0.82f, c.b * 0.82f };
-    m->roughness = 0.5f, m->metalness = 0.3f, m->clearcoat = 0.35f, m->clearcoat_roughness = 0.45f;
+    m->color = (t3_color){ c.r, c.g, c.b };
+    m->roughness = 0.4f, m->metalness = 0.25f, m->clearcoat = 0.7f, m->clearcoat_roughness = 0.25f;
+    t3_material *glow = std_mat(c.r * 0.5f, c.g * 0.5f, c.b * 0.5f, 0.9f, 0);
+    glow->emissive = (t3_color){ c.r, c.g, c.b }, glow->emissive_intensity = 3.0f;
+    underglow[t] = glow;
     paint[t] = m;
   }
   m_metal = std_mat(0.11f, 0.11f, 0.12f, 0.38f, 0.85f);
@@ -272,7 +275,16 @@ static void build_cars(void) {
       add_mesh(grp, g1, paint[team], true, true), add_mesh(grp, g2, m_metal, true, true);
       t3_release(g1), t3_release(g2);
     }
-    cw_node3d_set_scale(V.car[c], (t3_vec3){ 1.18f, 1.18f, 1.18f });
+    { /* the crew's colour glowing on the road under the car: who it is, from across the room */
+      t3_geometry *disc = t3_circle_geometry_new(0.5f, 32);
+      t3_mat4 rx = { { 1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1 } };
+      t3_geometry_apply_matrix4(disc, &rx);
+      t3_retain(underglow[team]);
+      cw_node ug = piece(V.car_live[c], "Underglow", disc, underglow[team], false, false);
+      cw_node3d_set_position(ug, (t3_vec3){ 0, 0.012f, 0 });
+      cw_node3d_set_scale(ug, (t3_vec3){ 1.05f, 1, 0.72f });
+    }
+    cw_node3d_set_scale(V.car[c], (t3_vec3){ 1.32f, 1.32f, 1.32f });
     cw_node_set(V.car[c], "visible", cw_val_bool(false));
   }
   /* the ghosts: a see-through car of each kind at the end of the way under the cursor */
@@ -280,7 +292,7 @@ static void build_cars(void) {
     char nm[24];
     snprintf(nm, sizeof nm, "Ghost%d", k);
     V.ghost[k] = car_group(V.road, nm, k, m_stripe, false, true);
-    cw_node3d_set_scale(V.ghost[k], (t3_vec3){ 1.18f, 1.18f, 1.18f });
+    cw_node3d_set_scale(V.ghost[k], (t3_vec3){ 1.32f, 1.32f, 1.32f });
     if (!bk_ghost_set(V.ghost[k], 0.6f)) CW_FATAL("cinderrun: the ghost car has no mesh");
     cw_node_set(V.ghost[k], "visible", cw_val_bool(false));
   }
@@ -306,45 +318,62 @@ static t3_geometry *boulder_geo(uint32_t seed) {
 }
 
 static void build_road(void) {
-  /* the ground: ash dunes as far as the eye goes */
+  /* the ground: scorched desert as far as the eye goes */
   {
     t3_material *m = std_mat(1, 1, 1, 0.95f, 0);
-    t3_material_set_map(m, tex_from(art_ground(512), 512, 512, true, 14));
+    t3_material_set_map(m, tex_from(art_ground(512), 512, 512, true, 16));
     t3_release(m->map);
-    cw_node n = piece(V.world, "Ground", flat_plane(140, 140), m, false, true);
+    cw_node n = piece(V.world, "Ground", flat_plane(160, 160), m, false, true);
     cw_node3d_set_position(n, (t3_vec3){ 0, -0.32f, 0 });
   }
-  /* dunes about the road: low swells of the same sand */
+  /* the sky and the far ranges with the volcano: a painted backdrop past the far edge, unlit (it is the light) */
   {
-    static const float DUNE[][4] = { { -16, -13, 9, 1.0f }, { 2, -15, 11, 1.3f }, { 18, -12.5f, 8, 0.9f }, { -18, 9, 7, 0.8f }, { 16, 10, 9, 1.0f },
-                                     { -6, -26, 12, 1.6f }, { 12, -28, 13, 1.9f }, { -26, -22, 10, 1.4f }, { 28, -20, 9, 1.3f } };
-    t3_material *m = std_mat(1, 1, 1, 0.95f, 0);
-    t3_material_set_map(m, tex_from(art_ground(256), 256, 256, true, 3));
-    t3_release(m->map);
-    for (int i = 0; i < 9; i++) {
-      t3_retain(m);
-      cw_node n = piece(V.world, "Dune", t3_sphere_geometry_new(1, 32, 12), m, false, true);
-      cw_node3d_set_position(n, (t3_vec3){ DUNE[i][0], -0.32f, DUNE[i][1] });
-      cw_node3d_set_scale(n, (t3_vec3){ DUNE[i][2], DUNE[i][3], DUNE[i][2] * 0.55f });
-    }
-    t3_release(m);
+    t3_material *m = std_mat(0, 0, 0, 1, 0);
+    t3_texture *sky = tex_from(art_backdrop(1024, 256), 1024, 256, false, 1);
+    t3_material_set_texture(m, T3_EMISSIVE_MAP, sky);
+    t3_release(sky);
+    m->emissive = (t3_color){ 1, 1, 1 }, m->emissive_intensity = 1.0f;
+    m->fog = false;
+    t3_geometry *g = t3_plane_geometry_new(64, 16, 1, 1);
+    V.backdrop = piece(V.world, "Backdrop", g, m, false, false);
+    cw_node3d_set_position(V.backdrop, (t3_vec3){ 0, 5.8f, -11.3f });
+    cw_node3d_set_rotation(V.backdrop, (t3_vec3){ -0.7f, 0, 0 });
   }
-  /* far hills and the volcano, dark against the dusk */
+  /* rock: hoodoos and mesas of dark basalt about the road, and glowing fissures in the sand */
   {
-    static const float HILL[][4] = { { -26, -34, 9, 7 }, { -10, -40, 12, 9 }, { 8, -38, 10, 6 }, { 24, -33, 8, 5 }, { 40, -30, 9, 7 },
-                                     { -42, -26, 8, 5 }, { 30, -42, 14, 11 } };
-    for (int i = 0; i < 7; i++) {
-      t3_geometry *g = t3_cone_geometry_new(HILL[i][2], HILL[i][3], 9, 1, true);
-      cw_node n = piece(V.world, "Hill", g, std_mat(0.035f, 0.03f, 0.03f, 0.95f, 0), false, false);
-      cw_node3d_set_position(n, (t3_vec3){ HILL[i][0], HILL[i][3] * 0.5f - 0.4f, HILL[i][1] });
+    t3_material *stone = std_mat(0.75f, 0.55f, 0.45f, 0.9f, 0);
+    t3_material_set_map(stone, tex_from(art_stone(256), 256, 256, true, 2));
+    t3_release(stone->map);
+    static const float ROCK[][6] = { /* x, z, width, height, depth, turn */
+      { -12.5f, -5.6f, 1.2f, 2.0f, 0.9f, 0.3f }, { -9.0f, -5.7f, 1.8f, 1.0f, 0.9f, 1.1f }, { -3.5f, -5.8f, 1.0f, 2.4f, 0.8f, 2.0f },
+      { 1.5f, -5.6f, 2.2f, 0.9f, 0.9f, 0.6f }, { 6.0f, -5.9f, 1.1f, 2.2f, 0.8f, 2.6f }, { 10.0f, -5.6f, 1.6f, 1.3f, 0.9f, 0.9f },
+      { 13.5f, -5.8f, 1.0f, 2.6f, 0.8f, 1.7f }, { -16.0f, -2.0f, 2.0f, 2.2f, 2.0f, 0.4f }, { 16.5f, -1.0f, 2.2f, 2.6f, 2.0f, 2.2f },
+      { -14.0f, 3.0f, 1.6f, 1.6f, 1.6f, 0.2f }, { 15.0f, 4.0f, 1.8f, 2.0f, 1.6f, 1.4f }, { -7.0f, 7.5f, 2.0f, 1.0f, 1.4f, 0.8f },
+    };
+    for (int i = 0; i < 12; i++) {
+      t3_retain(stone);
+      cw_node n = piece(V.world, "Rock", boulder_geo(0x51u * (uint32_t)(i + 3)), stone, true, true);
+      cw_node3d_set_position(n, (t3_vec3){ ROCK[i][0], -0.32f + ROCK[i][3] * 0.36f, ROCK[i][1] });
+      cw_node3d_set_scale(n, (t3_vec3){ ROCK[i][2] * 1.6f, ROCK[i][3] * 2.4f, ROCK[i][4] * 1.6f });
+      cw_node3d_set_rotation(n, (t3_vec3){ 0, ROCK[i][5], 0 });
     }
-    t3_geometry *g = t3_cylinder_geometry_new(2.2f, 11, 10, 12, 1, true);
-    cw_node v = piece(V.world, "Volcano", g, std_mat(0.04f, 0.03f, 0.03f, 0.95f, 0), false, false);
-    cw_node3d_set_position(v, (t3_vec3){ -2, 4.6f, -48 });
-    t3_material *lava = std_mat(0.3f, 0.06f, 0.01f, 0.9f, 0);
-    lava->emissive = (t3_color){ 1, 0.35f, 0.08f }, lava->emissive_intensity = 2.2f;
-    cw_node cr = piece(V.world, "Crater", t3_cylinder_geometry_new(2.0f, 2.1f, 0.3f, 12, 1, false), lava, false, false);
-    cw_node3d_set_position(cr, (t3_vec3){ -2, 9.55f, -48 });
+    t3_release(stone);
+    t3_material *lava = std_mat(1, 1, 1, 0.8f, 0);
+    t3_material_set_map(lava, tex_from(art_vent(128, false), 128, 128, false, 1));
+    t3_release(lava->map);
+    t3_texture *glow = tex_from(art_vent(128, true), 128, 128, false, 1);
+    t3_material_set_texture(lava, T3_EMISSIVE_MAP, glow);
+    t3_release(glow);
+    lava->emissive = (t3_color){ 1, 1, 1 }, lava->emissive_intensity = 3.0f;
+    static const float FISSURE[][4] = { { -6.5f, -5.0f, 3.2f, 0.12f }, { 3.5f, -5.05f, 4.0f, -0.1f }, { 11.5f, -5.0f, 2.6f, 0.15f },
+                                        { -11.0f, 6.2f, 3.0f, -0.3f }, { 5.0f, 6.6f, 3.4f, 0.25f } };
+    for (int i = 0; i < 5; i++) {
+      t3_retain(lava);
+      cw_node n = piece(V.world, "Fissure", flat_plane(FISSURE[i][2], 0.9f), lava, false, false);
+      cw_node3d_set_position(n, (t3_vec3){ FISSURE[i][0], -0.3f, FISSURE[i][1] });
+      cw_node3d_set_rotation(n, (t3_vec3){ 0, FISSURE[i][3], 0 });
+    }
+    t3_release(lava);
   }
   V.road = holder(V.world, "Road");
   /* three road textures (two plain, one with the finish line) */
@@ -1210,31 +1239,35 @@ cw_vec2 view_cell_px(float row, float lane, cw_vec2 canvas) {
 }
 
 /* ── the words on the table ── */
-static void pips(cw_vec2 at, int hull, int max, cw_color col, float u, float alpha) {
-  col.a *= alpha;
-  float w = u * 0.55f, gap = u * 0.18f, tot = (float)max * w + (float)(max - 1) * gap;
-  float x = at.x - tot * 0.5f;
-  cw_r2d_rect(cw_rect_make(x - u * 0.2f, at.y - u * 0.2f, tot + u * 0.4f, u * 0.75f + u * 0.4f), cw_rgba(0.04f, 0.035f, 0.03f, 0.82f * alpha));
-  for (int i = 0; i < max; i++) {
-    cw_rect r = cw_rect_make(x + (float)i * (w + gap), at.y, w, u * 0.75f);
-    if (i < hull) cw_r2d_rect(r, col);
-    else cw_r2d_rect_lines(r, u * 0.08f, cw_rgba(0.6f, 0.55f, 0.5f, 0.8f * alpha));
-  }
+/* a car's badge: its crew's colour, the hull it has left as a big number, and a thin bar of how much of its hull that is */
+static void badge(cw_vec2 at, int hull, int max, cw_color col, float u, float alpha) {
+  float s = u * 1.6f; /* 32 px at 1080p */
+  cw_rect r = cw_rect_make(at.x - s * 0.5f, at.y - s, s, s);
+  cw_r2d_round_rect(cw_rect_make(r.x - u * 0.12f, r.y - u * 0.12f, r.w + u * 0.24f, r.h + u * 0.24f), u * 0.4f, 6, cw_rgba(0.03f, 0.02f, 0.02f, 0.85f * alpha));
+  cw_r2d_round_rect(r, u * 0.32f, 6, cw_rgba(col.r * 0.85f, col.g * 0.85f, col.b * 0.85f, alpha));
+  char num[12];
+  snprintf(num, sizeof num, "%d", hull);
+  cw_text_style st = { .size = u * 1.45f, .color = cw_rgba(1, 1, 1, alpha) };
+  cw_text_metrics m = cw_font_measure(cw_ui_font_sans(), num, &st);
+  cw_r2d_text(cw_ui_font_sans(), num, cw_v2(at.x - m.width * 0.5f, r.y + (s - u * 1.45f) * 0.35f), &st);
+  float k = (float)hull / (float)max;
+  cw_r2d_rect(cw_rect_make(r.x, r.y + s + u * 0.15f, r.w, u * 0.22f), cw_rgba(0.1f, 0.08f, 0.07f, 0.9f * alpha));
+  cw_r2d_rect(cw_rect_make(r.x, r.y + s + u * 0.15f, r.w * k, u * 0.22f), k > 0.5f ? cw_rgba(0.9f, 0.9f, 0.85f, alpha) : cw_rgba(1, 0.45f, 0.15f, alpha));
 }
 
 void view_hud(const cr_game *g, cw_vec2 sz, float dt) {
   (void)dt;
   cw_rect vp = { 0, 0, sz.x, sz.y };
   float u = sz.y / 54.0f; /* 20 px at 1080p */
-  /* hull pips over each running car */
+  /* a badge over each running car: its crew and the hull it has left */
   for (int c = 0; c < CR_MAX_CARS; c++) {
     pose p = car_pose(c);
     const cr_state *s = V.qn ? &V.q[0].before : &V.shown;
     if (!p.shown || p.wreck || s->car[c].state != CR_RUN) continue;
-    cw_vec2 q = cw_camera3d_world_to_screen(V.cam, vp, (t3_vec3){ p.at.x, 0.8f, p.at.z }, NULL);
+    cw_vec2 q = cw_camera3d_world_to_screen(V.cam, vp, (t3_vec3){ p.at.x, 0.75f, p.at.z }, NULL);
     int turn = g->busy || bk_match_over(g->match) ? -1 : bk_match_turn(g->match);
-    float alpha = turn < 0 || c / CR_CARS_PER == turn ? 1.0f : 0.5f;
-    pips(cw_v2(q.x, q.y - u * 0.6f), s->car[c].hull, cr_hull_max(s->car[c].kind), bk_seat_color(c / CR_CARS_PER), u * 0.8f, alpha);
+    float alpha = turn < 0 || c / CR_CARS_PER == turn ? 1.0f : 0.7f;
+    badge(q, s->car[c].hull, cr_hull_max(s->car[c].kind), bk_seat_color(c / CR_CARS_PER), u, alpha);
   }
   /* the token's word: what it does (hold fire, or pass from the ridge) */
   if (!g->busy && !bk_match_over(g->match)) {

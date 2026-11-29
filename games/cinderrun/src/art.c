@@ -53,30 +53,26 @@ uint8_t *art_road(int w, int h, uint32_t seed, bool finish) {
         float rust = clampf((fbm(u * 2.0f, v * 4.0f, seed + 13, 3) - 0.55f) * 3, 0, 1);
         r = mixf(r, 0.16f, rust * 0.35f), g = mixf(g, 0.07f, rust * 0.35f), b = mixf(b, 0.04f, rust * 0.35f);
         if (fine > 0.9975f) r = 0.9f, g = 0.32f, b = 0.06f; /* an ember */
-      } else { /* packed black sand, sun-bleached, with tyre tracks along the lanes */
-        float k = 0.035f + 0.028f * n + 0.01f * fine;
-        r = k * 1.12f, g = k * 1.0f, b = k * 0.9f;
-        float track = expf(-powf((fv - 0.3f) / 0.07f, 2)) + expf(-powf((fv - 0.7f) / 0.07f, 2));
-        track *= 0.6f + 0.4f * fbm(u * 6.0f, v, seed + 7, 2);
-        r *= 1 - 0.28f * track, g *= 1 - 0.28f * track, b *= 1 - 0.26f * track;
+      } else { /* packed basalt grit, sun-faded, two dark tyre ruts down every lane, fine cracks */
+        float k = 0.11f + 0.05f * n + 0.02f * fine;
+        r = k * 1.1f, g = k * 1.0f, b = k * 0.92f;
+        float rut = expf(-powf((fv - 0.28f) / 0.08f, 2)) + expf(-powf((fv - 0.72f) / 0.08f, 2));
+        rut *= 0.55f + 0.45f * fbm(u * 5.0f, v * 0.7f, seed + 7, 2);
+        r *= 1 - 0.32f * rut, g *= 1 - 0.32f * rut, b *= 1 - 0.3f * rut;
         float bleach = clampf((fbm(u * 0.7f, v * 0.7f, seed + 9, 3) - 0.45f) * 2.5f, 0, 1);
-        r = mixf(r, 0.12f, bleach * 0.25f), g = mixf(g, 0.105f, bleach * 0.25f), b = mixf(b, 0.09f, bleach * 0.25f);
-        /* faded lane paint between the road lanes: short dashes, worn */
-        if (lane >= 1 && lane < CR_LANES - 2 && fv > 0.965f) {
-          float dash = fmodf(u, 1.0f) < 0.55f ? 1.0f : 0.0f;
-          float wear = clampf(fbm(u * 5, v * 2, seed + 21, 3) * 1.6f - 0.35f, 0, 1);
-          float a = dash * wear * 0.55f;
-          r = mixf(r, 0.55f, a), g = mixf(g, 0.45f, a), b = mixf(b, 0.25f, a);
-        }
+        r = mixf(r, 0.2f, bleach * 0.3f), g = mixf(g, 0.18f, bleach * 0.3f), b = mixf(b, 0.15f, bleach * 0.3f);
+        float crack = clampf(1 - fabsf(fbm(u * 1.8f, v * 1.8f, seed + 15, 4) - 0.5f) * 40, 0, 1);
+        r *= 1 - 0.35f * crack, g *= 1 - 0.35f * crack, b *= 1 - 0.35f * crack;
+        /* the lane lines: one worn dash a row between the lanes, so rows and lanes read without a grid */
+        float paint = 0;
+        if (lane >= 1 && lane < CR_LANES - 2 && fv > 0.955f) paint = fu > 0.25f && fu < 0.75f ? 1.0f : 0.0f;
+        if (lane >= 2 && lane < CR_LANES - 1 && fv < 0.045f) paint = fu > 0.25f && fu < 0.75f ? 1.0f : 0.0f;
+        /* the shoulder lines: solid, with a short tick at each row's start */
+        if ((lane == 1 && fv < 0.06f) || (lane == CR_LANES - 2 && fv > 0.94f)) paint = 1.0f;
+        if ((lane == 1 && fv < 0.16f && fu < 0.05f) || (lane == CR_LANES - 2 && fv > 0.84f && fu < 0.05f)) paint = 1.0f;
+        float wear = clampf(fbm(u * 5, v * 2, seed + 21, 3) * 1.4f - 0.15f, 0, 1);
+        r = mixf(r, 0.78f, paint * wear * 0.85f), g = mixf(g, 0.62f, paint * wear * 0.85f), b = mixf(b, 0.3f, paint * wear * 0.85f);
       }
-      /* the cell grid: a faint pale seam at each cell edge, so every square reads from the couch */
-      float eu = fminf(fu, 1 - fu), ev = fminf(fv, 1 - fv);
-      float seam = clampf(1 - fminf(eu, ev) / 0.025f, 0, 1);
-      float cross = clampf(1 - fmaxf(eu, ev) / 0.09f, 0, 1) * seam; /* brighter where four cells meet */
-      float sk = 0.035f * seam + 0.07f * cross;
-      r += sk, g += sk * 0.95f, b += sk * 0.85f;
-      /* the road's edge stripe between cinder and road */
-      if ((lane == 1 && fv < 0.04f) || (lane == CR_LANES - 2 && fv > 0.96f)) r = 0.38f, g = 0.3f, b = 0.18f;
       if (finish && u > CR_SEC_ROWS - 0.5f) { /* the chequered line at the far edge */
         int cu = (int)floorf(u * 4), cv = (int)floorf(v * 4);
         float c = ((cu + cv) & 1) ? 0.72f : 0.03f;
@@ -109,19 +105,59 @@ uint8_t *art_road_glow(int w, int h, uint32_t seed) {
   return px;
 }
 
-/* the dunes around the road: black volcanic sand and grey ash in broad soft drifts, wind-combed fine ripples, grit */
+/* the scorched desert around the road: rust-red sand and ash, dark basalt flows, wind ripples, grit */
 uint8_t *art_ground(int n) {
   uint8_t *px = malloc((size_t)n * (size_t)n * 4);
   for (int j = 0; j < n; j++)
     for (int i = 0; i < n; i++) {
       float x = (float)i / (float)n, y = (float)j / (float)n;
       float broad = fbm(x * 3, y * 3, 51u, 5);
-      float rip = 0.5f + 0.5f * sinf((y * 90.0f + fbm(x * 6, y * 6, 52u, 3) * 9.0f) * 6.2831853f / 3.0f);
-      float k = 0.025f + 0.045f * broad + 0.006f * rip + 0.012f * rnd2(i, j, 55u);
-      float ash = clampf((fbm(x * 2.5f + 4, y * 2.5f, 57u, 4) - 0.48f) * 2.5f, 0, 1);
-      float r = mixf(k * 1.12f, 0.11f + 0.03f * broad, ash * 0.4f), g = mixf(k * 1.0f, 0.1f + 0.03f * broad, ash * 0.4f),
-            bl = mixf(k * 0.9f, 0.095f + 0.03f * broad, ash * 0.4f);
+      float rip = 0.5f + 0.5f * sinf((y * 70.0f + fbm(x * 6, y * 6, 52u, 3) * 9.0f) * 6.2831853f / 3.0f);
+      float grit = rnd2(i, j, 55u);
+      float r = 0.30f + 0.1f * broad + 0.02f * rip + 0.03f * grit, g = 0.14f + 0.05f * broad + 0.012f * rip + 0.015f * grit,
+            bl = 0.07f + 0.03f * broad + 0.01f * grit;
+      float basalt = clampf((fbm(x * 2.2f + 4, y * 2.2f, 57u, 4) - 0.52f) * 4, 0, 1);
+      r = mixf(r, 0.06f, basalt * 0.85f), g = mixf(g, 0.05f, basalt * 0.85f), bl = mixf(bl, 0.045f, basalt * 0.85f);
       put(px + ((size_t)j * (size_t)n + (size_t)i) * 4, r, g, bl);
+    }
+  return px;
+}
+
+/* the sky over the badlands at dusk, painted on the backdrop behind the far edge: violet above, a hot orange band at
+ * the horizon, ash streaks, two ranges of mountains and the volcano with its lava streams and plume (unlit: it is the
+ * light). w x h, the horizon at the bottom quarter */
+uint8_t *art_backdrop(int w, int h) {
+  uint8_t *px = malloc((size_t)w * (size_t)h * 4);
+  for (int j = 0; j < h; j++)
+    for (int i = 0; i < w; i++) {
+      float x = (float)i / (float)w, y = (float)j / (float)h; /* y 0 at the top */
+      float hz = 0.985f; /* the horizon */
+      float t = clampf(y / hz, 0, 1);
+      float r = mixf(0.16f, 1.0f, powf(t, 2.2f)), g = mixf(0.07f, 0.42f, powf(t, 2.8f)), b = mixf(0.22f, 0.12f, t);
+      float sun = expf(-((x - 0.3f) * (x - 0.3f) * 30 + (y - 0.8f) * (y - 0.8f) * 90));
+      r += sun * 0.9f, g += sun * 0.6f, b += sun * 0.25f;
+      float streak = fbm(x * 3, y * 14, 201u, 4);
+      float ash = clampf((streak - 0.5f) * 3, 0, 1) * (1 - t) * 0.6f;
+      r = mixf(r, 0.2f, ash), g = mixf(g, 0.1f, ash), b = mixf(b, 0.12f, ash);
+      /* the far range, hazy; the near range, dark; the volcano with its glowing streams */
+      float far = hz - 0.14f - 0.08f * fbm(x * 6, 0.5f, 203u, 4);
+      float near = hz - 0.05f - 0.06f * fbm(x * 9 + 3, 0.5f, 205u, 4);
+      float vx = (x - 0.68f) / 0.16f, vol = hz - 0.36f * clampf(1 - fabsf(vx), 0, 1) - 0.02f;
+      if (fabsf(vx) < 0.12f) vol = hz - 0.35f + 0.01f * fabsf(vx);
+      if (y > far) r = mixf(r, 0.32f, 0.6f), g = mixf(g, 0.12f, 0.6f), b = mixf(b, 0.12f, 0.6f);
+      if (y > fminf(vol, hz)) {
+        r = 0.07f, g = 0.035f, b = 0.04f;
+        float stream = clampf(1 - fabsf(fbm(x * 30, y * 4, 207u, 3) - 0.5f) * 18, 0, 1) * clampf(1 - fabsf(vx), 0, 1);
+        r += stream * 1.2f, g += stream * 0.35f, b += stream * 0.05f;
+      }
+      if (y > near) r = 0.05f, g = 0.03f, b = 0.03f;
+      /* the plume over the crater */
+      float py = (vol - y);
+      if (fabsf(vx) < 0.4f + py * 3 && py > 0 && py < 0.28f) {
+        float pl = fbm(x * 8 - py * 3, y * 8, 209u, 4) * clampf(1 - py / 0.28f, 0, 1) * clampf(1 - fabsf(vx) / (0.4f + py * 3), 0, 1);
+        r = mixf(r, 0.25f, pl * 0.8f), g = mixf(g, 0.12f, pl * 0.8f), b = mixf(b, 0.1f, pl * 0.8f);
+      }
+      put(px + ((size_t)j * (size_t)w + (size_t)i) * 4, r, g, b);
     }
   return px;
 }
