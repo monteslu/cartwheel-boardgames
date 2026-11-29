@@ -45,7 +45,10 @@ static int target_for(bk_move m, t3_vec3 *at) {
   return -1;
 }
 
-static bool hidden(const sm_game *g, bk_move m) { return g->hide && strcmp(g->hide, KIND_KEYS[sm_mv_kind(m)]) == 0; }
+/* (only for a person: a CPU still plays every move, through targets of its own) */
+static bool hidden(const sm_game *g, bk_move m, int turn) {
+  return g->hide && turn >= 0 && !g->cpu[turn] && strcmp(g->hide, KIND_KEYS[sm_mv_kind(m)]) == 0;
+}
 
 /* lay the targets out for the moves legal now */
 static void layout_targets(sm_game *g) {
@@ -57,7 +60,7 @@ static void layout_targets(sm_game *g) {
   bk_move mv[BK_MAX_MOVES];
   int n = bk_match_over(g->match) ? 0 : bk_match_moves(g->match, mv, BK_MAX_MOVES);
   for (int i = 0; i < n; i++) {
-    if (hidden(g, mv[i])) continue;
+    if (hidden(g, mv[i], turn)) continue;
     t3_vec3 at;
     int t = target_for(mv[i], &at);
     if (sm_mv_kind(mv[i]) == SM_MV_OFFICE) {
