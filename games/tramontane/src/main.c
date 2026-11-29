@@ -190,10 +190,10 @@ static void paint(int face, cw_vec2 px, void *user) {
 static int ship_side(int ship) { return ship < 5 ? 0 : 1; }
 
 static t3_vec3 sunk_pos(int ship) {
-  /* a ship sunk lies tipped over at the edge of the table on its captor's side */
+  /* a ship sunk lies listing on the table beside the chart, on its captor's side, a size smaller */
   int side = ship_side(ship), k = G.sunk_slot[ship];
-  float z = side == 1 ? 3.25f : -3.25f;
-  return (t3_vec3){ -1.8f + 0.9f * (float)k, 0.0f, z };
+  float z = side == 1 ? 3.3f : -3.3f;
+  return (t3_vec3){ -1.6f + 0.8f * (float)k, TABLE_Y + 0.11f, z };
 }
 
 static t3_vec3 rest_pos(int ship) {
@@ -608,8 +608,10 @@ static void update_view(float dt) {
     t3_vec3 at = G.shown[i];
     if (i == lifted && !(G.an.on && G.an.ship == i)) at.y += G.m.phase == PH_TARGET ? 0.12f : 0.04f + 0.03f * bob;
     cw_node3d_set_position(G.ship[i], at);
-    float yaw = ship_side(i) ? 3.14159265f : 0, roll = G.tip[i] * 1.35f * (ship_side(i) ? -1.0f : 1.0f);
+    float yaw = ship_side(i) ? 3.14159265f : 0, roll = G.tip[i] * 0.35f * (ship_side(i) ? -1.0f : 1.0f);
     cw_node3d_set_rotation(G.ship[i], (t3_vec3){ 0, yaw, roll });
+    float sc = 1 - 0.25f * G.tip[i];
+    cw_node3d_set_scale(G.ship[i], (t3_vec3){ sc, sc, sc });
     set_visible(G.ship[i], true);
   }
   /* the cards */
@@ -653,7 +655,6 @@ static void update_view(float dt) {
     }
   }
   for (int i = used; i < MAX_PICKS; i++) set_visible(G.ring[i], false);
-  for (int i = sunk; i < MAX_PICKS; i++) set_visible(G.sink_ring[i], false);
   set_visible(G.cursor_ring, false);
   for (int side = 0; side < 2; side++)
     for (int f = 0; f < 2; f++) set_visible(G.ghost[side][f], false);
@@ -673,8 +674,8 @@ static void update_view(float dt) {
           dup = fabsf(q.x - x) + fabsf(q.z - z) < 0.01f;
         }
         if (dup) continue;
-        float sc = s->cell[tm_move_to(mv[i])] ? 1.35f : 1.0f;
-        place(G.dot[dots++], x, 0.009f, z, sc, sc);
+        if (s->cell[tm_move_to(mv[i])] && sunk < MAX_PICKS) place(G.sink_ring[sunk++], x, 0.008f, z, 1, 1); /* a ship it would sink: red */
+        else place(G.dot[dots++], x, 0.009f, z, 1, 1);
       }
     }
     if (G.m.phase != PH_WIND) {
@@ -690,6 +691,7 @@ static void update_view(float dt) {
     }
   }
   for (int i = dots; i < MAX_DOTS; i++) set_visible(G.dot[i], false);
+  for (int i = sunk; i < MAX_PICKS; i++) set_visible(G.sink_ring[i], false);
   /* the last move's starting square */
   if (marks && G.m.has_last && tm_move_kind(G.m.last_move) == TM_MOVE_SAIL && !G.an.on) {
     float x, z;
