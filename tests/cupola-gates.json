@@ -1,0 +1,92 @@
+[
+  {
+    "name": "cupola-cpu-game",
+    "app": "cupola_auto",
+    "frames": 2400,
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "cu.matches",
+      "cu.wins",
+      "cu.cpu_moves",
+      "cu.person_moves",
+      "cu.hash",
+      "cu.ply",
+      "cu.winner"
+    ],
+    "expect": {
+      "cu.matches": 1,
+      "cu.person_moves": 0
+    },
+    "note": "the self-playing cart: CPU Hard (Coral) against CPU Normal (Ink), every decision entered by pressing the pad's actions; a full game ends with a winner inside the frame budget and both GPU hosts reach the same state hash. Control: the same run stopped at frame 600, mid-game (no game finished yet)",
+    "controlFrames": 600
+  },
+  {
+    "name": "cupola-idle-seat",
+    "app": "cupola",
+    "frames": 500,
+    "env": {
+      "CUPOLA_SEATS": "c1,p",
+      "CUPOLA_GIFTS": "0"
+    },
+    "controlEnv": {
+      "CUPOLA_SEATS": "p,c1",
+      "CUPOLA_GIFTS": "0"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "cu.ply",
+      "cu.cpu_moves",
+      "cu.seat"
+    ],
+    "expect": {
+      "cu.ply": 2,
+      "cu.cpu_moves": 2,
+      "cu.seat": 1
+    },
+    "note": "a CPU (Normal) on Coral and a person on Ink who never touches the pad (the how-to-play card still open): the CPU sets out both its builders under the card and the game waits for the person. Control: the person takes Coral instead, the idle seat goes first, and nothing is played (ply 0)"
+  },
+  {
+    "name": "cupola-newcomer",
+    "app": "cupola",
+    "frames": 5000,
+    "env": {
+      "CUPOLA_SEATS": "p,c0",
+      "CUPOLA_NEWCOMER": "1"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "cu.matches",
+      "cu.person_moves",
+      "cu.cpu_moves",
+      "cu.stray",
+      "cu.hash",
+      "cu.newcomer_moves",
+      "cu.kinds_used",
+      "cu.pad_kinds",
+      "cu.gifts"
+    ],
+    "expect": {
+      "cu.matches": 1,
+      "cu.stray": 0,
+      "cu.kinds_used": 3,
+      "cu.gifts": 0
+    },
+    "note": "a newcomer on Coral's pad against CPU Easy, using only what the screen offers (CUPOLA_NEWCOMER): it begins on the setup card (plain rules, the cursor already on Begin), closes the card, and each turn walks the cursor to a lit space through the same hops a pad makes and takes it: setting out, stepping, building, every kind of decision a plain game has (the gifts' kinds are driven by tests/cupola-moves.mjs). A full game ends inside the frame budget. Control: the same player lost (CUPOLA_NEWCOMER=lost), who closes the card and walks the cursor but never takes a space, so no game is played",
+    "controlEnv": {
+      "CUPOLA_SEATS": "p,c0",
+      "CUPOLA_NEWCOMER": "lost"
+    }
+  }
+]

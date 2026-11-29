@@ -1,0 +1,10 @@
+Cupola
+
+Inspired by Santorini.
+
+Rules restated in our own words; the island, the towers, the builders, the gifts, their names and every text are our
+own, made in code for this game (src/art.c, src/rules.c). No third-party art, fonts or sounds beyond the engine's own
+(cartwheel-engine, MIT; its built-in fonts and their licences ship with the engine). The logo font in tools/fonts
+(Oswald, SIL Open Font License 1.1) is used only to draw the launcher art and is not packed into the cart.
+
+Code: MIT (see LICENSE at the repository root).

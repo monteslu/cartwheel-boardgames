@@ -33,6 +33,7 @@ and open one in any wasmcart player.
 | [Mandible](#mandible) | 1-2 | surround the rival Empress with carved insect pieces | playable |
 | [Fever Line](#fever-line) | 1-4 | work together to cure four fevers spreading across a map | playable |
 | [Tramontane](#tramontane) | 1-2 | sail ships by the wind cards you hold, then pass each wind on | playable |
+| [Cupola](#cupola) | 1-4 | build white towers on an island terrace and be first to step onto the third level | playable |
 
 <!-- One section per game, in the table's order. Template:
 ### <Title>
@@ -180,6 +181,17 @@ harbour, to win.
 - **Players:** 2, or 1 against the computer
 - **Folder:** `games/tramontane`
 - **Credits:** inspired by Onitama
+
+### Cupola
+
+![Four builders in two teams on a sandstone terrace high on a sunny island: white towers of one, two and three levels, blue cupolas capping two of them, a gold arrow over the space a builder is about to climb](docs/screenshots/cupola.jpg)
+Each turn, step one of your builders to a space next to it, up one level at most, then build a level next to it.
+Step up onto a third level and you win at once, so cap the towers your rivals could climb with a cupola. A side
+that cannot step and build is out. Optional gifts give each seat one rule to bend.
+
+- **Players:** 2-4 (four as two teams), any mix of people and computer opponents; one person plays a Normal computer opponent
+- **Folder:** `games/cupola`
+- **Credits:** inspired by Santorini
 
 ## For developers
 

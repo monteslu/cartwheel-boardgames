@@ -1,0 +1,20 @@
+
+standard+ds+l2001+xwaterlow
+# surveyed (tools/programs.mjs): 10 state(s) the runs drew
+depth+xplain
+standard+vcol+shadow+l2001+s100+xplain
+basic+trans
+standard+vcol+trans+shadow+l2001+s100+xplain
+standard+vcol+instbig+shadow+l2001+s100+xplain
+depth+instbig+xplain
+standard+vcol+shadow+l2001+s100
+standard+shadow+ds+l2001+s100+xwater
+standard+vcol+trans+shadow+l2001+s100
+standard+vcol+instbig+shadow+l2001+s100
+# closure (tools/programs.mjs): 4 state(s), the surveyed materials in the environments surveyed for their class
+standard+ds+l2001+xwater
+standard+shadow+ds+l2001+s100+xwaterlow
+standard+vcol+instbig+l2001
+standard+vcol+l2001
+# surveyed (tools/programs.mjs): 1 state(s) the runs drew
+basic+instbig
