@@ -1,0 +1,13 @@
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "background.jpg",
+  "logo": "logo.png",
+  "title": "title.jpg",
+  "screenshots": [
+    { "path": "shot-1.jpg", "label": "Round two's flight: three hulls in the race as raiders come up on the route card" },
+    { "path": "shot-2.jpg", "label": "The last round's flight: rocks flying in at the hulls while the route card shows a side shower" },
+    { "path": "shot-3.jpg", "label": "A person's turn: the thruster taken from the yard and its see-through copy on the hull where it would go" },
+    { "path": "shot-4.jpg", "label": "Payday after round three: finish place, tidiest hull, cargo and tiles lost added up for each crew" }
+  ]
+}

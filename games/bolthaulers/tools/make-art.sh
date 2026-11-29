@@ -35,7 +35,7 @@ convert "$OUT/key-1.png" -resize 3840x2160! -crop 1440x2160+1200+0 +repage -resi
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -20x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -30x-5 -fill "rgba(0,0,0,0.55)" -draw "rectangle 0,380 1920,700" \
   \( "$ART/logo.png" -resize 1400x \) -gravity center -composite -quality 92 "$ART/title.jpg"
-# the icon: the middle hull, close
-convert "$OUT/key-1.png" -resize 3840x2160! -crop 900x900+1470+1060 +repage -resize 512x512! "$ART/icon.png"
+# the icon: the right-hand hull, close
+convert "$OUT/key-1.png" -resize 3840x2160! -crop 940x940+2690+1010 +repage -resize 512x512! "$ART/icon.png"
 convert "$OUT/play-1.png" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/bolthaulers.jpg"
 ls -la "$ART"
