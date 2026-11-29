@@ -1,0 +1,33 @@
+# r187 program states larchmere draws (cmake/programs.cmake, tools/programs.mjs)
+# surveyed (tools/programs.mjs): 20 state(s) the runs drew
+depth+xplain
+depth+instbig+xplain
+physical+map+shadow+l2001+s100+xplain
+physical+shadow+l2001+s100+xplain
+physical+instbig+shadow+l2001+s100+xplain
+physical+l2001+xplain
+physical+map+rep+shadow+l2001+s100+xplain
+standard+instbig+l2001+xplain
+physical+map+instbig+shadow+l2001+s100+xplain
+physical+trans+shadow+l2001+s100+xplain
+physical+map+trans+shadow+l2001+s100+xplain
+physical+map+shadow+l2001+s100
+physical+shadow+l2001+s100
+physical+instbig+shadow+l2001+s100
+physical+l2001
+physical+map+rep+shadow+l2001+s100
+standard+instbig+l2001
+physical+map+instbig+shadow+l2001+s100
+physical+trans+shadow+l2001+s100
+physical+map+trans+shadow+l2001+s100
+# closure (tools/programs.mjs): 10 state(s), the surveyed materials in the environments surveyed for their class
+physical+instbig+l2001
+physical+instbig+l2001+xplain
+physical+map+instbig+l2001
+physical+map+instbig+l2001+xplain
+physical+map+l2001
+physical+map+l2001+xplain
+physical+map+rep+l2001
+physical+map+rep+l2001+xplain
+standard+instbig+shadow+l2001+s100
+standard+instbig+shadow+l2001+s100+xplain

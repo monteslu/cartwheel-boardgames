@@ -1,0 +1,16 @@
+# larchmere (title: Larchmere): roll two dice, take hex tiles from the stalls and build a lakeside estate.
+#   larchmere             the game
+#   larchmere_auto        the self-playing cart (CPU seats on every seat, cart-smoke runs it)
+#   larchmere_rules_test  the rules, the CPU levels and full CPU games headless (native only; tests/larchmere-rules.mjs)
+set(LM_RULES src/rules.c src/cpu.c)
+set(LM_SRC src/main.c src/game.c src/view.c src/layout.c ${LM_RULES})
+set(LM_META TITLE "Larchmere" DESCRIPTION "Roll two dice, take hex tiles from the numbered stalls and build a lakeside estate of keeps, workshops, barges, flocks, quarries and scrolls, filling regions before the seasons run out, against friends or the computer." AUTHOR "Luis Montes")
+set(LM_PROGRAMS PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/larchmere.txt)
+bk_add_app(larchmere SOURCES ${LM_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ${LM_PROGRAMS} ${LM_META})
+bk_add_app(larchmere_auto SOURCES ${LM_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ${LM_PROGRAMS} ${LM_META})
+target_compile_definitions(larchmere_auto PRIVATE LARCHMERE_AUTOPILOT=1)
+if(NOT CW_CART)
+  add_executable(larchmere_rules_test tests/rules_test.c ${LM_RULES} ${BOARDKIT_RULES_SOURCES})
+  target_include_directories(larchmere_rules_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${BOARDKIT_DIR}/..)
+  target_link_libraries(larchmere_rules_test PRIVATE cartwheel m)
+endif()

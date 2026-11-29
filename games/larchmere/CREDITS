@@ -1,0 +1,12 @@
+Larchmere (games/larchmere)
+
+Inspired by The Castles of Burgundy.
+
+Design, code and art: Luis Montes. The rules' wording, the estate map, the tile, workshop and scroll names and their
+pictures are this game's own. The wool and oak table textures are drawn by games/larchmere/tools/make-textures.mjs;
+the tiles, the estate boards and the middle board are drawn by the game's code (src/view.c); the sounds are
+synthesised in src/view.c.
+
+Built with cartwheel-engine and three.c (MIT; three.js is MIT, Copyright 2010-2026 three.js authors).
+The board-game kit (games/common/boardkit) is part of this repository (MIT).
+Font: Fira Sans (the engine's built-in sans), SIL Open Font License 1.1.
