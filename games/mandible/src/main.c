@@ -19,6 +19,7 @@
 #include "boardkit/bk_shell.h"
 #include "match.h"
 #include "rules.h"
+#include "sound.h"
 
 #include "cartwheel/core.h"
 #include "cartwheel/debug.h"
@@ -49,6 +50,7 @@ typedef struct anim {
   bool arc;         /* a jump or a lift (else a slide along the table) */
   float arc_h;
   int seat;         /* who to rumble on landing (-1 none) */
+  int press[2];     /* sides covered around each Empress before the move (a bell for each new one on landing) */
 } anim;
 
 static struct {
@@ -76,8 +78,12 @@ static struct {
   float time;
   int32_t help_page;
   char last_label[96];
-  float banner_t;
+  float banner_t;    /* seconds the end banner has waited, counted once the last piece is at rest */
+  int32_t snd_cursor, snd_phase, snd_help, snd_page; /* last tick's picks and card, for the cursor's sounds */
 } G;
+
+/* the end banner waits this long after the last piece comes to rest: the surrounded Empress shows first */
+#define BANNER_DELAY 1.2f
 
 static const char *const SIDE_NAME[2] = { "Ivory", "Ebony" };
 
@@ -297,10 +303,14 @@ static void start_anim(const sw_match_events *ev) {
   sw_move mv = ev->move;
   anim *a = &G.an;
   memset(a, 0, sizeof *a);
-  if (sw_move_kind(mv) == SW_MOVE_PASS) return;
+  if (sw_move_kind(mv) == SW_MOVE_PASS) {
+    if (G.m.phase != PH_OVER) sound_play(MS_TURN, G.m.st.to_move);
+    return;
+  }
   int id = sw_move_id(mv);
   int kind = b->p[id].kind;
   a->id = id;
+  for (int side = 0; side < 2; side++) a->press[side] = sw_empress_pressure(b, side);
   a->seat = G.m.cpu[b->p[id].side] < 0 ? match_seat_of_side(&G.m, b->p[id].side) : -1;
   t3_vec3 end = rest_pos(&G.m.st, id);
   t3_vec3 start = G.shown[id];
@@ -319,6 +329,20 @@ static void start_anim(const sw_match_events *ev) {
     a->dur = 0.16f + 0.17f * (float)(n - 1);
   }
   a->on = true;
+}
+
+/* the sounds of a piece coming to rest: the knock, a bell for each side newly covered around an Empress, then the
+ * next turn's chime (the end of the game has its own, as the banner comes up) */
+static void landed(const anim *a) {
+  const sw_state *s = &G.m.st;
+  sound_play(s->p[a->id].h > 0 ? MS_STACK : MS_LAND, 0);
+  int most = 0;
+  for (int side = 0; side < 2; side++) {
+    int k = sw_empress_placed(s, side) ? sw_empress_pressure(s, side) : 0;
+    if (k > a->press[side] && k > most) most = k;
+  }
+  if (most) sound_play(MS_PRESS, most);
+  else if (G.m.phase != PH_OVER) sound_play(MS_TURN, s->to_move);
 }
 
 static float ease_out(float t) { return 1 - (1 - t) * (1 - t) * (1 - t); }
@@ -356,6 +380,7 @@ static void update_motion(float dt) {
     a->on = false;
     G.shown[a->id] = rest_pos(&G.m.st, a->id);
     if (a->seat >= 0) cw_input_rumble(a->seat, 0.45f, 0.15f, 110); /* the thump of a heavy piece landing */
+    landed(a);
   }
 }
 
@@ -595,6 +620,12 @@ static void fixed_update(void *user, double dt) {
         if (cw_action_just_pressed(s, G.act[A_LEFT])) G.help_page = 0;
       }
     }
+    if (G.m.help != G.snd_help || (G.m.help && G.help_page != G.snd_page)) sound_play(MS_TICK, 0);
+    else if (ev.moved) sound_play(MS_SET, 0);
+    else if (G.m.phase == PH_TARGET && G.snd_phase == PH_SELECT) sound_play(MS_LIFT, 0);
+    else if (G.m.phase == PH_SELECT && G.snd_phase == PH_TARGET) sound_play(MS_BACK, 0);
+    else if (G.m.phase == G.snd_phase && G.m.cursor != G.snd_cursor && G.m.phase != PH_OVER) sound_play(MS_TICK, 0);
+    G.snd_cursor = G.m.cursor, G.snd_phase = G.m.phase, G.snd_help = G.m.help, G.snd_page = G.help_page;
     if (ev.moved) {
       if (G.m.cpu[ev.before.to_move] < 0) G.person_kinds[match_move_type(&ev.before, ev.move)]++;
       start_anim(&ev);
@@ -609,7 +640,12 @@ static void fixed_update(void *user, double dt) {
   }
   if (G.fresh) G.fresh = false;
   update_motion((float)dt);
-  G.banner_t += (float)dt;
+  if (!G.an.on) {
+    float was = G.banner_t;
+    G.banner_t += (float)dt;
+    if (G.m.phase == PH_OVER && was < BANNER_DELAY && G.banner_t >= BANNER_DELAY)
+      sound_play(G.m.st.result == SW_WHITE_WINS || G.m.st.result == SW_BLACK_WINS ? MS_WIN : MS_DRAW, 0);
+  }
   G.ticks++;
   G.turn = G.m.st.to_move;
   G.ply = G.m.st.ply;
@@ -861,12 +897,24 @@ static void draw_hud(void) {
                     : st->result == SW_BLACK_WINS ? "Ebony wins: the Ivory Empress is surrounded"
                     : sw_drawn_by_repetition(st) ? "A draw: the same position came up three times"
                     : st->ply >= SW_MAX_PLY ? "A draw: the game ran its full length" : "A draw: both Empresses are surrounded";
-    float a = fminf(G.banner_t / 0.6f, 1); /* swells in, never flashes */
-    cw_r2d_round_rect((cw_rect){ sz.x * 0.2f, sz.y * 0.40f, sz.x * 0.6f, s * 4.6f }, s * 0.6f, 8, rgba(0.06f, 0.05f, 0.04f, 0.85f * a));
-    text(w, sz.x * 0.5f, sz.y * 0.40f + s * 0.8f, s * 1.4f, rgba(0.98f, 0.86f, 0.55f, a), CW_ALIGN_CENTER);
+    /* at the top between the panels, where the turn caption was, so the board stays clear; it waits until the last
+     * piece has been at rest a moment, then swells in (never flashes) */
+    float a = fminf(fmaxf(G.banner_t - BANNER_DELAY, 0) / 0.6f, 1);
+    if (a <= 0) return;
+    const char *colon = strstr(w, ": ");
+    char head[48];
+    size_t hl = colon ? (size_t)(colon - w) : strlen(w);
+    if (hl >= sizeof head) hl = sizeof head - 1;
+    memcpy(head, w, hl);
+    head[hl] = 0;
+    cw_rect br = { sz.x * 0.5f - s * 13.2f, s * 0.6f, s * 26.4f, s * 5.6f };
+    cw_r2d_round_rect(br, s * 0.6f, 8, rgba(0.06f, 0.05f, 0.04f, 0.85f * a));
+    cw_r2d_round_rect_lines(br, s * 0.6f, s * 0.1f, 8, rgba(0.95f, 0.80f, 0.45f, 0.8f * a));
+    text(head, sz.x * 0.5f, br.y + s * 0.45f, s * 1.6f, rgba(0.98f, 0.86f, 0.55f, a), CW_ALIGN_CENTER);
+    if (colon) text(colon + 2, sz.x * 0.5f, br.y + s * 2.3f, s * 0.95f, rgba(0.96f, 0.93f, 0.86f, a), CW_ALIGN_CENTER);
     bool any_human = G.m.cpu[0] < 0 || G.m.cpu[1] < 0;
     if (any_human && G.m.over_ticks >= 60)
-      cw_prompt_text(cw_ui_font_sans(), "{confirm} play again", -1, (cw_vec2){ sz.x * 0.5f, sz.y * 0.40f + s * 2.9f }, s * 1.0f,
+      cw_prompt_text(cw_ui_font_sans(), "{confirm} play again", -1, (cw_vec2){ sz.x * 0.5f, br.y + s * 4.15f }, s * 0.9f,
                      rgba(1, 1, 1, a), CW_ALIGN_CENTER);
     return;
   }
@@ -951,6 +999,7 @@ static void init(void *user) {
   cw_input_pointer_channel(true); /* clicks and taps go into the recording, the replay and the input hash */
   match_bind_actions(G.act);
   build_scene();
+  sound_init();
   for (int i = 0; i < SW_PIECES; i++) {
     sw_state s;
     sw_init(&s);
