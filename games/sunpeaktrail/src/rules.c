@@ -803,6 +803,8 @@ void sp_search_game(bk_game *g, int players, int level) {
   g->evaluate = plan_evaluate;
 }
 
+float sp_tune[6];
+
 void sp_cpu_options(int level, uint64_t seed, cw_search_options *o) {
   cw_search_level_options(level, CW_SEARCH_MCTS, o);
   o->seed = seed;
@@ -810,8 +812,12 @@ void sp_cpu_options(int level, uint64_t seed, cw_search_options *o) {
   o->playout_depth = -1; /* the planner ends at the end of the turn */
   o->reward_scale = 30.0f;
   o->uct_c = 0.9f;
-  if (level <= 0) o->max_nodes = 300, o->mistake = 0.35f, o->mistake_spread = 5;
-  else if (level == 1) o->max_nodes = 1000, o->mistake = 0.18f, o->mistake_spread = 3;
+  if (level <= 0) o->max_nodes = 200, o->mistake = 0.6f, o->mistake_spread = 6;
+  else if (level == 1) o->max_nodes = 600, o->mistake = 0.35f, o->mistake_spread = 4;
   else o->max_nodes = 20000, o->mistake = 0.0f;
+  if (sp_tune[0] > 0) { /* the bench tunes the levels (sp_tune: nodes and mistake per level) */
+    int l = level < 0 ? 0 : level > 2 ? 2 : level;
+    o->max_nodes = (int64_t)sp_tune[l * 2], o->mistake = sp_tune[l * 2 + 1];
+  }
   o->tree_nodes = 16384;
 }

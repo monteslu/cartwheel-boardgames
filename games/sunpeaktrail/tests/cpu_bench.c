@@ -68,6 +68,7 @@ int main(int argc, char **argv) {
   }
   uint64_t seed0 = argc > 4 ? strtoull(argv[4], NULL, 10) : 1000;
   if (n < 2 || map < 0 || map >= SP_NMAPS) { fprintf(stderr, "out of range\n"); return 2; }
+  if (getenv("SP_TUNE")) sscanf(getenv("SP_TUNE"), "%f,%f,%f,%f,%f,%f", &sp_tune[0], &sp_tune[1], &sp_tune[2], &sp_tune[3], &sp_tune[4], &sp_tune[5]);
   bk_game g, plan[3];
   sp_game(&g, n);
   for (int l = 0; l < 3; l++) sp_search_game(&plan[l], n, l);

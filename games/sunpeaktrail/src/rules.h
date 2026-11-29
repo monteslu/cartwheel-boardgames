@@ -133,6 +133,7 @@ void sp_game(bk_game *g, int players);
 void sp_search_game(bk_game *g, int players, int level); /* level: Hard plans by terrain, Easy and Normal by the plain estimate */
 /* the CPU at a level (0 Easy, 1 Normal, 2 Hard) */
 void sp_cpu_options(int level, uint64_t seed, cw_search_options *o);
+extern float sp_tune[6]; /* the CPU bench: per level, nodes and mistake (0: the built-in levels) */
 
 /* queries for tests and the view */
 const sp_map *sp_map_of(const sp_state *s);

@@ -37,12 +37,12 @@ convert -size 3400x720 xc:none -font "$FONT" -pointsize 400 -gravity center \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 for i in 0 1 2 3; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
 # the cover: a portrait slice of the route, the name across the top
-convert "$OUT/key-0.png" -crop "${COVER_W:-1300}x1950+${COVER_X:-1150}+${COVER_Y:-100}" +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
+convert "$OUT/key-0.png" -crop "${COVER_W:-1300}x1950+${COVER_X:-700}+${COVER_Y:-100}" +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -18x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -28x-5 -fill "rgba(0,0,0,0.55)" -draw "rectangle 0,380 1920,700" \
   \( "$ART/logo.png" -resize 1500x \) -gravity center -composite -quality 92 "$ART/title.jpg"
 # the icon: an explorer among the trees, close
-convert "$OUT/key-0.png" -crop "${ICON_S:-460}x${ICON_S:-460}+${ICON_X:-930}+${ICON_Y:-820}" +repage -resize 512x512! "$ART/icon.png"
-convert "$OUT/play-${README_SHOT:-1}.png" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/sunpeaktrail.jpg"
+convert "$OUT/key-0.png" -crop "${ICON_S:-560}x${ICON_S:-560}+${ICON_X:-1200}+${ICON_Y:-760}" +repage -resize 512x512! "$ART/icon.png"
+convert "$OUT/play-${README_SHOT:-1}.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/sunpeaktrail.jpg"
 ls -la "$ART"

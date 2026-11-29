@@ -27,7 +27,7 @@ static inline t3_vec3 ly_hex(const sp_map *m, int h) { return (t3_vec3){ m->hex[
 t3_vec3 ly_barrier(const sp_map *m, int b);
 
 /* the hand: cards along the bottom, centred under the map */
-#define LY_HAND_CX 470.0f
+#define LY_HAND_CX 430.0f
 #define LY_HAND_Y 566.0f
 #define LY_CARD_W 106.0f
 #define LY_CARD_H 146.0f
@@ -37,21 +37,21 @@ static inline float ly_hand_x(int i, int n) {
   return LY_HAND_CX - total * 0.5f + (float)i * (w + gap);
 }
 /* the end-of-turn plates, right of the hand */
-#define LY_PLATE_X 846.0f
+#define LY_PLATE_X 806.0f
 #define LY_PLATE_W 140.0f
 #define LY_PLATE_H 52.0f
 #define LY_PLATE_Y0 574.0f
 #define LY_PLATE_Y1 640.0f
 /* the market: six places in two columns on the right, the reserve under it */
-#define LY_MKT_X 986.0f
+#define LY_MKT_X 958.0f
 #define LY_MKT_Y 92.0f
-#define LY_MKT_W 134.0f
+#define LY_MKT_W 148.0f
 #define LY_MKT_H 118.0f
 #define LY_MKT_GAP 8.0f
 static inline float ly_mkt_x(int i) { return LY_MKT_X + (float)(i % 2) * (LY_MKT_W + LY_MKT_GAP); }
 static inline float ly_mkt_y(int i) { return LY_MKT_Y + (float)(i / 2) * (LY_MKT_H + LY_MKT_GAP); }
 #define LY_RES_Y 508.0f
-#define LY_RES_H 30.0f
+#define LY_RES_H 31.0f
 static inline float ly_res_x(int i) { return LY_MKT_X + (float)(i % 2) * (LY_MKT_W + LY_MKT_GAP); }
 static inline float ly_res_y(int i) { return LY_RES_Y + (float)(i / 2) * (LY_RES_H + 4.0f); }
 

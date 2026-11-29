@@ -290,7 +290,8 @@ static void camera_tick(tg_game *g) {
     /* look a little ahead along the route: toward the next piece's centre */
     int tile = m->hex[s->pos[p]].tile, next = tile + 1 < m->ntiles ? tile + 1 : tile;
     float dx = m->tile_x[next] - a.x, dz = m->tile_z[next] - a.z, d = sqrtf(dx * dx + dz * dz);
-    float ahead = d > 0.01f ? fminf(2.5f, d * 0.5f) / d : 0;
+    float ahead = d > 0.01f ? fminf(4.5f, d * 0.7f) / d : 0;
+    dist = 23.0f; /* far enough to see the piece ahead and the explorers around */
     focus = (t3_vec3){ a.x + dx * ahead, 0, a.z + dz * ahead };
     if (g->mode == UI_DEST) { /* frame the reach */
       float sx = a.x, sz = a.z;
@@ -298,10 +299,11 @@ static void camera_tick(tg_game *g) {
       for (int i = 0; i < g->ntargets; i++)
         if (g->target[i].map) sx += g->target[i].world.x, sz += g->target[i].world.z, k++;
       focus = (t3_vec3){ sx / (float)k, 0, sz / (float)k };
+      dist = 21.0f;
     }
   }
   /* the free part of the screen is left of the market and above the hand: aim so the focus sits there */
-  t3_vec3 look = { focus.x + dist * 0.16f, 0, focus.z + dist * 0.1f };
+  t3_vec3 look = { focus.x + dist * 0.02f, 0, focus.z + dist * 0.14f };
   t3_vec3 at = { look.x, dist * 0.82f, look.z + dist * 0.62f };
   if (!g->cam_placed) g->cam_at = at, g->cam_look = look, g->cam_placed = true;
   float k = g->fast ? 0.2f : 0.08f;

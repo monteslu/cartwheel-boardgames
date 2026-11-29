@@ -290,11 +290,25 @@ static void banner(const char *msg, uint32_t col) {
   V.banner_t = 0;
 }
 
+/* each seat's explorer has a name; who plays it is a small tag beside the name */
+static const char *const EXPLORERS[SP_MAX_P] = { "Mara", "Tobin", "Inez", "Kofi" };
 static const char *who_name(const tg_game *g, int p, char *buf, size_t cap) {
-  if (tg_cpu(g, p)) snprintf(buf, cap, "CPU %d (%s)", p + 1, tg_level_name(g->level[p]));
-  else if (g->seats == 1) snprintf(buf, cap, "You");
+  (void)g;
+  snprintf(buf, cap, "%s", EXPLORERS[p & 3]);
+  return buf;
+}
+static const char *who_tag(const tg_game *g, int p, char *buf, size_t cap) {
+  if (tg_cpu(g, p)) snprintf(buf, cap, "CPU %s", tg_level_name(g->level[p]));
+  else if (g->seats == 1) snprintf(buf, cap, "you");
   else snprintf(buf, cap, "Player %d", g->ctl[p] + 1);
   return buf;
+}
+/* a small pill with dark words, after a name */
+static float tag_pill(const char *t, float x, float y) {
+  float w = text_w(t, 16) + 14;
+  cw_r2d_round_rect((cw_rect){ x, y, w, 22 }, 11, 6, cw_hex(0xe8dcc0ff));
+  text(t, x + 7, y + 1, 16, cw_hex(0x2a2010ff), CW_ALIGN_LEFT);
+  return w;
 }
 
 static void on_beat(const tg_game *g) {
@@ -506,7 +520,11 @@ static void card_face(int t, float x, float y, float w, float h, float a, bool h
       text(num, x + 40, y + h - 33, 20, with_a(cw_hex(0x1c1610ff), a), CW_ALIGN_LEFT);
     }
   }
-  if (c->single) text("once", x + 6, y + h * 0.2f + 3, 15, with_a(cw_hex(0x8a3a2aff), a), CW_ALIGN_LEFT);
+  if (c->single) { /* a single-use card: a dark pill, light words */
+    float pw = text_w("once", 16) + 14;
+    cw_r2d_round_rect((cw_rect){ x + 5, y + h * 0.2f + 4, pw, 22 }, 11, 6, with_a(cw_hex(0x7a2418ff), a));
+    text("once", x + 12, y + h * 0.2f + 5, 16, with_a(cw_hex(0xfff4e0ff), a), CW_ALIGN_LEFT);
+  }
   if (price > 0) {
     cw_r2d_circle(cw_v2(x + w - 18, y + h * 0.3f + 4), 17, 24, with_a(cw_hex(0xf0c040ff), a));
     snprintf(num, sizeof num, "%d", price);
@@ -548,11 +566,11 @@ static void hud_market(const tg_game *g, float u, bool choosing) {
     }
     int idx;
     bool on = target_on(g, TG_MARKET, t, i, &idx);
-    float a = !choosing || on ? 1.0f : 0.55f;
+    float a = !choosing || on ? 1.0f : 0.75f;
     card_face(t, x, y, LY_MKT_W, LY_MKT_H, a, choosing && idx >= 0 && idx == cur, SP_CARDS[t].cost, s->stock[t]);
   }
   bool open = sp_reserve_open(s);
-  text(open ? "Reserve: open, a market place is empty" : "Reserve: opens when a market card sells out", LY_MKT_X + LY_MKT_W + LY_MKT_GAP * 0.5f, LY_RES_Y - 26, 15,
+  text(open ? "Reserve: open to buy" : "Reserve: opens on a sell-out", LY_MKT_X + LY_MKT_W + LY_MKT_GAP * 0.5f, LY_RES_Y - 27, 17,
        open ? cw_hex(0xa0f0a0ff) : cw_hex(0xc8b890ff), CW_ALIGN_CENTER);
   int r = 0;
   for (int t = SP_FIRST_MARKET; t <= SP_LAST_MARKET; t++) {
@@ -564,15 +582,15 @@ static void hud_market(const tg_game *g, float u, bool choosing) {
     int idx;
     bool on = target_on(g, TG_RESERVE, t, 0, &idx);
     bool hot = choosing && idx >= 0 && idx == cur;
-    float a = open ? (on || !choosing ? 1.0f : 0.6f) : 0.5f;
+    float a = open ? (on || !choosing ? 1.0f : 0.8f) : 0.8f;
     if (hot) cw_r2d_round_rect((cw_rect){ x - 4, y - 4, LY_MKT_W + 8, LY_RES_H + 8 }, 8, 6, cw_rgba(1, 0.86f, 0.45f, 0.95f));
     cw_r2d_round_rect((cw_rect){ x, y, LY_MKT_W, LY_RES_H }, 6, 6, with_a(cw_hex(0xf6efdcff), a));
     cw_r2d_round_rect((cw_rect){ x, y, 6, LY_RES_H }, 3, 3, with_a(rgba(kind_rgba(t)), a));
     icon(card_icon(t), x + 17, y + LY_RES_H * 0.5f, 22, a);
     char lab[32];
     snprintf(lab, sizeof lab, "%s", SP_CARDS[t].name);
-    float fs = 15;
-    text(lab, x + 30, y + 6, fs, with_a(cw_hex(0x1c1610ff), a), CW_ALIGN_LEFT);
+    float fs = 17;
+    text(lab, x + 31, y + 5, fs, with_a(cw_hex(0x1c1610ff), a), CW_ALIGN_LEFT);
     char num[8];
     snprintf(num, sizeof num, "%d", SP_CARDS[t].cost);
     cw_r2d_circle(cw_v2(x + LY_MKT_W - 13, y + LY_RES_H * 0.5f), 12, 20, with_a(cw_hex(0xf0c040ff), a));
@@ -610,10 +628,10 @@ static void hud_hand(const tg_game *g, float u) {
         bool spend = paying && (z ? pay_t[t] : pay_h[t]) > 0;
         if (spend) { if (z) pay_t[t]--; else pay_h[t]--; }
         float lift = hot ? 14 : spend ? 8 : 0;
-        float a = !choosing || on || g->mode == UI_DEST ? 1.0f : 0.6f;
+        float a = !choosing || on || g->mode == UI_DEST ? 1.0f : 0.75f;
         bool picked = g->mode == UI_DEST && t == g->chosen && z == g->chosen_tray && !chosen_drawn;
         if (picked) chosen_drawn = true;
-        if (g->mode == UI_DEST && !picked) a = 0.5f;
+        if (g->mode == UI_DEST && !picked) a = 0.7f;
         card_face(t, x, y - lift, w, LY_CARD_H, a, hot || picked, 0, 0);
         if (spend) {
           cw_r2d_round_rect((cw_rect){ x + 4, y - lift + LY_CARD_H * 0.62f, w - 8, 24 }, 6, 4, cw_rgba(0.95f, 0.75f, 0.2f, 0.95f));
@@ -658,9 +676,11 @@ static void hud_players(const tg_game *g) {
     icon(ART_EXPLORER, x + 24, ry + 18, 24, 1);
     char nm[32];
     who_name(g, p, nm, sizeof nm);
-    text(nm, x + 44, ry + 2, 18, turn ? cw_hex(0xffe8a0ff) : cw_hex(0xf0ece4ff), CW_ALIGN_LEFT);
+    text(nm, x + 44, ry + 1, 19, turn ? cw_hex(0xffe8a0ff) : cw_hex(0xf0ece4ff), CW_ALIGN_LEFT);
+    char tg[24];
+    tag_pill(who_tag(g, p, tg, sizeof tg), x + 52 + text_w(nm, 19), ry + 2);
     if (s->done[p]) snprintf(line, sizeof line, "at the terrace");
-    else snprintf(line, sizeof line, "%d hexes to go", sp_goal_distance(s, p));
+    else snprintf(line, sizeof line, "%d to go", sp_goal_distance(s, p));
     text(line, x + w - 12, ry + 2, 16, cw_hex(0xd8d0c0ff), CW_ALIGN_RIGHT);
     /* barriers kept */
     for (int b = 0; b < s->blocks_won[p]; b++) icon(ART_GATE, x + w - 22 - 26 * (float)b, ry + 38, 24, 1);
@@ -682,6 +702,9 @@ static void hud_players(const tg_game *g) {
 }
 
 /* strength badges over the map: hexes stronger than 1, rubble and camps, barriers, caves */
+/* a map mark would sit under a panel (the explorers and the route on the left, the market, the hand) */
+static bool under_panel(cw_vec2 p) { return (p.x < 348 && p.y < 492) || p.x > 944 || p.y > 548; }
+
 static void hud_map_marks(const tg_game *g) {
   const sp_state *s = &g->shown;
   const sp_map *m = sp_map_get(s->map);
@@ -690,24 +713,27 @@ static void hud_map_marks(const tg_game *g) {
     bool mark = (e->kind <= SP_VILLAGE && e->need > 1) || e->kind == SP_RUBBLE || e->kind == SP_CAMP;
     if (!mark) continue;
     cw_vec2 p = tg_unstage(g, tg_project(g, v3(e->x, ly_top(e->kind), e->z + 0.55f)));
-    if (p.x < -20 || p.y < -20 || p.x > 1300 || p.y > 740) continue;
+    if (p.x < -20 || p.y < -20 || under_panel(p)) continue;
     char d[4];
     snprintf(d, sizeof d, "%d", e->need);
-    cw_color bg = e->kind == SP_JUNGLE ? cw_hex(0x2a5a20e6) : e->kind == SP_WATER ? cw_hex(0x1a4a78e6) : e->kind == SP_VILLAGE ? cw_hex(0x8a6a20e6)
-                  : e->kind == SP_RUBBLE ? cw_hex(0x4a4440e6) : cw_hex(0x6a2a1ae6);
+    /* solid badges with a light rim: they read over foliage, water and sand alike */
+    cw_color bg = e->kind == SP_JUNGLE ? cw_hex(0x1c4a16ff) : e->kind == SP_WATER ? cw_hex(0x0e3a6aff) : e->kind == SP_VILLAGE ? cw_hex(0x6a4c10ff)
+                  : e->kind == SP_RUBBLE ? cw_hex(0x3a3632ff) : cw_hex(0x5a2012ff);
     if (e->kind == SP_RUBBLE || e->kind == SP_CAMP) {
-      cw_r2d_round_rect((cw_rect){ p.x - 24, p.y - 12, 48, 24 }, 8, 4, bg);
-      icon(e->kind == SP_RUBBLE ? ART_RUBBLE : ART_CAMP, p.x - 11, p.y, 22, 1);
-      text(d, p.x + 11, p.y - 11, 19, cw_hex(0xffffffff), CW_ALIGN_CENTER);
+      cw_r2d_round_rect((cw_rect){ p.x - 29, p.y - 15, 58, 30 }, 15, 6, cw_hex(0xfff6e0ff));
+      cw_r2d_round_rect((cw_rect){ p.x - 27, p.y - 13, 54, 26 }, 13, 6, bg);
+      icon(e->kind == SP_RUBBLE ? ART_RUBBLE : ART_CAMP, p.x - 12, p.y, 24, 1);
+      text(d, p.x + 13, p.y - 12, 21, cw_hex(0xffffffff), CW_ALIGN_CENTER);
     } else {
-      cw_r2d_circle(p, 12, 20, bg);
-      text(d, p.x, p.y - 11, 19, cw_hex(0xffffffff), CW_ALIGN_CENTER);
+      cw_r2d_circle(p, 16, 24, cw_hex(0xfff6e0ff));
+      cw_r2d_circle(p, 13.5f, 24, bg);
+      text(d, p.x, p.y - 12, 21, cw_hex(0xffffffff), CW_ALIGN_CENTER);
     }
   }
   for (int b = 0; b < m->nblocks; b++) {
     if (s->block_owner[b]) continue;
     cw_vec2 p = tg_unstage(g, tg_project(g, ly_barrier(m, b)));
-    if (p.x < -40 || p.y < -40 || p.x > 1320 || p.y > 760) continue;
+    if (p.x < -40 || p.y < -40 || under_panel(p)) continue;
     int k = m->block[b].kind;
     char d[4];
     snprintf(d, sizeof d, "%d", m->block[b].need);
@@ -719,7 +745,7 @@ static void hud_map_marks(const tg_game *g) {
     if (!s->cave_left[c]) continue;
     const sp_hex *e = &m->hex[m->cave_hex[c]];
     cw_vec2 p = tg_unstage(g, tg_project(g, v3(e->x, ly_top(SP_CAVE) + 0.9f, e->z)));
-    if (p.x < -40 || p.y < -40 || p.x > 1320 || p.y > 760) continue;
+    if (p.x < -40 || p.y < -40 || under_panel(p)) continue;
     int top = s->cave_find[c][SP_CAVE_FINDS - s->cave_left[c]];
     cw_r2d_round_rect((cw_rect){ p.x - 36, p.y - 16, 72, 32 }, 8, 4, cw_hex(0x0c2a34e6));
     icon(find_icon(top), p.x - 18, p.y, 26, 1);
@@ -844,6 +870,78 @@ void view_help(const tg_game *g, cw_vec2 sz, bool close_prompt) {
   if (close_prompt) cw_prompt_text(font(), "{choose} close", -1, cw_v2(sz.x * 0.5f, py + ph - 40 * u), 20 * u, cw_rgba(1, 1, 1, 1), CW_ALIGN_CENTER);
 }
 
+/* the whole route at a glance, under the explorers: every hex in its terrain's colour, the standing barriers, the
+ * terrace and every explorer, so a newcomer always sees where the race goes */
+static void hud_minimap(const tg_game *g) {
+  const sp_state *s = &g->shown;
+  const sp_map *m = sp_map_get(s->map);
+  float bx = 10, by = 44 + 62 * (float)g->players, bw = 330, bh = 486 - by;
+  if (bh < 120) return;
+  panel(bx, by, bw, bh, 1);
+  text("The route", bx + 12, by + 4, 17, cw_hex(0xf0e0b0ff), CW_ALIGN_LEFT);
+  float x0 = 1e9f, x1 = -1e9f, z0 = 1e9f, z1 = -1e9f;
+  for (int i = 0; i < m->nhex; i++) x0 = fminf(x0, m->hex[i].x), x1 = fmaxf(x1, m->hex[i].x), z0 = fminf(z0, m->hex[i].z), z1 = fmaxf(z1, m->hex[i].z);
+  float aw = bw - 24, ah = bh - 34, sc = fminf(aw / (x1 - x0 + 2), ah / (z1 - z0 + 2));
+  float ox = bx + 12 + (aw - (x1 - x0) * sc) * 0.5f - x0 * sc, oz = by + 28 + (ah - (z1 - z0) * sc) * 0.5f - z0 * sc;
+  static const uint32_t COL[8] = { 0x5f9a3aff, 0x4aa6c8ff, 0xd8b878ff, 0x8a8178ff, 0x9a5a3eff, 0x5e5a56ff, 0x4a4640ff, 0xf0c850ff };
+  for (int i = 0; i < m->nhex; i++) {
+    const sp_hex *e = &m->hex[i];
+    cw_vec2 c = cw_v2(ox + e->x * sc, oz + e->z * sc), pts[6];
+    for (int k = 0; k < 6; k++) {
+      float a = (30.0f + 60.0f * (float)k) * 0.0174533f;
+      pts[k] = cw_v2(c.x + cosf(a) * sc * 0.93f, c.y + sinf(a) * sc * 0.93f);
+    }
+    uint32_t col = COL[e->kind];
+    if (e->kind <= SP_VILLAGE && e->need > 1) col = (uint32_t)((((col >> 24) & 255) * 7 / 10) << 24 | (((col >> 16) & 255) * 7 / 10) << 16 | (((col >> 8) & 255) * 7 / 10) << 8 | 0xff);
+    cw_r2d_polygon(pts, 6, cw_hex(col));
+  }
+  for (int b = 0; b < m->nblocks; b++) {
+    if (s->block_owner[b]) continue;
+    t3_vec3 w = ly_barrier(m, b);
+    cw_vec2 c = cw_v2(ox + w.x * sc, oz + w.z * sc);
+    cw_r2d_circle(c, 9, 16, cw_hex(0x1c1610ff));
+    icon(ART_GATE, c.x, c.y, 16, 1);
+  }
+  /* the terrace: a sun over the goal hexes */
+  float gx = 0, gz = 0;
+  int gn = 0;
+  for (int i = 0; i < m->nhex; i++)
+    if (m->hex[i].kind == SP_GOAL) gx += m->hex[i].x, gz += m->hex[i].z, gn++;
+  if (gn) icon(ART_SUN, ox + gx / (float)gn * sc, oz + gz / (float)gn * sc, 30, 1);
+  for (int p = 0; p < g->players; p++) {
+    const sp_hex *e = &m->hex[s->pos[p]];
+    cw_vec2 c = cw_v2(ox + e->x * sc + (float)(p % 2) * 3 - 1.5f, oz + e->z * sc + (float)(p / 2) * 3 - 1.5f);
+    bool turn = p == s->cur && !g->over;
+    cw_r2d_circle(c, turn ? 9 : 7, 16, cw_hex(0xfff6e0ff));
+    cw_r2d_circle(c, turn ? 7 : 5.5f, 16, bk_seat_color(p));
+  }
+}
+
+/* where the terrace lies when it is off the screen: a sun at the edge of the map's part of the screen, an arrow
+ * toward it */
+static void hud_goal_pointer(const tg_game *g) {
+  const sp_map *m = sp_map_get(g->shown.map);
+  float gx = 0, gz = 0, gy = 0;
+  int gn = 0;
+  for (int i = 0; i < m->nhex; i++)
+    if (m->hex[i].kind == SP_GOAL) gx += m->hex[i].x, gz += m->hex[i].z, gy = ly_top(SP_GOAL), gn++;
+  if (!gn) return;
+  cw_vec2 p = tg_unstage(g, tg_project(g, v3(gx / (float)gn, gy, gz / (float)gn)));
+  float l = 352, r = 940, t = 60, b = 480; /* the map's part of the screen */
+  if (p.x >= l && p.x <= r && p.y >= t && p.y <= b) return;
+  float cx = (l + r) * 0.5f, cy = (t + b) * 0.5f, dx = p.x - cx, dy = p.y - cy;
+  float k = fminf(dx != 0 ? fabsf((r - l) * 0.5f / dx) : 1e9f, dy != 0 ? fabsf((b - t) * 0.5f / dy) : 1e9f);
+  cw_vec2 e = cw_v2(cx + dx * k, cy + dy * k);
+  float len = sqrtf(dx * dx + dy * dy), ux = dx / len, uy = dy / len;
+  cw_vec2 tip = cw_v2(e.x + ux * 4, e.y + uy * 4), base = cw_v2(e.x - ux * 26, e.y - uy * 26);
+  cw_vec2 tri[3] = { tip, cw_v2(base.x - uy * 14, base.y + ux * 14), cw_v2(base.x + uy * 14, base.y - ux * 14) };
+  cw_r2d_polygon(tri, 3, cw_hex(0xffd870f0));
+  cw_vec2 ic = cw_v2(e.x - ux * 52, e.y - uy * 52);
+  cw_r2d_circle(ic, 24, 24, cw_hex(0x1c1610e6));
+  icon(ART_SUN, ic.x, ic.y, 40, 1);
+  text("terrace", ic.x, ic.y + 22, 17, cw_hex(0xffe8a0ff), CW_ALIGN_CENTER);
+}
+
 void view_hud(const tg_game *g, float dt) {
   (void)dt;
   cw_vec2 sz = { LY_CANVAS_W, LY_CANVAS_H }; /* drawn on the stage: main.c sets the transform */
@@ -852,8 +950,9 @@ void view_hud(const tg_game *g, float dt) {
     hud_setup(g);
   } else if (g->match) {
     const sp_state *s = &g->shown;
-    if (!g->help) hud_map_marks(g);
+    if (!g->help) hud_map_marks(g), hud_goal_pointer(g);
     hud_players(g);
+    hud_minimap(g);
     bool person = g->turn >= 0 && !tg_cpu(g, g->turn);
     bool choosing = !g->over && !tg_busy(g) && !g->dirty && g->mode == UI_HAND;
     hud_market(g, u, choosing);
@@ -886,14 +985,15 @@ void view_hud(const tg_game *g, float dt) {
       panel(px, py, pw, ph, a);
       char nm[32], line[160];
       int w = s->winner;
-      snprintf(line, sizeof line, "%s %s the race!", who_name(g, w, nm, sizeof nm), g->seats == 1 && w == 0 && !tg_cpu(g, 0) ? "win" : "wins");
+      snprintf(line, sizeof line, "%s wins the race!", who_name(g, w, nm, sizeof nm));
       text(line, 640, py + 20, 34, with_a(bk_seat_color(w), a), CW_ALIGN_CENTER);
       text(s->reason ? "Nobody reached the terrace in time: the nearest explorer wins." : "Of the explorers at the terrace, the one with the most barriers wins.", 640, py + 72, 18,
            cw_rgba(0.95f, 0.92f, 0.85f, a), CW_ALIGN_CENTER);
       for (int p = 0; p < g->players; p++) {
         float ry = py + 112 + 34 * (float)p;
         cw_r2d_circle(cw_v2(px + 60, ry + 12), 11, 20, with_a(bk_seat_color(p), a));
-        snprintf(line, sizeof line, "%s: %s, %d barrier%s", who_name(g, p, nm, sizeof nm), s->done[p] ? "at the terrace" : "on the way", s->blocks_won[p], s->blocks_won[p] == 1 ? "" : "s");
+        char tg[24];
+        snprintf(line, sizeof line, "%s (%s): %s, %d barrier%s", who_name(g, p, nm, sizeof nm), who_tag(g, p, tg, sizeof tg), s->done[p] ? "at the terrace" : "on the way", s->blocks_won[p], s->blocks_won[p] == 1 ? "" : "s");
         text(line, px + 84, ry, 20, cw_rgba(0.95f, 0.92f, 0.85f, a), CW_ALIGN_LEFT);
       }
       cw_prompt_text(font(), "{choose} back to the title", -1, cw_v2(640, py + ph - 40), 20, cw_rgba(1, 1, 1, a), CW_ALIGN_CENTER);
