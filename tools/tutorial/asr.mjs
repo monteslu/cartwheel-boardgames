@@ -3,18 +3,21 @@
 //
 //   node tools/tutorial/asr.mjs <game> [--script FILE] [--transcript FILE]
 //
-// Numbers are compared as words ("11" and "eleven" match), punctuation and case are ignored. Every line must be heard
-// with no word of its caption missing and no extra word. CONTROL: each line's audio against the NEXT line's caption
+// Numbers are compared as words ("11" and "eleven" match), punctuation and case are ignored; a compound word may be
+// heard as two ("farm hands"), and the script's meta.heardAs lists a word's same-sounding spellings (lib/words.mjs).
+// Every line must be heard with no word of its caption missing and no extra word. CONTROL: each line's audio against the NEXT line's caption
 // must differ (a check that cannot fail would pass that too). --transcript writes what Whisper heard, line by line
 // with the time each line starts in the narration (timing.json). Exit 0 when every line matches and the control fails.
 import { writeFileSync } from 'node:fs';
 import { MODEL_CACHE, SR, lineFile, loadScript, parseArgs, readF32, readTiming, spoken } from './lib/common.mjs';
+import { diff, words } from './lib/words.mjs';
 
 const args = parseArgs();
 const game = args._[0];
 if (!game) { console.error('usage: asr.mjs <game> [--transcript FILE]'); process.exit(2); }
 const { meta, scenes } = await loadScript(game, args.script);
 const voice = meta.voice || 'af_heart';
+const heardAs = meta.heardAs || {};
 const timing = readTiming(game, scenes, voice);
 
 const { env, pipeline } = await import('@huggingface/transformers');
@@ -22,33 +25,6 @@ env.cacheDir = MODEL_CACHE;
 env.allowRemoteModels = false;
 const asr = await pipeline('automatic-speech-recognition', 'onnx-community/whisper-base.en', { device: 'cpu', dtype: 'fp32' });
 
-const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen',
-  'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
-const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
-function numWords(n) {
-  if (n < 20) return ONES[n];
-  if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? ' ' + ONES[n % 10] : '');
-  if (n < 1000) return ONES[Math.floor(n / 100)] + ' hundred' + (n % 100 ? ' ' + numWords(n % 100) : '');
-  return String(n);
-}
-const ORD = { first: '1st', second: '2nd', third: '3rd', fourth: '4th' };
-/** a line's words, lower case, numbers spelled out, "$5" as "five dollars" */
-export function words(s) {
-  return s.toLowerCase()
-    .replace(/[‘’']/g, '')
-    .replace(/\$(\d+)/g, (_, d) => `${d} dollars`)
-    .replace(/\b(\d+)(st|nd|rd|th)\b/g, (m) => Object.keys(ORD).find((k) => ORD[k] === m) || m)
-    .replace(/\d+/g, (d) => ` ${numWords(+d)} `)
-    .replace(/-/g, ' ')
-    .replace(/[^a-z ]+/g, ' ')
-    .split(/\s+/).filter(Boolean);
-}
-/** the caption's words missing from what was heard, and the heard words not in the caption (multisets) */
-export function diff(want, heard) {
-  const left = [...heard], missing = [];
-  for (const w of want) { const i = left.indexOf(w); if (i < 0) missing.push(w); else left.splice(i, 1); }
-  return { missing, extra: left };
-}
 const to16k = (pcm) => {
   const out = new Float32Array(Math.floor((pcm.length * 16000) / SR)), r = SR / 16000;
   for (let i = 0; i < out.length; i++) { const x = i * r, j = Math.floor(x), f = x - j; out[i] = pcm[j] * (1 - f) + (pcm[j + 1] ?? 0) * f; }
@@ -65,7 +41,7 @@ for (const [si, sc] of scenes.entries())
 
 let bad = 0;
 for (const r of rows) {
-  const d = diff(words(r.text), words(r.heard));
+  const d = diff(words(r.text), words(r.heard), heardAs);
   r.ok = !d.missing.length && !d.extra.length;
   if (!r.ok) {
     bad++;
@@ -76,7 +52,7 @@ console.log(`${bad ? 'FAIL' : 'ok  '} ${rows.length} lines heard back, ${bad} di
 // the control: line i's audio against line i+1's caption
 let caught = 0;
 for (let i = 0; i < rows.length; i++) {
-  const d = diff(words(rows[(i + 1) % rows.length].text), words(rows[i].heard));
+  const d = diff(words(rows[(i + 1) % rows.length].text), words(rows[i].heard), heardAs);
   if (d.missing.length || d.extra.length) caught++;
 }
 const ctlOk = caught === rows.length;
