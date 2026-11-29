@@ -10,6 +10,7 @@
 #include "boardkit/bk_view.h"
 #include "cartwheel/render3d.h"
 #include "geom.h"
+#include "sound.h"
 #include "view_internal.h"
 
 rl_view_state RV;
@@ -405,6 +406,7 @@ void rl_view_init(cw_tree *tree, cw_node world, cw_node cam, rl_game *g) {
   build_cards();
   bk_deltas_init(&RV.deltas);
   RV.deltas.rise = 0.03f; /* a short rise: it stays under its panel */
+  rl_sound_init();
 }
 
 void rl_view_start(void) {
@@ -436,11 +438,28 @@ void rl_view_start(void) {
     RV.shown_income[p] = s->p[p].income;
   }
   RV.log_at = 0;
+  rl_sound_pace(RV.g->fast ? 3 : 1); /* CPUs without pauses: fewer, sparser sounds, no cursor ticks */
+  RV.snd_decisions = RV.g->decisions, RV.snd_turn = bk_match_turn(RV.g->match), RV.snd_target = -1, RV.snd_over = false;
 }
 
 const rl_view_stats *rl_view_stats_get(void) { return &RV.stats; }
 
 /* ── per frame ── */
+static void sfx(rl_sound k, float pitch) {
+  if (rl_sound_play(k, pitch)) RV.stats.sounds++;
+}
+
+/* the sounds of choices: the cursor hopping, a choice played (a good lifted), the turn passing, the game ending */
+static void choice_sounds(void) {
+  bool over = bk_match_over(RV.g->match);
+  int turn = bk_match_turn(RV.g->match), tg = turn >= 0 && !over ? bk_select_target(RV.g->sel, turn) : -1;
+  if (RV.g->decisions != RV.snd_decisions) sfx(rl_game_state(RV.g)->phase == RL_PH_ROUTE ? RL_SND_PICK : RL_SND_CONFIRM, 1);
+  else if (!RV.g->fast && turn == RV.snd_turn && tg >= 0 && RV.snd_target >= 0 && tg != RV.snd_target) sfx(RL_SND_HOP, 1);
+  if (!over && turn >= 0 && turn != RV.snd_turn && RV.snd_turn >= 0) sfx(RL_SND_TURN, 1);
+  if (over && !RV.snd_over) sfx(RL_SND_END, 1);
+  RV.snd_decisions = RV.g->decisions, RV.snd_turn = turn, RV.snd_target = tg, RV.snd_over = over;
+}
+
 static float ease_out_back(float t) {
   const float c1 = 1.4f, c3 = c1 + 1;
   float u = t - 1;
@@ -475,7 +494,7 @@ static void sync_tiles(float dt) {
       float t0 = bv->tile_t[h];
       bv->tile_t[h] += dt;
       float t = bv->tile_t[h] / 0.45f;
-      if (t0 / 0.45f < 1 && t >= 1) RV.stats.tiles_landed++;
+      if (t0 / 0.45f < 1 && t >= 1) RV.stats.tiles_landed++, sfx(RL_SND_LAND, 0.94f + 0.12f * rnd((uint32_t)h * 31u));
       if (t > 1) t = 1;
       float y = rl_ground(m->terrain[h]) + 0.55f * (1 - ease_out_back(t)) + (t < 1 ? 0 : 0);
       t3_vec3 c = rl_hex_at(s->map, h, 0);
@@ -515,7 +534,7 @@ static void sync_settlements(float dt) {
         if (c) {
           cw_color col = cw_hex((RL_GOODS_RGB[c - 1] << 8) | 0xff);
           cw_node_set(q, "color", cw_val_color(col.r, col.g, col.b, 1));
-          if (!bv->cube_shown[k][i]) bv->cube_t[k][i] = 0;
+          if (!bv->cube_shown[k][i]) bv->cube_t[k][i] = 0, sfx(RL_SND_GOOD, 0.9f + 0.05f * (float)c);
         }
         bv->cube_shown[k][i] = (uint8_t)c;
         cw_node_set(q, "visible", cw_val_bool(c != 0));
@@ -621,6 +640,7 @@ static void run_trains(float dt) {
       float yaw = atan2f(-dir.z, dir.x);
       RV.puff_at[i] = (t3_vec3){ p.x + 0.13f * cosf(yaw), p.y + 0.34f, p.z - 0.13f * sinf(yaw) };
       RV.puff_age[i] = 0.001f;
+      if (RV.puff_next % 2) sfx(RL_SND_CHUFF, 0.9f + 0.2f * rnd((uint32_t)RV.puff_next));
     }
     if (u >= 1 && !RV.train_arrived) {
       RV.train_arrived = true;
@@ -629,6 +649,7 @@ static void run_trains(float dt) {
       if (cw_node_valid(bv->set[RV.train_dest][RL_TOWN].root)) bv->set[RV.train_dest][RL_TOWN].glow = 1.6f;
       RV.stats.trains_arrived++;
       RV.stats.glow_peaks++;
+      sfx(RL_SND_WHISTLE, 1);
     }
     if (RV.train_t > RV.train_time + 0.7f) {
       RV.train_on = false;
@@ -780,10 +801,12 @@ static void sync_scores(void) {
   const rl_state *s = rl_game_state(RV.g);
   for (int p = 0; p < s->players; p++) {
     if (s->p[p].points != RV.points[p].target) {
+      if (s->p[p].points > RV.points[p].target) sfx(RL_SND_POINT, 1);
       queue_delta(p, 1, s->p[p].points - RV.points[p].target);
       bk_counter_set(&RV.points[p], s->p[p].points);
     }
     if (s->p[p].money != RV.money[p].target) {
+      if (s->p[p].money > RV.money[p].target) sfx(RL_SND_COIN, 1);
       queue_delta(p, 0, s->p[p].money - RV.money[p].target);
       bk_counter_set(&RV.money[p], s->p[p].money);
     }
@@ -798,6 +821,7 @@ void rl_view_update(float dt) {
   sync_cards(dt);
   sync_cursor(dt);
   sync_scores();
+  choice_sounds();
   for (int p = 0; p < RL_MAX_PLAYERS; p++) bk_counter_update(&RV.money[p], dt), bk_counter_update(&RV.points[p], dt);
   show_deltas(dt);
   bk_deltas_update(&RV.deltas, dt);

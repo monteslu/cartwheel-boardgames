@@ -31,7 +31,7 @@ static struct {
   bool playing, fresh, started_by_env;
   uint64_t start_seed;
   int32_t phase, round, turn, score[RL_MAX_PLAYERS], hash_i, decisions, undos, pointer_picks, pad_moves, cpu_moves, matches,
-      games_done, winner, help, tiles_shown, tiles_landed, trains_run, trains_arrived, ghost_shown, route_shown, glow_peaks,
+      games_done, winner, help, tiles_shown, tiles_landed, trains_run, trains_arrived, ghost_shown, route_shown, glow_peaks, sounds,
       target, target_px[2], players;
   uint32_t hash;
   int32_t replaying, replay_done, replay_match, replay_hash_match;
@@ -69,7 +69,8 @@ static void pause_item(int index, void *user) {
 static const char *const CREDIT_LINES[] = {
   "A railway game for two to four players, people or computer players.",
   "Code, rules, the valley maps and all art: this repository (MIT). The maps come from games/smokestack/tools/gen-map.mjs; the "
-  "terrain, track, towns, trains and cards are drawn by code in games/smokestack/src.",
+  "terrain, track, towns, trains and cards are drawn by code in games/smokestack/src, and the sounds are made by code in "
+  "games/smokestack/src/sound.c.",
   "Font: Fira Sans (the engine's built-in sans), SIL Open Font License 1.1.",
   NULL,
 };
@@ -160,6 +161,7 @@ static void init(void *user) {
   cw_debug_i32("rl.ghost_shown", &V.ghost_shown);
   cw_debug_i32("rl.route_shown", &V.route_shown);
   cw_debug_i32("rl.glow_peaks", &V.glow_peaks);
+  cw_debug_i32("rl.sounds", &V.sounds);
   cw_debug_i32("rl.target", &V.target);
   cw_debug_field("rl.target_px", V.target_px, CW_DBG_I32, 2);
   cw_debug_i32("rl.replaying", &V.replaying);
@@ -223,7 +225,7 @@ static void update(void *user, double dt) {
   rl_view_update((float)dt);
   const rl_view_stats *st = rl_view_stats_get();
   V.tiles_shown = st->tiles_shown, V.tiles_landed = st->tiles_landed, V.trains_run = st->trains_run, V.trains_arrived = st->trains_arrived;
-  V.ghost_shown = st->ghost_shown, V.route_shown = st->route_shown, V.glow_peaks = st->glow_peaks;
+  V.ghost_shown = st->ghost_shown, V.route_shown = st->route_shown, V.glow_peaks = st->glow_peaks, V.sounds = st->sounds;
 }
 
 static void render(void *user, double alpha) {

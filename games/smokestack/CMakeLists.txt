@@ -5,7 +5,7 @@
 #   smokestack_cpu_bench    CPU level against CPU level over seeded games (native only)
 set(SMOKESTACK_RULES src/rules.c)
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/main.c)
-  set(SMOKESTACK_SRC src/main.c src/game.c src/view.c src/hud.c src/geom.c ${SMOKESTACK_RULES})
+  set(SMOKESTACK_SRC src/main.c src/game.c src/view.c src/hud.c src/geom.c src/sound.c ${SMOKESTACK_RULES})
   set(SMOKESTACK_META TITLE "Smokestack" DESCRIPTION "Lay track across a river valley, bid for the lead and haul goods to the cities that want them, against friends or the computer." AUTHOR "Luis Montes")
   set(SMOKESTACK_PROGRAMS)
   if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/programs/smokestack.txt)

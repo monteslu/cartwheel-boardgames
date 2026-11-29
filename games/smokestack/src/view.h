@@ -6,7 +6,7 @@
 #include "game.h"
 
 typedef struct rl_view_stats {
-  int32_t tiles_shown, tiles_landed, trains_run, trains_arrived, ghost_shown, route_shown, glow_peaks;
+  int32_t tiles_shown, tiles_landed, trains_run, trains_arrived, ghost_shown, route_shown, glow_peaks, sounds;
 } rl_view_stats;
 
 void rl_view_init(cw_tree *tree, cw_node world, cw_node cam, rl_game *g);

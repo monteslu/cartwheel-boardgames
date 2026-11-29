@@ -69,6 +69,9 @@ typedef struct rl_view_state {
   int dq[RL_MAX_PLAYERS][2][8], dq_n[RL_MAX_PLAYERS][2];
   float dq_wait[RL_MAX_PLAYERS][2];
   int log_at;
+  /* what the sounds last saw */
+  int snd_decisions, snd_turn, snd_target;
+  bool snd_over;
   rl_view_stats stats;
 } rl_view_state;
 
