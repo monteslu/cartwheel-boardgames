@@ -5,7 +5,7 @@
 //   node games/northlightfair/tools/shot.mjs <cart.wasc> <outdir> [--size WxH] [--gl] [KEY=VALUE ...] <name>=<steps> ...
 //
 // <steps>: a frame count (idle frames), or a JSON list of romdev sequence steps ([{"input":{"ports":[{...}]},"frames":N}]),
-// or until:<field>=<value>[,<max frames>] (idle until a debug field equals the value, then 30 frames more).
+// or until:<field>=<value>[,<max frames>] (idle until a debug field reaches the value or more, then 30 frames more).
 // KEY=VALUE pairs go to the cart as the engine's env request before the first frame. ROMDEV_URL (the pool sets it per
 // lane) or ROMDEV_PORT names the server (default 127.0.0.1:7331).
 import { mkdirSync } from 'node:fs';
@@ -53,14 +53,14 @@ try {
       const [field, v] = cond.split('=');
       let left = +(max || 60000), done = false;
       while (left > 0 && !done) {
-        await call('frame', { op: 'step', frames: 300 });
-        left -= 300;
+        await call('frame', { op: 'step', frames: 20 });
+        left -= 20;
         const r = await call('wasm', { op: 'read', name: field });
         const val = r && typeof r === 'object' ? (r.value ?? (Array.isArray(r.values) ? r.values[0] : r.decoded)) : r;
-        done = +val === +v;
+        done = +val >= +v;
       }
       if (!done) { console.error(`${name}: ${field} never reached ${v}`); code = 1; }
-      await call('frame', { op: 'step', frames: 30 });
+      if (!/,0$/.test(spec)) await call('frame', { op: 'step', frames: 30 });
     } else await call('input', { op: 'sequence', steps: JSON.parse(spec) });
     const out = join(outdir, `${name}.png`);
     const s = await call('frame', { op: 'screenshot', path: out });

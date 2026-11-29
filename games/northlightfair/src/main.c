@@ -7,7 +7,7 @@
  *   northlightfair_auto   computer traders on every seat (Hard, Normal, Easy), match after match (cart-smoke runs it)
  *
  * Test switches (cw_test_env): NF_SEATS=p,c1 (bk_lobby_test_start), NF_SEED=<n>, NF_ONE_MATCH=1 (hold the results of
- * one match), NF_SKIP_HOWTO=1 (no how-to card at the start), NF_FAST=1 (computer traders think and press without pauses), BK_NO_HUD=1 (art frames). Controls:
+ * one match), NF_SKIP_HOWTO=1 (no how-to card at the start), NF_ART_CAM=1 (the launcher art's low camera), NF_FAST=1 (computer traders think and press without pauses), BK_NO_HUD=1 (art frames). Controls:
  * NF_TEST_STALE_LEDGER=1 (a ledger that never follows the rules), NF_TEST_WORTH_ZERO=1 (a row worth shown as 0),
  * NF_TEST_HIDE=draw|call|bid|pass (the table never offers that kind of move, though the rules allow it).
  * Debug command `replay`: the match so far again from its own recording (nf.replay_match, nf.replay_hash_match). */
@@ -65,6 +65,7 @@ static struct {
   float t;
   cw_sound snd[5]; /* tock (a good lands), clack (stones change hands), bell, chime (a season scored), thump (a hazard) */
   bool sound_ok;
+  int art_cam; /* 1: the art camera switch is still to be read (NF_ART_CAM, launcher art: low over the row) */
   int want_snd[5]; /* sounds the tick asked for, played in the frame */
 } V;
 
@@ -437,7 +438,8 @@ static void sync_cursor(float dt) {
   const nf_state *s = st_now();
   int turn = nf_game_turn(&V.g);
   bool person = V.flow == FLOW_PLAY && turn >= 0 && !bk_match_over(V.g.match) && !nf_game_is_cpu(&V.g, turn);
-  bool live = V.flow == FLOW_PLAY && turn >= 0 && !bk_match_over(V.g.match);
+  bool live = V.flow == FLOW_PLAY && turn >= 0 && !bk_match_over(V.g.match) && !bk_hud_hidden(); /* art frames: no cursor */
+  person = person && !bk_hud_hidden();
   int tgt = live ? bk_select_target(V.g.sel, turn) : -1;
   for (int t = 0; t < TG_COUNT; t++) {
     bool on = person && bk_select_enabled(V.g.sel, t);
@@ -1083,7 +1085,8 @@ static void init(void *user) {
   V.cam = cw_node_get(V.world, "Camera");
   cw_node3d_set_position(V.cam, v3(0, 12.4f, 9.6f));
   cw_node_set(V.cam, "fov", cw_val_float(37.5f));
-  cw_node3d_look_at(V.cam, v3(0, 0, 0.3f), (t3_vec3){ 0, 1, 0 });
+  cw_node3d_look_at(V.cam, v3(0, 0, 0.05f), (t3_vec3){ 0, 1, 0 });
+  V.art_cam = 1;
   bk_cards_init(V.tree, nf_paint, NULL);
   nf_game_init(&V.g);
   build_table();
@@ -1176,6 +1179,14 @@ static void fixed_update(void *user, double dt) {
 
 static void update(void *user, double dt) {
   (void)user;
+  if (V.art_cam == 1 && cw_frame_index() > 2) {
+    V.art_cam = 0;
+    if (test_on("NF_ART_CAM")) {
+      cw_node3d_set_position(V.cam, v3(-2.8f, 7.0f, 5.2f));
+      cw_node_set(V.cam, "fov", cw_val_float(44));
+      cw_node3d_look_at(V.cam, v3(-0.7f, 0, -1.3f), (t3_vec3){ 0, 1, 0 });
+    }
+  }
   if (!V.built || !V.g.match) return;
   float fdt = (float)dt;
   V.t += fdt;

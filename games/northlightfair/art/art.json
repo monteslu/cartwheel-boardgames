@@ -1,0 +1,13 @@
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "background.jpg",
+  "logo": "logo.png",
+  "title": "title.jpg",
+  "screenshots": [
+    { "path": "shot-1.jpg", "label": "Three computer traders mid-fair: goods on the row, two northern lights on the sky board, each trader's stones and ledger with what the row is worth to them" },
+    { "path": "shot-2.jpg", "label": "A person's sale: the lot panel lists the row's goods, the ghost of the stone being bid waits at the bid spot beside the best bid" },
+    { "path": "shot-3.jpg", "label": "A season scored: amber, banners, fields and rain, and crafts for each trader, and the points now" },
+    { "path": "shot-4.jpg", "label": "The fair is over: the winner, every trader's points and stone totals" }
+  ]
+}
