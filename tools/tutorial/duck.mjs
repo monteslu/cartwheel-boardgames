@@ -5,7 +5,9 @@
 // Has compose.mjs mix the game's sound track twice (--game-audio; the video it writes is three seconds, thrown away): as
 // the video has it, and with --no-duck. Over every narrated line of a clip scene (its middle, clear of the duck's ramps):
 // - heard: the game's loud moments (the 95th percentile of 50 ms windows) are within 30 dB of the voice, in at least
-//   half of the lines that have game sound at all
+//   half of the lines that have game sound at all; a game whose sounds are short ticks (a pawn set down, a card turned)
+//   fills too few windows for the percentile, so a line also counts as heard when its loudest 50 ms of game sound is
+//   within 20 dB of the voice there
 // - ducked: the game is at least 8 dB lower than in the --no-duck mix (median over the lines with game sound)
 // CONTROL: the --no-duck mix measured as if it were the video must fail the duck test.
 import { spawnSync } from 'node:child_process';
@@ -46,7 +48,7 @@ const med = (xs) => (xs.length ? [...xs].sort((x, y) => x - y)[xs.length >> 1] :
 
 /** per line: the track's loud moments against the voice, and its level against the no-duck mix */
 function judge(T, name) {
-  let lines = 0, loudOk = 0; const duck = [], loudDb = [];
+  let lines = 0, loudOk = 0; const duck = [], loudDb = [], tickDb = [];
   for (const [t0, t1] of spans) {
     const s = Math.round(t0 * AR), e = Math.min(Math.round(t1 * AR), T.length, F.length, N.length);
     if (e - s < AR / 2) continue;
@@ -56,13 +58,13 @@ function judge(T, name) {
     const w = AR / 20, win = [];
     for (let k = s; k + w <= e; k += w) win.push(rms(T, k, k + w));
     win.sort((x, y) => x - y);
-    const loud = db(win[Math.floor(win.length * 0.95)] / rms(N, s, e));
-    loudDb.push(loud); if (loud > -30) loudOk++;
+    const voice = rms(N, s, e), loud = db(win[Math.floor(win.length * 0.95)] / voice), tick = db(win[win.length - 1] / voice);
+    loudDb.push(loud); tickDb.push(tick); if (loud > -30 || tick > -20) loudOk++;
     duck.push(db(rms(T, s, e) / full));
   }
   const d = med(duck), heard = lines > 0 && loudOk >= lines / 2, ducked = d <= -8;
   console.log(`${name}: ${lines} of ${spans.length} lines have game sound; loud moments ${med(loudDb).toFixed(1)} dB against the voice (median), ` +
-    `heard in ${loudOk}; level ${d.toFixed(1)} dB against the no-duck mix`);
+    `loudest 50 ms ${med(tickDb).toFixed(1)} dB (median), heard in ${loudOk}; level ${d.toFixed(1)} dB against the no-duck mix`);
   return { heard, ducked };
 }
 const v = judge(G, 'the video'), c = judge(F, 'CONTROL (the no-duck mix)');
