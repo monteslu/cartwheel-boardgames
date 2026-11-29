@@ -143,31 +143,44 @@ const gameFrameAt = (p, t) => Math.min(p.clip.to, p.clip.from + Math.max(0, t) *
 
 /** a target's box [x, y, w, h] in output pixels at a game frame (null when the sidecar has none there) */
 let missingBoxes = 0;
+/** a sidecar target's box in output pixels at a game frame, padded (null when it has none there) */
+function sideBox(p, name, gf, pad = 0) {
+  if (!p.clip) return null;
+  const b = p.clip.cap.sc.box(name, gf);
+  if (!b) return null;
+  const k = W / p.clip.cap.sc.width;
+  return [b[0] * k - pad, b[1] * k - pad, b[2] * k + 2 * pad, b[3] * k + 2 * pad];
+}
 function boxOf(p, target, gf) {
   if (Array.isArray(target) && typeof target[0] === 'number') return target;
   const def = targets[target];
   if (!def) throw new Error(`no target ${target}`);
-  // a union: the box around the members the sidecar has there (those whose centre lies in `within`, when given)
+  const pad = def.pad ?? 0;
+  // a member of a union or a first list: another target of the script, or a name in the sidecar (a watched piece)
+  const member = (m) => (targets[m] ? boxOf(p, m, gf) : sideBox(p, m, gf, pad));
+  let b = null;
   if (def.union) {
+    // the box around the members that have one there (those whose centre lies in `within`, when given): a pair of
+    // dice, the stones on one mat
     let u = null;
     if (p.clip) for (const m of def.union) {
-      const b = boxOf(p, m, gf);
-      if (!b) continue;
-      const cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, w = def.within;
+      const q = member(m);
+      if (!q) continue;
+      const cx = q[0] + q[2] / 2, cy = q[1] + q[3] / 2, w = def.within;
       if (w && !(cx >= w[0] && cx < w[0] + w[2] && cy >= w[1] && cy < w[1] + w[3])) continue;
       // (u holds the corners: x0, y0, x1, y1)
-      u = u ? [Math.min(u[0], b[0]), Math.min(u[1], b[1]), Math.max(u[2], b[0] + b[2]), Math.max(u[3], b[1] + b[3])] : [b[0], b[1], b[0] + b[2], b[1] + b[3]];
+      u = u ? [Math.min(u[0], q[0]), Math.min(u[1], q[1]), Math.max(u[2], q[0] + q[2]), Math.max(u[3], q[1] + q[3])] : [q[0], q[1], q[0] + q[2], q[1] + q[3]];
     }
-    if (u) return [u[0], u[1], u[2] - u[0], u[3] - u[1]];
-    if (def.box) return def.box;
-    missingBoxes++;
-    return null;
+    if (u) b = [u[0], u[1], u[2] - u[0], u[3] - u[1]];
+  } else if (def.first) {
+    // the first member that has a box there: one piece through the nodes that show it in turn (a stall's tile, the tile
+    // in flight, the stored tile), each visible only while it holds the piece
+    for (const m of def.first) if ((b = member(m))) break;
+  } else {
+    // the sidecar's box for it (capture.mjs records every target: fixed boxes as rects, sources tracked), else its own box
+    b = sideBox(p, def.track || target, gf, pad);
   }
-  // the sidecar's box for it (capture.mjs records every target: fixed boxes as rects, sources tracked), else its own box
-  if (p.clip) {
-    const b = p.clip.cap.sc.box(def.track || target, gf);
-    if (b) { const k = W / p.clip.cap.sc.width; const pad = def.pad ?? 0; return [b[0] * k - pad, b[1] * k - pad, b[2] * k + 2 * pad, b[3] * k + 2 * pad]; }
-  }
+  if (b) return b;
   if (def.box) return def.box;
   missingBoxes++;
   return null;
@@ -177,12 +190,21 @@ function boxOf(p, target, gf) {
  * mid-line never pops its ring in): the frames it has been, and will stay, on the picture within 0.35 s */
 function shownFor(p, target, gf) {
   const def = typeof target === 'string' ? targets[target] : null;
-  if (!p.clip || !def || !def.source || def.box) return 1;
-  const sc = p.clip.cap.sc, name = def.track || target, n = Math.round(0.35 * sc.fps);
-  if (!sc.has(name, gf)) return 0;
+  if (!p.clip || !def || def.box || !(def.source || def.track || def.first || def.union)) return 1;
+  const sc = p.clip.cap.sc, n = Math.round(0.35 * sc.fps);
+  // on the picture at frame f: a sidecar name, a tracked target, or any member of a union or first list
+  const present = (name, f) => {
+    const d = targets[name];
+    if (!d) return sc.has(name, f);
+    if (d.first || d.union) return (d.first || d.union).some((m) => present(m, f));
+    return d.source || d.track ? sc.has(d.track || name, f) : true;
+  };
+  // (a first list hands its piece from node to node: a gap of a few frames there is the same piece)
+  const on = (f) => present(target, f) || (!!def.first && [1, 2, 3].some((d) => present(target, f - d) && present(target, f + d)));
+  if (!on(gf)) return 0;
   let back = 0, ahead = 0;
-  while (back < n && sc.has(name, gf - back - 1)) back++;
-  while (ahead < n && sc.has(name, gf + ahead + 1)) ahead++;
+  while (back < n && on(gf - back - 1)) back++;
+  while (ahead < n && on(gf + ahead + 1)) ahead++;
   return smooth(Math.min(back, ahead) / n);
 }
 
@@ -321,28 +343,33 @@ function drawArrow(b, a, side, slide) {
   ctx.restore();
 }
 
-const CAP_FONT = 46, CAP_LH = 60, CAP_MAXW = 1560;
+const CAP_FONT = 46, CAP_LH = 60, CAP_MAXW = 1560, CAP_EDGE = 28, CAP_HALFW = W / 2 - 40; // a corner caption: within its half
 function drawCaption(p, t) {
   for (const it of p.items) {
     if (it.kind !== 'caption') continue;
     const a = window1(t, it.t0, it.t1, 0.18);
     if (a <= 0) continue;
     ctx.font = `${CAP_FONT}px "Tut Sans"`;
+    // a corner position ('top-left', 'top-right', 'bottom-left', 'bottom-right') keeps the caption in that half of the
+    // picture, clear of a panel the game draws in the other half
+    const [vpos, hpos] = it.pos.includes('-') ? it.pos.split('-') : [it.pos, 'center'];
+    if (!['top', 'bottom'].includes(vpos) || !['left', 'right', 'center'].includes(hpos)) throw new Error(`caption position ${it.pos}: top, bottom, or top-left, top-right, bottom-left, bottom-right`);
+    const maxW = hpos === 'center' ? CAP_MAXW : CAP_HALFW - 64;
     // balanced: the narrowest width that keeps the same number of lines (no lone word on the last line)
-    let lines = wrap(ctx, it.text, CAP_MAXW);
+    let lines = wrap(ctx, it.text, maxW);
     if (lines.length > 1) {
-      let lo = 300, hi = CAP_MAXW;
+      let lo = 300, hi = maxW;
       while (hi - lo > 8) { const mid = (lo + hi) / 2; if (wrap(ctx, it.text, mid).length > lines.length) lo = mid; else hi = mid; }
       lines = wrap(ctx, it.text, hi);
     }
     const bw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 64, bh = lines.length * CAP_LH + 34;
-    const bx = (W - bw) / 2;
-    const by = it.pos === 'top' ? 24 : (p.sc.card ? H - 60 - bh : H - 72 - bh); // above the game's prompt bar
+    const bx = hpos === 'center' ? (W - bw) / 2 : hpos === 'left' ? CAP_EDGE + (CAP_HALFW - bw) / 2 : W - CAP_EDGE - CAP_HALFW + (CAP_HALFW - bw) / 2;
+    const by = vpos === 'top' ? 24 : (p.sc.card ? H - 60 - bh : H - 72 - bh); // above the game's prompt bar
     ctx.save(); ctx.globalAlpha = a;
     roundRect(ctx, bx, by, bw, bh, 18); ctx.fillStyle = 'rgba(8,11,20,0.84)'; ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(242,184,74,0.55)'; ctx.stroke();
     ctx.fillStyle = '#fbf6ea'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    lines.forEach((l, i) => ctx.fillText(l, W / 2, by + 17 + CAP_LH * (i + 0.5) + 2));
+    lines.forEach((l, i) => ctx.fillText(l, bx + bw / 2, by + 17 + CAP_LH * (i + 0.5) + 2));
     ctx.restore();
   }
 }

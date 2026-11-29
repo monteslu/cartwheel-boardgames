@@ -25,6 +25,7 @@ whisper-base.en (onnx-community builds) into `out/tutorial/models/onnx-community
 | `tts.mjs <game>` | speaks every line with Kokoro-82M, voice af_heart (never a British voice, never am_liam), cached per line; writes `narration.wav` and `timing.json` in `out/tutorial/<game>/` |
 | `asr.mjs <game>` | hears every line back with Whisper base.en and compares the words with its caption (numbers as words); control: each line against the next line's caption |
 | `scenario.mjs build\|check <game>` | the gameplay scenario through romdev: `build` plays the capture's `build(play)` and writes the pad schedule; `check` replays the fixed schedule in ranges, checks `expect`, takes `shots`; `--control` presses back for confirm and must miss the expect entries |
+| `nodes.mjs <game> --at f,f [--names A,B]` | through the GPU pool: the capture's schedule replayed, and at each frame the `screen` box of every node whose name starts with one of the names (out/tutorial/<game>/<capture>-nodes.json): which numbered slot holds the piece a line names, for a watch window |
 | `compose.mjs <game>` | the video: cards, clips of each capture, captions, rings and arrows that follow the sidecar's boxes, eased zooms, crossfades; the game audio ducked under every line; H.264 crf 18 + AAC 192k 48 kHz, two-pass loudnorm to -16 LUFS; `--stills t,t` for a quick look |
 | `duck.mjs <game>` | the game's sound under the narration: heard (its loud moments within 30 dB of the voice) and ducked (8 dB or more under a `--no-duck` mix) while lines play; control: the `--no-duck` mix must not pass as ducked |
 | `flash.mjs <video>` | the engine's flash check (`deps/cartwheel-engine/tools/lib/flash.mjs`) over every frame, with its 8 Hz strobe control. A tutorial is mostly a still board and moves less than the engine's floor (0.0005 a frame), so here the control is the proof the check sees the video: it passes when no flash is found and the strobe over the same video fails, above a tutorial floor (`lib/flashjudge.mjs`) that only a frozen video stays under. `node tools/tutorial/test/flash.mjs` tests it, with controls |
@@ -42,7 +43,9 @@ export const scenes = [
   { id: 'title', card: 'title', lines: [{ text: 'Welcome to ...' }] },
   { id: 'auction', clip: { capture: 'main', from: 440, to?, fit?, speed? }, lines: [
     { text: 'The caption, as spoken.', say: 'a spelling the voice gets right', ring: 'market', arrow: 'bid',
-      zoom: 'card', caption: 'top', hold: 0.5 },   // caption: 'top' moves it off what it covers (also per scene)
+      zoom: 'card', caption: 'top', hold: 0.5 },   // caption: 'top' moves it off what it covers (also per scene);
+                                                  // 'top-left', 'top-right', 'bottom-left', 'bottom-right' keep it in that
+                                                  // half, clear of a panel the game draws in the other
   ] },
   { id: 'end', card: 'end', lines: [{ text: 'Have fun!' }] },
 ];
@@ -81,6 +84,11 @@ HUDs are drawn directly, so HUD highlights stay fixed boxes. A game that makes i
 then: `commandsAt: [[frame, command], ...]` posts a command before that cart frame of the recording. A target with
 `capture: name` (or a list) is recorded only for that capture, since a watched index means something only in the capture
 that watches it.
+Nodes a match makes (an estate's tiles) exist only once it starts, so a capture can watch in windows instead:
+`watch: [{ at: <cart frame>, nodes: { <sidecar name>: '<node>' } }]` sends `screen watch` at each window's frame and
+keeps each name only inside its window (`nodes.mjs` finds the slots). A union's members, and those of
+`{ first: [names] }` (the first that has a box: one tile from a stall, through the air, into the store and onto the
+estate), are other targets or sidecar names.
 Then, here: `capture.mjs <game> --no-record --check f,f` compares the video with `scenario.mjs check`'s screenshots at
 those frames (with a control 30 frames off), so a shifted schedule cannot pass. Never a screenshot a frame for video.
 

@@ -13,7 +13,7 @@
 // --check f,...: screenshots at those cart frames in a separate scenario replay are compared with the video's frame
 // there (scenario.mjs check writes them): the recording must match the replay (mean difference under 2 of 255),
 // CONTROL: the video's frame 30 frames earlier must differ.
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { call, openCart } from '../../tests/lib/romdev.mjs';
 import { loadScript, parseArgs, run, workDir } from './lib/common.mjs';
@@ -34,7 +34,23 @@ const commands = [...(cap.env && Object.keys(cap.env).length ? ['env ' + Object.
 // a target with `capture` (a name or a list) is recorded only for those captures (a watched node's index means something
 // only in the capture that watches it)
 const forThis = (d) => !d.capture || [].concat(d.capture).includes(name);
-const tsrc = Object.entries(targets).filter(([, d]) => forThis(d)).map(([n, d]) => (d.union ? null : d.source ? { name: n, ...d.source } : d.box ? { name: n, rect: { x: d.box[0], y: d.box[1], w: d.box[2], h: d.box[3] } } : null)).filter(Boolean);
+const tsrc = Object.entries(targets).filter(([, d]) => forThis(d)).map(([n, d]) => (d.union || d.first ? null : d.source ? { name: n, ...d.source } : d.box ? { name: n, rect: { x: d.box[0], y: d.box[1], w: d.box[2], h: d.box[3] } } : null)).filter(Boolean);
+// the capture's watch windows: [{ at: cart frame, nodes: { <sidecar name>: '<node>' } }]. At each window's frame the cart's
+// `screen watch` boxes those nodes (at most 16) into the debug field screen.box at every frame's end; each name is recorded
+// from its slot of that field and kept only inside its window (until the next one): a numbered node is a slot, so the
+// script names the node that holds its piece then (nodes.mjs finds it). Nodes made when a match starts exist only from then.
+const watch = [...(cap.watch || [])].sort((a, b) => a.at - b.at);
+const watchSpan = {};
+watch.forEach((w, k) => {
+  const names = Object.keys(w.nodes);
+  if (!names.length || names.length > 16) throw new Error(`watch window at ${w.at}: 1 to 16 nodes, not ${names.length}`);
+  names.forEach((n, j) => {
+    if (watchSpan[n] || targets[n]) throw new Error(`watch name ${n} is used twice`);
+    watchSpan[n] = [w.at, k + 1 < watch.length ? watch[k + 1].at : Infinity];
+    // the box (x, y, w, h), and the node's visible flag (the 7th number) as a point (its cx): a hidden node's box is all zeros
+    tsrc.push({ name: n, field: 'screen.box', index: 8 * j }, { name: `${n}:visible`, field: 'screen.box', index: 8 * j + 6, layout: 'xy', box: { w: 1, h: 1 } });
+  });
+});
 
 let first;
 if (!args['no-record']) {
@@ -57,12 +73,30 @@ try {
     return { frame: f - first, command };
   });
   const t0 = Date.now();
+  // and each watch window's `screen watch`
+  for (const w of watch) {
+    if (w.at - first < 1) throw new Error(`watch window at ${w.at} comes before the recording starts (frame ${first})`);
+    commandsAt.push({ frame: w.at - first, command: `screen watch ${Object.values(w.nodes).join(' ')}` });
+  }
   const r = await call('frame', { op: 'video', frames, seed: cap.seed ?? 1, commands, ...(input.length ? { input } : {}), ...(commandsAt.length ? { commandsAt } : {}), path: mp4, sidecar: side,
     targets: tsrc, video: { crf: 16, preset: 'medium' } }, h.session, { timeoutMs: 600000 + frames * 200 });
   if (r.firstHostFrame !== first) throw new Error(`the recording started on host frame ${r.firstHostFrame}, the probe on ${first}`);
   console.log(`captured ${name}: ${r.frames} frames ${r.width}x${r.height} at ${r.fps} fps from cart frame ${first}, ${(r.bytes / 1e6).toFixed(1)} MB, ` +
     `audio peak ${r.audio.peak}${r.audio.silent ? ' (SILENT)' : ''}, ${r.timing.captureFps} fps capture, ${((Date.now() - t0) / 1000).toFixed(0)} s; framesHash ${r.framesHash.slice(0, 16)}`);
   if (r.truncated) throw new Error(`the recording was cut short: ${r.truncated}`);
+  if (watch.length) { // each watched name only inside its window
+    const j = JSON.parse(readFileSync(side, 'utf8'));
+    let kept = 0;
+    for (const row of j.frames) for (const [n, [a, b]] of Object.entries(watchSpan)) {
+      const f = row.i + first, t = row.targets[n], v = row.targets[`${n}:visible`];
+      delete row.targets[`${n}:visible`];
+      if (!t) continue;
+      // (a node shown this frame can carry an empty box for its first frame: not on the picture yet)
+      if (f < a || f >= b || !v || !(v.cx >= 0.5) || !(t.w > 0 && t.h > 0)) row.targets[n] = { ...t, visible: false }; else if (t.visible) kept++;
+    }
+    writeFileSync(side, JSON.stringify(j));
+    console.log(`watch: ${watch.length} window(s), ${Object.keys(watchSpan).length} names, ${kept} boxes inside their windows`);
+  }
 } finally { await h.close(); }
 } else first = JSON.parse(readFileSync(side, 'utf8')).video.firstHostFrame;
 

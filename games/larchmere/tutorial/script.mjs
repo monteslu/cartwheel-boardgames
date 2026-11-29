@@ -17,7 +17,7 @@ export const meta = {
 // The narration's timing (out/tutorial/larchmere/timing.json from tools/tutorial/tts.mjs): each scene's start and its
 // lines' starts in seconds. The person's presses below are timed to it, so a change to the narration means building
 // the pad schedule again.
-const NARR = {"title":[0,[0.6,2.4]],"goal":[7.27,[0.6,10.56,17.73]],"table":[31.06,[0.6,8.82,14.36,18.08,26.91]],"turn":[61.76,[0.6,8.7,19.61,26.82]],"cpu":[95.01,[0.6]],"keep":[103.51,[0.6,7.65,15.5,24.01,27.95,33.31]],"barge":[143.63,[0.6,6.61,11.31]],"tiles":[160.95,[0.6,7.68]],"scoring":[176.41,[0.6,7.68]],"tips":[192.63,[0.6,5.7]],"end":[206.33,[0.6]]};
+const NARR = {"title":[0,[0.6,2.4]],"goal":[7.27,[0.6,10.56,17.73]],"table":[31.06,[0.6,8.82,14.36,18.08,26.91]],"turn":[61.76,[0.6,8.7,12.71,20.09,27.3]],"cpu":[95.49,[0.6]],"keep":[103.99,[0.6,7.65,15.5,24.01,27.95,33.31]],"barge":[144.11,[0.6,6.61,11.31]],"tiles":[161.43,[0.6,7.68]],"scoring":[176.89,[0.6,7.68]],"tips":[193.11,[0.6,5.7]],"end":[206.81,[0.6]]};
 // The main capture plays under every scene from goal to tips but scoring (which shows the end of another game), so its
 // game time skips that scene: G0 is the game frame the goal scene starts on
 const G0 = 20;
@@ -51,22 +51,35 @@ export const captures = {
     seed: 1,
     env: { LARCHMERE_SEATS: 'p,c1', LARCHMERE_SEED: '1' },
     log: LOG,
-    frames: 10990,
+    frames: 11019,
     // the person's presses (scenario.mjs build larchmere, from build() below)
-    pad: [[3118,"north"], [3238,"north"], [3543,"right"], [3627,"left"], [3859,"south"], [3933,"down"], [3952,"right"], [4135,"south"], [4514,"south"], [4588,"left"], [4607,"left"], [4694,"south"], [4973,"down"], [5081,"up"], [5211,"south"], [6289,"south"], [6300,"down"], [6409,"south"], [6493,"south"], [6504,"left"], [6523,"left"], [6565,"south"], [6730,"south"], [7495,"south"], [7506,"down"], [7525,"down"], [7544,"left"], [7563,"left"], [7627,"south"], [8027,"south"], [8078,"right"], [8262,"south"], [8273,"left"], [8292,"left"], [8311,"left"], [8334,"south"], [8406,"south"], [8445,"down"], [8514,"south"], [8670,"south"], [8681,"left"], [8778,"south"], [9295,"south"], [9351,"right"], [9716,"left"], [9872,"down"], [10040,"up"], [10216,"south"], [10294,"south"], [10305,"down"], [10324,"left"], [10343,"down"], [10540,"south"]],
+    pad: [[3118,"north"], [3238,"north"], [3543,"right"], [3627,"left"], [3859,"south"], [3909,"down"], [3928,"right"], [4148,"south"], [4543,"south"], [4617,"left"], [4636,"left"], [4723,"south"], [5001,"down"], [5109,"up"], [5239,"south"], [6318,"south"], [6329,"down"], [6438,"south"], [6522,"south"], [6533,"left"], [6552,"left"], [6594,"south"], [6759,"south"], [7524,"south"], [7535,"down"], [7554,"down"], [7573,"left"], [7592,"left"], [7656,"south"], [8056,"south"], [8107,"right"], [8290,"south"], [8301,"left"], [8320,"left"], [8339,"left"], [8362,"south"], [8434,"south"], [8473,"down"], [8542,"south"], [8699,"south"], [8710,"left"], [8807,"south"], [9324,"south"], [9380,"right"], [9744,"left"], [9900,"down"], [10068,"up"], [10245,"south"], [10323,"south"], [10334,"down"], [10353,"left"], [10372,"down"], [10569,"south"]],
     expect: [
-      { frame: 4154, state: { 'game.store': [8, -1, -1], 'game.moves': 1 }, why: 'the 4 took the Moot Hall from stall 4' },
-      { frame: 5636, state: { 'game.round': 1, 'game.dice': [3, 6, 0], 'game.moves': 7 }, why: 'the Moot Hall built, the computer played, turn 2 rolled 3 and 6' },
-      { frame: 6749, state: { 'game.score': [14, 1, 0, 0], 'game.dice': [0, 0, 7] }, why: 'the keep filled its region (+13) and gave the free die' },
-      { frame: 7646, state: { 'game.score': [18, 1, 0, 0] }, why: 'the free die sold the crate of 5s' },
-      { frame: 8076, state: { 'game.round': 2, 'game.store': [21, -1, -1] }, why: 'two silver bought the barge' },
-      { frame: 8531, state: { 'game.quays': 1, 'game.score': [17, 1, 0, 0] }, why: 'the barge brought the crates of quay 4' },
-      { frame: 9257, state: { 'game.round': 3, 'game.score': [18, 30, 0, 0], 'game.moves': 19 }, why: 'the 1 hired two farmhands; turn 4' },
-      { frame: 10231, state: { 'game.store': [15, -1, -1] }, why: 'the 1 took the flock' },
-      { frame: 10990, state: { 'game.score': [24, 30, 0, 0], 'game.moves': 21 }, why: 'the 4 sold the two crates of 4s' },
+      { frame: 4167, state: { 'game.store': [8, -1, -1], 'game.moves': 1 }, why: 'the 4 took the Moot Hall from stall 4' },
+      { frame: 5665, state: { 'game.round': 1, 'game.dice': [3, 6, 0], 'game.moves': 7 }, why: 'the Moot Hall built, the computer played, turn 2 rolled 3 and 6' },
+      { frame: 6778, state: { 'game.score': [14, 1, 0, 0], 'game.dice': [0, 0, 7] }, why: 'the keep filled its region (+13) and gave the free die' },
+      { frame: 7675, state: { 'game.score': [18, 1, 0, 0] }, why: 'the free die sold the crate of 5s' },
+      { frame: 8105, state: { 'game.round': 2, 'game.store': [21, -1, -1] }, why: 'two silver bought the barge' },
+      { frame: 8560, state: { 'game.quays': 1, 'game.score': [17, 1, 0, 0] }, why: 'the barge brought the crates of quay 4' },
+      { frame: 9286, state: { 'game.round': 3, 'game.score': [18, 30, 0, 0], 'game.moves': 19 }, why: 'the 1 hired two farmhands; turn 4' },
+      { frame: 10260, state: { 'game.store': [15, -1, -1] }, why: 'the 1 took the flock' },
+      { frame: 11019, state: { 'game.score': [24, 30, 0, 0], 'game.moves': 21 }, why: 'the 4 sold the two crates of 4s' },
     ],
     // just after a change on the table (the card, a move): the frames capture.mjs --check compares with the video
-    shots: [3135, 4150, 6745, 7642, 8529, 10231, 10555],
+    shots: [3135, 4163, 6774, 7671, 8558, 10260, 10584],
+    // the pieces the narration names, boxed by the cart's `screen watch` (capture.mjs): the node that holds each piece,
+    // found by tools/tutorial/nodes.mjs on this schedule (a numbered node is a slot: Stall14 is stall 4's second place,
+    // Flyer the tile in flight, Stored the first place of the person's store, Tile<n> one estate space)
+    watch: [
+      { at: 8, nodes: {
+        w1KeepStart: 'Tile153', w1Die: 'Die', w1Die2: 'Die2', w1MootStall: 'Stall14', w1Flyer: 'Flyer', w1Stored: 'Stored',
+        w1MootTile: 'Tile152', w1KeepStall: 'Stall9', w1KeepTile: 'Tile146', w1FreeDie: 'FreeDie', w1Crate5: 'Crate171',
+        w1BargeMarket: 'Market', w1Quay4: 'Crate16' } },
+      { at: 8200, nodes: {
+        w2Die: 'Die', w2Die2: 'Die2', w2Flyer: 'Flyer', w2Stored: 'Stored', w2BargeTile: 'Tile145', w2Quay4: 'Crate16',
+        w2Quay4b: 'Crate17', w2Cellar4: 'Crate166', w2Cellar4b: 'Crate167', w2Quarry: 'Stall', w2Flock: 'Stall2',
+        w2Workshop: 'Stall10', w2KeepTile: 'Tile146' } },
+    ],
     async build(play) {
       const st = async () => {
         const s = await play.state(), o = { frame: s['cw.frame'] };
@@ -118,21 +131,23 @@ export const captures = {
       await at(frameOf('turn', 0, 5.0), 'hop to the 4'); await press('left');
       await choose(DIE(0), frameOf('turn', 1, 0.8), 'the 4');
       await waitReady('the choices of the 4');
-      await at(frameOf('turn', 1, 2.0), 'glide to stall 4');
+      // the cursor glides to stall 4 while the line says what a four takes, and is on the workshop before the next line
+      await at(frameOf('turn', 1, 1.6), 'glide to stall 4');
       await glide(TAKE(0, 4, 1));
+      await play.mark('on stall 4');
       await shot('take');
-      await choose(TAKE(0, 4, 1), frameOf('turn', 1, 5.4), 'take the Moot Hall');
+      await choose(TAKE(0, 4, 1), frameOf('turn', 2, 1.6), 'take the Moot Hall');
       await waitReady('the 2');
-      await choose(DIE(1), frameOf('turn', 2, 0.8), 'the 2');
+      await choose(DIE(1), frameOf('turn', 3, 0.8), 'the 2');
       await waitReady('the choices of the 2');
-      await at(frameOf('turn', 2, 2.0), 'glide to the store');
-      await choose(STORE(0), frameOf('turn', 2, 3.8), 'the Moot Hall in the store');
+      await at(frameOf('turn', 3, 2.0), 'glide to the store');
+      await choose(STORE(0), frameOf('turn', 3, 3.8), 'the Moot Hall in the store');
       await waitReady('the spaces');
       await shot('spaces');
-      await at(frameOf('turn', 3, 1.2), 'hop over the spaces');
+      await at(frameOf('turn', 4, 1.2), 'hop over the spaces');
       await glide(BUILD(1, 0, 24));
-      await at(frameOf('turn', 3, 3.0), 'back to the space beside the keep');
-      await choose(BUILD(1, 0, 16), frameOf('turn', 3, 5.2), 'build the Moot Hall');
+      await at(frameOf('turn', 4, 3.0), 'back to the space beside the keep');
+      await choose(BUILD(1, 0, 16), frameOf('turn', 4, 5.2), 'build the Moot Hall');
       // the computer's turns, then turn 2 (dice 3 and 6): a keep from stall 3, a farmhand turns the 6 to a 5, the keep
       // fills its region; the free die sells the crate of 5s, two silver buy a barge
       await waitReady('turn 2');
@@ -213,27 +228,39 @@ export const captures = {
   },
 };
 
-// Boxes [x, y, w, h] in the 1920x1080 frame: the camera never moves, so the table's parts stay put
+// Boxes [x, y, w, h] in the 1920x1080 frame: the camera never moves, so the table's parts and the HUD stay put. The
+// pieces are tracked (the capture's watch): union is the box around several, first the first of a list that is on
+// the picture (one tile as it moves from a stall, through the air, into the store and onto the estate)
 export const targets = {
+  keepStart: { track: 'w1KeepStart' },
+  dicePair: { union: ['w1Die', 'w1Die2', 'w2Die', 'w2Die2'] },
+  quayCrate: { union: ['w1Quay4'], box: [961, 434, 64, 64] },
+  mootHall: { first: ['w1MootStall', 'w1Flyer', 'w1Stored'] },
+  keepPiece: { first: ['w1KeepStall', 'w1Flyer', 'w1Stored', 'w1KeepTile'] },
+  keepBuilt: { union: ['w1KeepTile', 'w2KeepTile'] },
+  freeDiePiece: { track: 'w1FreeDie' },
+  crate5: { track: 'w1Crate5' },
+  bargePiece: { first: ['w1BargeMarket', 'w1Flyer', 'w1Stored'] },
+  bargeBuild: { first: ['w2Stored', 'w2Flyer', 'w2BargeTile'] },
+  quayCrates: { union: ['w2Quay4', 'w2Quay4b', 'w2Cellar4', 'w2Cellar4b'] },
+  flock: { track: 'w2Flock' },
+  quarry: { track: 'w2Quarry' },
+  workshop: { track: 'w2Workshop' },
   estate: { box: [165, 345, 548, 300] },        // Aldith's estate
-  startKeep: { box: [426, 451, 84, 84] },       // the keep every estate starts with
   stalls: { box: [740, 195, 442, 492] },        // the six numbered stalls
-  quay4: { box: [961, 434, 64, 64] },           // stall 4's quay, a crate waiting
   market: { box: [745, 700, 432, 128] },
-  dice: { box: [757, 850, 410, 122] },
   panel: { box: [415, 296, 300, 56] },          // Aldith's points, farmhands and silver
   store: { box: [160, 652, 222, 80] },
   cellar: { box: [388, 652, 306, 80] },
   helpCard: { box: [290, 72, 1342, 940] },
-  stall4: { box: [964, 360, 212, 152] },
   spaces: { box: [362, 448, 210, 140] },        // the spaces the Moot Hall can go
-  infoLowRight: { box: [930, 778, 962, 210] },  // the panel about the choice, low right
+  // the game's panel about the choice under the cursor: in the corner across from the cursor (src/view.c draw_info)
+  panelTL: { box: [30, 105, 960, 210] },
+  panelTR: { box: [930, 105, 960, 210] },
+  panelBL: { box: [30, 777, 960, 210] },
+  panelBR: { box: [930, 777, 960, 210] },
   farmhands: { box: [550, 290, 74, 66] },
-  keepSpace: { box: [461, 396, 86, 86] },       // the space showing 5 above the keep
   seasonLine: { box: [676, 28, 568, 44] },      // the season, the round, and what filling a region adds now
-  freeDie: { box: [938, 862, 84, 84] },
-  cellar5: { box: [574, 654, 74, 74] },
-  lakeSpace: { box: [397, 396, 86, 86] },       // the lake space showing 3
   results: { box: [362, 220, 1198, 642] },
 };
 
@@ -245,50 +272,51 @@ export const scenes = [
   { id: 'goal', clip: { capture: 'main', from: frameOf('goal') }, lines: [
     { text: 'The game lasts five seasons, and each season has five rounds. Each round, every player takes one turn, and the player with the most points at the end wins.' },
     { text: 'Here is your estate. Every space has a color, which says what kind of tile goes there, and a number from one to six.', ring: 'estate' },
-    { text: 'You start with a keep in the middle. Every tile you add must touch a tile already on your estate.', ring: 'startKeep' },
+    { text: 'You start with a keep in the middle. Every tile you add must touch a tile already on your estate.', ring: 'keepStart' },
   ] },
   { id: 'table', clip: { capture: 'main', from: frameOf('table') }, lines: [
     { text: 'In the center are six numbered stalls, with tiles to take. At the start of each season, the stalls and the market fill with new tiles.', ring: 'stalls' },
-    { text: 'The brown square at each stall is a quay. Every round, a crate of goods lands on one of them.', ring: 'quay4' },
-    { text: 'Below the stalls is the market, and below that are the dice.', ring: ['market', { target: 'dice', at: 1.6 }] },
-    { text: 'Your panel shows your points, your farmhands, and your silver. Under your estate are your store, for tiles you take, and your cellar, for your crates.',
+    { text: 'The brown square at each stall is a quay. Every round, a crate of goods lands on one of them.', ring: 'quayCrate' },
+    { caption: 'bottom-right', text: 'Below the stalls is the market, and below that are the dice.', ring: [{ target: 'market', for: 1.8 }, { target: 'dicePair', at: 1.6 }] },
+    { caption: 'bottom-right', text: 'Your panel shows your points, your farmhands, and your silver. Under your estate are your store, for tiles you take, and your cellar, for your crates.',
       ring: [{ target: 'panel', for: 3.6 }, { target: 'store', at: 4.2, for: 2.0 }, { target: 'cellar', at: 6.2 }] },
     { text: 'And the how to play card is always one press away.', ring: { target: 'helpCard', at: 1.0 } },
   ] },
   { id: 'turn', clip: { capture: 'main', from: frameOf('turn') }, lines: [
-    { text: 'On your turn, you roll two dice. Use each die for one action: take a tile, build a tile, sell crates, or hire farmhands.', ring: 'dice', caption: 'top' },
-    { text: 'We pick the four. A four takes a tile from stall four, so we take this workshop. It goes into our store, which holds three tiles. Take a fourth, and the oldest one goes back.',
-      caption: 'top', ring: [{ target: 'stall4', at: 1.0, for: 4.6 }, { target: 'store', at: 6.0 }] },
-    { text: 'Next, the two. A tile is built on an empty space of its color that shows the die\'s number, touching your estate.', caption: 'top', ring: { target: 'spaces', at: 4.0 } },
-    { text: 'The highlighted spaces show where it can go, and the panel tells you what a tile does before you choose.', caption: 'top', ring: [{ target: 'spaces', for: 2.6 }, { target: 'infoLowRight', at: 2.8 }] },
+    { caption: 'bottom-right', text: 'On your turn, you roll two dice. Use each die for one action: take a tile, build a tile, sell crates, or hire farmhands.', ring: 'dicePair' },
+    { caption: 'bottom-right', text: 'We pick the four. A four takes a tile from stall four.', hold: 0.4 },
+    { caption: 'bottom-right', text: 'So we take this workshop. It goes into our store, which holds three tiles. Take a fourth, and the oldest one goes back.',
+      ring: [{ target: 'mootHall', at: 0.1, for: 3.8 }, { target: 'store', at: 3.6 }] },
+    { caption: 'top-left', text: 'Next, the two. A tile is built on an empty space of its color that shows the die\'s number, touching your estate.', ring: { target: 'spaces', at: 4.0 } },
+    { caption: 'top-left', text: 'The highlighted spaces show where it can go, and the panel tells you what a tile does before you choose.', ring: [{ target: 'spaces', for: 2.6 }, { target: 'panelTR', at: 1.6, for: 1.5 }, { target: 'panelBR', at: 3.7 }] },
   ] },
   { id: 'cpu', minDur: 8.5, clip: { capture: 'main', from: frameOf('cpu') }, lines: [
-    { text: 'Now the computer takes its turns. In the second round, it goes first.', caption: 'top' },
+    { text: 'Now the computer takes its turns. In the second round, it goes first.' },
   ] },
   { id: 'keep', clip: { capture: 'main', from: frameOf('keep') }, lines: [
-    { text: 'Farmhands bend the dice. Each farmhand turns a die up or down by one, and a six can turn into a one.', ring: 'farmhands' },
-    { text: 'We take a keep from stall three with our three. Then one farmhand turns our six into a five, so we can build the keep right here.', caption: 'top', ring: { target: 'keepSpace', at: 5.6 } },
-    { text: 'That fills a whole region. A region scores for its size, plus a season bonus that shrinks every season. That is thirteen points.', ring: [{ target: 'keepSpace', for: 2.6 }, { target: 'seasonLine', at: 3.0, for: 2.6 }, { target: 'panel', at: 5.8 }] },
-    { text: 'A new keep also gives a free die, set to any number we like.', ring: 'freeDie' },
-    { text: 'We use it to sell our crate numbered five. Selling scores points and pays one silver.', ring: 'cellar5' },
-    { text: 'Once a turn, you can spend two silver on a tile from the market, without using a die. We buy a barge.', ring: 'market' },
+    { caption: 'bottom-right', text: 'Farmhands bend the dice. Each farmhand turns a die up or down by one, and a six can turn into a one.', ring: 'farmhands' },
+    { caption: 'top-left', text: 'We take a keep from stall three with our three. Then one farmhand turns our six into a five, so we can build the keep right here.', ring: { target: 'keepPiece', at: 0.2 } },
+    { caption: 'bottom-left', text: 'That fills a whole region. A region scores for its size, plus a season bonus that shrinks every season. That is thirteen points.', ring: [{ target: 'keepPiece', for: 2.6 }, { target: 'seasonLine', at: 3.0, for: 2.6 }, { target: 'panel', at: 5.8 }] },
+    { caption: 'top-right', text: 'A new keep also gives a free die, set to any number we like.', ring: 'freeDiePiece' },
+    { caption: 'bottom-left', text: 'We use it to sell our crate numbered five. Selling scores points and pays one silver.', ring: 'crate5' },
+    { caption: 'top-left', text: 'Once a turn, you can spend two silver on a tile from the market, without using a die. We buy a barge.', ring: [{ target: 'market', for: 3.4 }, { target: 'bargePiece', at: 3.4 }] },
   ] },
   { id: 'barge', clip: { capture: 'main', from: frameOf('barge') }, lines: [
-    { text: 'A barge goes on a lake space. When you build it, it brings home every crate waiting at one quay.', caption: 'top', ring: [{ target: 'lakeSpace', at: 1.0, for: 2.4 }, { target: 'quay4', at: 3.6 }] },
-    { text: 'With our last die, we hire two farmhands. Hiring works with any number.', caption: 'top', ring: { target: 'farmhands', at: 2.6 } },
+    { caption: 'top-left', text: 'A barge goes on a lake space. When you build it, it brings home every crate waiting at one quay.', ring: [{ target: 'bargeBuild', at: 0.2, for: 3.6 }, { target: 'quayCrates', at: 3.6 }] },
+    { caption: 'top-left', text: 'With our last die, we hire two farmhands. Hiring works with any number.', ring: { target: 'farmhands', at: 2.6 } },
     { text: 'Each round, a new crate of goods lands on a quay, so keep an eye on them for your next barge.', ring: 'stalls' },
   ] },
   { id: 'tiles', clip: { capture: 'main', from: frameOf('tiles') }, lines: [
-    { text: 'Every tile does something when you build it. A flock scores its animals, plus the same animals already in that pasture.', caption: 'top', ring: { target: 'infoLowRight', at: 1.4 } },
-    { text: 'A quarry pays a silver each season. Each workshop has its own power, and scrolls score extra at the end of the game.', caption: 'top', ring: { target: 'infoLowRight', at: 0.3 } },
+    { caption: 'bottom-left', text: 'Every tile does something when you build it. A flock scores its animals, plus the same animals already in that pasture.', ring: [{ target: 'flock', at: 1.4 }, { target: 'panelBR', at: 1.4 }] },
+    { caption: 'bottom-left', text: 'A quarry pays a silver each season. Each workshop has its own power, and scrolls score extra at the end of the game.', ring: [{ target: 'quarry', at: 0.3, for: 2.6 }, { target: 'workshop', at: 3.0 }, { target: 'panelBR', at: 0.3 }] },
   ] },
   { id: 'scoring', clip: { capture: 'ending', from: 2560 }, lines: [
     { text: 'Besides regions, the first player to fill every space of one color scores six more, and the second scores three.' },
     { text: 'At the end, each silver is worth a point, and so is every two farmhands and every two unsold crates. The most points wins.', ring: { target: 'results', at: 0.6 } },
   ] },
   { id: 'tips', clip: { capture: 'main', from: frameOf('tips') }, lines: [
-    { text: 'A few tips. Keeps are strong, because a free die is a whole extra action.' },
-    { text: 'Fill small regions early, while the season bonus is big. And keep a farmhand or two, so the dice never leave you stuck.' },
+    { caption: 'top-left', text: 'A few tips. Keeps are strong, because a free die is a whole extra action.', ring: { target: 'keepBuilt', at: 1.0 } },
+    { caption: 'bottom-left', text: 'Fill small regions early, while the season bonus is big. And keep a farmhand or two, so the dice never leave you stuck.', ring: { target: 'farmhands', at: 3.6 } },
   ] },
   { id: 'end', card: 'end', lines: [
     { text: 'Now you\'re ready to build your estate. Have fun!' },
