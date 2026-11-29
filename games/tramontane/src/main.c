@@ -23,6 +23,7 @@
 #include "boardkit/bk_view.h"
 #include "match.h"
 #include "rules.h"
+#include "sound.h"
 
 #include "cartwheel/core.h"
 #include "cartwheel/debug.h"
@@ -92,6 +93,10 @@ static struct {
   char last_label[120];
   float banner_t;
   bk_deltas deltas;
+  int32_t snd_kinds, snd_plays; /* the sounds played since load: a bit per kind (ts_sound), and how many */
+  int32_t begun;                /* games set out (the sounds start over on a new one) */
+  /* what the sounds last heard (listen) */
+  struct { bool have; int begun, ply, phase, cursor, to_move; } heard;
 } G;
 
 static const char *const SIDE_NAME[2] = { "Crimson", "Cobalt" };
@@ -267,11 +272,13 @@ static void start_moves(const tm_match_events *ev) {
     G.node_at[from] = -1;
     G.ship_cell[ship] = to;
     float dist = hypotf(G.shown[ship].x - rest_pos(ship).x, G.shown[ship].z - rest_pos(ship).z);
+    ts_sound_play(TS_SAIL, G.m.cpu[side] < 0 ? 0.9f : 0.7f, 1);
     G.an = (ship_anim){ .on = true, .ship = ship, .from = G.shown[ship], .to = rest_pos(ship), .t = 0, .dur = 0.42f + 0.16f * dist,
                         .arc = 0.10f + 0.06f * dist, .seat = G.m.cpu[side] < 0 ? match_seat_of_side(&G.m, side) : -1 };
   }
   /* the cards: every card whose place or face changed flies there */
   const tm_state *s = &G.m.st;
+  bool cards_fly = false;
   for (int c = 0; c < TM_CARDS; c++) {
     float x, z;
     int v;
@@ -279,8 +286,9 @@ static void start_moves(const tm_match_events *ev) {
     t3_vec3 to = { x, CARD_Y, z };
     int face = face_of(c, v);
     if (fabsf(to.x - G.card_shown[c].x) + fabsf(to.z - G.card_shown[c].z) > 0.01f || face != G.card_face[c])
-      G.can[c] = (card_anim){ .on = true, .from = G.card_shown[c], .to = to, .t = 0, .dur = 0.75f, .face_from = G.card_face[c], .face_to = face };
+      G.can[c] = (card_anim){ .on = true, .from = G.card_shown[c], .to = to, .t = 0, .dur = 0.75f, .face_from = G.card_face[c], .face_to = face }, cards_fly = true;
   }
+  if (cards_fly) ts_sound_later(TS_CARD, 0.85f, 1, 0.12f); /* the winds change hands */
 }
 
 static void update_motion(float dt) {
@@ -298,8 +306,10 @@ static void update_motion(float dt) {
   for (int q = 0; q < 2; q++) {
     ship_anim *a = as[q];
     if (!a->on) continue;
+    float was = a->t;
     a->t += dt;
     if (a->t < 0) continue; /* a sinking waits for the attacker to arrive */
+    if (a->sinking && was < 0) ts_sound_play(TS_CAPTURE, 0.8f, 1); /* the attacker arrives: the ship is taken */
     float u = fminf(a->t / a->dur, 1);
     float e = a->sinking ? ease_in_out(u) : ease_out(u);
     G.shown[a->ship] = (t3_vec3){ a->from.x + (a->to.x - a->from.x) * e, a->from.y + (a->to.y - a->from.y) * e + a->arc * 4 * u * (1 - u),
@@ -308,6 +318,7 @@ static void update_motion(float dt) {
     if (u >= 1) {
       a->on = false;
       G.shown[a->ship] = a->to;
+      if (!a->sinking) ts_sound_play(TS_LAND, 0.7f, 1);
       if (a->seat >= 0) cw_input_rumble(a->seat, a->sinking ? 0.6f : 0.4f, a->sinking ? 0.25f : 0.12f, a->sinking ? 180 : 100);
     }
   }
@@ -334,6 +345,7 @@ static uint64_t match_seed(void) {
 }
 
 static void after_reset(void) {
+  G.begun++;
   ships_from_state(&G.m.st);
   cards_snap(&G.m.st);
   G.last_label[0] = 0;
@@ -571,6 +583,26 @@ static void fixed_update(void *user, double dt) {
   G.hands[4] = G.m.st.side;
 }
 
+/* ── the sounds: what changed since the last frame (sound.c makes them) ── */
+static void listen(float dt) {
+  ts_sound_update(dt);
+  const tm_match *m = &G.m;
+  int side = m->st.to_move;
+  bool person = side >= 0 && side < 2 && m->cpu[side] < 0;
+  float v = person ? 0.9f : 0.55f;
+  if (G.heard.have && G.heard.begun == G.begun) {
+    bool over = m->phase == PH_OVER, was_over = G.heard.phase == PH_OVER;
+    if (m->st.ply != G.heard.ply) ts_sound_play(TS_CONFIRM, v, 1);
+    else if (!over && !was_over && m->phase > G.heard.phase) ts_sound_play(TS_PICK, v, 1 + 0.06f * (float)(m->phase - PH_SHIP));
+    else if (!over && !was_over && m->phase < G.heard.phase) ts_sound_play(TS_BACK, v, 1);
+    else if (!over && m->cursor != G.heard.cursor && m->cursor >= 0 && G.heard.cursor >= 0) ts_sound_play(TS_MOVE, person ? 0.8f : 0.45f, 1);
+    if (over && !was_over) ts_sound_later(TS_END, 0.9f, 1, 1.0f);
+    else if (!over && side != G.heard.to_move) ts_sound_later(TS_TURN, person ? 0.8f : 0.4f, 1, 0.7f);
+  }
+  G.heard.have = true, G.heard.begun = G.begun, G.heard.ply = m->st.ply, G.heard.phase = m->phase, G.heard.cursor = m->cursor, G.heard.to_move = side;
+  G.snd_kinds = ts_sound_kinds(), G.snd_plays = ts_sound_plays();
+}
+
 /* ── per-frame view ───────────────────────────────────────────────────── */
 
 static void place(cw_node n, float x, float y, float z, float sx, float sz) {
@@ -587,6 +619,7 @@ static void update_view(float dt) {
   int n = play ? match_picks(&G.m, p, MAX_PICKS) : 0;
   G.picks = n;
   update_motion(dt);
+  if (play) listen(dt);
   {
     cw_view3d views[1];
     bool v = cw_canvas_views3d(G.tree, views, 1) > 0;
@@ -1011,6 +1044,7 @@ static void init(void *user) {
   cw_input_pointer_channel(true);
   match_bind_actions(G.act);
   build_scene();
+  ts_sound_init();
   tm_state s;
   tm_init_dealt(&s, 0, 1, 2, 3, 4);
   G.m.st = s;
@@ -1027,6 +1061,8 @@ static void init(void *user) {
   cw_debug_field("game.hands", G.hands, CW_DBG_I32, 5);
   cw_debug_field("game.wins", G.m.wins, CW_DBG_I32, 3);
   cw_debug_i32("game.games", &G.m.games);
+  cw_debug_i32("game.snd_kinds", &G.snd_kinds);
+  cw_debug_i32("game.snd_plays", &G.snd_plays);
   cw_debug_i32("game.cpu_moves", &G.m.cpu_moves);
   cw_debug_i32("game.human_moves", &G.m.human_moves);
   cw_debug_i32("game.stray", &G.m.stray);

@@ -33,5 +33,16 @@
     "fields": ["game.games", "game.human_moves", "game.cpu_moves", "game.stray", "game.state_hash", "game.newcomer_moves", "game.newcomer_kinds", "game.person_kinds", "game.result"],
     "expect": { "game.games": 1, "game.stray": 0, "game.newcomer_kinds": 2 },
     "note": "a newcomer on Crimson's pad against CPU Easy, using only what the screen offers (TRAMONTANE_NEWCOMER): it closes the card, takes a lit wind, a lit ship and a lit square, preferring a kind of move it has not made yet (a sail onto open water, a sinking on a red square). A full game ends inside the frame budget with both kinds made (the harbour and the pass, which come only when the chart allows them, are driven by tests/tramontane-moves.mjs). Control: the same player lost (TRAMONTANE_NEWCOMER=lost), who closes the card and walks the cursor but never sails, so no game is played"
+  },
+  {
+    "name": "tramontane-sound",
+    "app": "tramontane_auto",
+    "frames": 2400,
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "fields": ["game.games", "game.snd_kinds"],
+    "expect": { "game.snd_kinds": 1019 },
+    "controlEnv": { "TRAMONTANE_TEST_MUTE": "1" },
+    "note": "the self-playing cart plays every sound its games make (game.snd_kinds, a bit per kind, games/tramontane/src/sound.h): cursor ticks, picks, confirms, sailing, ships landing, a ship taken, the winds changing hands, the turn bell and the end (no back, which CPUs never press). Control: the sound muted (TRAMONTANE_TEST_MUTE) plays none. tests/tramontane-sound.mjs hears the track"
   }
 ]
