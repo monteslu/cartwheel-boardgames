@@ -252,7 +252,7 @@ round.
 
 ### Bolt Haulers
 
-![Bolt Haulers in the last round's flight: three salvage freighters bolted together from coloured module tiles side by side, a rock flying in at one hull, the route card up in the middle and the crews' tokens strung along the route strip](docs/screenshots/bolthaulers.jpg)
+![Bolt Haulers in the last round's flight on a salvage dock in space: three freighters bolted together from module tiles with thrusters, cannons and domed cockpits, rocks flying in at the hulls, a route card showing a side shower and the crews' little ships strung along a starlit route under a starfield](docs/screenshots/bolthaulers.jpg)
 Each round you take tiles from an open yard one at a time and bolt them to your hull, clamp to clamp, then fly it
 along a route of rocks, raiders, depots and markets. Rocks and raider shots knock tiles off, and a hull can split in
 two. Payday pays for finish place, the tidiest hull and cargo, less every tile lost; most credits after three rounds

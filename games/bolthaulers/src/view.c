@@ -415,36 +415,44 @@ static void glow_spot(cw_vec2 c, float r, cw_color col, int rings) {
   }
 }
 
-static void stars(float w, float h, int n, uint32_t seed) {
-  for (int i = 0; i < n; i++) {
-    float x = frand(&seed) * w, y = frand(&seed) * h, b = frand(&seed);
-    float r = 0.6f + b * b * 2.4f;
-    cw_color c = b > 0.85f ? cw_rgba(1.0f, 0.88f, 0.7f, 0.9f) : b > 0.6f ? cw_rgba(0.75f, 0.85f, 1.0f, 0.8f) : cw_rgba(0.9f, 0.92f, 1.0f, 0.35f + b * 0.5f);
-    cw_r2d_circle((cw_vec2){ x, y }, r, 8, c);
+/* The sky and the lane are painted opaque: every colour mixed here against the known background, never alpha over
+ * alpha, so the faces come out the same in every host's render target (blending many faint layers did not). */
+static cw_color mix(cw_color bg, cw_color c, float t) { return (cw_color){ bg.r + (c.r - bg.r) * t, bg.g + (c.g - bg.g) * t, bg.b + (c.b - bg.b) * t, 1 }; }
+static void glow_solid(cw_vec2 c, float r, cw_color col, cw_color bg, float peak, int rings) {
+  for (int i = rings; i >= 1; i--) {
+    float f = (float)i / (float)rings;
+    cw_r2d_circle(c, r * f, 48, mix(bg, col, peak * (1 - f) * (1 - f) + 0.02f));
   }
 }
-
-static void nebula(float w, float h, uint32_t seed) {
+static void stars_on(float w, float h, int n, uint32_t seed, cw_color bg) {
+  for (int i = 0; i < n; i++) {
+    float x = frand(&seed) * w, y = frand(&seed) * h, b = frand(&seed);
+    float r = 0.8f + b * b * 2.2f;
+    cw_color c = b > 0.85f ? cw_rgba(1.0f, 0.88f, 0.7f, 1) : b > 0.6f ? cw_rgba(0.75f, 0.85f, 1.0f, 1) : cw_rgba(0.9f, 0.92f, 1.0f, 1);
+    cw_r2d_circle((cw_vec2){ x, y }, r, 8, mix(bg, c, 0.35f + b * 0.6f));
+  }
+}
+static void nebula_on(float w, float h, uint32_t seed, cw_color bg) {
   static const uint32_t C[4] = { 0x3b2a6bff, 0x1f4a6aff, 0x6a2a4aff, 0x2a5a5aff };
-  for (int i = 0; i < 26; i++) {
+  for (int i = 0; i < 9; i++) {
     cw_color c = cw_hex(C[rnd(&seed) % 4]);
-    c.a = 0.18f;
-    glow_spot((cw_vec2){ frand(&seed) * w, h * (0.25f + frand(&seed) * 0.5f) }, h * (0.25f + frand(&seed) * 0.45f), c, 9);
+    glow_solid((cw_vec2){ w * ((float)i + 0.5f) / 9.0f + (frand(&seed) - 0.5f) * w * 0.05f, h * (0.3f + frand(&seed) * 0.4f) }, h * (0.3f + frand(&seed) * 0.3f), c, bg, 0.7f, 10);
   }
 }
 
 static void starfield(float w, float h) {
-  cw_r2d_rect(cw_rect_make(0, 0, w, h), cw_hex(0x05070dff));
-  nebula(w, h, 99);
-  stars(w, h, 900, 7);
+  cw_color bg = cw_hex(0x05070dff);
+  cw_r2d_rect(cw_rect_make(0, 0, w, h), bg);
+  nebula_on(w, h, 99, bg);
+  stars_on(w, h, 900, 7, bg);
   /* a ringed planet low on the horizon, and a distant moon */
   cw_vec2 p = { w * 0.78f, h * 0.62f };
-  glow_spot(p, h * 0.42f, cw_rgba(0.85f, 0.55f, 0.3f, 0.25f), 12);
+  glow_solid(p, h * 0.42f, cw_rgba(0.85f, 0.55f, 0.3f, 1), bg, 0.45f, 12);
   cw_r2d_circle(p, h * 0.2f, 64, cw_hex(0xb4703aff));
   cw_r2d_arc(p, h * 0.14f, h * 0.2f, -2.4f, 0.8f, 40, cw_hex(0x8a4e26ff));
-  cw_r2d_circle((cw_vec2){ p.x - h * 0.06f, p.y - h * 0.06f }, h * 0.08f, 40, cw_rgba(1, 0.85f, 0.6f, 0.25f));
+  cw_r2d_circle((cw_vec2){ p.x - h * 0.06f, p.y - h * 0.06f }, h * 0.08f, 40, cw_hex(0xc8884eff));
   cw_vec2 r0 = { p.x - h * 0.36f, p.y + h * 0.05f }, r1 = { p.x + h * 0.36f, p.y - h * 0.05f };
-  cw_r2d_line(r0, r1, h * 0.022f, cw_rgba(0.95f, 0.8f, 0.6f, 0.75f));
+  cw_r2d_line(r0, r1, h * 0.022f, cw_hex(0xd8bc94ff));
   cw_r2d_circle((cw_vec2){ w * 0.16f, h * 0.35f }, h * 0.05f, 40, cw_hex(0x9aa7b8ff));
   cw_r2d_circle((cw_vec2){ w * 0.16f + h * 0.015f, h * 0.35f - h * 0.012f }, h * 0.042f, 40, cw_hex(0xc4cfdcff));
 }
@@ -486,18 +494,18 @@ static void deck(float w, float h) {
 
 static void lane(float w, float h) {
   /* the route: a strip of space with stars, a dotted course and a waypoint every space, every fifth a beacon */
-  cw_r2d_rect(cw_rect_make(0, 0, w, h), cw_hex(0x070a14ff));
-  nebula(w, h, 5);
-  stars(w, h, 260, 3);
-  cw_r2d_rect_lines(cw_rect_make(1, 1, w - 2, h - 2), h * 0.05f, cw_rgba(0.35f, 0.8f, 0.95f, 0.8f));
+  cw_color bg = cw_hex(0x070a14ff);
+  cw_r2d_rect(cw_rect_make(0, 0, w, h), bg);
+  stars_on(w, h, 260, 3, bg);
+  cw_r2d_rect_lines(cw_rect_make(1, 1, w - 2, h - 2), h * 0.05f, cw_hex(0x5ab8d0ff));
   float step = w / 40.0f;
   for (int i = 0; i < 40; i++) {
     cw_vec2 c = { step * ((float)i + 0.5f), h * 0.5f };
     if (i % 5 == 0) {
-      glow_spot(c, h * 0.42f, cw_rgba(0.95f, 0.75f, 0.35f, 0.7f), 6);
+      glow_solid(c, h * 0.42f, cw_rgba(0.95f, 0.75f, 0.35f, 1), bg, 0.8f, 6);
       cw_r2d_circle(c, h * 0.12f, 20, cw_hex(0xffd27aff));
-    } else cw_r2d_circle(c, h * 0.08f, 16, cw_rgba(0.55f, 0.85f, 1.0f, 0.85f));
-    if (i < 39) cw_r2d_line((cw_vec2){ c.x + h * 0.14f, c.y }, (cw_vec2){ c.x + step - h * 0.14f, c.y }, h * 0.025f, cw_rgba(0.55f, 0.85f, 1.0f, 0.4f));
+    } else cw_r2d_circle(c, h * 0.08f, 16, cw_hex(0x8fd0f0ff));
+    if (i < 39) cw_r2d_line((cw_vec2){ c.x + h * 0.14f, c.y }, (cw_vec2){ c.x + step - h * 0.14f, c.y }, h * 0.025f, cw_hex(0x2f5a70ff));
   }
 }
 
