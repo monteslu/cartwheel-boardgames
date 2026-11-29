@@ -10,6 +10,10 @@ export const meta = {
   voice: 'af_heart',
   accent: '#f2b84a',
   tagline: 'Bid on power plants, buy fuel, and light up real cities on seven maps.',
+  // the game's sounds are short and soft (a tock a bid, a clink a fuel buy): louder than the default under the voice so
+  // they are heard, still ducked about 11 dB while a line plays
+  gameVolume: 1.4,
+  gameDucked: 0.4,
 };
 
 const LOG = ['kc.round', 'kc.step', 'kc.phase', 'kc.turn', 'kc.mode', 'kc.busy', 'kc.help', 'kc.setup', 'kc.ntargets', 'kc.cursor',
@@ -21,6 +25,16 @@ const mine = (s) => s['kc.ntargets'] > 0 && s['kc.turn'] === 0 && !s['kc.busy'] 
 const NARR = { map: 12.99, goal: 15.49, table: 27.79, card: 14.75, auction: 28.78, fuel: 20.73, build: 20.63, power: 16.11, tips: 16.86 };
 const sec = (base, s) => base + Math.round(s * 60);
 
+// The pieces the main capture follows, in screen.box order (at most 16). A numbered node is a slot: Plant<i> is the card of
+// the i-th plant by number (Plant3 is plant 6, Plant4 plant 7), House<c>_<k> the k-th house in city c (7 is San Jose, 5
+// Dallas, 24 Lubbock), City8 San Jose's spot, Stored<n> a fuel piece shown in a tray (25 to 27: Amber's first three
+// garbage), Flyer<n> a piece in flight from the fuel market; Marker is the cursor's ring, GhostHouse the house a build
+// would place, Tray Amber's tray.
+const WATCHED = ['Marker', 'GhostHouse', 'Plant2', 'Plant3', 'Plant4', 'House7_0', 'City8', 'Stored25', 'Stored26', 'Stored27',
+  'Flyer', 'Flyer2', 'Flyer3', 'House5_0', 'House24_0', 'Tray'];
+const WATCH = 'screen watch ' + WATCHED.join(' ');
+const watched = (node, pad = 0) => ({ capture: 'main', source: { field: 'screen.box', index: 8 * WATCHED.indexOf(node) }, pad });
+
 export const captures = {
   // A person (Amber) on one pad against a Normal computer (Cobalt), on the map the setup card starts on (the United
   // States): the setup card, the how-to-play card, then round 1 part by part and the start of round 2. The person waits
@@ -31,6 +45,10 @@ export const captures = {
     seed: 1,
     env: { KILOWATTCOUNTRY_SEATS: 'p,c1', KILOWATTCOUNTRY_SEED: '3' },
     log: LOG,
+    // the pieces the narration names, boxed by the engine at every frame's end (`screen watch`, the field screen.box), and
+    // watched again once the match has begun (its trays and stored fuel are made new then)
+    commands: [WATCH],
+    commandsAt: [[900, WATCH]],
     frames: 10330,
     // from scenario.mjs build (out/tutorial/kilowattcountry/main-built.json)
     pad: [[171, 'up'], [207, 'up'], [279, 'down'], [315, 'down'], [761, 'south'], [1504, 'south'], [4517, 'left'], [4577, 'right'],
@@ -120,7 +138,8 @@ export const captures = {
   },
 };
 
-// Boxes [x, y, w, h] in the 1920x1080 frame: the camera never moves, so the table's parts stay put
+// Boxes [x, y, w, h] in the 1920x1080 frame: the camera never moves, so the table's parts and the HUD stay put; the
+// pieces are followed by the engine's screen tracking (watched, below)
 export const targets = {
   mapList: { box: [100, 225, 390, 440] },      // the setup card's maps and Begin
   setupInfo: { box: [345, 12, 1230, 168] },    // the setup card's text: the map, its regions
@@ -134,7 +153,6 @@ export const targets = {
   orderCobalt: { box: [1225, 62, 135, 36] },   // "2nd in order"
   marketNow: { box: [160, 280, 352, 82] },
   marketLater: { box: [128, 398, 348, 88] },
-  marketSlot4: { box: [398, 280, 112, 82] },   // the front row's fourth plant
   bigCard: { box: [22, 452, 308, 446] },
   bigNumber: { box: [82, 488, 186, 98] },
   bigFuel: { box: [96, 598, 162, 86] },
@@ -142,13 +160,36 @@ export const targets = {
   bidRow: { box: [350, 740, 1235, 70] },
   fuel: { box: [1345, 205, 495, 335] },
   garbageRow: { box: [1436, 378, 380, 74] },
-  trayAmber: { box: [545, 820, 400, 188] },
   powerLabels: { box: [570, 758, 800, 44] },
-  sanJose: { box: [556, 444, 48, 44] },       // the city the cursor offers in the first build
   linkCosts: { box: [520, 405, 140, 100] },   // the link costs shown around it
   stepBanner: { box: [370, 248, 1190, 56] },  // a step's banner over the map
   resultPanel: { box: [430, 298, 1070, 500] }, // the result at the end
+  // pieces, followed frame by frame (screen tracking)
+  cursor: watched('Marker', 4), ghost: watched('GhostHouse', 4), plant5: watched('Plant2'), plant6: watched('Plant3'), plant7: watched('Plant4'),
+  houseSanJose: watched('House7_0', 6), sanJoseSpot: watched('City8', 6), garbage1: watched('Stored25', 4), garbage2: watched('Stored26', 4),
+  garbage3: watched('Stored27', 4), flyer1: watched('Flyer', 4), flyer2: watched('Flyer2', 4), flyer3: watched('Flyer3', 4),
+  houseDallas: watched('House5_0', 6), houseLubbock: watched('House24_0', 6), trayAmberPiece: watched('Tray'),
+  garbage: { union: ['garbage1', 'garbage2', 'garbage3'] }, // Amber's three garbage, once they sit in her tray
+  flyers: { union: ['flyer1', 'flyer2', 'flyer3'] },          // fuel pieces in flight
+  cobaltHouses: { union: ['houseLubbock', 'houseDallas'] },
+  // what the zooms frame (the view eases onto these and pans between them)
+  zMapList: { box: [100, 225, 390, 440] },
+  zMarket: { box: [120, 240, 420, 260] },     // both rows of the plant market
+  zFuel: { box: [1345, 205, 495, 335] },
+  zPanels: { box: [515, 12, 888, 94] },
+  zTrays: { box: [530, 800, 860, 220] },
+  zTrayAmber: { box: [543, 823, 404, 186] },
+  zWest: { box: [540, 400, 440, 140] },       // San Jose to Dallas: the first houses
+  zPower: { box: [530, 380, 860, 430] },      // the houses and the power labels under the map
+  zPromptBar: { box: [900, 1000, 480, 80] },
+  zPhase: { box: [0, 150, 900, 220] },       // the round's line and the market under it
+  zSteps: { box: [370, 248, 1190, 300] },
 };
+
+// A zoom that holds to the end of its scene: the next zoom of the scene takes over from it (a pan), and the last one
+// eases back out as the scene ends. It takes a target name or
+// a zoom spec ({ target, scale }).
+const hold = (target, at) => ({ ...(target.target ? target : { target }), until: 'scene', ...(at !== undefined ? { at } : {}) });
 
 export const scenes = [
   { id: 'title', card: 'title', lines: [
@@ -156,62 +197,79 @@ export const scenes = [
     { text: 'You run a power company, and your job is to light up the cities of a real country.' },
   ] },
   { id: 'map', clip: { capture: 'main', from: 3 }, lines: [
-    { text: 'First, pick a map. There are seven, from the United States to the Balkans, each with thirty real cities.', ring: 'mapList' },
-    { text: 'With two companies, three of the five regions are in play. The dark ones sit out this game.', ring: 'map', caption: 'top' },
+    { text: 'First, pick a map. There are seven, from the United States to the Balkans, each with thirty real cities.', ring: 'mapList', zoom: hold('zMapList') },
+    { text: 'With two companies, three of the five regions are in play. The dark ones sit out this game.', ring: 'map', zoom: hold('map'), caption: 'top' },
   ] },
   { id: 'goal', clip: { capture: 'main', from: 772 }, caption: 'top', lines: [
     { text: 'Each round, you buy power plants, buy fuel for them, and build houses in cities.' },
     { text: 'When a company reaches the city goal, that round is the last, and the company that lights the most cities is the winner.' },
-    { text: 'This card is always there under how to play.', ring: { target: 'howToPlay', at: 0.6 } },
+    { text: 'This card is always there under how to play.', ring: { target: 'howToPlay', at: 0.6 }, zoom: hold('zPromptBar') },
   ] },
   { id: 'table', clip: { capture: 'main', from: 1701 }, lines: [
-    { text: 'Here is the table. The map is in the middle. Cities are the round spots, and the lines between them are links.', ring: 'map' },
+    { text: 'Here is the table. The map is in the middle. Cities are the round spots, and the lines between them are links.',
+      ring: [{ target: 'map', for: 2.4 }, { target: 'sanJoseSpot', at: 2.8 }], zoom: hold('map', 1.6) },
     { text: 'On the left are the plants for sale. The front row can be bought now. The row behind it comes later.',
-      ring: [{ target: 'marketNow', at: 1.6, for: 2.4 }, { target: 'marketLater', at: 4.0 }] },
-    { text: 'On the right is the fuel market: coal, oil, garbage and uranium.', ring: 'fuel' },
-    { text: 'Each company has a panel at the top, with its money, its cities, and its place in the turn order.', ring: 'panels' },
-    { text: 'And the plants you own sit in your tray along the near edge.', ring: 'trayAmber', caption: 'top' },
+      ring: [{ target: 'marketNow', at: 1.6, for: 2.4 }, { target: 'marketLater', at: 4.0 }], zoom: hold('zMarket') },
+    { text: 'On the right is the fuel market: coal, oil, garbage and uranium.', ring: 'fuel', zoom: hold('zFuel') },
+    { text: 'Each company has a panel at the top, with its money, its cities, and its place in the turn order.', ring: 'panels', zoom: hold('zPanels') },
+    { text: 'And the plants you own sit in your tray along the near edge.', ring: 'trayAmberPiece', zoom: hold('zTrays'), caption: 'top' },
   ] },
   { id: 'card', clip: { capture: 'main', from: 3368 }, caption: 'top', lines: [
     { text: 'Let\'s read a plant card. The big number is the plant\'s number, and also its opening bid.', zoom: { target: 'bigCard', scale: 1.3 }, ring: { target: 'bigNumber', at: 1.4 } },
     { text: 'The middle shows the fuel it burns each round. This one burns two coal or oil.', zoom: { target: 'bigCard', scale: 1.3 }, ring: 'bigFuel' },
     { text: 'The house at the bottom shows how many cities it can light.', zoom: { target: 'bigCard', scale: 1.3 }, ring: 'bigHouse' },
   ] },
+  // game frame = 4253 + 60 t: the cursor hops along the market at 4517 and 4577 and opens plant 6 at 4649; Cobalt takes
+  // plant 6 at 5628 (it slides to Cobalt's tray); plant 7 slides up to the front row, and into Amber's tray at 5793
   { id: 'auction', clip: { capture: 'main', from: 4253, to: 5846 }, lines: [
-    { text: 'Every round has four parts. First, plants.', ring: 'phaseLine' },
-    { text: 'On your turn, move to a plant and confirm to put it up for auction.', ring: 'marketNow' },
-    { text: 'Then everyone still in raises the bid or drops out. The last one in pays and takes the plant.', ring: { target: 'bidRow', at: 0.8 } },
-    { text: 'Each company buys one plant each round at most, and can own three.' },
-    { text: 'Cobalt bid eleven dollars for plant six. That is more than we want to pay, so we drop out.', ring: 'auctionLine' },
-    { text: 'Then we open an auction on plant seven, and this time nobody outbids us.', ring: 'marketSlot4' },
+    { text: 'Every round has four parts. First, plants.', ring: 'phaseLine', zoom: hold('zPhase') },
+    { text: 'On your turn, move to a plant and confirm to put it up for auction.', ring: 'cursor', zoom: hold('zMarket') },
+    { text: 'Then everyone still in raises the bid or drops out. The last one in pays and takes the plant.',
+      ring: { target: 'bidRow', at: 0.8 }, zoom: hold({ target: 'bidRow', scale: 1.1 }), caption: 'top' },
+    { text: 'Each company buys one plant each round at most, and can own three.', ring: 'trayAmberPiece', zoom: hold('zTrays'), caption: 'top' },
+    { text: 'Cobalt bid eleven dollars for plant six. That is more than we want to pay, so we drop out.',
+      ring: [{ target: 'plant6', for: 4.8 }], zoom: hold('zMarket') },
+    { text: 'Then we open an auction on plant seven, and this time nobody outbids us.',
+      ring: { target: 'plant7', until: 'scene' }, zoom: [hold('zMarket'), hold('zTrayAmber', 1.4)] },
   ] },
+  // game frame = 5846 + 60 t: Cobalt's fuel flies at 5896; Amber's three garbage fly at 6820 and land by 6870
   { id: 'fuel', clip: { capture: 'main', from: 5846 }, lines: [
-    { text: 'Second, fuel. The company last in turn order buys first.', ring: 'orderCobalt' },
-    { text: 'Each fuel fills its track from the expensive end. The cheapest cube left sets the price, so prices climb as a fuel runs short.', ring: 'fuel' },
-    { text: 'A plant stores up to twice what it burns. Plant seven burns three garbage, so we buy three: enough for one round.', ring: ['garbageRow', { target: 'infoLine', at: 3.0 }] },
+    { text: 'Second, fuel. The company last in turn order buys first.', ring: 'orderCobalt', zoom: hold('zPanels') },
+    { text: 'Each fuel fills its track from the expensive end. The cheapest cube left sets the price, so prices climb as a fuel runs short.', ring: 'fuel', zoom: hold('zFuel') },
+    { text: 'A plant stores up to twice what it burns. Plant seven burns three garbage, so we buy three: enough for one round.',
+      ring: [{ target: 'garbageRow', for: 2.8 }, { target: 'flyers', at: 2.95, for: 0.9 }, { target: 'garbage', at: 4.0 }],
+      zoom: hold('zTrayAmber', 2.7), caption: 'top' },
   ] },
+  // game frame = 7090 + 60 t: Cobalt's houses drop into Lubbock at 7121 and Dallas at 7163; the see-through house waits
+  // on San Jose from 7204; Amber's house drops there at 8269
   { id: 'build', clip: { capture: 'main', from: 7090 }, lines: [
-    { text: 'Third, build. Again, the last in turn order goes first.', ring: 'orderCobalt' },
-    { text: 'Your first house costs just the house: ten dollars here.', ring: ['infoLine', 'sanJose'] },
+    { text: 'Third, build. Again, the last in turn order goes first.', ring: ['houseLubbock', { target: 'houseDallas', at: 1.2 }], zoom: hold('zWest', -0.3) },
+    { text: 'Your first house costs just the house: ten dollars here.', ring: 'ghost' },
     { text: 'Every house after that also pays for the links back to your network. Each link shows its cost.', ring: 'linkCosts' },
-    { text: 'For now, each city has room for one company. Step two makes room for two, and step three for three.' },
+    { text: 'For now, each city has room for one company. Step two makes room for two, and step three for three.',
+      ring: [{ target: 'sanJoseSpot', for: 5.6 }, { target: 'houseSanJose', at: 5.8, until: 'scene' }] },
   ] },
-  // at half speed: the power labels stay up for the first line
+  // at half speed (game frame = 8328 + 30 t): the power labels stay up for the first line
   { id: 'power', clip: { capture: 'main', from: 8328, speed: 0.5 }, lines: [
-    { text: 'Fourth, power. Your plants burn their fuel and light your cities, and every city lit pays you.', ring: { target: 'powerLabels', for: 4.6 } },
-    { text: 'Then the fuel market refills a little, and a new round begins.', ring: 'fuel' },
-    { text: 'The company with the most cities goes first in the auction, but buys fuel and builds last.', ring: 'panels' },
+    { text: 'Fourth, power. Your plants burn their fuel and light your cities, and every city lit pays you.',
+      ring: ['houseSanJose', 'houseLubbock', 'houseDallas', { target: 'powerLabels', at: 1.2, for: 3.4 }], zoom: hold('zPower') },
+    { text: 'Then the fuel market refills a little, and a new round begins.', ring: 'fuel', zoom: hold('zFuel') },
+    { text: 'The company with the most cities goes first in the auction, but buys fuel and builds last.', ring: 'panels', zoom: hold('zPanels') },
   ] },
   { id: 'steps', clip: { capture: 'ending', from: 3660 }, lines: [
-    { text: 'As the map fills up, the game moves to step two, then step three, and bigger plants come up for sale.', ring: { target: 'stepBanner', at: 1.2 } },
+    { text: 'As the map fills up, the game moves to step two, then step three, and bigger plants come up for sale.',
+      ring: { target: 'stepBanner', at: 1.2 }, zoom: hold('zSteps', 0.4), caption: 'top' },
   ] },
   { id: 'gameover', clip: { capture: 'ending', from: 4200 }, lines: [
-    { text: 'When a company reaches the city goal, the game ends after that round. The most cities lit wins, and a tie goes to the most money.', ring: { target: 'resultPanel', at: 2.4 } },
+    { text: 'When a company reaches the city goal, the game ends after that round. The most cities lit wins, and a tie goes to the most money.',
+      ring: { target: 'resultPanel', at: 2.4 }, zoom: hold('resultPanel', 1.6) },
   ] },
+  // game frame = 9295 + 60 t
   { id: 'tips', clip: { capture: 'main', from: 9295 }, lines: [
-    { text: 'A few tips. Don\'t overpay for your first plant. You need money left for fuel and houses.' },
-    { text: 'Watch the fuel prices. A plant that burns a cheap fuel saves you money every round.', ring: 'fuel' },
-    { text: 'And build where links are cheap, before another company takes the cities you want.', ring: 'map' },
+    { text: 'A few tips. Don\'t overpay for your first plant. You need money left for fuel and houses.', ring: 'marketNow', zoom: hold('zMarket') },
+    { text: 'Watch the fuel prices. A plant that burns a cheap fuel saves you money every round.', ring: 'fuel', zoom: hold('zFuel') },
+    { text: 'And build where links are cheap, before another company takes the cities you want.',
+      ring: { target: 'cobaltHouses', at: 1.6 }, zoom: hold('map') },
   ] },
   { id: 'end', card: 'end', lines: [
     { text: 'Now you\'re ready to light up the country. Have fun!' },

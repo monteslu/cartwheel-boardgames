@@ -77,7 +77,10 @@ them at every frame's end into the debug field `screen.box`, 8 numbers a node) a
 visible, and a ring or arrow on a piece swells in as it appears and fades as it goes. `{ union: [names], within: [x, y,
 w, h], box }` boxes the members whose centre lies in `within` (the stones on one mat), following them; `box` is the
 fallback. A numbered node is a slot, not an identity: pick the one the line names from the game state or its motion.
-HUDs are drawn directly, so HUD highlights stay fixed boxes.
+HUDs are drawn directly, so HUD highlights stay fixed boxes. A game that makes its pieces new when a match begins (after a setup card) needs the watch again
+then: `commandsAt: [[frame, command], ...]` posts a command before that cart frame of the recording. A target with
+`capture: name` (or a list) is recorded only for that capture, since a watched index means something only in the capture
+that watches it.
 Then, here: `capture.mjs <game> --no-record --check f,f` compares the video with `scenario.mjs check`'s screenshots at
 those frames (with a control 30 frames off), so a shifted schedule cannot pass. Never a screenshot a frame for video.
 

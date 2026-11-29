@@ -31,7 +31,10 @@ const mp4 = join(OUT, `capture-${name}.mp4`), side = join(OUT, `capture-${name}.
 // the test switches, then the capture's own start commands (`screen watch <node> ...`: the engine boxes those nodes at every
 // frame's end into the debug field screen.box, 8 numbers a node, which `{ field: 'screen.box', index: 8 * k }` sources read)
 const commands = [...(cap.env && Object.keys(cap.env).length ? ['env ' + Object.entries(cap.env).map(([k, v]) => `${k}=${v}`).join(' ')] : []), ...(cap.commands || [])];
-const tsrc = Object.entries(targets).map(([n, d]) => (d.union ? null : d.source ? { name: n, ...d.source } : d.box ? { name: n, rect: { x: d.box[0], y: d.box[1], w: d.box[2], h: d.box[3] } } : null)).filter(Boolean);
+// a target with `capture` (a name or a list) is recorded only for those captures (a watched node's index means something
+// only in the capture that watches it)
+const forThis = (d) => !d.capture || [].concat(d.capture).includes(name);
+const tsrc = Object.entries(targets).filter(([, d]) => forThis(d)).map(([n, d]) => (d.union ? null : d.source ? { name: n, ...d.source } : d.box ? { name: n, rect: { x: d.box[0], y: d.box[1], w: d.box[2], h: d.box[3] } } : null)).filter(Boolean);
 
 let first;
 if (!args['no-record']) {
@@ -47,8 +50,14 @@ try {
     return { frame: f - first, buttons: b, hold: len };
   });
   const frames = cap.frames - first + 1;
+  // commands posted before a cart frame of the recording (cap.commandsAt: [[frame, command], ...]), answered in that frame:
+  // `screen watch` again once a match has begun, when the game makes the watched nodes new at its start
+  const commandsAt = (cap.commandsAt || []).map(([f, command]) => {
+    if (f < first) throw new Error(`command at frame ${f} comes before the recording starts (frame ${first})`);
+    return { frame: f - first, command };
+  });
   const t0 = Date.now();
-  const r = await call('frame', { op: 'video', frames, seed: cap.seed ?? 1, commands, ...(input.length ? { input } : {}), path: mp4, sidecar: side,
+  const r = await call('frame', { op: 'video', frames, seed: cap.seed ?? 1, commands, ...(input.length ? { input } : {}), ...(commandsAt.length ? { commandsAt } : {}), path: mp4, sidecar: side,
     targets: tsrc, video: { crf: 16, preset: 'medium' } }, h.session, { timeoutMs: 600000 + frames * 200 });
   if (r.firstHostFrame !== first) throw new Error(`the recording started on host frame ${r.firstHostFrame}, the probe on ${first}`);
   console.log(`captured ${name}: ${r.frames} frames ${r.width}x${r.height} at ${r.fps} fps from cart frame ${first}, ${(r.bytes / 1e6).toFixed(1)} MB, ` +
