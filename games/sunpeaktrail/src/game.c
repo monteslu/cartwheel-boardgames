@@ -290,7 +290,7 @@ static void camera_tick(tg_game *g) {
     /* look a little ahead along the route: toward the next piece's centre */
     int tile = m->hex[s->pos[p]].tile, next = tile + 1 < m->ntiles ? tile + 1 : tile;
     float dx = m->tile_x[next] - a.x, dz = m->tile_z[next] - a.z, d = sqrtf(dx * dx + dz * dz);
-    float ahead = d > 0.01f ? fminf(4.5f, d * 0.7f) / d : 0;
+    float ahead = d > 0.01f ? fminf(3.0f, d * 0.6f) / d : 0; /* a look ahead that keeps the explorer in view */
     dist = 23.0f; /* far enough to see the piece ahead and the explorers around */
     focus = (t3_vec3){ a.x + dx * ahead, 0, a.z + dz * ahead };
     if (g->mode == UI_DEST) { /* frame the reach */
