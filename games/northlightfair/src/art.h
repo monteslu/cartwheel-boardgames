@@ -14,6 +14,9 @@ enum {
   FACE_PASS = 300,
   FACE_ROW = 301,         /* the row's long board: eight stalls */
   FACE_SKY = 302,         /* the season board: four lights */
+  FACE_CLOTH = 303,       /* the wool cloth over the table, its woven border */
+  FACE_BACKDROP = 304,    /* the night behind the fair: northern lights over pines */
+  FACE_TAG = 305,         /* the bag's tag */
   FACE_TILE_BACK = 0x4000, /* BK_FACE_BACK */
   FACE_STONE_BACK = 0x4001,
   FACE_PLAIN_BACK = 0x4002,

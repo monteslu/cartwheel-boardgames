@@ -77,7 +77,7 @@ static struct {
   int32_t by_pad[NF_KIND_N], by_pointer[NF_KIND_N], by_cpu[NF_KIND_N];
   int32_t enabled[TG_COUNT], target_px[2 * TG_COUNT];
   int32_t ledger_rules[NF_MAX_SEATS * NF_KINDS], ledger_shown[NF_MAX_SEATS * NF_KINDS], ledger_mismatch, worth_mismatch;
-  int32_t ghost_shown, lot_panel, season_cards;
+  int32_t ghost_shown, lot_panel, season_cards, settled;
   uint32_t hash_lo, hash_hi;
   int32_t replaying, replay_done, replay_match, replay_hash_match;
 } D;
@@ -132,9 +132,50 @@ static cw_node card(const char *name, float w, float h, float thick, float corne
 
 static void build_table(void) {
   mesh(V.world, "Table", "BOX", v3(0, -0.24f, 0.6f), v3(18.4f, 0.44f, 11.2f), 0x3a2414ff, 0.55f, 0);
-  cw_node cloth = mesh(V.world, "Cloth", "BOX", v3(0, -0.015f, 0.6f), v3(17.4f, 0.03f, 10.3f), 0x0a1e24ff, 1.0f, 0);
-  cw_node_set(cloth, "sheen", cw_val_float(0.3f));
-  cw_node_set(cloth, "sheen_color", cw_val_color(0.12f, 0.22f, 0.24f, 1));
+  /* the wool cloth (its weave and border painted once), and the night behind the fair */
+  cw_node cloth = card("Cloth", 17.4f, 10.3f, 0.03f, 0.2f, FACE_CLOTH, FACE_PLAIN_BACK, 640, 0x0f2a33ff);
+  cw_node3d_set_position(cloth, v3(0, -0.015f, 0.6f));
+  cw_node sky = card("Backdrop", 34.0f, 11.0f, 0.05f, 0.01f, FACE_BACKDROP, FACE_PLAIN_BACK, 512, 0x05080cff);
+  cw_node3d_set_position(sky, v3(0, 3.6f, -9.0f));
+  cw_node3d_set_quaternion(sky, t3_quat_from_axis_angle((t3_vec3){ 1, 0, 0 }, PI * 0.5f));
+  /* lanterns at the far corners, each with its own warm light; firewood and a tankard at the edges */
+  for (int i = 0; i < 2; i++) {
+    float x = i ? 7.85f : -7.85f, z = -3.85f;
+    char nm[24];
+    snprintf(nm, sizeof nm, "LanternBase%d", i);
+    mesh(V.world, nm, "BOX", v3(x, 0.06f, z), v3(0.62f, 0.12f, 0.62f), 0x26211dff, 0.5f, 0.6f);
+    snprintf(nm, sizeof nm, "LanternGlass%d", i);
+    cw_node g = mesh(V.world, nm, "CYLINDER", v3(x, 0.5f, z), v3(0.46f, 0.76f, 0.46f), 0xffd9a0ff, 0.2f, 0);
+    cw_node_set(g, "emissive", cw_val_color(1.6f, 1.0f, 0.45f, 1));
+    cw_node_set(g, "cast_shadow", cw_val_bool(false));
+    for (int k = 0; k < 4; k++) { /* iron corner bars */
+      snprintf(nm, sizeof nm, "LanternBar%d%d", i, k);
+      mesh(V.world, nm, "BOX", v3(x + (k & 1 ? 0.25f : -0.25f), 0.5f, z + (k & 2 ? 0.25f : -0.25f)), v3(0.06f, 0.8f, 0.06f), 0x26211dff, 0.5f, 0.6f);
+    }
+    snprintf(nm, sizeof nm, "LanternCap%d", i);
+    mesh(V.world, nm, "CYLINDER", v3(x, 0.95f, z), v3(0.66f, 0.14f, 0.66f), 0x26211dff, 0.5f, 0.6f);
+    snprintf(nm, sizeof nm, "LanternTop%d", i);
+    mesh(V.world, nm, "CYLINDER", v3(x, 1.08f, z), v3(0.3f, 0.14f, 0.3f), 0x26211dff, 0.5f, 0.6f);
+    snprintf(nm, sizeof nm, "LanternRing%d", i);
+    mesh(V.world, nm, "CYLINDER", v3(x, 1.22f, z), v3(0.08f, 0.2f, 0.08f), 0x26211dff, 0.5f, 0.6f);
+    snprintf(nm, sizeof nm, "LanternLight%d", i);
+    cw_node lt = cw_node_new("OmniLight3D", nm);
+    cw_node_add_child(V.world, lt);
+    cw_node3d_set_position(lt, v3(x, 0.9f, z + 0.4f));
+    cw_node_set(lt, "energy", cw_val_float(9));
+    cw_node_set(lt, "range", cw_val_float(7));
+    cw_node_set(lt, "color", cw_val_color(1, 0.72f, 0.42f, 1));
+  }
+  for (int i = 0; i < 5; i++) { /* a stack of split birch logs */
+    char nm[16];
+    snprintf(nm, sizeof nm, "Log%d", i);
+    float x = -8.0f + (i < 3 ? 0.36f * (float)(i - 1) : 0.36f * ((float)(i - 3) - 0.5f)), y = i < 3 ? 0.17f : 0.47f;
+    cw_node lg = mesh(V.world, nm, "CYLINDER", v3(x, y, -2.25f), v3(0.34f, 1.3f, 0.34f), i % 2 ? 0x7a5a3aff : 0x6e4f32ff, 0.9f, 0);
+    cw_node3d_set_quaternion(lg, t3_quat_from_axis_angle((t3_vec3){ 1, 0, 0 }, PI * 0.5f));
+  }
+  mesh(V.world, "Tankard", "CYLINDER", v3(8.0f, 0.36f, -2.3f), v3(0.5f, 0.72f, 0.5f), 0x8a8f94ff, 0.35f, 0.85f);
+  mesh(V.world, "TankardLid", "CYLINDER", v3(8.0f, 0.75f, -2.3f), v3(0.56f, 0.06f, 0.56f), 0x9aa0a6ff, 0.3f, 0.9f);
+  mesh(V.world, "TankardHandle", "BOX", v3(8.32f, 0.38f, -2.3f), v3(0.1f, 0.5f, 0.1f), 0x8a8f94ff, 0.35f, 0.85f);
   V.row_board = card("RowBoard", 11.6f, 1.6f, ROW_Y, 0.12f, FACE_ROW, FACE_PLAIN_BACK, 240, 0x4a3220ff);
   cw_node3d_set_position(V.row_board, v3(0, ROW_Y * 0.5f, -0.55f));
   V.sky_board = card("SkyBoard", 6.4f, 1.6f, ROW_Y, 0.12f, FACE_SKY, FACE_PLAIN_BACK, 240, 0x1a2a3cff);
@@ -149,8 +190,20 @@ static void build_table(void) {
   V.pedestal = mesh(V.world, "Pedestal", "CYLINDER", v3(NF_CENTRE_POS.x, 0.07f, NF_CENTRE_POS.z), v3(1.05f, 0.14f, 1.05f), 0xb08a3cff, 0.35f, 0.85f);
   /* the bag: burlap, a gathered neck and a cord */
   t3_vec3 b = NF_BAG_POS;
-  V.bag = mesh(V.world, "Bag", "SPHERE", v3(b.x, 0.62f, b.z), v3(1.75f, 1.3f, 1.75f), 0x4a321cff, 1.0f, 0);
-  mesh(V.world, "BagBody", "SPHERE", v3(b.x, 1.05f, b.z), v3(1.2f, 0.95f, 1.2f), 0x4a321cff, 1.0f, 0);
+  V.bag = mesh(V.world, "Bag", "SPHERE", v3(b.x, 0.62f, b.z), v3(1.75f, 1.3f, 1.75f), 0x5b3f22ff, 1.0f, 0);
+  cw_node_set(V.bag, "sheen", cw_val_float(0.5f));
+  cw_node_set(V.bag, "sheen_color", cw_val_color(0.4f, 0.3f, 0.18f, 1));
+  mesh(V.world, "BagBody", "SPHERE", v3(b.x, 1.05f, b.z), v3(1.2f, 0.95f, 1.2f), 0x5b3f22ff, 1.0f, 0);
+  for (int i = 0; i < 4; i++) { /* lumps of the goods inside pressing the cloth out */
+    char nm[16];
+    snprintf(nm, sizeof nm, "BagLump%d", i);
+    float an = (float)i * 1.7f + 0.4f;
+    mesh(V.world, nm, "SPHERE", v3(b.x + 0.55f * cosf(an), 0.55f + 0.12f * (float)(i & 1), b.z + 0.55f * sinf(an)), v3(0.8f, 0.7f, 0.8f), 0x5b3f22ff, 1.0f, 0);
+  }
+  cw_node tag = card("BagTag", 0.62f, 0.62f, 0.02f, 0.05f, FACE_TAG, FACE_PLAIN_BACK, 128, 0xd9c7a2ff);
+  cw_node3d_set_position(tag, v3(b.x + 0.55f, 1.0f, b.z + 0.72f));
+  cw_node3d_set_quaternion(tag, t3_quat_multiply(t3_quat_from_axis_angle((t3_vec3){ 0, 1, 0 }, 0.5f), t3_quat_from_axis_angle((t3_vec3){ 1, 0, 0 }, 1.05f)));
+  mesh(V.world, "BagTagCord", "BOX", v3(b.x + 0.3f, 1.25f, b.z + 0.45f), v3(0.04f, 0.5f, 0.04f), 0xb8862eff, 0.6f, 0);
   V.bag_neck = mesh(V.world, "BagNeck", "CYLINDER", v3(b.x, 1.45f, b.z), v3(0.5f, 0.36f, 0.5f), 0x3e2914ff, 1.0f, 0);
   V.bag_tie = mesh(V.world, "BagTie", "CYLINDER", v3(b.x, 1.38f, b.z), v3(0.6f, 0.1f, 0.6f), 0xb8862eff, 0.6f, 0);
   for (int i = 0; i < 7; i++) { /* the gathered cloth above the cord: short flaps leaning out */
@@ -164,11 +217,18 @@ static void build_table(void) {
   }
   /* the bell on its stand */
   t3_vec3 l = NF_BELL_POS;
-  mesh(V.world, "BellBase", "CYLINDER", v3(l.x, 0.08f, l.z), v3(1.4f, 0.16f, 1.4f), 0x4a2e19ff, 0.6f, 0);
-  V.bell = mesh(V.world, "Bell", "SPHERE", v3(l.x, 0.82f, l.z), v3(1.0f, 1.15f, 1.0f), 0xc39a45ff, 0.32f, 0.9f);
-  V.bell_lip = mesh(V.world, "BellLip", "CYLINDER", v3(l.x, 0.36f, l.z), v3(1.12f, 0.12f, 1.12f), 0xb48a3aff, 0.3f, 0.9f);
-  V.bell_handle = mesh(V.world, "BellHandle", "CYLINDER", v3(l.x, 1.55f, l.z), v3(0.2f, 0.6f, 0.2f), 0x5a3a20ff, 0.6f, 0);
-  V.bell_knob = mesh(V.world, "BellKnob", "SPHERE", v3(l.x, 1.9f, l.z), v3(0.34f, 0.3f, 0.34f), 0x5a3a20ff, 0.6f, 0);
+  /* the bell hangs in a small oak frame on a plinth */
+  mesh(V.world, "BellBase", "BOX", v3(l.x, 0.08f, l.z), v3(1.9f, 0.16f, 1.1f), 0x4a2e19ff, 0.6f, 0);
+  for (int i = 0; i < 2; i++) {
+    char nm[16];
+    snprintf(nm, sizeof nm, "BellPost%d", i);
+    mesh(V.world, nm, "BOX", v3(l.x + (i ? 0.8f : -0.8f), 1.15f, l.z), v3(0.16f, 2.0f, 0.16f), 0x5a3a20ff, 0.6f, 0);
+  }
+  mesh(V.world, "BellBeam", "BOX", v3(l.x, 2.18f, l.z), v3(1.9f, 0.18f, 0.22f), 0x5a3a20ff, 0.6f, 0);
+  V.bell = mesh(V.world, "Bell", "SPHERE", v3(l.x, 1.28f, l.z), v3(1.0f, 1.15f, 1.0f), 0xc39a45ff, 0.32f, 0.9f);
+  V.bell_lip = mesh(V.world, "BellLip", "CYLINDER", v3(l.x, 0.8f, l.z), v3(1.12f, 0.12f, 1.12f), 0xb48a3aff, 0.3f, 0.9f);
+  V.bell_handle = mesh(V.world, "BellRope", "CYLINDER", v3(l.x, 1.95f, l.z), v3(0.1f, 0.35f, 0.1f), 0xb8862eff, 0.8f, 0);
+  V.bell_knob = mesh(V.world, "BellClapper", "SPHERE", v3(l.x, 0.62f, l.z), v3(0.22f, 0.22f, 0.22f), 0x6a5020ff, 0.4f, 0.8f);
   /* goods: the row's eight, the sky's four, and flyers between */
   for (int i = 0; i < NF_TRACK; i++) {
     char nm[16];
@@ -324,6 +384,15 @@ static void tick_changes(const nf_state *a, const nf_state *b) {
 
 /* ── per frame: poses ── */
 
+/* a draw's path: up out of the bag, across high over the boards (never in front of another tile's label), and down
+ * into its stall at the end */
+static t3_vec3 high_arc(t3_vec3 from, t3_vec3 to, float t, float height) {
+  float k = ease(fminf(1, t * 1.25f));
+  t3_vec3 p = lerp3(from, to, k);
+  float u = 2 * t - 1;
+  p.y += height * (1 - u * u * u * u);
+  return p;
+}
 static t3_vec3 arc(t3_vec3 from, t3_vec3 to, float t, float height) {
   t3_vec3 p = lerp3(from, to, ease(t));
   p.y += sinf(t * PI) * height;
@@ -367,7 +436,7 @@ static void sync(float dt) {
     rest.y = ROW_Y + TILE_T * 0.5f;
     float t = V.track_t[i];
     t3_vec3 from = v3(NF_BAG_POS.x, 1.6f, NF_BAG_POS.z);
-    t3_vec3 p = t < 1 ? arc(from, rest, t, 1.4f) : rest;
+    t3_vec3 p = t < 1 ? high_arc(from, rest, t, 3.4f) : rest;
     /* the landing: a small drop and settle in the last tenth */
     if (t > 0.86f && t < 1) p.y += 0.06f * sinf((t - 0.86f) / 0.14f * PI);
     cw_node3d_set_position(V.track[i], p);
@@ -626,12 +695,12 @@ static void hud_mats(const nf_state *s, float u, const int *worth) {
       nf_text(V.display, b, chip.x + 10 * u, py + 6 * u, 28 * u, CREAM, CW_ALIGN_LEFT);
     }
     /* the ledger over the mat's light panel. Top: amber, banners, fields, rain | five crafts; bottom: eight landmarks */
-    cw_vec2 l0 = screen_of(v3(m.x - NF_MAT_W * 0.46f, y0, m.z - NF_MAT_D * 0.5f + NF_MAT_D * 0.48f));
-    cw_vec2 l1 = screen_of(v3(m.x + NF_MAT_W * 0.46f, y0, m.z - NF_MAT_D * 0.5f + NF_MAT_D * 0.86f));
+    cw_vec2 l0 = screen_of(v3(m.x - NF_MAT_W * 0.475f, y0, m.z - NF_MAT_D * 0.5f + NF_MAT_D * 0.48f));
+    cw_vec2 l1 = screen_of(v3(m.x + NF_MAT_W * 0.475f, y0, m.z - NF_MAT_D * 0.5f + NF_MAT_D * 0.86f));
     float lx = l0.x, ly = l0.y, lw = l1.x - l0.x, lh = l1.y - l0.y;
     for (int row = 0; row < 2; row++) {
       int n = row == 0 ? 9 : 8;
-      float step = lw / (float)n, cy = ly + lh * (row == 0 ? 0.26f : 0.74f), ir = fminf(step * 0.27f, lh * 0.2f);
+      float step = lw / (float)n, cy = ly + lh * (row == 0 ? 0.26f : 0.74f), ir = fminf(step * 0.4f, lh * 0.25f);
       for (int i = 0; i < n; i++) {
         int k = row == 0 ? (i < 4 ? i : NF_CRAFT0 + i - 4) : NF_LAND0 + i;
         int have = show->have[p][k];
@@ -639,12 +708,17 @@ static void hud_mats(const nf_state *s, float u, const int *worth) {
         float cx = lx + step * ((float)i + 0.5f);
         if (row == 0 && i == 4) cw_r2d_line(cw_v2(cx - step * 0.5f, cy - lh * 0.2f), cw_v2(cx - step * 0.5f, cy + lh * 0.2f), 2 * u, cw_rgba(0.35f, 0.26f, 0.16f, 0.6f));
         if (have) {
-          nf_icon(k, cw_v2(cx - ir * 0.5f, cy), ir, 1);
+          cw_r2d_circle(cw_v2(cx, cy), ir * 1.1f, 24, cw_rgba(1, 0.98f, 0.92f, 1));
+          nf_icon(k, cw_v2(cx, cy), ir, 1);
+          /* the count: a dark badge on the icon's lower right */
           snprintf(b, sizeof b, "%d", have);
-          nf_text(V.display, b, cx + ir * 0.55f, cy - 16 * u, 30 * u, INK, CW_ALIGN_LEFT);
-        } else {
-          cw_r2d_circle(cw_v2(cx - ir * 0.5f, cy), ir * 0.95f, 20, cw_rgba(0.55f, 0.5f, 0.42f, 0.18f));
-          nf_icon(k, cw_v2(cx - ir * 0.5f, cy), ir * 0.8f, 0.28f);
+          cw_vec2 bc = cw_v2(cx + ir * 0.8f, cy + ir * 0.55f);
+          cw_r2d_circle(bc, 15 * u, 20, cw_rgba(0.13f, 0.1f, 0.07f, 1));
+          nf_text(V.display, b, bc.x, bc.y - 15 * u, 26 * u, cw_rgba(1, 0.96f, 0.86f, 1), CW_ALIGN_CENTER);
+        } else { /* not held: the shape in grey on a dashed ring, so a missing kind still reads */
+          cw_vec2 c = cw_v2(cx, cy);
+          for (int d = 0; d < 12; d += 2) cw_r2d_arc(c, ir * 1.0f, ir * 1.1f, (float)d * PI / 6, (float)(d + 1) * PI / 6, 4, cw_rgba(0.42f, 0.36f, 0.28f, 0.8f));
+          nf_icon(k, c, ir * 0.85f, 0.5f);
         }
       }
     }
@@ -1017,6 +1091,7 @@ static void debug_register(void) {
   cw_debug_i32("nf.ghost_shown", &D.ghost_shown);
   cw_debug_i32("nf.lot_panel", &D.lot_panel);
   cw_debug_i32("nf.season_cards", &D.season_cards);
+  cw_debug_i32("nf.settled", &D.settled); /* 1: no piece is moving (art frames are taken at rest) */
   cw_debug_u32("nf.hash_lo", &D.hash_lo);
   cw_debug_u32("nf.hash_hi", &D.hash_hi);
   cw_debug_i32("nf.replaying", &D.replaying);
@@ -1084,7 +1159,7 @@ static void init(void *user) {
   V.world = cw_node_get(cw_tree_root(V.tree), "World");
   V.cam = cw_node_get(V.world, "Camera");
   cw_node3d_set_position(V.cam, v3(0, 12.4f, 9.6f));
-  cw_node_set(V.cam, "fov", cw_val_float(37.5f));
+  cw_node_set(V.cam, "fov", cw_val_float(39.5f));
   cw_node3d_look_at(V.cam, v3(0, 0, 0.05f), (t3_vec3){ 0, 1, 0 });
   V.art_cam = 1;
   bk_cards_init(V.tree, nf_paint, NULL);
@@ -1207,6 +1282,19 @@ static void update(void *user, double dt) {
   sync(fdt);
   sync_cursor(fdt);
   play_wanted();
+  {
+    bool still = V.bell_swing <= 0;
+    for (int i = 0; i < NFLY; i++) still &= !V.fly[i].live;
+    for (int i = 0; i < s->track_n; i++) still &= V.track_t[i] >= 1;
+    for (int i = 0; i < s->lights; i++) still &= V.light_t[i] >= 1;
+    for (int v = 1; v <= 13; v++) {
+      bk_pose to;
+      bool shown;
+      stone_target(s, v, &to, &shown);
+      if (shown) still &= fabsf(V.stone_pose[v].pos.x - to.pos.x) + fabsf(V.stone_pose[v].pos.y - to.pos.y) + fabsf(V.stone_pose[v].pos.z - to.pos.z) < 0.02f;
+    }
+    D.settled = still;
+  }
 }
 
 static void render(void *user, double alpha) {

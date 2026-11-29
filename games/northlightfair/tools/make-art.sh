@@ -13,14 +13,14 @@ mkdir -p "$OUT" "$ART" "$ROOT/docs/screenshots"
 press() { echo "{\"input\":{\"ports\":[{\"$1\":true}]},\"frames\":3},{\"input\":{\"ports\":[{}]},\"frames\":$2}"; }
 if [ "${1:-}" != --compose-only ]; then
   # three computer traders mid-fair, the table with its HUD; then a season's scoring card
-  $SHOT "$CARTS/northlightfair_auto.wasc" "$OUT" NF_SEED=11 play-0=until:nf.track_n=4,20000 play-2=until:nf.flow=2
+  $SHOT "$CARTS/northlightfair_auto.wasc" "$OUT" NF_SEED=11 'play-0=until:nf.track_n=4&nf.settled=1,20000' 'play-2=until:nf.flow=2&nf.settled=1'
   # a person's sale: one good drawn, the computer's turn, the bell rung, and the person bidding its stone over the row
   $SHOT "$CARTS/northlightfair.wasc" "$OUT" NF_SEATS=p:c1 NF_SEED=3 NF_SKIP_HOWTO=1 NF_FAST=1 \
     "play-1=[{\"input\":{\"ports\":[{}]},\"frames\":60},$(press south 150),$(press south 150),$(press right 30),$(press south 160),$(press left 20),$(press left 40)]"
   # a finished fair
-  $SHOT "$CARTS/northlightfair_auto.wasc" "$OUT" NF_SEED=11 NF_ONE_MATCH=1 NF_FAST=1 play-3=until:nf.flow=3
+  $SHOT "$CARTS/northlightfair_auto.wasc" "$OUT" NF_SEED=11 NF_ONE_MATCH=1 NF_FAST=1 'play-3=until:nf.flow=3&nf.settled=1'
   # the key frames: the table alone, at 4K
-  $SHOT "$CARTS/northlightfair_auto.wasc" "$OUT" --size 3840x2160 BK_NO_HUD=1 NF_ART_CAM=1 NF_SEED=11 key-0=until:nf.track_n=6,20000
+  $SHOT "$CARTS/northlightfair_auto.wasc" "$OUT" --size 3840x2160 BK_NO_HUD=1 NF_ART_CAM=1 NF_SEED=11 'key-0=until:nf.track_n=4&nf.settled=1,40000'
 fi
 [ "${1:-}" = --capture-only ] && exit 0
 convert -size 2600x700 xc:none -font "$FONT" -pointsize 330 -gravity center \
@@ -36,7 +36,7 @@ convert "$OUT/key-0.png" -resize 3840x2160! -crop 1440x2160+760+0 +repage -resiz
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -20x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -30x-5 -fill "rgba(0,0,0,0.55)" -draw "rectangle 0,400 1920,680" \
   \( "$ART/logo.png" -resize 1500x \) -gravity center -composite -quality 92 "$ART/title.jpg"
-# the icon: a light on the sky board beside the middle stone, close
-convert "$OUT/key-0.png" -resize 3840x2160! -crop 560x560+1530+590 +repage -resize 512x512! "$ART/icon.png"
-convert "$OUT/play-0.png" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/northlightfair.jpg"
+# the icon: a good on the row, close
+convert "$OUT/key-0.png" -resize 3840x2160! -crop 600x600+1300+1020 +repage -resize 512x512! "$ART/icon.png"
+convert "$OUT/play-0.png" -resize 1920x1080! -quality 90 "$ROOT/docs/screenshots/northlightfair.jpg"
 ls -la "$ART"

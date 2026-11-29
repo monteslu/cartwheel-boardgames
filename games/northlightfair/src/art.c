@@ -302,10 +302,16 @@ void nf_paint(int face, cw_vec2 px, void *user) {
   if (face == FACE_TILE_BACK || face == FACE_PLAIN_BACK) {
     cw_r2d_rect(cw_rect_make(0, 0, w, h), cw_hex(0x24323fff));
     cw_r2d_round_rect_lines(cw_rect_make(w * 0.08f, h * 0.08f, w * 0.84f, h * 0.84f), w * 0.08f, w * 0.03f, 8, cw_hex(0x6f8796ff));
-    if (face == FACE_TILE_BACK) {
-      cw_text_style st = { .size = h * 0.5f, .color = cw_hex(0x9fb4c0ff), .fixed_size = true, .own_backdrop = true };
-      cw_text_metrics m = cw_font_measure(F_DISPLAY, "?", &st);
-      cw_r2d_text(F_DISPLAY, "?", cw_v2((w - m.width) * 0.5f, h * 0.5f - m.height * 0.55f), &st);
+    if (face == FACE_TILE_BACK) { /* an eight-pointed winter star: it reads the same any way up */
+      cw_vec2 c = cw_v2(w * 0.5f, h * 0.5f);
+      for (int i = 0; i < 8; i++) {
+        float an = (float)i * PI / 4, r0 = w * 0.08f, r1 = w * (i % 2 ? 0.22f : 0.3f);
+        cw_vec2 tip = cw_v2(c.x + cosf(an) * r1, c.y + sinf(an) * r1);
+        cw_vec2 sa = cw_v2(c.x + cosf(an + 0.35f) * r0, c.y + sinf(an + 0.35f) * r0), sb = cw_v2(c.x + cosf(an - 0.35f) * r0, c.y + sinf(an - 0.35f) * r0);
+        tri(sa, tip, sb, cw_hex(0x9fb4c0ff));
+      }
+      cw_r2d_circle(c, w * 0.08f, 20, cw_hex(0xc9d8e0ff));
+      cw_r2d_circle_lines(c, w * 0.36f, w * 0.015f, 40, cw_hex(0x6f8796ff));
     }
     return;
   }
@@ -350,6 +356,78 @@ void nf_paint(int face, cw_vec2 px, void *user) {
       cw_r2d_round_rect_lines(cw_rect_make(cx - s * 0.5f, (h - s) * 0.5f, s, s), s * 0.08f, s * 0.03f, 6,
                               i == NF_LIGHTS - 1 ? cw_hex(0x63e3b0ff) : cw_hex(0x3a5878ff));
     }
+    return;
+  }
+  if (face == FACE_CLOTH) { /* a heavy wool cloth: a fine twill, and a woven border of diamonds near the edge */
+    cw_r2d_rect(cw_rect_make(0, 0, w, h), cw_hex(0x0f2a33ff));
+    uint32_t r = 99u;
+    for (int i = 0; i < 2600; i++) { /* flecks of lighter and darker wool */
+      r = r * 1664525u + 1013904223u;
+      float x = (float)(r >> 8 & 0xffff) / 65535.0f * w;
+      r = r * 1664525u + 1013904223u;
+      float y = (float)(r >> 8 & 0xffff) / 65535.0f * h;
+      cw_r2d_line(cw_v2(x, y), cw_v2(x + h * 0.006f, y + h * 0.006f), h * 0.0025f, (r >> 3) & 1 ? cw_rgba(0.12f, 0.24f, 0.28f, 0.6f) : cw_rgba(0.03f, 0.1f, 0.13f, 0.6f));
+    }
+    for (int i = -60; i < 120; i++) { /* the twill: faint diagonals */
+      float x = (float)i * h * 0.02f;
+      cw_r2d_line(cw_v2(x, 0), cw_v2(x + h, h), h * 0.002f, cw_rgba(0.1f, 0.2f, 0.24f, 0.35f));
+    }
+    float inset = h * 0.05f, bw = h * 0.045f;
+    cw_rect band = cw_rect_make(inset, inset, w - 2 * inset, h - 2 * inset);
+    cw_r2d_rect_lines(band, bw, cw_hex(0x4e1f1cff));
+    cw_r2d_rect_lines(cw_rect_make(band.x - h * 0.006f, band.y - h * 0.006f, band.w + h * 0.012f, band.h + h * 0.012f), h * 0.004f, cw_hex(0xd9c9a0ff));
+    cw_r2d_rect_lines(cw_rect_make(band.x + bw, band.y + bw, band.w - 2 * bw, band.h - 2 * bw), h * 0.004f, cw_hex(0xd9c9a0ff));
+    float d = bw * 0.22f;
+    for (float x = band.x + bw; x < band.x + band.w - bw; x += bw * 1.1f) /* diamonds along the top and bottom */
+      for (int side = 0; side < 2; side++) {
+        float y = side ? band.y + band.h - bw * 0.5f : band.y + bw * 0.5f;
+        cw_vec2 q[4] = { { x, y - d }, { x + d, y }, { x, y + d }, { x - d, y } };
+        cw_r2d_polygon(q, 4, cw_hex(0xb9a886ff));
+      }
+    for (float y = band.y + bw; y < band.y + band.h - bw; y += bw * 1.1f)
+      for (int side = 0; side < 2; side++) {
+        float x = side ? band.x + band.w - bw * 0.5f : band.x + bw * 0.5f;
+        cw_vec2 q[4] = { { x, y - d }, { x + d, y }, { x, y + d }, { x - d, y } };
+        cw_r2d_polygon(q, 4, cw_hex(0xb9a886ff));
+      }
+    return;
+  }
+  if (face == FACE_BACKDROP) { /* night over the fair: curtains of light, stars, a line of pines */
+    for (int i = 0; i < 24; i++) {
+      float t = (float)i / 24.0f;
+      cw_r2d_rect(cw_rect_make(0, h * t, w, h / 24.0f + 1), cw_rgba(0.02f + 0.03f * t, 0.04f + 0.05f * t, 0.09f + 0.06f * t, 1));
+    }
+    uint32_t r = 7u;
+    for (int i = 0; i < 260; i++) {
+      r = r * 1664525u + 1013904223u;
+      float x = (float)(r >> 8 & 0xffff) / 65535.0f * w;
+      r = r * 1664525u + 1013904223u;
+      float y = (float)(r >> 8 & 0xffff) / 65535.0f * h * 0.75f;
+      cw_r2d_circle(cw_v2(x, y), h * 0.003f, 6, cw_rgba(0.85f, 0.9f, 1, 0.7f));
+    }
+    for (int b = 0; b < 3; b++) { /* the curtains: soft bands, brighter at their lower edge */
+      cw_color c0 = b == 1 ? cw_rgba(0.5f, 0.35f, 0.85f, 0.22f) : cw_rgba(0.2f, 0.9f, 0.6f, 0.28f);
+      for (int i = 0; i < 160; i++) {
+        float x0 = w * (float)i / 160.0f, x1 = w * (float)(i + 1) / 160.0f;
+        float y0 = h * (0.3f + 0.08f * b + 0.1f * sinf(x0 / w * 9 + b * 2)), y1 = h * (0.3f + 0.08f * b + 0.1f * sinf(x1 / w * 9 + b * 2));
+        cw_vec2 q[4] = { { x0, y0 - h * 0.22f }, { x1, y1 - h * 0.22f }, { x1, y1 }, { x0, y0 } };
+        cw_r2d_polygon(q, 4, c0);
+        cw_r2d_line(cw_v2(x0, y0), cw_v2(x1, y1), h * 0.01f, cw_rgba(c0.r, c0.g, c0.b, 0.5f));
+      }
+    }
+    for (int i = 0; i < 70; i++) { /* pines along the bottom */
+      r = r * 1664525u + 1013904223u;
+      float x = w * (float)i / 70.0f + (float)(r >> 20 & 15), th = h * (0.12f + 0.08f * (float)(r >> 12 & 255) / 255.0f);
+      cw_vec2 t[3] = { { x, h - h * 0.08f - th }, { x - th * 0.32f, h - h * 0.06f }, { x + th * 0.32f, h - h * 0.06f } };
+      cw_r2d_polygon(t, 3, cw_rgba(0.02f, 0.05f, 0.06f, 1));
+    }
+    cw_r2d_rect(cw_rect_make(0, h * 0.93f, w, h * 0.07f), cw_rgba(0.02f, 0.05f, 0.06f, 1));
+    return;
+  }
+  if (face == FACE_TAG) { /* the bag's tag: a little card with the star the goods wear on their backs */
+    cw_r2d_rect(cw_rect_make(0, 0, w, h), cw_hex(0xe9dcbcff));
+    cw_r2d_rect_lines(cw_rect_make(w * 0.06f, h * 0.06f, w * 0.88f, h * 0.88f), w * 0.03f, cw_hex(0x8a6a3cff));
+    for (int i = 0; i < 4; i++) nf_icon(i == 0 ? NF_AMBER : i == 1 ? NF_BANNER : i == 2 ? NF_LAND0 : NF_CRAFT0 + 4, cw_v2(w * (0.3f + 0.4f * (float)(i % 2)), h * (0.3f + 0.4f * (float)(i / 2))), w * 0.15f, 1);
     return;
   }
   cw_r2d_rect(cw_rect_make(0, 0, w, h), cw_hex(0xff00ffff)); /* an unknown face: loud, so it is seen */

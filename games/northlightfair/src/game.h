@@ -56,7 +56,7 @@ t3_vec3 nf_target_pos(const nf_state *s, int t);
 #define NF_SKY_X 1.25f
 #define NF_TILE 1.12f
 #define NF_MAT_W 3.85f
-#define NF_MAT_D 2.45f
+#define NF_MAT_D 2.8f
 
 void nf_game_init(nf_game *g);
 /* a new match: seats as the lobby gave them (2..4) */

@@ -11,18 +11,18 @@
 t3_vec3 nf_slot_pos(int i) { return (t3_vec3){ -4.9f + 1.4f * (float)i, 0.0f, -0.55f }; }
 t3_vec3 nf_light_pos(int i) { return (t3_vec3){ NF_SKY_X + 1.4f * ((float)i - 1.5f), 0.0f, -2.35f }; }
 t3_vec3 nf_mat_pos(int players, int seat) {
-  float span = players == 2 ? 5.6f : players == 3 ? 4.6f : 4.0f;
-  return (t3_vec3){ span * ((float)seat - (float)(players - 1) * 0.5f), 0.0f, 3.1f };
+  float span = players == 2 ? 5.6f : players == 3 ? 4.6f : 3.92f;
+  return (t3_vec3){ span * ((float)seat - (float)(players - 1) * 0.5f), 0.0f, 3.25f };
 }
 /* a mat: the stones in a row from the left, the Pass plaque (while that seat bids) on the right, the ledger below */
 t3_vec3 nf_stone_home(int players, int seat, int slot) {
   (void)players;
   t3_vec3 m = nf_mat_pos(players, seat);
-  return (t3_vec3){ m.x - NF_MAT_W * 0.5f + 0.44f + 0.66f * (float)slot, 0.0f, m.z - 0.42f };
+  return (t3_vec3){ m.x - NF_MAT_W * 0.5f + 0.44f + 0.66f * (float)slot, 0.0f, m.z - 0.6f };
 }
 t3_vec3 nf_pass_pos(int players, int seat) {
   t3_vec3 m = nf_mat_pos(players, seat);
-  return (t3_vec3){ m.x + NF_MAT_W * 0.5f - 0.62f, 0.0f, m.z - 0.42f };
+  return (t3_vec3){ m.x + NF_MAT_W * 0.5f - 0.62f, 0.0f, m.z - 0.6f };
 }
 t3_vec3 nf_bid_pos(int players, int seat) {
   t3_vec3 m = nf_mat_pos(players, seat);

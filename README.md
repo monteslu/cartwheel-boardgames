@@ -214,7 +214,7 @@ five seasons the most points wins.
 
 ### Northlight Fair
 
-![Three traders in the second season: rain, a loom and a tower on the row with a banner landing beside them, two northern lights on the sky board, the bell on the right and the bag on the left, and each trader's seal stones and ledger of goods on a mat along the near edge](docs/screenshots/northlightfair.jpg)
+![Three traders in the last season at a lantern-lit table on a wool cloth with a woven border: a field, a hall, pots and a field on the row, the empty sky board waiting for northern lights, the bag on the left and the bell in its oak frame on the right, and each trader's seal stones and ledger of goods on a mat along the near edge](docs/screenshots/northlightfair.jpg)
 A winter fair over three seasons. On your turn draw a good from the bag onto the row, or ring the bell to sell the
 whole row: everyone bids once in the open with a numbered seal stone, and the best bid takes the row and swaps its
 stone for the one in the middle. Amber, banners, fields and rain, sets of crafts and landmarks score; hazards cost the
