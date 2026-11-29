@@ -4,7 +4,7 @@
 // plays over its life (the puff billows out and thins; the flame flickers and shrinks), white so the particles' colour
 // ramps tint them.
 //
-//   node games/cinderrun/tools/make-fx-textures.mjs     writes games/cinderrun/assets/fx/{puff,flame}.png
+//   node games/cinderrun/tools/make-fx-textures.mjs     writes games/cinderrun/assets/fx/{puff,flame,scorch}.png
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -99,3 +99,17 @@ sheet('flame.png', (u, v, t, k) => {
   const c = 0.75 + 0.25 * core;
   return [c, c, c, a];
 });
+// the scorch a blast leaves on the road (the explosion kit's decal): a soot ring, darkest in the middle, its edge ragged
+// (single frame, 128 px: rgb black, the alpha the soot)
+{
+  const W = 128, px = new Float32Array(W * W * 4);
+  for (let j = 0; j < W; j++)
+    for (let i = 0; i < W; i++) {
+      const u = (i + 0.5) / W * 2 - 1, v = (j + 0.5) / W * 2 - 1;
+      const r = Math.hypot(u, v) + (fbm(u * 3 + 9, v * 3 + 9, 61) - 0.5) * 0.35;
+      const a = clamp((0.95 - r) / 0.5, 0, 1) ** 1.4 * (0.75 + 0.25 * fbm(u * 6, v * 6, 67));
+      const o = (j * W + i) * 4;
+      px[o] = px[o + 1] = px[o + 2] = 0.02, px[o + 3] = a;
+    }
+  writePng('scorch.png', W, W, px);
+}

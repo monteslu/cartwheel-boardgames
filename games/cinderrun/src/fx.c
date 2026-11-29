@@ -135,6 +135,7 @@ static cw_node boom(cw_node parent, int k) {
   cw_node_set(b, "flash_rise", cw_val_float(0.12));
   cw_node_set(b, "flash_duration", cw_val_float(1.1));
   cw_node_set(b, "scorch_size", cw_val_float(1.6));
+  cw_node_set(b, "scorch_texture", cw_val_string("fx/scorch.png"));
   cw_node_set(b, "shake_amount", cw_val_float(1));
   cw_node_set(b, "shake_radius", cw_val_float(12));
   cw_node_set(b, "shake_time", cw_val_float(0.6));

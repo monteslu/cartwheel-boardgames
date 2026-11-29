@@ -460,7 +460,7 @@ static void hud(cw_vec2 sz, float dt) {
     char line[64];
     if (v->finish_laid) snprintf(line, sizeof line, "Round %d   the finish is laid", v->round + 1);
     else snprintf(line, sizeof line, "Round %d   %d more section%s to the finish", v->round + 1, CR_COURSE - v->placed, CR_COURSE - v->placed == 1 ? "" : "s");
-    cw_text_style st = { .size = u * 1.15f, .color = cw_rgba(0.95f, 0.88f, 0.75f, 0.95f), .outline_width = 2 };
+    cw_text_style st = { .size = u * 1.15f, .color = cw_rgba(0.95f, 0.88f, 0.75f, 0.95f), .outline_width = 1.5f };
     cw_r2d_text(f, line, cw_v2(u * 0.8f, sz.y - u * 2.2f), &st);
   }
   /* the banner: the last thing that happened */
