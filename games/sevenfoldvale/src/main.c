@@ -22,6 +22,7 @@
 #include "cartwheel/scene_file.h"
 #include "cartwheel/ui.h"
 #include "game.h"
+#include "sound.h"
 #include "view.h"
 
 static const char *const SEAT_NAMES[SV_MAX_PLAYERS] = { "Amber", "Teal", "Ivory", "Plum" };
@@ -44,6 +45,9 @@ static struct {
   size_t recording_len;
 } V;
 
+/* what the sounds last saw (update): a change since is a sound */
+static struct { int turn, round, target, over; int32_t decisions, undos; bool synced; } A;
+
 static bool env_on(const char *name) {
   const char *f = cw_test_env(name);
   return f && f[0] == '1';
@@ -63,6 +67,7 @@ static void start(int players, void *user) {
   sv_game_start(&V.g, V.start_seed, fast_mode());
   V.g.newcomer = env_on("SEVENFOLDVALE_NEWCOMER");
   sv_view_start();
+  A.synced = false;
   V.fresh = true;
   V.replaying = V.replay_done = 0;
   cw_input_record_begin(); /* the whole match, CPU presses and pointer picks included */
@@ -123,6 +128,7 @@ static void cmd_replay(int argc, const char **argv, cw_reply *r) {
   sv_game_start(&V.g, V.start_seed, fast_mode());
   V.g.newcomer = env_on("SEVENFOLDVALE_NEWCOMER");
   sv_view_start();
+  A.synced = false;
   if (!cw_input_replay_begin(V.recording, V.recording_len)) {
     cw_reply_error(r, "the recording did not load");
     return;
@@ -240,12 +246,31 @@ static void fixed_update(void *user, double dt) {
   V.playing = true;
 }
 
+/* the match's sounds: the cursor, confirms, take-backs, a person's turn, a new round and the end (view.c has the
+ * table's own: landings, reshapes, tokens, points) */
+static void sounds(void) {
+  const sv_state *s = sv_game_state(&V.g);
+  int turn = bk_match_turn(V.g.match), over = bk_match_over(V.g.match);
+  int tg = turn >= 0 && !over ? bk_select_target(V.g.sel, turn) : -1;
+  if (A.synced) {
+    if (V.g.decisions > A.decisions) sv_sound_play(SV_SND_PICK, 0, sv_game_is_cpu(&V.g, A.turn) ? 0.94f : 1);
+    else if (tg >= 0 && A.target >= 0 && tg != A.target && turn == A.turn) sv_sound_play(SV_SND_TICK, 0, 1);
+    if (V.g.undos > A.undos) sv_sound_play(SV_SND_BACK, 0, 1);
+    if (over && !A.over) sv_sound_play(SV_SND_END, 0, 1);
+    else if (!over && s->round > A.round && s->round >= 1) sv_sound_play(SV_SND_ROUND, 0, 1);
+    else if (!over && turn >= 0 && turn != A.turn && !sv_game_is_cpu(&V.g, turn)) sv_sound_play(SV_SND_TURN, 0, 1);
+  }
+  A.turn = turn, A.round = s->round, A.target = tg, A.over = over, A.decisions = V.g.decisions, A.undos = V.g.undos;
+  A.synced = true;
+}
+
 static void update(void *user, double dt) {
   (void)user;
   if (!V.playing || !V.g.match) return;
   int turn = bk_match_turn(V.g.match);
   if (turn >= 0 && !sv_game_is_cpu(&V.g, turn) && !V.g.help_open) bk_select_pointer(V.g.sel, turn, V.tree);
   sv_view_update((float)dt);
+  sounds();
   const sv_view_stats *st = sv_view_stats_get();
   V.reshapes_shown = st->reshapes_shown, V.buildings_landed = st->buildings_landed, V.ghost_shown = st->ghost_shown;
   V.tokens_flown = st->tokens_flown, V.cost_shown = st->cost_shown;

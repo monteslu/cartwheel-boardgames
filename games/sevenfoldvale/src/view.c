@@ -10,6 +10,7 @@
 #include "boardkit/bk_view.h"
 #include "cartwheel/render3d.h"
 #include "geom.h"
+#include "sound.h"
 #include "view_internal.h"
 
 sv_view_state SV;
@@ -317,6 +318,7 @@ void sv_view_init(cw_tree *tree, cw_node world, cw_node cam, sv_game *g) {
   build_land();
   build_pieces();
   build_side();
+  sv_sound_init();
   /* the camera frames the valley, the path board on the right and the rows on both edges */
   /* framed (a numeric fit over the table's extents) between the player panels and the focus band, clear of the round
    * tiles on the left */
@@ -364,7 +366,7 @@ static void sync_land(float dt) {
         t3_release(dm);
       }
       SV.land_t[h] = first ? 10 : 0;
-      if (!first) SV.stats.reshapes_shown++;
+      if (!first) SV.stats.reshapes_shown++, sv_sound_play(SV_SND_RESHAPE, sv_hex_at(h, 0).x / 8.0f, 0.92f + 0.04f * (float)(h % 4));
     }
     /* a reshaped hex rises out of the board with a small overshoot, its decor growing in after it */
     SV.land_t[h] += dt;
@@ -385,6 +387,7 @@ static void sync_land(float dt) {
 
 static void sync_buildings(float dt) {
   const sv_state *s = sv_game_state(SV.g);
+  bool town_rang = false;
   for (int h = 0; h < sv_map()->nhex; h++) {
     int b = s->bld[h], o = s->owner[h];
     if (b != SV.shown_bld[h] || o != SV.shown_owner[h]) {
@@ -401,7 +404,8 @@ static void sync_buildings(float dt) {
       float t0 = SV.bld_t[h];
       SV.bld_t[h] += dt;
       float u = clamp01((SV.bld_t[h] - 0.15f) / 0.45f);
-      if (t0 < 0.6f && SV.bld_t[h] >= 0.6f) SV.stats.buildings_landed++;
+      if (t0 < 0.6f && SV.bld_t[h] >= 0.6f) /* it touches down: the knock, deeper for the bigger buildings */
+        SV.stats.buildings_landed++, sv_sound_play(SV_SND_LAND, sv_hex_at(h, 0).x / 8.0f, b == SV_B_COTTAGE ? 1.08f : b == SV_B_MARKET ? 0.95f : 0.84f);
       t3_vec3 c = sv_hex_at(h, sv_ground(s->terrain[h]));
       float y = c.y + 0.9f * (1 - ease_out_back(u));
       float sc = bld_scale(b) * (u < 1 ? 1 : 1);
@@ -412,6 +416,7 @@ static void sync_buildings(float dt) {
     }
     bool town = b && s->town[h];
     if (town && !cw_node_valid(SV.town_flag[h])) {
+      if (!town_rang) sv_sound_play(SV_SND_TOWN, sv_hex_at(h, 0).x / 8.0f, 1), town_rang = true; /* once for the whole town */
       SV.town_flag[h] = prim(SV.world, "Town", "CYLINDER", (t3_vec3){ 0.62f, 0.02f, 0.62f }, 0xe8c25a, 0.35f);
       cw_node_set(SV.town_flag[h], "metalness", cw_val_float(0.6f));
       cw_node_set(SV.town_flag[h], "cast_shadow", cw_val_bool(false));
@@ -553,9 +558,12 @@ static void sync_cursor(void) {
 
 static void sync_scores(void) {
   const sv_state *s = sv_game_state(SV.g);
+  bool rang = false;
   for (int p = 0; p < s->players; p++)
     if (s->p[p].vp != SV.vp[p].target) {
       int d = s->p[p].vp - SV.vp[p].target;
+      if (d > 0 && !rang && !bk_match_over(SV.g->match)) /* the final count has its own sound (main.c) */
+        sv_sound_play(SV_SND_POINTS, p & 1 ? 0.3f : -0.3f, d >= 6 ? 1.12f : 1), rang = true;
       SV.pill_pending[p] += d;
       bk_counter_set(&SV.vp[p], s->p[p].vp);
     }
@@ -596,6 +604,7 @@ static void sync_bowls(float dt) {
     launch(p, 1, 2, f23, &delay);
     for (int b = 0; b < 3; b++) ob[b] = nb[b];
   }
+  bool clinked = false; /* one bead sound a frame */
   for (int i = 0; i < SV_TOKENS; i++) {
     sv_token *t = &SV.tok[i];
     if (!t->live) continue;
@@ -608,6 +617,7 @@ static void sync_bowls(float dt) {
     if (t->t >= 1) {
       t->live = false;
       if (t->to >= 0) SV.shown_bowl[t->seat][t->to]++;
+      if (t->to >= 0 && !clinked) sv_sound_play(SV_SND_TOKEN, t->seat & 1 ? 0.3f : -0.3f, 0.94f + 0.08f * (float)t->to), clinked = true;
     }
   }
   /* no token in flight: the shown bowls are the rules' bowls */

@@ -5,7 +5,7 @@
 #   sevenfoldvale_cpu_bench    CPU level against CPU level over seeded games (native only)
 set(SEVENFOLDVALE_RULES src/rules.c)
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/main.c)
-  set(SEVENFOLDVALE_SRC src/main.c src/game.c src/view.c src/hud.c src/geom.c ${SEVENFOLDVALE_RULES})
+  set(SEVENFOLDVALE_SRC src/main.c src/game.c src/view.c src/hud.c src/geom.c src/sound.c ${SEVENFOLDVALE_RULES})
   set(SEVENFOLDVALE_META TITLE "Sevenfold Vale" DESCRIPTION "Reshape a river valley of seven lands into your folk's home, build cottages up into markets, shrines and a keep, and trade power with your neighbours, against friends or the computer." AUTHOR "Luis Montes")
   set(SEVENFOLDVALE_PROGRAMS)
   if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/programs/sevenfoldvale.txt)
