@@ -210,7 +210,7 @@ async function drive(gpu, { tag, env, inputs, maxDecisions = 900, shots = true, 
     if (!checks) { /* a short run for a replay control */ } else if (control) {
       check(!used[inputs[0]].has(M.KEEP), `CONTROL ${gpu} ${tag}: with the keep plate hidden, keeping the hand is never played (played: ${[...used[inputs[0]]].map((x) => NAME[x]).join(' ')}): caught`);
     } else {
-      check(s.over === 1 && s.winner >= 0, `${gpu} ${tag}: the match ends with a legal winner (over ${s.over}, winner ${s.winner}, round ${s.round + 1})`);
+      check(s.over === 1 && s.winner >= 0 && s.reason === 0, `${gpu} ${tag}: the match ends with a legal winner at the terrace, not the round guard (over ${s.over}, winner ${s.winner}, reason ${s.reason}, round ${s.round + 1})`);
       for (const x of inputs) check(missing(x).length === 0, `${gpu} ${tag}: every kind of move played through the ${x} (missing: ${missing(x).join(' ') || 'none'})`);
       check(wrong === 0, `${gpu} ${tag}: every play changed the rules state as it should (${wrong} wrong)`);
     }

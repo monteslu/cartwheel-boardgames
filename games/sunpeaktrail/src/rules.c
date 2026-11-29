@@ -812,7 +812,7 @@ void sp_cpu_options(int level, uint64_t seed, cw_search_options *o) {
   o->playout_depth = -1; /* the planner ends at the end of the turn */
   o->reward_scale = 30.0f;
   o->uct_c = 0.9f;
-  if (level <= 0) o->max_nodes = 200, o->mistake = 0.6f, o->mistake_spread = 6;
+  if (level <= 0) o->max_nodes = 250, o->mistake = 0.45f, o->mistake_spread = 5;
   else if (level == 1) o->max_nodes = 600, o->mistake = 0.35f, o->mistake_spread = 4;
   else o->max_nodes = 20000, o->mistake = 0.0f;
   if (sp_tune[0] > 0) { /* the bench tunes the levels (sp_tune: nodes and mistake per level) */
