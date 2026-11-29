@@ -55,7 +55,7 @@ static inline t3_vec3 sv_hex_at(int hex, float lift) {
 /* option plaque i of n along the near edge, centred under the board */
 static inline t3_vec3 sv_opt_at(int i, int n) {
   cw_vec2 h = sv_board_half();
-  float gap = n > 6 ? 1.3f : 1.62f;
+  float gap = n > 6 ? 1.52f : 1.7f;
   return (t3_vec3){ SV_BOARD_X + ((float)i - 0.5f * (float)(n - 1)) * gap, 0.04f, h.y + 0.62f };
 }
 
@@ -84,9 +84,12 @@ static inline t3_vec3 sv_power_at(int a) {
   cw_vec2 h = sv_board_half();
   return (t3_vec3){ SV_BOARD_X - h.x + 0.6f + 0.98f * (float)a, 0.03f, -h.y - 0.7f };
 }
-static inline t3_vec3 sv_boon_at(int b) {
+/* boon b's place: the boons in this game side by side, from the left (those left out of a smaller game leave no gap) */
+static inline t3_vec3 sv_boon_at(const sv_state *s, int b) {
   cw_vec2 h = sv_board_half();
-  return (t3_vec3){ SV_BOARD_X - h.x + 5.75f + 0.98f * (float)b, 0.03f, -h.y - 0.7f };
+  int slot = 0;
+  for (int i = 0; i < b; i++) slot += s->boon_owner[i] != -2;
+  return (t3_vec3){ SV_BOARD_X - h.x + 5.75f + 0.98f * (float)slot, 0.03f, -h.y - 0.7f };
 }
 
 #endif

@@ -96,9 +96,9 @@ static t3_geometry *decor_geometry(int t, int variant) {
       sv_gb_dome(b, p, 0.09f * s, 0.035f * s, 9, sv_shade(0xd8b56a, 0.95f + 0.1f * rnd(sd + (uint32_t)k)));
       break;
     case SV_T_RIVER: /* ripples: pale bands drifting across the water */
-      if (k < 3) {
+      if (k < 2) {
         float zz = -0.22f + 0.2f * (float)k + 0.05f * rnd(sd + (uint32_t)k), xx = 0.08f * (rnd(sd + 7 + (uint32_t)k) - 0.5f);
-        sv_gb_box(b, (t3_vec3){ xx, 0.004f, zz }, (t3_vec3){ 0.16f + 0.06f * rnd(sd + 3 + (uint32_t)k), 0.003f, 0.012f }, 0.15f, 0x8cc4e8);
+        sv_gb_box(b, (t3_vec3){ xx, 0.004f, zz }, (t3_vec3){ 0.13f + 0.05f * rnd(sd + 3 + (uint32_t)k), 0.002f, 0.008f }, 0.15f, 0x5d9ccc);
       }
       break;
     default: /* Redrock: small mesas */
@@ -294,7 +294,6 @@ static void build_side(void) {
     SV.boon[b] = bk_card_new(SV.world, "Boon", &(bk_card_desc){ .width = 0.9f, .height = 0.9f, .thickness = 0.03f, .corner = 0.06f,
                                                                 .front = SV_FACE_BOON0 + b, .back = -1, .face_px = 300,
                                                                 .edge = { 0.55f, 0.45f, 0.25f, 1 } });
-    cw_node3d_set_position(SV.boon[b], sv_boon_at(b));
     SV.boon_owner[b] = prim(SV.world, "BoonOwner", "CYLINDER", (t3_vec3){ 0.26f, 0.06f, 0.26f }, 0xffffff, 0.6f);
     set_vis(SV.boon_owner[b], false);
     for (int c = 0; c < 9; c++) {
@@ -459,7 +458,7 @@ static void sync_side(float dt) {
   for (int b = 0; b < SV_BOONS; b++) {
     bool inplay = s->boon_owner[b] != -2;
     set_vis(SV.boon[b], inplay);
-    t3_vec3 at = sv_boon_at(b);
+    t3_vec3 at = sv_boon_at(s, b);
     float glow = turn >= 0 ? bk_select_glow(SV.g->sel, turn, SV_T_BOON0 + b) : 0;
     at.y += 0.08f * glow;
     cw_node3d_set_position(SV.boon[b], at);
@@ -487,7 +486,7 @@ static void sync_side(float dt) {
     float glow = turn >= 0 ? bk_select_glow(SV.g->sel, turn, SV_T_OPT0 + i) : 0;
     t3_vec3 at = sv_opt_at(i, SV.g->nopts);
     at.y += 0.08f * glow * (person ? 1.0f : 0.7f);
-    float sc = (SV.g->nopts > 6 ? 0.92f : 1.0f) * (1 + 0.1f * glow);
+    float sc = (SV.g->nopts > 6 ? 1.22f : 1.32f) * (1 + 0.08f * glow);
     cw_node3d_set_position(SV.opt[i], at);
     cw_node3d_set_scale(SV.opt[i], (t3_vec3){ sc, sc, sc });
     cw_node3d_set_rotation(SV.opt[i], (t3_vec3){ -0.3f, 0, 0 });

@@ -163,10 +163,10 @@ static void parchment(float w, float h, uint32_t band) {
 }
 static const cw_color BRASS = { 0.95f, 0.86f, 0.63f, 1 };
 
-/* an option plaque: an icon on the left, a big word on the right */
+/* an option plaque: a small icon on the left, a big word filling the rest (it must read at the table camera) */
 static void plaque(float w, float h, const char *label, int icon, int arg) {
   wood(w, h);
-  float ix = h * 0.55f, iy = h * 0.5f, ir = h * 0.27f;
+  float ix = h * 0.34f, iy = h * 0.5f, ir = h * 0.19f;
   switch (icon) {
   case 0: icon_boat(ix, iy, ir); break;
   case 1: icon_step(ix, iy, ir); break;
@@ -177,7 +177,15 @@ static void plaque(float w, float h, const char *label, int icon, int arg) {
   case 6: icon_land(arg, ix, iy, ir * 1.1f); break;
   default: break;
   }
-  fit_text(h * 1.0f + (w - h * 1.1f) * 0.5f, h * 0.26f, h * 0.42f, w - h * 1.25f, BRASS, label, 1, 0);
+  float x0 = h * 0.6f, x1 = w - h * 0.08f;
+  fit_text((x0 + x1) * 0.5f, h * 0.24f, h * 0.38f, x1 - x0, BRASS, label, 1, 0);
+}
+/* a folk's plaque: its name big across the top, its home land below */
+static void folk_plaque(int f, float w, float h) {
+  wood(w, h);
+  fit_text(w * 0.5f, h * 0.1f, h * 0.36f, w - h * 0.2f, BRASS, SV_FOLK[f].name, 1, 0);
+  icon_land(f, w * 0.3f, h * 0.7f, h * 0.15f);
+  text(w * 0.36f, h * 0.53f, h * 0.3f, cw_hex(0xe8dcc0ff), SV_LAND_NAMES[f], 0, 0);
 }
 
 static void paint_paths(float w, float h) {
@@ -236,14 +244,14 @@ static void paint_boon(int b, float w, float h) {
   cw_color ink = cw_hex(0x2b1d10ff);
   float y1 = h * 0.33f, y2 = h * 0.72f, r = h * 0.13f;
   switch (b) {
-  case 0: icon_coin(w * 0.3f, y1, r); text(w * 0.62f, y1 - h * 0.15f, h * 0.27f, ink, "+2", 1, 0); icon_step(w * 0.3f, y2, r); text(w * 0.62f, y2 - h * 0.13f, h * 0.22f, ink, "free", 1, 0); break;
+  case 0: icon_coin(w * 0.3f, y1, r); text(w * 0.62f, y1 - h * 0.15f, h * 0.27f, ink, "+2", 1, 0); icon_step(w * 0.3f, y2, r); text(w * 0.62f, y2 - h * 0.15f, h * 0.27f, ink, "1", 1, 0); break;
   case 1: icon_worker(w * 0.3f, y1, r); text(w * 0.62f, y1 - h * 0.15f, h * 0.27f, ink, "+1", 1, 0); icon_power(w * 0.3f, y2, r); text(w * 0.62f, y2 - h * 0.15f, h * 0.27f, ink, "+3", 1, 0); break;
   case 2: icon_sage(w * 0.32f, h * 0.5f, h * 0.2f); text(w * 0.64f, h * 0.3f, h * 0.36f, ink, "+1", 1, 0); break;
   case 3: icon_coin(w * 0.32f, h * 0.5f, h * 0.18f); text(w * 0.64f, h * 0.3f, h * 0.36f, ink, "+4", 1, 0); break;
   case 4: icon_coin(w * 0.3f, y1, r); text(w * 0.62f, y1 - h * 0.15f, h * 0.27f, ink, "+2", 1, 0);
-    icon_building(SV_B_COTTAGE, w * 0.27f, y2, r * 1.1f, cw_hex(0xb08a5aff)); text(w * 0.65f, y2 - h * 0.13f, h * 0.2f, ink, "pass +1", 1, 0); break;
+    icon_building(SV_B_COTTAGE, w * 0.27f, y2, r * 1.1f, cw_hex(0xb08a5aff)); text(w * 0.58f, y2 - h * 0.15f, h * 0.27f, ink, "1", 1, 0); icon_star(w * 0.78f, y2, r * 0.8f, cw_hex(0xc9a032ff)); break;
   case 5: icon_worker(w * 0.3f, y1, r); text(w * 0.62f, y1 - h * 0.15f, h * 0.27f, ink, "+1", 1, 0);
-    icon_building(SV_B_MARKET, w * 0.27f, y2, r * 0.9f, cw_hex(0xb08a5aff)); text(w * 0.65f, y2 - h * 0.13f, h * 0.2f, ink, "pass +2", 1, 0); break;
+    icon_building(SV_B_MARKET, w * 0.27f, y2, r * 0.9f, cw_hex(0xb08a5aff)); text(w * 0.58f, y2 - h * 0.15f, h * 0.27f, ink, "2", 1, 0); icon_star(w * 0.78f, y2, r * 0.8f, cw_hex(0xc9a032ff)); break;
   default: icon_power(w * 0.3f, y1, r); text(w * 0.62f, y1 - h * 0.15f, h * 0.27f, ink, "+3", 1, 0); icon_boat(w * 0.3f, y2, r); text(w * 0.62f, y2 - h * 0.15f, h * 0.27f, ink, "+1", 1, 0); break;
   }
 }
@@ -267,8 +275,7 @@ void sv_paint_face(int face, cw_vec2 px) {
   if (face == SV_FACE_PATHS) { paint_paths(w, h); return; }
   if (face >= SV_FACE_TOWN0 && face < SV_FACE_TOWN0 + SV_TOWN_KINDS) { paint_town(face - SV_FACE_TOWN0, w, h); return; }
   if (face >= SV_FACE_FOLK0 && face < SV_FACE_FOLK0 + SV_FOLKS) {
-    int f = face - SV_FACE_FOLK0;
-    plaque(w, h, SV_FOLK[f].name, 6, f);
+    folk_plaque(face - SV_FACE_FOLK0, w, h);
     return;
   }
   switch (face) {
@@ -315,7 +322,7 @@ static cw_rect panel_rect(int seat) {
 }
 cw_vec2 sv_hud_vp_point(int seat) {
   cw_rect r = panel_rect(seat);
-  return cw_v2(r.x + r.w * 0.86f, r.y + r.h * 1.08f);
+  return cw_v2(r.x + r.w * 0.86f, r.y + r.h * 1.18f);
 }
 cw_vec2 sv_hud_bowl_point(int seat, int bowl) {
   cw_rect r = panel_rect(seat);

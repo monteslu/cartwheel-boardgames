@@ -73,7 +73,7 @@ static void layout_targets(sv_game *g) {
     if (is_option(mv[i])) t = SV_T_OPT0 + o, at = sv_opt_at(o, opts), o++;
     else if (k == SV_MV_PATH) t = SV_T_PATH0 + a, at = sv_path_at(a);
     else if (k == SV_MV_POWER) t = SV_T_POWER0 + a, at = sv_power_at(a);
-    else if (k == SV_MV_BOON) t = SV_T_BOON0 + a, at = sv_boon_at(a);
+    else if (k == SV_MV_BOON) t = SV_T_BOON0 + a, at = sv_boon_at(s, a);
     else t = SV_T_HEX0 + a, at = sv_hex_at(a, sv_ground(s->terrain[a]) + 0.02f);
     if (g->tmove[t] != BK_MOVE_NONE) CW_FATAL("sevenfoldvale: two moves on target %d", t);
     g->tmove[t] = mv[i];

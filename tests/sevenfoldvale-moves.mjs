@@ -8,7 +8,8 @@
 // move the person has not made yet). The test plays seat 1: when the cursor's choice is a kind that still lacks an input
 // it enters it with that input; otherwise it looks for any lit choice of a kind that still lacks one (the pad: the
 // d-pad toward the choice's point on screen, then confirm; the pointer: a tap to point at it, a tap again to choose),
-// and otherwise confirms what the cursor offers. Up to four matches until every kind has both.
+// and otherwise confirms what the cursor offers. Up to eight matches (the keep is built once a match) until every kind
+// has both.
 // CONTROLS that must fail: a tap away from every choice, and confirm on the pad while the how-to-play card is up, each
 // run through the same "a move was played" check, which must find none.
 import { mkdirSync } from 'node:fs';
@@ -26,7 +27,7 @@ const arg = (name, dflt) => { const i = argv.indexOf(name); return i >= 0 ? argv
 const OUT = resolve(ROOT, arg('--out', 'out/sevenfoldvale'));
 mkdirSync(OUT, { recursive: true });
 const GPU = arg('--gpu', 'webgpu');
-const SEEDS = arg('--seeds', '11,12,13,14').split(',').map(Number);
+const SEEDS = arg('--seeds', '11,12,13,14,15,16,17,18').split(',').map(Number);
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; };
 

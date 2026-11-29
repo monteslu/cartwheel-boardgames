@@ -1,0 +1,25 @@
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "background.jpg",
+  "logo": "logo.png",
+  "title": "title.jpg",
+  "screenshots": [
+    {
+      "path": "shot-1.jpg",
+      "label": "The first round with four players: starting cottages across the valley of seven lands, the power actions and boons along the far edge"
+    },
+    {
+      "path": "shot-2.jpg",
+      "label": "Mid-game: reshaped land in each folk's colours, markets and shrines rising, power tokens flowing between the bowls"
+    },
+    {
+      "path": "shot-3.jpg",
+      "label": "The last rounds: towns ringed in gold and markers high on the four paths"
+    },
+    {
+      "path": "shot-4.jpg",
+      "label": "Two players racing for the valley's middle, the reshaping cost shown over the chosen hex"
+    }
+  ]
+}
