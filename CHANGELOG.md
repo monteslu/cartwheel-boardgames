@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.2
+
+- **Sound for eight games that were silent:** Bolt Haulers, Cupola, Facet, Mandible, Saltmark, Sevenfold Vale,
+  Smokestack and Tramontane now have soft sounds made in code for picks, pieces landing, confirms, the turn, scoring
+  and the end of the game. Each has a check that every sound plays and stays gentle, with a muted control.
+- **Saltmark:** the event, turn and choice lines in the bottom band no longer overlap, however long they get.
+- **Mandible:** the end banner waits until the last piece is at rest and sits at the top, so the surrounded piece stays
+  in view.
+- Tutorial scripts and tools for ten games (tools/tutorial, games/<name>/tutorial).
+
 ## 0.4.1
 
 Every game on engine v0.92.0 (from v0.84.0).
