@@ -71,6 +71,19 @@ async function act(play, want, at, walkAt) {
   await play.mark(`crimson ${KIND[want]} (round ${s['sm.round']}, wanted at ${at})`);
 }
 
+// The pieces the lines name. A trader node is a post's slot (post k is Trader<k+1>), a seal a route's, an office a
+// square's; which ones this match uses was read off the replay by find-pieces.mjs (out/tutorial/saltmark/pieces.json):
+//   Trader13, Trader14  Crimson's first two traders (posts 12 and 13, between Bruges and Cologne)
+//   Trader28            Cobalt's trader on post 27, the one Crimson pushes (it turns Crimson's)
+//   Trader33, Trader37  where Cobalt sets its pushed trader and one more from home
+//   Trader15            Crimson's trader on the last post of the route (post 14)
+//   Trader38, Trader39  where Crimson sets its two traders when Cobalt pushes back
+//   Seal5               the seal over the Bruges and Cologne route (route 4), claimed twice
+//   Office7             the office Crimson opens in Bruges
+//   (the move: Crimson lifts Trader38 and sets it down on post 12, so it shows as Trader13)
+const WATCH = ['Trader13', 'Trader14', 'Trader15', 'Trader28', 'Trader33', 'Trader37', 'Trader38', 'Trader39', 'Seal5', 'Office7'];
+const watched = (node, pad = 4) => ({ source: { field: 'screen.box', index: 8 * WATCH.indexOf(node) }, pad });
+
 export const captures = {
   // A person (Crimson) on one pad against a Normal computer (Cobalt) at the computer's own pace: the how-to-play card,
   // then rounds 1 to 6. The person waits on each choice while the narration explains it, walks the cursor to the move
@@ -81,6 +94,8 @@ export const captures = {
     env: { SALTMARK_SEATS: 'p,c1', SALTMARK_SEED: '3' },
     log: LOG,
     frames: AT.end + 30,
+    // the pieces the narration names, boxed by the engine every frame (screen.box, 8 numbers a node, in WATCH order)
+    commands: [`screen watch ${WATCH.join(' ')}`],
     // built by scenario.mjs build saltmark (out/tutorial/saltmark/main-built.json)
     pad: [[795,"south"],[3171,"south"],[3411,"south"],[3814,"up"],[3833,"right"],[3852,"up"],[3871,"right"],[3890,"right"],[4232,"south"],[4808,"south"],[5213,"south"],[5321,"south"],[5769,"south"],[6501,"south"],[7329,"left"],[7435,"south"],[7555,"south"],[7675,"south"],[8061,"south"],[8181,"south"],[8286,"south"],[8367,"south"],[8489,"right"],[8583,"south"],[9498,"south"],[9738,"south"]],
     // what each part of the narration shows: Crimson's traders on the board (sm.board), ready (sm.supply), offices, points
@@ -146,7 +161,8 @@ export const captures = {
   },
 };
 
-// Boxes [x, y, w, h] in the 1920x1080 frame: the camera never moves, so the board and the panels stay put
+// Boxes [x, y, w, h] in the 1920x1080 frame: the camera never moves, so the board and the panels stay put; the pieces
+// (t13 ... office7) are tracked
 export const targets = {
   board: { box: [96, 176, 1740, 760] },
   panelCrimson: { box: [24, 10, 456, 162] },
@@ -162,11 +178,12 @@ export const targets = {
   brugesCologne: { box: [432, 826, 126, 64] },
   brugesOffices: { box: [320, 772, 140, 44] },
   brugesBadge: { box: [414, 768, 50, 50] },
-  seal: { box: [474, 804, 50, 46] },
   rewards: { box: [316, 764, 424, 156] },
   bremenLubeck: { box: [664, 620, 76, 74] },
   bringTraders: { box: [1356, 728, 226, 62] },
   plaques: { box: [1356, 728, 446, 62] },
+  t13: watched('Trader13'), t14: watched('Trader14'), t15: watched('Trader15'), t28: watched('Trader28'), t33: watched('Trader33'),
+  t37: watched('Trader37'), t38: watched('Trader38'), t39: watched('Trader39'), seal5: watched('Seal5'), office7: watched('Office7'),
   cursor: { source: { field: 'sm.target_px', layout: 'xy', divisor: 2 / 3, box: { w: 64, h: 64 } } }, // the cursor (sm.target_px: 1280-wide canvas pixels)
 };
 
@@ -189,33 +206,33 @@ export const scenes = [
   ] },
   { id: 'place', clip: { capture: 'main', from: AT.place }, lines: [
     { text: 'On your turn, you take as many actions as your Actions number. Everyone starts with two.', ring: 'actions' },
-    { text: 'The simplest action is to place a trader from your supply on an empty post.', ring: 'cursor', caption: 'top' },
-    { text: 'We put two traders on the route between Bruges and Cologne. Then Cobalt, the computer, takes its turn.', caption: 'top', say: 'We put two traders on the route between Broozh and Cologne. Then Cobalt, the computer, takes its turn.', ring: 'brugesCologne' },
+    { text: 'The simplest action is to place a trader from your supply on an empty post.', ring: [{ target: 'cursor', for: 2.3 }, { target: 't13', at: 2.9 }], caption: 'top' },
+    { text: 'We put two traders on the route between Bruges and Cologne. Then Cobalt, the computer, takes its turn.', caption: 'top', say: 'We put two traders on the route between Broozh and Cologne. Then Cobalt, the computer, takes its turn.', ring: ['t13', { target: 't14', at: 2.0 }] },
   ] },
   { id: 'push', clip: { capture: 'main', from: AT.push }, lines: [
-    { text: 'If a rival holds a post you want, you can push them off it.', ring: 'cursor' },
-    { text: 'A push costs two traders. One takes the post, and the other goes back home.', ring: 'footBand', caption: 'top' },
-    { text: 'The rival then sets the trader that was pushed, plus one more from home, on routes next door. So being pushed is not all bad.' },
-    { text: 'With our second action, we fill the last post between Bruges and Cologne.', caption: 'top', say: 'With our second action, we fill the last post between Broozh and Cologne.', ring: 'brugesCologne' },
+    { text: 'If a rival holds a post you want, you can push them off it.', ring: 't28' },
+    { text: 'A push costs two traders. One takes the post, and the other goes back home.', ring: ['footBand', 't28'], caption: 'top' },
+    { text: 'The rival then sets the trader that was pushed, plus one more from home, on routes next door. So being pushed is not all bad.', ring: ['t33', 't37'] },
+    { text: 'With our second action, we fill the last post between Bruges and Cologne.', caption: 'top', say: 'With our second action, we fill the last post between Broozh and Cologne.', ring: { target: 't15', at: 1.3 } },
   ] },
   { id: 'pushed', clip: { capture: 'main', from: AT.pushed }, lines: [
-    { text: 'Cobalt pushes back! Now we choose where our two traders land, on the lit posts next door.', ring: 'cursor', caption: 'top' },
+    { text: 'Cobalt pushes back! Now we choose where our two traders land, on the lit posts next door.', ring: [{ target: 'cursor', for: 2.0 }, { target: 't38', at: 2.6 }, { target: 't39', at: 4.4 }], caption: 'top' },
   ] },
   { id: 'claim', clip: { capture: 'main', from: AT.claim }, lines: [
-    { text: 'Now we hold every post on our route, so a seal rises over it. That means we can claim it.', ring: 'seal', caption: 'top' },
+    { text: 'Now we hold every post on our route, so a seal rises over it. That means we can claim it.', ring: 'seal5', caption: 'top' },
     { text: 'A claim gives you one reward: open an office in one of the two towns, learn the ability a town teaches, or take one point.', ring: 'rewards', zoom: { target: 'rewards', scale: 1.25 }, caption: 'top' },
     { text: 'Our Rank is one, which is enough for the first square here, so we open an office.', ring: 'cursor', zoom: { target: 'rewards', scale: 1.25 }, caption: 'top' },
-    { text: 'One trader stays in the office for good. The rest go back home.', ring: 'brugesOffices', caption: 'top' },
+    { text: 'One trader stays in the office for good. The rest go back home.', ring: 'office7', caption: 'top' },
     { text: 'Then each of the two towns gives a point to whoever has the most offices there. In Bruges, that\'s us.', say: 'Then each of the two towns gives a point to whoever has the most offices there. In Broozh, that\'s us.', ring: 'points' },
   ] },
   { id: 'move', clip: { capture: 'main', from: AT.move }, lines: [
-    { text: 'We have no traders ready, but we can still move. Move picks up your own traders, up to your Moves number, and sets them on other posts.', ring: 'moves' },
+    { text: 'We have no traders ready, but we can still move. Move picks up your own traders, up to your Moves number, and sets them on other posts.', ring: [{ target: 'moves', for: 2.0 }, { target: 't38', at: 1.0, for: 3.4 }, { target: 't13', at: 4.9 }] },
   ] },
   { id: 'income', clip: { capture: 'main', from: AT.income }, lines: [
     { text: 'To get more traders, use the plaque that brings traders home. Your Income number says how many come.', ring: ['bringTraders', { target: 'income', at: 3 }] },
   ] },
   { id: 'learn', clip: { capture: 'main', from: AT.learn }, lines: [
-    { text: 'Later we claim the same route again, and this time we learn an ability.', ring: 'seal', caption: 'top' },
+    { text: 'Later we claim the same route again, and this time we learn an ability.', ring: 'seal5', caption: 'top' },
     { text: 'The town of Bruges teaches Income, so from now on, five traders come home at once.', say: 'The town of Broozh teaches Income, so from now on, five traders come home at once.', ring: ['brugesBadge', { target: 'income', at: 2.5 }] },
     { text: 'The five abilities are Actions, Income, Rank, Moves and Network. Each one you raise makes every turn stronger.', ring: 'abilities' },
   ] },
