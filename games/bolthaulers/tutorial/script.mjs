@@ -194,8 +194,8 @@ export const targets = {
 
 // the capture's moments (scenario.mjs build's marks), frames of the cart
 const F = {
-  offerSlot: 6, lock: 6305, locked: 6628, flip: [6826, 6910, 7375, 7583, 7853, 7937], moonPress: 7270, raidHold: 7600,
-  boulder: 7787, hulkPress: 8285, payday: 8440, end: 8560, later: [1420, 2500], winner: 5660, tips: 5300,
+  offerSlot: 6, lock: 6305, locked: 6628, flip: [6826, 6910, 7375, 7583, 7853, 7937], moonPress: 7270, raidHold: 7570,
+  boulder: 7781, hulkPress: 8285, payday: 8440, end: 8560, later: [1420, 2500], winner: 5660, tips: 5300,
 };
 
 export const scenes = [
@@ -239,7 +239,7 @@ export const scenes = [
     { text: 'Moons let you fill your cargo holds, but landing costs you days on the route.', ring: ['card', { target: 'opt0', at: 2.6 }] },
   ] },
   { id: 'land', clip: { capture: 'main', from: F.moonPress - 20, to: F.flip[2] - 2, speed: 0.5 }, lines: [
-    { text: 'We land on the first moon and load its cargo.', ring: ['opt0', { target: 'token0', at: 1.4 }] },
+    { text: 'We land on the first moon and load its cargo.', ring: ['hullKite', { target: 'token0', at: 1.4 }] },
   ] },
   { id: 'raiders', clip: { capture: 'main', from: F.flip[2] - 2, to: F.raidHold, speed: 0.5 }, lines: [
     { text: 'Raiders test your firepower. Beat them for a bounty. Lose, and they shoot at you, just like rocks.', ring: ['card', { target: 'rock0', at: 3.0 }, { target: 'rock1', at: 3.0 }] },
@@ -248,14 +248,14 @@ export const scenes = [
   { id: 'rocks', clip: { capture: 'main', from: F.flip[3] - 2, to: F.boulder, speed: 0.5 }, lines: [
     { text: 'Rocks fly in down a line rolled on two dice. A small rock bounces off a plain edge, but it knocks off a tile that shows it an open clamp.', ring: ['card', { target: 'rock0', at: 4.7 }, { target: 'rock1', at: 4.7 }] },
   ] },
-  { id: 'boulder', clip: { capture: 'main', from: F.boulder, to: F.flip[4] - 2, speed: 0.4 }, lines: [
+  { id: 'boulder', clip: { capture: 'main', from: F.boulder, to: F.flip[4] - 2, speed: 0.3 }, lines: [
     { text: 'A big boulder knocks off the first tile it hits, unless a cannon on that line points at it and shoots it down, like ours does here.', ring: ['rock0', { target: 'hullKite', at: 3.6 }] },
   ] },
   { id: 'fog', clip: { capture: 'main', from: F.flip[4] - 2, to: F.flip[5] - 2, speed: 0.5 }, lines: [
     { text: 'Fog costs you a day for every open clamp on your hull.', ring: ['card', { target: 'token0', at: 0.3 }] },
   ] },
   { id: 'hulk', clip: { capture: 'main', from: F.flip[5] - 2, to: F.hulkPress + 60 }, lines: [
-    { text: 'Depots and hulks trade crew for cargo or credits. We trade some crew here.', ring: ['card', { target: 'opt0', at: 3.0 }] },
+    { text: 'A supply depot or a drifting hulk trades crew for cargo or credits. We trade some crew here.', ring: ['card', { target: 'opt0', at: 3.0 }] },
   ] },
   { id: 'payday', clip: { capture: 'main', from: F.payday, to: F.end }, lines: [
     { text: 'After the last card comes payday. You earn credits for your place in the race, for the tidiest ship, the one with the fewest open clamps, and for the cargo you sell.',

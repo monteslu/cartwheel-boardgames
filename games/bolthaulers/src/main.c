@@ -427,7 +427,11 @@ static void start_entry(const bk_log_entry *e) {
       V.fly_from = bh_yard_pos(a->held_slot);
       V.fly_from.y = 0.9f;
     }
-  } else if (k == BH_MV_CARD) len = 84, V.impact = 0.45f, V.card_flip = true, V.card_t = 0, V.d_flips++;
+  } else if (k == BH_MV_CARD) {
+    len = 84, V.impact = 0.45f, V.card_flip = true, V.card_t = 0, V.d_flips++;
+    /* the card shows even when it settles in the same move (a clear lane, fog): the state may hold no card by the next frame */
+    V.last_card = bk_move_field(e->move, 1);
+  }
   else if (k == BH_MV_LINE) len = 62, V.impact = 0.5f;
   else len = 36, V.impact = 0.45f;
   /* the sound of the move: now, or when its change lands */
