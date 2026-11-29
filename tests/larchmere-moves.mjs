@@ -106,7 +106,7 @@ async function match(seed) {
       if (s.help) { await press('south', 12); s = await st(); }
       s = await settle(s);
     }
-    let start = null;
+    let start = null, spaceShot = false;
     for (let guard = 0; !s.over && guard < 900 && !allDone(); guard++) {
       if (!mine(s)) { s = await settle(s); continue; }
       const t = Array.from({ length: s.ntargets }, (_, i) => ({ i, ...decode(s.target_code[i]) }));
@@ -126,8 +126,9 @@ async function match(seed) {
         const goodStore = stores.find((x) => (s.store[x.store] === T_BARGE && s.quays > 0 && need(M.QUAY)) || (EFFECT_SHOPS.has(s.store[x.store]) && need(M.SKIP)));
         choice = goodStore || (need(M.SELL) && has(M.SELL)) || (need(M.BUILD) && stores[0]) || (need(M.TAKE) && has(M.TAKE)) || (need(M.HIRE) && has(M.HIRE))
           || (need(M.BUY) && has(M.SELL)) || stores[0] || has(M.TAKE) || has(M.SELL) || has(M.HIRE) || t[0];
-      } else { /* a space */
-        choice = moves[0] || t[0];
+      } else { /* a space: the one the cursor is on (its ghost and points shown), once pictured */
+        choice = moves.find((x) => x.i === s.cursor) || moves[0] || t[0];
+        if (!spaceShot) { await h.shot(join(OUT, `${GPU}-space-preview.png`)); spaceShot = true; }
       }
       const how = choice.type !== undefined ? need(choice.type) ?? 'pad' : 'pad'; /* the last pick decides the input counted */
       if (start === null) start = await st();

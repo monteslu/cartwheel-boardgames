@@ -11,11 +11,11 @@ CART="$ROOT/build/cart-wgpu/carts/larchmere_auto.wasc"
 mkdir -p "$OUT" "$ART"
 if [ "${1:-}" = --shots-inner ]; then # (inside the GPU lock)
   s() { node "$ROOT/scripts/romdev-shot.mjs" "$CART" "$@"; }
-  s ${SHOT0:-1500} "$OUT/play-0.png" LARCHMERE_SEED=1
-  s ${SHOT1:-3200} "$OUT/play-1.png" LARCHMERE_SEED=1
-  s ${SHOT2:-5000} "$OUT/play-2.png" LARCHMERE_SEED=1
-  s ${SHOT3:-6600} "$OUT/play-3.png" LARCHMERE_SEED=1
-  s ${KEY:-5600} "$OUT/key-0.png" --size 3840x2160 LARCHMERE_SEED=1 BK_NO_HUD=1 # (no HUD: cover, background, title, icon)
+  s ${SHOT0:-1100} "$OUT/play-0.png" LARCHMERE_SEED=1
+  s ${SHOT1:-2300} "$OUT/play-1.png" LARCHMERE_SEED=1
+  s ${SHOT2:-3400} "$OUT/play-2.png" LARCHMERE_SEED=1
+  s ${SHOT3:-4500} "$OUT/play-3.png" LARCHMERE_SEED=1
+  s ${KEY:-3900} "$OUT/key-0.png" --size 3840x2160 LARCHMERE_SEED=1 BK_NO_HUD=1 # (no HUD: cover, background, title, icon)
   exit 0
 fi
 if [ "${1:-}" != --compose-only ]; then
@@ -33,13 +33,13 @@ convert -size 3600x700 xc:none -font "$FONT" -pointsize 420 -gravity center \
 mkdir -p "$ROOT/docs/screenshots"
 convert "$OUT/play-2.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/larchmere.jpg"
 for i in 0 1 2 3; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
-# the cover: a portrait of one estate and the stalls beside it, the name across the top
-convert "$OUT/key-0.png" -crop 1280x1920+${COVER_X:-1240}+${COVER_Y:-120} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
+# the cover: a portrait of two estates on the left of the table, the name across the top
+convert "$OUT/key-0.png" -crop 1280x1920+${COVER_X:-190}+${COVER_Y:-110} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 # the background: the table, darkened; the title: the same with the name over a band
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -20x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -30x-5 -fill "rgba(0,0,0,0.55)" -draw "rectangle 0,380 1920,700" \
   \( "$ART/logo.png" -resize 1100x \) -gravity center -composite -quality 92 "$ART/title.jpg"
 # the icon: a close square of built tiles on an estate
-convert "$OUT/key-0.png" -crop 640x640+${ICON_X:-500}+${ICON_Y:-420} +repage -resize 512x512! "$ART/icon.png"
+convert "$OUT/key-0.png" -crop 640x640+${ICON_X:-560}+${ICON_Y:-240} +repage -resize 512x512! "$ART/icon.png"
 ls -la "$ART"

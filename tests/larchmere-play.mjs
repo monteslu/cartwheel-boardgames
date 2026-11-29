@@ -6,7 +6,7 @@
 // One run per GPU (seats: a person on pad 1 and a Normal computer, seed 5, short waits):
 //   - the title (a load of its own, no switch): "How to play" and "Credits" open their pages (the shell's screen 6)
 //     and back returns to the title; then the test switch starts the match from the shell's menu tick;
-//   - the pad: choose the first die (south), then choose what the cursor offers until a move lands, twice (both dice);
+//   - the pad: choose the first die (south), then what the cursor offers until a move lands, then the rest of the turn;
 //   - the computer plays its turn through the pad's actions;
 //   - the pointer: tap a die (the cursor goes there), tap it again (chosen), then the same for what it does;
 //   - `replay`: the match so far replayed from its input recording must reach the same state and input hash.
@@ -99,6 +99,12 @@ async function play(gpu, { control = '' } = {}) {
       s = await st();
     }
     check(s.moves_by[0] === before + 1, `${gpu}: a move made with the pad (seat 1 decisions ${s.moves_by[0]})`);
+    /* the rest of the turn: choose what the cursor offers until the computer has the dice */
+    for (let i = 0; i < 40 && s.turn === 0 && !s.over; i++) {
+      if (!s.busy && s.ntargets > 0) { at = await h.now(); await h.timeline([tap(at + 3, 'south')], at + 16); }
+      else await h.step(10);
+      s = await st();
+    }
     /* the computer's turn, then seat 1 again */
     s = await untilMine();
     check(s.cpu_moves >= 1 && myDie(s), `${gpu}: the computer played through the pad's actions (computer moves ${s.cpu_moves})`);
@@ -112,7 +118,8 @@ async function play(gpu, { control = '' } = {}) {
       await h.step(frames);
     };
     const moves0 = s.moves_by[0], picks = s.pointer_picks;
-    const di = s.target_code.slice(0, s.ntargets).findIndex((c) => c >= 90000 && c < 91000);
+    /* a die the cursor is not on (a tap on the one it is on would choose it at once) */
+    const di = s.target_code.slice(0, s.ntargets).findIndex((c, i) => c >= 90000 && c < 91000 && i !== s.cursor);
     const dx = s.target_px[2 * di], dy = s.target_px[2 * di + 1];
     await pt(dx, dy);
     s = await st();

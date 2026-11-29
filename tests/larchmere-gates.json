@@ -1,0 +1,145 @@
+[
+  {
+    "name": "larchmere-cpu-game",
+    "note": "The self-playing cart: four computer seats (Hard, Normal, Normal, Easy) play a whole game of five seasons by pressing the pad's actions, to the results, with the same scores natively and in the cart on GL and WebGPU. The control stops the same run at frame 4600, before the last season ends.",
+    "app": "larchmere_auto",
+    "frames": 4800,
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "game.over",
+      "game.season",
+      "game.score",
+      "game.moves",
+      "game.matches_done"
+    ],
+    "expect": {
+      "game.over": 1,
+      "game.season": 5,
+      "game.score": [
+        224,
+        171,
+        242,
+        109
+      ],
+      "game.moves": 250,
+      "game.matches_done": 1
+    },
+    "controlFrames": 4600
+  },
+  {
+    "name": "larchmere-newcomer",
+    "note": "A newcomer on pad 1 who knows only what the screen shows (LARCHMERE_NEWCOMER: hop a few times over the offered choices, then steer toward a kind of choice not made yet, a tile it can see a place for, a keep for the free die, and choose) finishes a whole game against a Normal computer and makes every kind of move at least once (game.pad_types: take, build, sell, hire, buy, quay, leave, end turn) and a move with the free die (game.free_die). The control is the same player lost (LARCHMERE_NEWCOMER=lost: it hops but never chooses), who never makes a move.",
+    "app": "larchmere",
+    "frames": 3100,
+    "env": {
+      "LARCHMERE_SEATS": "p,c1",
+      "LARCHMERE_NEWCOMER": "1",
+      "LARCHMERE_FAST": "1",
+      "LARCHMERE_SEED": "5"
+    },
+    "controlEnv": {
+      "LARCHMERE_SEATS": "p,c1",
+      "LARCHMERE_NEWCOMER": "lost",
+      "LARCHMERE_FAST": "1",
+      "LARCHMERE_SEED": "5"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "game.over",
+      "game.season",
+      "game.newcomer_moves",
+      "game.moves",
+      "game.score",
+      "game.pad_types",
+      "game.free_die"
+    ],
+    "expect": {
+      "game.over": 1,
+      "game.season": 5,
+      "game.newcomer_moves": 59,
+      "game.moves": 122,
+      "game.score": [
+        90,
+        169,
+        0,
+        0
+      ],
+      "game.pad_types": [
+        30,
+        15,
+        2,
+        6,
+        3,
+        1,
+        1,
+        1
+      ],
+      "game.free_die": [
+        1,
+        0
+      ]
+    }
+  },
+  {
+    "name": "larchmere-idle-seat",
+    "note": "The newcomer game again with a second pad connected that belongs to no seat and presses buttons all game: it must change nothing and block nothing (the same moves and scores as larchmere-newcomer). The control presses the same buttons on the newcomer's own pad, which changes the game.",
+    "app": "larchmere",
+    "frames": 3100,
+    "env": {
+      "LARCHMERE_SEATS": "p,c1",
+      "LARCHMERE_NEWCOMER": "1",
+      "LARCHMERE_FAST": "1",
+      "LARCHMERE_SEED": "5"
+    },
+    "input": "larchmere-idle-pad2.json",
+    "controlInput": "larchmere-idle-pad1.json",
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "game.over",
+      "game.season",
+      "game.newcomer_moves",
+      "game.moves",
+      "game.score",
+      "game.pad_types",
+      "game.free_die"
+    ],
+    "expect": {
+      "game.over": 1,
+      "game.season": 5,
+      "game.newcomer_moves": 59,
+      "game.moves": 122,
+      "game.score": [
+        90,
+        169,
+        0,
+        0
+      ],
+      "game.pad_types": [
+        30,
+        15,
+        2,
+        6,
+        3,
+        1,
+        1,
+        1
+      ],
+      "game.free_die": [
+        1,
+        0
+      ]
+    }
+  }
+]

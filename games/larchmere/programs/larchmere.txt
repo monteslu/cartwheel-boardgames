@@ -31,3 +31,9 @@ physical+map+rep+l2001
 physical+map+rep+l2001+xplain
 standard+instbig+shadow+l2001+s100
 standard+instbig+shadow+l2001+s100+xplain
+# surveyed (tools/programs.mjs): 2 state(s) the runs drew
+standard+l2001
+standard+l2001+xplain
+# closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
+standard+shadow+l2001+s100
+standard+shadow+l2001+s100+xplain

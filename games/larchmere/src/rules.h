@@ -3,7 +3,8 @@
  * Each player keeps a lakeside estate of 34 hex spaces, every space a land kind (keep, workshop, lake, pasture,
  * quarry, archive) and a die number. Five seasons of five rounds; each round every player takes one turn:
  *   roll two dice, then use each die for one action:
- *     take   a tile from the stall whose number the die shows, into your three-slot store
+ *     take   a tile from the stall whose number the die shows, into your three-slot store (a full store sends its
+ *            oldest tile back to the bag)
  *     build  a tile from your store onto an empty space of its kind that shows the die's number and touches a
  *            tile already on your estate
  *     sell   every crate of goods whose number the die shows (points, and one silver)
@@ -158,6 +159,7 @@ int lm_die_cost(const lm_state *s, int die, int number); /* -1: that die cannot 
 bool lm_can_place(const lm_state *s, int seat, int tile, int space, bool any_number, int number);
 int lm_region_points(int region, int season); /* filling it now */
 bool lm_region_full(const lm_player *pl, int region);
+int lm_open_spaces(const lm_player *pl, int kind); /* empty spaces of a kind that touch the estate */
 int lm_scroll_points(const lm_player *pl, int scroll);
 int lm_end_points(const lm_player *pl);       /* scrolls, silver, farmhands, crates */
 int lm_score(const lm_player *pl);            /* points + end points */

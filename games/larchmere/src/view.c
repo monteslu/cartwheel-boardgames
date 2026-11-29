@@ -363,9 +363,9 @@ static void draw_tile_art(int t, float cx, float cy, float s) {
     case W_JOINERY: glyph_hammer(cx, cy, s * 0.8f, cream); break;
     case W_CHAPEL: glyph_house(cx, cy + s * 0.05f, s * 0.74f, cream, hexc(0x6a2f22ff)); cw_r2d_circle(cw_v2(cx, cy - s * 0.12f), s * 0.07f, 12, hexc(0xffd36aff)); break;
     case W_DROVERS: glyph_horseshoe(cx, cy, s * 0.8f, cream); break;
-    case W_INN: glyph_house(cx - s * 0.12f, cy + s * 0.05f, s * 0.6f, cream, hexc(0x6a2f22ff)); glyph_pawn(cx + s * 0.28f, cy + s * 0.05f, s * 0.42f, hexc(0x2e2416ff)); big_text("+3", cx + s * 0.22f, cy - s * 0.3f, s * 0.26f, cream, ink); break;
-    case W_MINT: glyph_coin(cx - s * 0.12f, cy, s * 0.24f); glyph_coin(cx + s * 0.14f, cy + s * 0.06f, s * 0.24f); big_text("+2", cx, cy - s * 0.36f, s * 0.26f, cream, ink); break;
-    case W_BELLTOWER: glyph_bell(cx - s * 0.1f, cy + s * 0.04f, s * 0.62f, hexc(0xffd36aff)); big_text("4", cx + s * 0.3f, cy - s * 0.02f, s * 0.42f, cream, ink); break;
+    case W_INN: glyph_house(cx - s * 0.12f, cy + s * 0.05f, s * 0.6f, cream, hexc(0x6a2f22ff)); glyph_pawn(cx + s * 0.28f, cy + s * 0.05f, s * 0.42f, hexc(0x2e2416ff)); big_text("+3", cx + s * 0.2f, cy - s * 0.28f, s * 0.36f, cream, ink); break;
+    case W_MINT: glyph_coin(cx - s * 0.2f, cy + s * 0.08f, s * 0.22f); glyph_coin(cx + s * 0.06f, cy + s * 0.14f, s * 0.22f); big_text("+2", cx + s * 0.16f, cy - s * 0.22f, s * 0.38f, cream, ink); break;
+    case W_BELLTOWER: glyph_bell(cx - s * 0.14f, cy + s * 0.04f, s * 0.6f, hexc(0xffd36aff)); big_text("4", cx + s * 0.26f, cy - s * 0.02f, s * 0.5f, cream, ink); break;
     default: glyph_columns(cx, cy, s * 0.78f, cream); break;
     }
     return;
@@ -383,19 +383,19 @@ static void draw_tile_art(int t, float cx, float cy, float s) {
   if (kind == K_LAKE) { glyph_boat(cx, cy, s * 0.82f, hexc(0x7a4a26ff), cream); return; }
   if (kind == K_QUARRY) { glyph_rocks(cx, cy + s * 0.06f, s * 0.7f); return; }
   int sc = lm_tile_scroll(t);
-  glyph_scroll(cx, cy, s * 0.82f);
-  float ix = cx - s * 0.12f, iy = cy;
+  glyph_scroll(cx, cy, s * 0.9f);
+  float ix = cx - s * 0.15f, iy = cy;
   static const char *const MULT[LM_SCROLLS] = { "3", "2", "2", "2", "3", "1", "2" };
   switch (sc) {
-  case S_KEEPS: glyph_tower(ix, iy, s * 0.36f, hexc(0x9a4a3aff)); break;
-  case S_CRAFTS: glyph_hammer(ix, iy, s * 0.36f, hexc(0x7a5418ff)); break;
-  case S_FLOCKS: glyph_animal(A_SHEEP, ix, iy, s * 0.32f); break;
-  case S_BARGES: glyph_boat(ix, iy, s * 0.34f, hexc(0x3f7fb4ff), hexc(0xfff4dcff)); break;
-  case S_QUARRIES: glyph_rocks(ix, iy, s * 0.32f); break;
-  case S_TRADE: glyph_crate(ix, iy, s * 0.26f, hexc(0xb88a50ff)); break;
-  default: glyph_scroll(ix, iy, s * 0.3f); break;
+  case S_KEEPS: glyph_tower(ix, iy, s * 0.42f, hexc(0x9a4a3aff)); break;
+  case S_CRAFTS: glyph_hammer(ix, iy, s * 0.42f, hexc(0x7a5418ff)); break;
+  case S_FLOCKS: glyph_animal(A_SHEEP, ix, iy, s * 0.38f); break;
+  case S_BARGES: glyph_boat(ix, iy, s * 0.4f, hexc(0x3f7fb4ff), hexc(0x3a2412ff)); break;
+  case S_QUARRIES: glyph_rocks(ix, iy, s * 0.38f); break;
+  case S_TRADE: glyph_crate(ix, iy, s * 0.3f, hexc(0xb88a50ff)); break;
+  default: glyph_scroll(ix, iy, s * 0.34f); break;
   }
-  big_text(MULT[sc], cx + s * 0.2f, cy + s * 0.02f, s * 0.34f, ink, cw_rgba(0, 0, 0, 0));
+  big_text(MULT[sc], cx + s * 0.22f, cy + s * 0.02f, s * 0.48f, ink, cw_rgba(0, 0, 0, 0));
 }
 
 static void paint_tile(int t, float w, float h) {
@@ -476,10 +476,10 @@ static void paint_board(float w, float h) {
     float cx = (p.x - ox) * k, cy = (p.z - oz) * k;
     cw_r2d_round_rect(cw_rect_make(cx - 0.58f * k, cy - 0.85f * k, 1.16f * k, 1.7f * k), 0.12f * k, 8, hexc(0xa8916cff));
     cw_color c = hexc(CRATE_HEX[g]);
-    cw_r2d_round_rect(cw_rect_make(cx - 0.4f * k, cy + 0.32f * k, 0.8f * k, 0.44f * k), 0.1f * k, 8, c);
+    cw_r2d_round_rect(cw_rect_make(cx - 0.5f * k, cy + 0.12f * k, 1.0f * k, 0.66f * k), 0.12f * k, 8, c);
     char n[4];
     snprintf(n, sizeof n, "%d", g + 1);
-    big_text(n, cx, cy + 0.55f * k, 0.42f * k, hexc(0xffffffff), hexc(0x1a120bff));
+    big_text(n, cx, cy + 0.46f * k, 0.6f * k, hexc(0xffffffff), hexc(0x1a120bff));
   }
 }
 
@@ -726,12 +726,6 @@ static void build_table(int players) {
         V.cellar[i][g][k] = mesh_node(V.root, "Crate", V.crate_geo, V.crate_mat[g], true, true);
         set_visible(V.cellar[i][g][k], false);
       }
-    for (int k = 0; k < 8; k++) {
-      V.pawns[i][k] = mesh_node(V.root, "Farmhand", V.pawn_geo, V.pawn_mat, true, true);
-      V.coins[i][k] = mesh_node(V.root, "Silver", V.coin_geo, V.coin_mat, true, true);
-      set_visible(V.pawns[i][k], false);
-      set_visible(V.coins[i][k], false);
-    }
   }
   t3_release(bg);
   t3_release(bm);
@@ -746,8 +740,8 @@ static void reset_follow(const lm_state *s) {
   memset(V.settle, 0, sizeof V.settle);
   memset(V.ban, 0, sizeof V.ban);
   for (int d = 0; d < LM_DEPOTS; d++)
-    for (int k = 0; k < LM_DEPOT_SLOTS; k++) V.rise_depot[d][k] = 8 + 5 * (d * LM_DEPOT_SLOTS + k);
-  for (int k = 0; k < LM_MARKET; k++) V.rise_market[k] = 40 + 6 * k;
+    for (int k = 0; k < LM_DEPOT_SLOTS; k++) V.rise_depot[d][k] = 6 + 2 * (d * LM_DEPOT_SLOTS + k);
+  for (int k = 0; k < LM_MARKET; k++) V.rise_market[k] = 50 + 3 * k;
   for (int i = 0; i < BK_MAX_SEATS; i++) {
     bk_counter_init(&V.points[i], i < s->players ? s->p[i].points : 0);
     V.seat_glow[i] = 0;
@@ -813,12 +807,14 @@ static void show_move(const mg_event *e, const lm_state *after) {
   switch (lm_move_type(e->move)) {
   case M_TAKE: {
     int k = first_free_store(pb);
+    if (k < 0) k = LM_STORE - 1; /* the oldest went back to the bag */
     launch(b->depot[a0][c0], depot_pos(a0, c0), store_pos(seat, k), D_STORE, seat, k, 0);
     play(V.snd_knock, 0.5f, 1.1f);
     break;
   }
   case M_BUY: {
     int k = first_free_store(pb);
+    if (k < 0) k = LM_STORE - 1;
     launch(b->market[a0], market_pos(a0), store_pos(seat, k), D_STORE, seat, k, 0);
     play(V.snd_coin, 0.5f, 1.0f);
     break;
@@ -826,9 +822,9 @@ static void show_move(const mg_event *e, const lm_state *after) {
   case M_BUILD: {
     launch(pb->store[a0], store_pos(seat, a0), space_pos(seat, c0), D_ESTATE, seat, c0, 0);
     int region = lm_map[c0].region;
-    if (lm_region_full(&after->p[seat], region)) {
+    if (lm_region_full(&after->p[seat], region)) { /* the banner carries the move's whole gain (no separate +N) */
       char line[48];
-      snprintf(line, sizeof line, "%s filled  +%d", lm_kind_name[lm_region_kind[region]], lm_region_points(region, b->season));
+      snprintf(line, sizeof line, "%s filled  +%d", lm_kind_name[lm_region_kind[region]], (int)after->p[seat].points - (int)pb->points);
       add_banner(v3(space_pos(seat, c0).x, 1.0f, space_pos(seat, c0).z), line, hexc(0xffe08aff));
     }
     break;
@@ -840,8 +836,8 @@ static void show_move(const mg_event *e, const lm_state *after) {
   }
   if (after->season != b->season && after->season < LM_SEASONS) {
     for (int d = 0; d < LM_DEPOTS; d++)
-      for (int k = 0; k < LM_DEPOT_SLOTS; k++) V.rise_depot[d][k] = 40 + 4 * (d * LM_DEPOT_SLOTS + k);
-    for (int k = 0; k < LM_MARKET; k++) V.rise_market[k] = 60 + 6 * k;
+      for (int k = 0; k < LM_DEPOT_SLOTS; k++) V.rise_depot[d][k] = 30 + 2 * (d * LM_DEPOT_SLOTS + k);
+    for (int k = 0; k < LM_MARKET; k++) V.rise_market[k] = 80 + 3 * k;
     char line[48];
     snprintf(line, sizeof line, "Season %d begins", after->season + 1);
     add_banner(v3(0, 1.0f, -2.0f), line, hexc(0xfff4dcff));
@@ -851,10 +847,11 @@ static void show_move(const mg_event *e, const lm_state *after) {
     int gain = (int)after->p[i].points - (int)b->p[i].points;
     if (!gain) continue;
     bk_counter_set(&V.points[i], after->p[i].points);
+    play(V.snd_chime, 0.45f, 1.0f + 0.02f * (float)(gain > 20 ? 20 : gain));
+    if (lm_move_type(e->move) == M_BUILD && i == seat && lm_region_full(&after->p[seat], lm_map[c0].region)) continue;
     t3_vec3 at = lm_move_type(e->move) == M_BUILD && i == seat ? space_pos(seat, c0) : at2(ly_plate(&V.lay, i), BOARD_TOP);
     if (lm_move_type(e->move) == M_SELL && i == seat) at = at2(ly_cellar(&V.lay, seat, a0), BOARD_TOP);
     bk_deltas_add(&V.deltas, project(at), gain, hexc(0xffe08aff));
-    play(V.snd_chime, 0.45f, 1.0f + 0.02f * (float)(gain > 20 ? 20 : gain));
   }
 }
 
@@ -963,16 +960,7 @@ static void draw_table(const lm_state *s, const mg_game *g, float alpha) {
     for (int k = 0; k < LM_STORE; k++) place_tile(&V.store[i][k], landing_at(D_STORE, i, k) ? LM_NONE : pl->store[k], store_pos(i, k), 0, 0);
     for (int gd = 0; gd < 6; gd++) {
       ly_point c = ly_cellar(&V.lay, i, gd);
-      place_stack(V.cellar[i][gd], pl->goods[gd] > MAX_STACK ? MAX_STACK : pl->goods[gd], (ly_point){ c.x, c.z - 0.35f }, BOARD_TOP);
-    }
-    ly_point wp = ly_workers(&V.lay, i), sp = ly_silver(&V.lay, i);
-    for (int k = 0; k < 8; k++) {
-      bool on = k < pl->workers;
-      set_visible(V.pawns[i][k], on);
-      if (on) cw_node3d_set_position(V.pawns[i][k], v3(wp.x - 1.15f + 0.28f * (float)(k % 4) - 0.05f * (float)(k / 4), BOARD_TOP, wp.z - 0.15f + 0.3f * (float)(k / 4)));
-      bool con = k < pl->silver;
-      set_visible(V.coins[i][k], con);
-      if (con) cw_node3d_set_position(V.coins[i][k], v3(sp.x - 1.0f + 0.02f * (float)(k % 2), BOARD_TOP + 0.04f + 0.072f * (float)k, sp.z));
+      place_stack(V.cellar[i][gd], pl->goods[gd] > MAX_STACK ? MAX_STACK : pl->goods[gd], (ly_point){ c.x, c.z - 0.42f }, BOARD_TOP);
     }
     t3_object *o = cw_node3d_object(V.rim[i]);
     if (o && o->child_count) {
@@ -1070,16 +1058,16 @@ void view_attract(void) {
     bk_settle(&gm, s, &s->rng, NULL);
     cw_rng r;
     cw_rng_seed(&r, 5);
-    for (int i = 0; i < 4; i++)
-      for (int n = 0; n < 9; n++) {
-        int sp = cw_rng_int(&r, 0, LM_SPACES - 1), tries = 0;
-        int t;
-        do t = cw_rng_int(&r, 0, LM_TILES - 1);
-        while (lm_tile_kind(t) != lm_map[sp].kind && ++tries < 200);
-        if (lm_tile_kind(t) == lm_map[sp].kind && lm_can_place(s, i, t, sp, true, 0)) s->p[i].estate[sp] = (uint8_t)t;
-        else n--;
-        if (tries >= 200) break;
-      }
+    for (int i = 0; i < 4; i++) /* each estate grown outward from its keep, a dozen tiles or so */
+      for (int pass = 0; pass < 3; pass++)
+        for (int sp = 0; sp < LM_SPACES; sp++) {
+          if (s->p[i].estate[sp] != LM_NONE || cw_rng_int(&r, 0, 2)) continue;
+          int t;
+          do t = cw_rng_int(&r, 0, LM_TILES - 1);
+          while (lm_tile_kind(t) != lm_map[sp].kind);
+          if (lm_can_place(s, i, t, sp, true, 0)) s->p[i].estate[sp] = (uint8_t)t;
+        }
+    for (int q = 0; q < 6; q++) s->quay[q] = (uint8_t)cw_rng_int(&r, 0, 2);
     s->phase = ST_OVER; /* no dice */
     build_table(4);
     reset_follow(s);
@@ -1111,7 +1099,7 @@ static void put_text(const char *s, cw_vec2 at, cw_text_style st) {
 }
 
 static void text(const char *s, cw_vec2 at, float size, cw_color c, cw_text_align align) {
-  put_text(s, at, (cw_text_style){ .size = size, .color = c, .align = align, .outline_width = size * 0.1f, .outline_color = cw_rgba(0.04f, 0.03f, 0.02f, 0.9f) });
+  put_text(s, at, (cw_text_style){ .size = size, .color = c, .align = align, .outline_width = size * 0.07f, .outline_color = cw_rgba(0.04f, 0.03f, 0.02f, 0.9f) });
 }
 
 static void panel(cw_rect r, float u) {
@@ -1144,7 +1132,7 @@ static void cost_badge(cw_vec2 at, int cost, float u) {
 
 static const char *const HELP[] = {
   "Five seasons of five rounds. On your turn you roll two dice and use each one for an action: take a tile from the "
-  "stall with that number into your store, build a stored tile on an empty space of its colour that shows that "
+  "stall with that number into your store (it holds three; a fourth sends the oldest back), build a stored tile on an empty space of its colour that shows that "
   "number and touches your estate, sell every crate of that number, or hire two farmhands.",
   "A farmhand turns a die up or down by one (six turns to one). Once a turn, two silver buy a tile from the market. "
   "Highlighted spaces show where a die can build; the number beside a space is the farmhands it costs.",
@@ -1260,7 +1248,9 @@ static void draw_info(const mg_game *g, cw_vec2 sz) {
       tile = s->depot[b][c];
       snprintf(title, sizeof title, "Take the %s", lm_tile_name(tile));
       snprintf(body, sizeof body, "%s", lm_tile_effect(tile));
-      snprintf(foot, sizeof foot, "into your store%s", costs);
+      if (pl->store[LM_STORE - 1] != LM_NONE && pl->store[0] != LM_NONE && pl->store[1] != LM_NONE)
+        snprintf(foot, sizeof foot, "your store is full: the %s goes back%s", lm_tile_name(pl->store[0]), costs);
+      else snprintf(foot, sizeof foot, "into your store%s", costs);
       break;
     case M_BUY:
       tile = s->market[b];
@@ -1316,6 +1306,7 @@ static void draw_info(const mg_game *g, cw_vec2 sz) {
   cw_r2d_round_rect(r, 12 * u, 8, cw_rgba(0.07f, 0.06f, 0.05f, 0.92f));
   cw_r2d_round_rect_lines(r, 12 * u, 2 * u, 8, cw_rgba(0.95f, 0.78f, 0.42f, 0.9f));
   float tx = r.x + 18 * u;
+  if (tile == LM_NONE) CW_FATAL("larchmere: the panel names no tile (target kind %d, code %llx, phase %d, mode %d)", t->kind, (unsigned long long)t->move, s->phase, g->mode);
   if (tile >= 0) { /* the tile itself, large */
     cw_texture face = bk_card_face(FACE_TILE + tile, 256, 256);
     float x0 = r.x + 12 * u, y0 = r.y + 12 * u, e = 116 * u;
@@ -1365,9 +1356,22 @@ static void draw_reach(const mg_game *g, float u) {
   int n = 0;
   if (t->kind == TG_DIE) n = mg_moves_with(g, t->die, -1, mv, BK_MAX_MOVES);
   else if (t->kind == TG_STORE) n = mg_moves_with(g, t->die, t->slot, mv, BK_MAX_MOVES);
-  else if (g->mode == UI_SPACE) n = mg_moves_with(g, g->die, g->slot, mv, BK_MAX_MOVES);
+  /* and every tile or space on offer now (the stalls' tiles a die takes, the spaces a stored tile goes to) */
+  for (int i = 0; i < g->ntargets && n < BK_MAX_MOVES; i++) {
+    const mg_target *o = &g->target[i];
+    if (o->kind != TG_MOVE || (lm_move_type(o->move) != M_TAKE && lm_move_type(o->move) != M_BUILD && lm_move_type(o->move) != M_BUY)) continue;
+    bool dup = false;
+    for (int k = 0; k < n; k++) dup |= mv[k] == o->move;
+    if (!dup) mv[n++] = o->move;
+  }
   cw_color sc = bk_seat_color(s->seat);
   float pulse = 0.78f + 0.22f * sinf((float)V.ticks * 0.06f);
+  for (int i = 0; i < g->ntargets; i++) /* stored tiles that can be built: outlined in their store place */
+    if (g->target[i].kind == TG_STORE) {
+      t3_vec3 at = store_pos(s->seat, g->target[i].slot);
+      at.y += TILE_H + 0.01f;
+      mark_hex(at, 0.92f, 2.4f * u, cw_rgba(1, 0.92f, 0.6f, 0.8f * pulse));
+    }
   cw_color col = cw_rgba(sc.r * 0.4f + 0.6f, sc.g * 0.4f + 0.6f, sc.b * 0.4f + 0.6f, 0.95f * pulse);
   for (int i = 0; i < n; i++) {
     int type = lm_move_type(mv[i]), a = lm_move_a(mv[i]), b = lm_move_b(mv[i]), c = lm_move_c(mv[i]);
@@ -1375,12 +1379,13 @@ static void draw_reach(const mg_game *g, float u) {
     int number;
     if (type == M_BUILD) at = space_pos(s->seat, c), number = lm_map[c].number;
     else if (type == M_TAKE) at = depot_pos(b, c), number = b + 1;
+    else if (type == M_BUY) at = market_pos(b), number = 0;
     else continue;
     at.y += TILE_H + 0.01f;
     mark_hex(at, type == M_BUILD ? 0.97f : 0.92f, 4.0f * u, cw_rgba(0, 0, 0, 0.45f * pulse));
     mark_hex(at, type == M_BUILD ? 0.97f : 0.92f, 2.4f * u, col);
     V.marked++;
-    int cost = a < 2 ? lm_die_cost(s, a, number) : 0;
+    int cost = a < 2 && type != M_BUY ? lm_die_cost(s, a, number) : 0;
     cost_badge(project(v3(at.x + 0.45f, at.y, at.z - 0.55f)), cost, u);
   }
 }
@@ -1412,17 +1417,20 @@ void view_hud(const mg_game *g) {
     if (glow > 0.02f) cw_r2d_circle_lines((cw_vec2){ a.x + 10 * u, a.y }, 12 * u, 2.5f * u, 20, cw_rgba(1, 0.9f, 0.6f, glow));
     snprintf(line, sizeof line, "%s  %s", mg_seat_name(i), mg_seat_is_cpu(g, i) ? cw_shell_cpu_level_label((cw_shell_cpu_level)g->cpu_level[i]) : "");
     text(line, (cw_vec2){ a.x + 24 * u, a.y - 13 * u }, 18 * u, cream, CW_ALIGN_LEFT);
-    cw_vec2 pq = project(v3(o.x + 7.6f, BOARD_TOP, o.z));
+    cw_vec2 pq = project(v3(o.x + 7.7f, BOARD_TOP, o.z));
     snprintf(line, sizeof line, "%d", bk_counter_value(&V.points[i]));
     text(line, (cw_vec2){ pq.x, pq.y - 17 * u }, 27 * u, cw_rgba(1, 0.86f, 0.5f, 1), CW_ALIGN_RIGHT);
     text("points", (cw_vec2){ pq.x + 5 * u, pq.y - 9 * u }, 15 * u, cw_rgba(0.95f, 0.85f, 0.65f, 1), CW_ALIGN_LEFT);
+    /* farmhands and silver: an icon and a big number each */
     ly_point wp = ly_workers(&V.lay, i), sp = ly_silver(&V.lay, i);
-    cw_vec2 wq = project(v3(wp.x + 0.15f, BOARD_TOP, wp.z));
+    cw_vec2 wq = project(v3(wp.x - 0.4f, BOARD_TOP, wp.z));
+    glyph_pawn(wq.x, wq.y + 1 * u, 26 * u, hexc(0xe8c890ff));
     snprintf(line, sizeof line, "%d", pl->workers);
-    text(line, (cw_vec2){ wq.x, wq.y - 15 * u }, 24 * u, cream, CW_ALIGN_LEFT);
-    cw_vec2 sq = project(v3(sp.x - 0.5f, BOARD_TOP, sp.z));
+    text(line, (cw_vec2){ wq.x + 14 * u, wq.y - 15 * u }, 24 * u, cream, CW_ALIGN_LEFT);
+    cw_vec2 sq = project(v3(sp.x - 0.7f, BOARD_TOP, sp.z));
+    glyph_coin(sq.x, sq.y + 1 * u, 11 * u);
     snprintf(line, sizeof line, "%d", pl->silver);
-    text(line, (cw_vec2){ sq.x, sq.y - 15 * u }, 24 * u, cw_rgba(0.88f, 0.92f, 1, 1), CW_ALIGN_LEFT);
+    text(line, (cw_vec2){ sq.x + 15 * u, sq.y - 15 * u }, 24 * u, cw_rgba(0.9f, 0.94f, 1, 1), CW_ALIGN_LEFT);
     for (int gd = 0; gd < 6; gd++) {
       if (!pl->goods[gd]) continue;
       ly_point c = ly_cellar(&V.lay, i, gd);
@@ -1463,11 +1471,34 @@ void view_hud(const mg_game *g) {
   }
   /* every choice on the table glows a little; what the cursor's die or tile reaches is outlined */
   if (!mg_busy(g) && !g->over && !g->help) {
-    for (int i = 0; i < g->ntargets; i++) {
-      cw_vec2 q = project(v3(g->target[i].at.x, g->target[i].y, g->target[i].at.z));
-      cw_r2d_circle(q, 5 * u, 12, cw_rgba(1, 0.92f, 0.6f, 0.55f));
+    if (!mg_seat_is_cpu(g, g->turn))
+      for (int i = 0; i < g->ntargets; i++) { /* the choices that are not hexes (outlined below): a soft ring */
+        const mg_target *o = &g->target[i];
+        if (o->kind == TG_STORE || (o->kind == TG_MOVE && (lm_move_type(o->move) == M_TAKE || lm_move_type(o->move) == M_BUILD || lm_move_type(o->move) == M_BUY)))
+          continue;
+        cw_vec2 q = project(v3(o->at.x, o->y, o->at.z));
+        cw_r2d_circle_lines(q, 22 * u, 2.5f * u, 28, cw_rgba(1, 0.92f, 0.6f, 0.6f));
+      }
+    if (!mg_seat_is_cpu(g, g->turn)) draw_reach(g, u);
+    /* the points a build would score, over its ghost; a region it would fill outlined in gold */
+    bk_move pm = mg_preview(g);
+    if (pm != BK_MOVE_NONE && lm_move_type(pm) == M_BUILD) {
+      int region = -1, pts = lm_move_points(s, pm, &region);
+      t3_vec3 at = space_pos(s->seat, lm_move_c(pm));
+      if (region >= 0)
+        for (int i = 0; i < LM_SPACES; i++)
+          if (lm_map[i].region == region) {
+            t3_vec3 c = space_pos(s->seat, i);
+            c.y += TILE_H + 0.01f;
+            mark_hex(c, 1.0f, 4.5f * u, cw_rgba(1, 0.84f, 0.3f, 0.95f));
+          }
+      if (pts > 0) {
+        cw_vec2 q = project(v3(at.x, at.y + 0.6f, at.z - 0.9f));
+        snprintf(line, sizeof line, "+%d", pts);
+        put_text(line, (cw_vec2){ q.x, q.y - 30 * u }, (cw_text_style){ .size = 30 * u, .color = cw_rgba(1, 0.88f, 0.42f, 1), .align = CW_ALIGN_CENTER,
+                                                              .outline_width = 2.2f * u, .outline_color = cw_rgba(0.08f, 0.05f, 0.02f, 1) });
+      }
     }
-    draw_reach(g, u);
   }
   /* the cursor: a ring round what it is on, in the seat's colour, breathing slowly */
   const mg_target *t = mg_cursor_target(g);
@@ -1489,7 +1520,7 @@ void view_hud(const mg_game *g) {
     cw_vec2 q = project(b->at);
     cw_color c = b->colour;
     c.a = al;
-    put_text(b->text, (cw_vec2){ q.x, q.y - 40 * u - 30 * u * k }, (cw_text_style){ .size = 26 * u, .color = c, .align = CW_ALIGN_CENTER, .outline_width = 3 * u, .outline_color = cw_rgba(0.05f, 0.03f, 0.02f, al) });
+    put_text(b->text, (cw_vec2){ q.x, q.y - 40 * u - 30 * u * k }, (cw_text_style){ .size = 26 * u, .color = c, .align = CW_ALIGN_CENTER, .outline_width = 2 * u, .outline_color = cw_rgba(0.05f, 0.03f, 0.02f, al) });
   }
   bk_deltas_draw(&V.deltas, cw_ui_font_sans(), floor_size(24 * u));
   draw_info(g, sz);

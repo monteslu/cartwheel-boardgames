@@ -30,8 +30,8 @@ ly_point ly_space(const ly_table *t, int seat, int space) {
 
 ly_point ly_store(const ly_table *t, int seat, int slot) { return ly_on_board(t, seat, 1.5f + 1.85f * (float)slot, 10.75f); }
 ly_point ly_cellar(const ly_table *t, int seat, int number0) { return ly_on_board(t, seat, 7.1f + 1.3f * (float)number0, 10.75f); }
-ly_point ly_workers(const ly_table *t, int seat) { return ly_on_board(t, seat, 10.2f, 0.78f); }
-ly_point ly_silver(const ly_table *t, int seat) { return ly_on_board(t, seat, 12.9f, 0.78f); }
+ly_point ly_workers(const ly_table *t, int seat) { return ly_on_board(t, seat, 11.3f, 0.78f); }
+ly_point ly_silver(const ly_table *t, int seat) { return ly_on_board(t, seat, 13.75f, 0.78f); }
 ly_point ly_plate(const ly_table *t, int seat) { return ly_on_board(t, seat, 0.5f, 0.78f); }
 
 ly_point ly_stall(int depot) { return (ly_point){ depot % 2 ? 2.9f : -3.1f, -6.6f + 4.55f * (float)(depot / 2) }; }
@@ -42,6 +42,6 @@ ly_point ly_stall_slot(int depot, int slot) {
 ly_point ly_stall_badge(int depot) { ly_point c = ly_stall(depot); return (ly_point){ c.x - 2.0f, c.z - 0.86f }; }
 ly_point ly_quay(int depot) { ly_point c = ly_stall(depot); return (ly_point){ c.x - 2.0f, c.z + 0.9f }; }
 ly_point ly_market(int slot) { return (ly_point){ -3.0f + 2.0f * (float)slot, 6.7f }; }
-ly_point ly_die(int die) { return (ly_point){ -3.3f + 1.9f * (float)die, 10.0f }; }
+ly_point ly_die(int die) { return (ly_point){ -3.3f + 1.9f * (float)die, 10.25f }; }
 ly_point ly_sign(void) { return (ly_point){ 3.4f, 10.0f }; }
 ly_point ly_track(void) { return (ly_point){ 0, -11.05f }; }

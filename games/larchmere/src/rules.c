@@ -248,6 +248,13 @@ bool lm_can_place(const lm_state *s, int seat, int tile, int space, bool any_num
   return touches(pl, space) && !craft_clash(pl, tile, space);
 }
 
+int lm_open_spaces(const lm_player *pl, int kind) {
+  map_init();
+  int n = 0;
+  for (int i = 0; i < LM_SPACES; i++) n += MAP[i].kind == kind && pl->estate[i] == LM_NONE && touches(pl, i);
+  return n;
+}
+
 bool lm_region_full(const lm_player *pl, int region) {
   for (int i = 0; i < LM_SPACES; i++)
     if (MAP[i].region == region && pl->estate[i] == LM_NONE) return false;
@@ -334,6 +341,17 @@ static int store_free(const lm_player *pl) {
   return -1;
 }
 
+/* room in the store for a new tile: a free slot, or, when all three are full, the oldest (slot 0) goes back to the
+ * bag and the others move down */
+static int store_make_room(lm_state *s, lm_player *pl) {
+  int k = store_free(pl);
+  if (k >= 0) return k;
+  s->bag[pl->store[0]]++;
+  for (int i = 0; i + 1 < LM_STORE; i++) pl->store[i] = pl->store[i + 1];
+  pl->store[LM_STORE - 1] = LM_NONE;
+  return LM_STORE - 1;
+}
+
 /* ── moves ──────────────────────────────────────────────────────────── */
 
 static int push(bk_move *out, int n, int cap, bk_move m) {
@@ -346,8 +364,6 @@ static int push(bk_move *out, int n, int cap, bk_move m) {
 static bool die_repeats(const lm_state *s, int d) { return d == 1 && s->dice[0] && s->dice[0] == s->dice[1]; }
 
 static int take_moves(const lm_state *s, int die, int mask, bk_move *out, int n, int cap) {
-  const lm_player *pl = &s->p[s->seat];
-  if (store_free(pl) < 0) return n;
   for (int k = 0; k < LM_DEPOTS; k++) {
     if (die != LM_DIE_EFFECT && lm_die_cost(s, die, k + 1) < 0) continue;
     for (int j = 0; j < LM_DEPOT_SLOTS; j++) {
@@ -388,7 +404,7 @@ static int sell_moves(const lm_state *s, int die, bk_move *out, int n, int cap) 
 
 static int buy_moves(const lm_state *s, bk_move *out, int n, int cap) {
   const lm_player *pl = &s->p[s->seat];
-  if (s->bought || pl->silver < 2 || store_free(pl) < 0) return n;
+  if (s->bought || pl->silver < 2) return n;
   for (int k = 0; k < LM_MARKET; k++) {
     int t = s->market[k];
     if (t == LM_NONE) continue;
@@ -531,8 +547,9 @@ void lm_apply(lm_state *s, bk_move m) {
   switch (lm_move_type(m)) {
   case M_TAKE: {
     spend(s, a, b + 1);
-    int t = s->depot[b][c], k = store_free(pl);
-    if (t == LM_NONE || k < 0) CW_FATAL("larchmere: an empty take");
+    int t = s->depot[b][c];
+    if (t == LM_NONE) CW_FATAL("larchmere: an empty take");
+    int k = store_make_room(s, pl);
     pl->store[k] = (uint8_t)t;
     s->depot[b][c] = LM_NONE;
     resume(s);
@@ -566,8 +583,8 @@ void lm_apply(lm_state *s, bk_move m) {
     resume(s);
     break;
   case M_BUY: {
-    int k = store_free(pl);
-    if (s->bought || pl->silver < 2 || k < 0 || s->market[b] == LM_NONE) CW_FATAL("larchmere: an illegal purchase");
+    if (s->bought || pl->silver < 2 || s->market[b] == LM_NONE) CW_FATAL("larchmere: an illegal purchase");
+    int k = store_make_room(s, pl);
     pl->silver = (uint8_t)(pl->silver - 2);
     pl->store[k] = s->market[b];
     s->market[b] = LM_NONE;
@@ -699,8 +716,7 @@ float lm_move_worth(const lm_state *s, bk_move m) {
   case M_TAKE: {
     int t = s->depot[b][c], kind = lm_tile_kind(t);
     if (a < 2) cost = (float)lm_die_cost(s, a, b + 1);
-    int open = 0;
-    for (int i = 0; i < LM_SPACES; i++) open += MAP[i].kind == kind && pl->estate[i] == LM_NONE && touches(pl, i);
+    int open = lm_open_spaces(pl, kind);
     return (open ? 1.6f : 0.2f) + (kind == K_KEEP ? 0.6f : 0) - 0.4f * cost;
   }
   case M_BUILD: {

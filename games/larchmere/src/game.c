@@ -153,6 +153,7 @@ static void build_targets(mg_game *g) {
 
 int mg_cursor(const mg_game *g) { return bk_select_target(g->sel, g->turn); }
 const mg_target *mg_cursor_target(const mg_game *g) {
+  if (g->targets_dirty) return NULL; /* the list belongs to a table already gone */
   int t = mg_cursor(g);
   return t >= 0 && t < g->ntargets ? &g->target[t] : NULL;
 }

@@ -13,6 +13,7 @@
  *   LARCHMERE_FAST=1          short waits between moves
  *   LARCHMERE_NEWCOMER=1      a test player on seat 1 who only follows the screen (=lost: it never chooses)
  * The debug request `replay` replays the match from its own input recording and compares (game.replay_match). */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -60,7 +61,7 @@ static struct {
 
 static void backdrop(cw_shell_screen screen, cw_vec2 canvas, void *user);
 
-static struct { int mode, wait, hops, search; cw_rng rng; int32_t moves; } NB; /* the newcomer test player (newcomer_tick) */
+static struct { int mode, wait, hops, search, last_cursor; bool flip; cw_rng rng; int32_t moves; } NB; /* the newcomer test player (newcomer_tick) */
 
 static void set_view(void) {
   mg_set_view(&M.g, (cw_view3d){ cw_node_get(cw_node_get(cw_tree_root(cw_scene_app_tree()), "World"), "Camera"), { 0, 0, 1280, 720 } });
@@ -308,6 +309,15 @@ static int move_want(bk_move m) {
   const lm_state *s = mg_state(&M.g);
   const lm_player *me = &s->p[0];
   int type = lm_move_type(m);
+  /* a tile only when it can see a place for it on its estate */
+  if (type == M_TAKE && !lm_open_spaces(me, lm_tile_kind(s->depot[lm_move_b(m)][lm_move_c(m)]))) return 0;
+  if (type == M_BUY && !lm_open_spaces(me, lm_tile_kind(s->market[lm_move_b(m)]))) return 0;
+  bool dice_left = s->dice[0] || s->dice[1] || s->dice[2];
+  if (type == M_BUY && dice_left && !used[M_DONE]) return 0; /* (it keeps its silver for the end of a turn once) */
+  if ((type == M_TAKE || type == M_BUY) && !M.g.free_die_moves[0]) {
+    int tile = type == M_TAKE ? s->depot[lm_move_b(m)][lm_move_c(m)] : s->market[lm_move_b(m)];
+    if (tile == T_KEEP) return 3; /* a keep: the free die it has not had */
+  }
   if (!used[type]) return type == M_HIRE ? 2 : 3;
   if (type == M_BUILD) {
     int tile = me->store[lm_move_b(m)];
@@ -321,7 +331,7 @@ static int move_want(bk_move m) {
     return 2;
   }
   if (lm_move_a(m) == LM_DIE_FREE && !M.g.free_die_moves[0] && (type == M_BUILD || type == M_TAKE || type == M_SELL || type == M_HIRE)) return 3;
-  if (type == M_TAKE) return 1 + (me->silver >= 2 && !used[M_BUY] ? 0 : 1);
+  if (type == M_TAKE) return 2;
   if (type == M_SELL) return used[M_BUY] ? 2 : 3; /* silver for the market */
   if (type == M_BUY) return 2;
   if (type == M_QUAY) return 2;
@@ -354,9 +364,25 @@ static void newcomer_tick(void) {
     if (NB.wait > 0) NB.wait--;
     else if (NB.hops > 0) { v[n++] = (cw_action_value){ M.g.act[A_RIGHT], 1 }; NB.hops--; NB.wait = 3; }
     else if (NB.mode == 2) { v[n++] = (cw_action_value){ M.g.act[A_RIGHT], 1 }; NB.wait = 3; }
-    else if (NB.search < 3 * M.g.ntargets && newcomer_want(mg_cursor_target(&M.g)) < newcomer_best()) {
-      static const int WAYS[4] = { A_RIGHT, A_RIGHT, A_DOWN, A_LEFT };
-      v[n++] = (cw_action_value){ M.g.act[NB.search % 7 == 6 ? A_UP : WAYS[NB.search % 4]], 1 };
+    else if (NB.search < 24 && newcomer_want(mg_cursor_target(&M.g)) < newcomer_best()) {
+      /* toward the choice it wants, the way the eye goes: along the longer of the two distances on screen, the other
+       * way when a press left the cursor where it was */
+      int best = 0, bw = -1, cur = mg_cursor(&M.g);
+      for (int i = 0; i < M.g.ntargets; i++) {
+        int w = newcomer_want(&M.g.target[i]);
+        if (w > bw) bw = w, best = i;
+      }
+      cw_cursors *cs = bk_select_cursors(M.g.sel);
+      cw_vec2 a = cw_cursors_screen(cs, 0, cur), b = cw_cursors_screen(cs, 0, best);
+      float dx = b.x - a.x, dy = b.y - a.y;
+      bool horiz = fabsf(dx) >= fabsf(dy);
+      if (cur == NB.last_cursor) NB.flip = !NB.flip;
+      if (NB.flip) horiz = !horiz;
+      if (horiz && fabsf(dx) < 2) horiz = false;
+      if (!horiz && fabsf(dy) < 2) horiz = true;
+      NB.last_cursor = cur;
+      int act = horiz ? (dx > 0 ? A_RIGHT : A_LEFT) : (dy > 0 ? A_DOWN : A_UP);
+      v[n++] = (cw_action_value){ M.g.act[act], 1 };
       NB.search++;
       NB.wait = 3;
     } else {
@@ -365,6 +391,8 @@ static void newcomer_tick(void) {
       if (t && t->kind == TG_MOVE) NB.moves++;
       NB.hops = t && t->kind == TG_MOVE ? cw_rng_int(&NB.rng, 0, 3) : 0;
       NB.search = 0;
+      NB.last_cursor = -1;
+      NB.flip = false;
       NB.wait = 4;
     }
   }
