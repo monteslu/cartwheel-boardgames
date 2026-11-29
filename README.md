@@ -40,6 +40,7 @@ and open one in any wasmcart player.
 | [Sunpeak Trail](#sunpeak-trail) | 1-4 | race through jungle, rivers and villages, building a deck as you go | playable |
 | [Bolt Haulers](#bolt-haulers) | 1-4 | bolt a freighter together from scrap tiles, then fly it through rocks and raiders | playable |
 | [Wealdmark](#wealdmark) | 1-4 | lay land tiles into one countryside and stand wardens on its lanes, towns and meadows | playable |
+| [Saltmark](#saltmark) | 1-4 | trade along the routes of the North Sea and the Baltic and open offices in real towns | playable |
 
 <!-- One section per game, in the table's order. Template:
 ### <Title>
@@ -271,6 +272,20 @@ the meadows score, and the most points wins.
 - **Players:** 2-4, any mix of people and computer opponents; one person plays a Normal computer opponent
 - **Folder:** `games/wealdmark`
 - **Credits:** inspired by Carcassonne
+
+### Saltmark
+
+![Saltmark mid-game: a sea chart of the North Sea and the Baltic with real trading towns from London and Bruges to Bergen, Visby and Novgorod, wooden trader blocks in four colours on the posts between them and little office houses on the towns' squares](docs/screenshots/saltmark.jpg)
+Place traders on the posts of the routes between real medieval trading towns. Hold every post of a route to claim it:
+open an office in one of its towns, learn the ability a town teaches, or take a point, while each town scores for
+whoever holds the most offices there. Push rivals off posts (they get a trader back for it), and at the end add your
+abilities, the towns you hold and your widest chain of office towns.
+
+- **Players:** 2-4, any mix of people and computer opponents (Easy, Normal or Hard); one person plays a Normal
+  computer opponent
+- **Map:** 26 real towns at their real places (coastlines from Natural Earth)
+- **Folder:** `games/saltmark`
+- **Credits:** inspired by Hansa Teutonica
 
 ## For developers
 
