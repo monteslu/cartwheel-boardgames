@@ -38,6 +38,7 @@ and open one in any wasmcart player.
 | [Northlight Fair](#northlight-fair) | 1-4 | draw goods onto a row and win it in open bids with numbered seal stones | playable |
 | [Sevenfold Vale](#sevenfold-vale) | 1-4 | reshape a valley of seven lands into your folk's home and build on it | playable |
 | [Sunpeak Trail](#sunpeak-trail) | 1-4 | race through jungle, rivers and villages, building a deck as you go | playable |
+| [Bolt Haulers](#bolt-haulers) | 1-4 | bolt a freighter together from scrap tiles, then fly it through rocks and raiders | playable |
 
 <!-- One section per game, in the table's order. Template:
 ### <Title>
@@ -245,6 +246,18 @@ round.
 - **Players:** 2-4, any mix of people and computer opponents; one person plays one to three computer rivals
 - **Folder:** `games/sunpeaktrail`
 - **Credits:** inspired by The Quest for El Dorado
+
+### Bolt Haulers
+
+![Bolt Haulers in the last round's flight: three salvage freighters bolted together from coloured module tiles side by side, a rock flying in at one hull, the route card up in the middle and the crews' tokens strung along the route strip](docs/screenshots/bolthaulers.jpg)
+Each round you take tiles from an open yard one at a time and bolt them to your hull, clamp to clamp, then fly it
+along a route of rocks, raiders, depots and markets. Rocks and raider shots knock tiles off, and a hull can split in
+two. Payday pays for finish place, the tidiest hull and cargo, less every tile lost; most credits after three rounds
+wins.
+
+- **Players:** 1-4 (computer at Easy, Normal or Hard for any empty seat)
+- **Folder:** `games/bolthaulers`
+- **Credits:** inspired by Galaxy Trucker
 
 ## For developers
 
