@@ -5,6 +5,7 @@
 #include "boardkit/bk_view.h"
 #include "view.h"
 
+#define SV_PILL_LIFE 1.6f /* seconds a points pill shows */
 #define SV_TOKENS 48   /* power tokens in flight between bowls at once */
 
 /* painted faces */
@@ -49,7 +50,10 @@ typedef struct sv_view_state {
   int opt_face[SV_OPTS];
   /* the HUD's numbers */
   bk_counter vp[SV_MAX_PLAYERS];
-  bk_deltas deltas;
+  /* a seat's points change shows as a pill in its panel header, one at a time: changes that come while one shows are
+   * summed and shown after it */
+  int pill_value[SV_MAX_PLAYERS], pill_pending[SV_MAX_PLAYERS];
+  float pill_age[SV_MAX_PLAYERS];
   int shown_bowl[SV_MAX_PLAYERS][3];        /* the bowls as the HUD shows them (tokens in flight not yet landed) */
   int known_bowl[SV_MAX_PLAYERS][3];        /* the rules' bowls when last looked at */
   sv_token tok[SV_TOKENS];

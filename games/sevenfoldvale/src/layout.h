@@ -62,11 +62,11 @@ static inline t3_vec3 sv_opt_at(int i, int n) {
 /* the path board: right of the valley; four columns, step 0 nearest the players */
 #define SV_PATH_W 0.62f
 #define SV_PATH_STEP 0.5f
-#define SV_PATH_BOARD_W 3.1f   /* four columns and, on the left, the scale of steps with the power they pay */
-#define SV_PATH_GUTTER 0.5f
+#define SV_PATH_BOARD_W 3.3f   /* four columns and, on the left, the scale of steps with the power they pay */
+#define SV_PATH_GUTTER 0.7f
 static inline t3_vec3 sv_path_board_at(void) {
   cw_vec2 h = sv_board_half();
-  return (t3_vec3){ SV_BOARD_X + h.x + 2.0f, 0.02f, -0.15f };
+  return (t3_vec3){ SV_BOARD_X + h.x + 2.1f, 0.02f, -0.15f };
 }
 static inline t3_vec3 sv_path_step_at(int path, int step) {
   t3_vec3 c = sv_path_board_at();
@@ -80,16 +80,18 @@ static inline t3_vec3 sv_path_at(int path) {
 }
 
 /* the far edge: power actions on the left, boons on the right */
+#define SV_TILE 1.12f    /* power action and boon tiles: square, this wide */
+#define SV_TILE_PITCH 1.2f
+#define SV_TILE_ROW_X (-6.39f)
+static inline float sv_tile_row_z(void) { return -sv_board_half().y - 0.98f; }
 static inline t3_vec3 sv_power_at(int a) {
-  cw_vec2 h = sv_board_half();
-  return (t3_vec3){ SV_BOARD_X - h.x + 0.6f + 0.98f * (float)a, 0.03f, -h.y - 0.7f };
+  return (t3_vec3){ SV_TILE_ROW_X + SV_TILE_PITCH * (float)a, 0.03f, sv_tile_row_z() };
 }
 /* boon b's place: the boons in this game side by side, from the left (those left out of a smaller game leave no gap) */
 static inline t3_vec3 sv_boon_at(const sv_state *s, int b) {
-  cw_vec2 h = sv_board_half();
   int slot = 0;
   for (int i = 0; i < b; i++) slot += s->boon_owner[i] != -2;
-  return (t3_vec3){ SV_BOARD_X - h.x + 5.75f + 0.98f * (float)slot, 0.03f, -h.y - 0.7f };
+  return (t3_vec3){ SV_TILE_ROW_X + SV_TILE_PITCH * (float)(SV_POWER_ACTS + slot) + 0.3f, 0.03f, sv_tile_row_z() };
 }
 
 #endif

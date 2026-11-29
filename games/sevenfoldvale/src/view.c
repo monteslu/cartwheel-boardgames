@@ -283,15 +283,15 @@ static void build_side(void) {
       set_vis(SV.path_marker[p][t], false);
     }
   for (int a = 0; a < SV_POWER_ACTS; a++) {
-    SV.power[a] = bk_card_new(SV.world, "PowerAction", &(bk_card_desc){ .width = 0.9f, .height = 0.9f, .thickness = 0.03f, .corner = 0.06f,
+    SV.power[a] = bk_card_new(SV.world, "PowerAction", &(bk_card_desc){ .width = SV_TILE, .height = SV_TILE, .thickness = 0.03f, .corner = 0.06f,
                                                                         .front = SV_FACE_POWER0 + a, .back = -1, .face_px = 300,
                                                                         .edge = { 0.3f, 0.2f, 0.36f, 1 } });
     cw_node3d_set_position(SV.power[a], sv_power_at(a));
-    SV.power_used[a] = prim(SV.world, "Taken", "CYLINDER", (t3_vec3){ 0.5f, 0.05f, 0.5f }, 0x4a4450, 0.7f);
+    SV.power_used[a] = prim(SV.world, "Taken", "CYLINDER", (t3_vec3){ 0.62f, 0.05f, 0.62f }, 0x4a4450, 0.7f);
     set_vis(SV.power_used[a], false);
   }
   for (int b = 0; b < SV_BOONS; b++) {
-    SV.boon[b] = bk_card_new(SV.world, "Boon", &(bk_card_desc){ .width = 0.9f, .height = 0.9f, .thickness = 0.03f, .corner = 0.06f,
+    SV.boon[b] = bk_card_new(SV.world, "Boon", &(bk_card_desc){ .width = SV_TILE, .height = SV_TILE, .thickness = 0.03f, .corner = 0.06f,
                                                                 .front = SV_FACE_BOON0 + b, .back = -1, .face_px = 300,
                                                                 .edge = { 0.55f, 0.45f, 0.25f, 1 } });
     SV.boon_owner[b] = prim(SV.world, "BoonOwner", "CYLINDER", (t3_vec3){ 0.26f, 0.06f, 0.26f }, 0xffffff, 0.6f);
@@ -317,13 +317,11 @@ void sv_view_init(cw_tree *tree, cw_node world, cw_node cam, sv_game *g) {
   build_land();
   build_pieces();
   build_side();
-  bk_deltas_init(&SV.deltas);
-  SV.deltas.rise = 0.03f;
   /* the camera frames the valley, the path board on the right and the rows on both edges */
   /* framed (a numeric fit over the table's extents) between the player panels and the focus band, clear of the round
    * tiles on the left */
-  float d = 14.15f;
-  t3_vec3 tgt = { -0.36f, 0, 0.34f };
+  float d = 14.55f;
+  t3_vec3 tgt = { -0.40f, 0, 0.24f };
   cw_node3d_set_position(SV.cam, (t3_vec3){ tgt.x, tgt.y + d * 0.86f, tgt.z + d * 0.5f });
   cw_node3d_look_at(SV.cam, tgt, (t3_vec3){ 0, 1, 0 });
 }
@@ -339,6 +337,7 @@ void sv_view_start(void) {
   }
   for (int p = 0; p < SV_MAX_PLAYERS; p++) {
     bk_counter_init(&SV.vp[p], s->p[p].vp);
+    SV.pill_value[p] = SV.pill_pending[p] = 0, SV.pill_age[p] = SV_PILL_LIFE;
     for (int b = 0; b < 3; b++) SV.shown_bowl[p][b] = SV.known_bowl[p][b] = s->p[p].bowl[b];
     for (int t = 0; t < SV_PATHS; t++) SV.marker_y[p][t] = -1;
   }
@@ -468,12 +467,12 @@ static void sync_side(float dt) {
     set_vis(SV.boon_owner[b], inplay && o >= 0);
     if (o >= 0) {
       set_col(SV.boon_owner[b], SV_SEAT_RGB[o], 0.15f);
-      cw_node3d_set_position(SV.boon_owner[b], (t3_vec3){ at.x + 0.3f, at.y + 0.05f, at.z - 0.3f });
+      cw_node3d_set_position(SV.boon_owner[b], (t3_vec3){ at.x + 0.4f, at.y + 0.05f, at.z - 0.4f });
     }
     for (int c = 0; c < 9; c++) {
       bool on = inplay && o == -1 && c < s->boon_coins[b];
       set_vis(SV.boon_coin[b][c], on);
-      if (on) cw_node3d_set_position(SV.boon_coin[b][c], (t3_vec3){ at.x + 0.3f - 0.05f * (float)(c / 3), at.y + 0.04f + 0.032f * (float)(c % 3), at.z + 0.62f });
+      if (on) cw_node3d_set_position(SV.boon_coin[b][c], (t3_vec3){ at.x - 0.3f + 0.17f * (float)(c / 3), at.y + 0.04f + 0.032f * (float)(c % 3), at.z + 0.7f });
     }
   }
   bool person = turn >= 0 && !sv_game_is_cpu(SV.g, turn);
@@ -557,7 +556,7 @@ static void sync_scores(void) {
   for (int p = 0; p < s->players; p++)
     if (s->p[p].vp != SV.vp[p].target) {
       int d = s->p[p].vp - SV.vp[p].target;
-      bk_deltas_add(&SV.deltas, sv_hud_vp_point(p), d, d > 0 ? cw_hex((SV_SEAT_RGB[p] << 8) | 0xff) : cw_hex(0xf08a7aff));
+      SV.pill_pending[p] += d;
       bk_counter_set(&SV.vp[p], s->p[p].vp);
     }
 }
@@ -629,6 +628,9 @@ void sv_view_update(float dt) {
   sync_scores();
   sync_bowls(dt);
   for (int p = 0; p < SV_MAX_PLAYERS; p++) bk_counter_update(&SV.vp[p], dt);
-  bk_deltas_update(&SV.deltas, dt);
+  for (int p = 0; p < SV_MAX_PLAYERS; p++) { /* the next pill once the last has gone */
+    SV.pill_age[p] += dt;
+    if (SV.pill_age[p] >= SV_PILL_LIFE && SV.pill_pending[p]) SV.pill_value[p] = SV.pill_pending[p], SV.pill_pending[p] = 0, SV.pill_age[p] = 0;
+  }
   bk_select_update(SV.g->sel, dt);
 }
