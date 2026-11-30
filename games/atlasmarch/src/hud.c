@@ -276,6 +276,7 @@ static void choice_words(const am_state *s, int turn, int tg, char *buf, size_t 
     bool held = c < AM_NTERR && s->owner[c] == turn;
     snprintf(buf, cap, "%s card: %s%s. %s", AM_DESIGN_NAMES[am_card_design(c)], c < AM_NTERR ? AM_TERRS[c].name : "Wild",
              held ? " (yours: +2 there if traded)" : "", ((g->picked >> c) & 1u) ? "Picked: choose it again to put it back" : "Pick it for a set of three");
+    snprintf(buf + strlen(buf), cap - strlen(buf), " (the next set is worth %d)", am_set_value(s->sets_traded));
     return;
   }
   int role = tg >= LY_T_BTN0 ? g->btn_role[tg - LY_T_BTN0] : 0;
@@ -389,6 +390,31 @@ static void foot_box(int i, float x, float y, float w, float h) {
   float *r = &AV.foot[4 * i];
   r[0] = x, r[1] = y, r[2] = w, r[3] = h;
 }
+/* what the pointer is over (drawing only): a lit target, else any region's army or name, else -1 */
+static int hovered(void) {
+  int h = bk_select_hover(AV.g->sel);
+  if (h >= 0) return h;
+  cw_pointer pt = cw_input_pointer();
+  if (!pt.present) return -1;
+  cw_vec2 q = cw_r2d_window_to_canvas(pt.pos), sz = cw_r2d_canvas_size();
+  int best = -1;
+  float bd = sz.y * 0.035f;
+  for (int t = 0; t < AM_NTERR; t++) {
+    cw_vec2 a = am_view_screen(ly_region(t)), b = am_view_screen((t3_vec3){ AM_TERRS[t].lx, LY_BOARD_Y, AM_TERRS[t].lz });
+    float d = fminf(hypotf(a.x - q.x, a.y - q.y), hypotf(b.x - q.x, b.y - q.y));
+    if (d < bd) bd = d, best = t;
+  }
+  return best;
+}
+/* a region in words: name, continent and its bonus, owner and troops, capital */
+static void region_words(const am_state *s, int t, char *buf, size_t cap) {
+  int o = s->owner[t], cont = AM_TERRS[t].cont;
+  snprintf(buf, cap, "%s (%s, +%d held whole): %s, %d troop%s", AM_TERRS[t].name, AM_CONTS[cont].name, AM_CONTS[cont].bonus,
+           o < 0 ? "not dealt yet" : am_owner_name(o), s->troops[t], s->troops[t] == 1 ? "" : "s");
+  for (int p = 0; p < s->players; p++)
+    if (s->capital[p] == t) snprintf(buf + strlen(buf), cap - strlen(buf), ", %s's capital", AM_SEAT_NAMES[p]);
+}
+
 static void foot_draw(const am_state *s, int turn, const char *const *names) {
   cw_vec2 sz = cw_r2d_canvas_size();
   cw_font f = cw_ui_font_sans();
@@ -411,8 +437,14 @@ static void foot_draw(const am_state *s, int turn, const char *const *names) {
   float ps = fit(line, sizeof line, sz.y * 0.028f, min_size, mid_w);
   float w0 = text(cx, sz.y * 0.892f, ps, seat_text(turn), line, 1, sz.y * 0.002f);
   foot_box(0, cx - w0 * 0.5f, sz.y * 0.892f, w0, line_h(ps));
-  int tg = bk_select_target(AV.g->sel, turn);
-  if (!(cpu && AV.g->stage == ST_BASE && tg >= 0 && AV.g->act[tg].type == A_NONE)) {
+  int tg = bk_select_target(AV.g->sel, turn), hv = cpu ? -1 : hovered();
+  if (hv >= 0 && hv != tg && (hv < AM_NTERR || AV.g->act[hv].type != A_NONE)) { /* the pointer's word on what it is over */
+    if (AV.g->act[hv].type != A_NONE) choice_words(s, turn, hv, line, sizeof line);
+    else region_words(s, hv, line, sizeof line);
+    float cs = fit(line, sizeof line, sz.y * 0.026f, min_size, mid_w);
+    float w1 = text(cx, sz.y * 0.927f, cs, cw_hex(0xf4e7c8ff), line, 1, 0);
+    foot_box(1, cx - w1 * 0.5f, sz.y * 0.927f, w1, line_h(cs));
+  } else if (!(cpu && AV.g->stage == ST_BASE && tg >= 0 && AV.g->act[tg].type == A_NONE)) {
     choice_words(s, turn, tg, line, sizeof line);
     if (line[0]) {
       float cs = fit(line, sizeof line, sz.y * 0.026f, min_size, mid_w);
