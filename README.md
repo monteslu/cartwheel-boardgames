@@ -2,9 +2,7 @@
 
 [![CI](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml/badge.svg)](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml)
 
-Twenty-five tabletop games for one shared screen, built with
-Twenty-three tabletop games for one shared screen, built with
-Twenty-four tabletop games for one shared screen, built with
+Twenty-six tabletop games for one shared screen, built with
 [cartwheel-engine](https://github.com/monteslu/cartwheel-engine). Every game:
 
 - plays on one screen with up to four people, even when they share a single gamepad;
