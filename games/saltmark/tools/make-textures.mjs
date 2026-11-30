@@ -9,7 +9,8 @@
 //             height with relief shaded from the north-west, woods, marsh, lakes and rivers; the coast inked; the seas
 //             named, a compass rose, a cartouche with a scale of sea leagues and a border graduated in degrees; the
 //             routes (roads on land, sea lanes over water), a socket for every trading post, each town's seal, its row
-//             of office squares (pips: the rank each needs) and its ability badge (world x -11..11, z -6.2..6.2 on 2048 x 1154 pixels; src/layout.h uses the same numbers)
+//             of office squares (pips: the rank each needs) and its ability badge (world x -11..11, z -6.2..6.2 on
+//             2048 x 1154 pixels; src/layout.h uses the same numbers)
 // table.png   the oak of the table
 // icons.png   the HUD's 2D art: the five ability emblems, a trader, an office (256 px cells; src/view.c names the cells)
 import { deflateSync } from 'node:zlib';
