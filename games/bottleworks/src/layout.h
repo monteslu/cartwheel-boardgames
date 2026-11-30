@@ -8,10 +8,10 @@
 #include "three.h"
 
 #define LY_TOP 0.1f       /* the table cloth's top */
-#define LY_TILE 1.3f      /* a factory tile's edge */
-#define LY_BAY 1.5f       /* bay pitch */
-#define LY_WORKS_W 7.75f  /* one works, bays and the special column */
-#define LY_WORKS_GAP 0.35f
+#define LY_TILE 1.28f     /* a factory tile's edge */
+#define LY_BAY 1.45f      /* bay pitch */
+#define LY_WORKS_W 7.5f   /* one works, bays and the special column */
+#define LY_WORKS_GAP 0.3f
 #define LY_WORKS_Z 0.55f  /* the near edge of the floor's first row */
 #define LY_MARKET_Z0 (-3.3f)
 #define LY_MARKET_PITCH 1.42f
@@ -49,25 +49,25 @@ static inline float ly_works_x(int players, int seat) {
 static inline t3_vec3 ly_bay(int players, int seat, int bay) {
   float x0 = ly_works_x(players, seat);
   int col = bay < BW_FLOOR ? bay % 4 : 4, row = bay < BW_FLOOR ? bay / 4 : bay - BW_FLOOR;
-  return (t3_vec3){ x0 + 0.8f + (float)col * LY_BAY + (col == 4 ? 0.12f : 0), LY_TOP, LY_WORKS_Z + 0.8f + (float)row * LY_BAY };
+  return (t3_vec3){ x0 + 0.78f + (float)col * LY_BAY + (col == 4 ? 0.1f : 0), LY_TOP, LY_WORKS_Z + 0.78f + (float)row * LY_BAY };
 }
 /* the crew strip in front of the floor: free crew on the left, the canteen in the middle, kept tiles on the right */
 static inline t3_vec3 ly_crew_spot(int players, int seat, int i) {
   float x0 = ly_works_x(players, seat);
-  return (t3_vec3){ x0 + 0.35f + 0.42f * (float)(i % 9), LY_TOP, LY_WORKS_Z + 5.25f + 0.05f * (float)(i / 9) };
+  return (t3_vec3){ x0 + 0.35f + 0.38f * (float)(i % 9), LY_TOP, LY_WORKS_Z + 5.25f + 0.05f * (float)(i / 9) };
 }
 static inline t3_vec3 ly_canteen(int players, int seat) {
   float x0 = ly_works_x(players, seat);
-  return (t3_vec3){ x0 + 6.85f + 0.12f, LY_TOP, LY_WORKS_Z + 0.8f + 2 * LY_BAY };
+  return (t3_vec3){ x0 + 0.78f + 4 * LY_BAY + 0.1f, LY_TOP, LY_WORKS_Z + 0.78f + 2 * LY_BAY };
 }
 static inline t3_vec3 ly_kept(int players, int seat, int k) {
   float x0 = ly_works_x(players, seat);
-  return (t3_vec3){ x0 + 4.55f + 1.05f * (float)k, LY_TOP, LY_WORKS_Z + 5.35f };
+  return (t3_vec3){ x0 + 4.0f + 0.88f * (float)k, LY_TOP, LY_WORKS_Z + 5.35f };
 }
 /* the seat's order tile, at its works' back corner */
 static inline t3_vec3 ly_badge(int players, int seat) {
   float x0 = ly_works_x(players, seat);
-  return (t3_vec3){ x0 + 6.97f, LY_TOP, LY_WORKS_Z + 5.35f };
+  return (t3_vec3){ x0 + 6.72f, LY_TOP, LY_WORKS_Z + 5.35f };
 }
 static inline t3_vec3 ly_market(int slot) {
   int row = slot / LY_MARKET_ROW, col = slot % LY_MARKET_ROW;

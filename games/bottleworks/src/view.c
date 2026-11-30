@@ -326,21 +326,21 @@ static void build_works(int players) {
       t3_vec3 c = ly_bay(players, p, bay);
       bool paid = bay >= BW_PAID_BAY && bay < BW_FLOOR;
       uint32_t floor = bay >= BW_FLOOR ? 0xa9b4b8 : paid ? 0xb0a48c : 0xb3aa98;
-      bw_gb_box(b, v3(c.x, LY_TOP + 0.004f, c.z), v3(0.7f, 0.004f, 0.7f), 0, floor);
+      bw_gb_box(b, v3(c.x, LY_TOP + 0.004f, c.z), v3(0.68f, 0.004f, 0.68f), 0, floor);
       for (int k = 0; k < 4; k++) {
         float sx = k & 1 ? 1.0f : -1.0f, sz = k & 2 ? 1.0f : -1.0f;
-        bw_gb_box(b, v3(c.x + sx * 0.62f, LY_TOP + 0.01f, c.z + sz * 0.68f), v3(0.08f, 0.006f, 0.02f), 0, 0xf2c230);
-        bw_gb_box(b, v3(c.x + sx * 0.68f, LY_TOP + 0.01f, c.z + sz * 0.62f), v3(0.02f, 0.006f, 0.08f), 0, 0xf2c230);
+        bw_gb_box(b, v3(c.x + sx * 0.6f, LY_TOP + 0.01f, c.z + sz * 0.66f), v3(0.08f, 0.006f, 0.02f), 0, 0xf2c230);
+        bw_gb_box(b, v3(c.x + sx * 0.66f, LY_TOP + 0.01f, c.z + sz * 0.6f), v3(0.02f, 0.006f, 0.08f), 0, 0xf2c230);
       }
     }
     /* the canteen: low walls, benches and a coffee urn */
     t3_vec3 ct = ly_canteen(players, p);
-    bw_gb_box(b, v3(ct.x, LY_TOP + 0.005f, ct.z), v3(0.7f, 0.005f, 0.7f), 0, 0xc9b48c);
+    bw_gb_box(b, v3(ct.x, LY_TOP + 0.005f, ct.z), v3(0.68f, 0.005f, 0.68f), 0, 0xc9b48c);
     bw_gb_box(b, v3(ct.x, LY_TOP + 0.08f, ct.z - 0.68f), v3(0.7f, 0.08f, 0.02f), 0, 0xe6dcc6);
     bw_gb_box(b, v3(ct.x + 0.68f, LY_TOP + 0.08f, ct.z), v3(0.02f, 0.08f, 0.7f), 0, 0xe6dcc6);
     bw_gb_cyl(b, v3(ct.x + 0.5f, LY_TOP, ct.z - 0.5f), v3(ct.x + 0.5f, LY_TOP + 0.22f, ct.z - 0.5f), 0.07f, 12, 0xb0b8c0);
     /* the crew strip */
-    bw_gb_box(b, v3(x0 + 2.0f, LY_TOP + 0.003f, LY_WORKS_Z + 5.25f), v3(1.95f, 0.003f, 0.3f), 0, 0xa39a88);
+    bw_gb_box(b, v3(x0 + 1.85f, LY_TOP + 0.003f, LY_WORKS_Z + 5.25f), v3(1.8f, 0.003f, 0.3f), 0, 0xa39a88);
     geo_node(root, "Floor", b, VC, false);
     /* the paid bays' plates (until opened) */
     for (int k = 0; k < 2; k++) {
@@ -490,7 +490,7 @@ void bw_view_init(cw_tree *tree, cw_node world, cw_node cam, bw_game *g) {
   cw_node_set(V.pointer, "primitive", cw_val_enum("SPHERE"));
   cw_node_set(V.pointer, "size", cw_val_vec3(0.2f, 0.2f, 0.2f));
   cw_node_set(V.pointer, "layers", cw_val_int(2));
-  cw_node3d_set_position(cam, v3(0, 27.0f, 15.6f));
+  cw_node3d_set_position(cam, v3(0, 28.2f, 16.3f));
   cw_node3d_look_at(cam, v3(0, 0, 0.35f), v3(0, 1, 0));
   bk_deltas_init(&BV.deltas);
   BV.deltas.rise = 0.03f;
@@ -589,7 +589,7 @@ static void sync_tiles(const bw_state *s, float dt) {
         tile_view *tv = &V.tile[(int)q->kept[k]];
         t3_vec3 at = ly_kept(n, p, k);
         at.y += 0.02f;
-        place_piece(&tv->pc, at, 0.72f, true);
+        place_piece(&tv->pc, at, 0.66f, true);
         if (!tv->card_up) show(tv->model, true), tv->card_up = true;
       }
     for (int k = 0; k < 2; k++) show(V.paid_plate[p][k], !(q->opened & (1 << k)) && q->bay[BW_PAID_BAY + k] < 0);
