@@ -65,3 +65,56 @@ export function measureText(img, e) {
 export function measureFrame(img, audit) {
   return (audit.texts || []).map((e) => measureText(img, e));
 }
+
+// ---- the scene: the table at the table camera, with the HUD hidden (BK_NO_HUD) ----
+// meanL:    the frame's mean CIE L* (0 black .. 100 white): a dark table makes every piece murky.
+// spread:   the standard deviation of L*: a scene all in one tone (grey on grey, brown on brown) has none.
+// standout: the share of tiles (a 24 px square at 1080 lines, native scale) where something meets its surround at
+//           3:1 or more (WCAG 1.4.11, non-text contrast of graphical objects): the 90th against the 10th percentile
+//           luminance inside the tile. Pieces that blend into the board leave few such tiles.
+export const SCENE = { meanL: 30, spread: 14, standout: 0.04 };
+const lstar = (y) => (y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : (24389 / 27) * y);
+const LIN = Array.from({ length: 256 }, (_, i) => lin(i / 255));
+export function measureScene(img) {
+  const { w: W, h: H, rgba: d } = img;
+  const Y = new Float32Array(W * H);
+  let sum = 0, sum2 = 0;
+  for (let i = 0; i < W * H; i++) {
+    const y = 0.2126 * LIN[d[i * 4]] + 0.7152 * LIN[d[i * 4 + 1]] + 0.0722 * LIN[d[i * 4 + 2]];
+    Y[i] = y;
+    const l = lstar(y);
+    sum += l, sum2 += l * l;
+  }
+  const n = W * H, meanL = sum / n, spread = Math.sqrt(Math.max(0, sum2 / n - meanL * meanL));
+  const T = Math.max(8, Math.round(H / 45));
+  let tiles = 0, stand = 0;
+  const v = new Float32Array(T * T);
+  for (let ty = 0; ty + T <= H; ty += T) for (let tx = 0; tx + T <= W; tx += T) {
+    let k = 0;
+    for (let y = ty; y < ty + T; y++) for (let x = tx; x < tx + T; x++) v[k++] = Y[y * W + x];
+    const s = v.slice(0, k).sort();
+    const lo = s[Math.floor(k * 0.1)], hi = s[Math.floor(k * 0.9)];
+    tiles++;
+    if ((hi + 0.05) / (lo + 0.05) >= 3) stand++;
+  }
+  const standout = stand / tiles;
+  const fails = [];
+  if (meanL < SCENE.meanL) fails.push(`mean L* ${meanL.toFixed(1)} < ${SCENE.meanL}`);
+  if (spread < SCENE.spread) fails.push(`L* spread ${spread.toFixed(1)} < ${SCENE.spread}`);
+  if (standout < SCENE.standout) fails.push(`standout ${(standout * 100).toFixed(1)}% < ${SCENE.standout * 100}%`);
+  return { meanL, spread, standout, ok: !fails.length, fails };
+}
+// the controls a scene check must fail: the same frame darkened (a dim table) and flattened toward its mean colour
+// (pieces blending into the board)
+export function sceneControls(img) {
+  const { w, h, rgba } = img, n = w * h;
+  const dark = new Uint8Array(rgba), flat = new Uint8Array(rgba);
+  let m = [0, 0, 0];
+  for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) m[c] += rgba[i * 4 + c];
+  m = m.map((v) => v / n);
+  for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) {
+    dark[i * 4 + c] = Math.round(rgba[i * 4 + c] * 0.45);
+    flat[i * 4 + c] = Math.round(m[c] + (rgba[i * 4 + c] - m[c]) * 0.3);
+  }
+  return { dark: measureScene({ w, h, rgba: dark }), flat: measureScene({ w, h, rgba: flat }) };
+}

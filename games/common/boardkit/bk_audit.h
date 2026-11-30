@@ -7,7 +7,10 @@
  * it. The note is the debug field `bk.contrast` (JSON text), rewritten at the end of every window pass, so a test
  * that screenshots a frame and reads the field without stepping gets the boxes and colours of that very frame; the
  * frame's pixels say what each text sits on. Text drawn into a render target (a card face) is not HUD text and is
- * left out. Off (the default) it costs a flag test per call.
+ * judged here instead, always on (faces are painted once, often before a test switch can arrive): the fills painted
+ * into the target (rects, rounded rects, circles, polygons, plain sprites; a textured sprite or quad is an unknown
+ * ground) say what each text sits on, and the debug field `bk.faces` lists the face texts under the contrast rule
+ * (bk_contrast.h) with their file and line. Off (the default) the window audit costs a flag test per call.
  *
  * Nothing here reaches the simulation. A game needs no code for it. */
 #ifndef BK_AUDIT_H
@@ -27,6 +30,12 @@ cw_vec2 bk__audit_prompt_text(const char *file, int line, cw_font f, const char 
 void bk__audit_begin(const cw_r2d_pass_desc *d);
 void bk__audit_end(void);
 void bk__audit_set_transform(const cw_xform2d *m);
+void bk__audit_rect(cw_rect r, cw_color c);
+void bk__audit_round_rect(cw_rect r, float radius, int segments, cw_color c);
+void bk__audit_circle(cw_vec2 center, float radius, int segments, cw_color c);
+void bk__audit_polygon(const cw_vec2 *pts, int n, cw_color c);
+void bk__audit_sprite(const cw_sprite *s);
+void bk__audit_quad(cw_texture tex, const cw_vec2 pos[4], const cw_vec2 uv[4], cw_color c);
 
 #ifdef __cplusplus
 }
@@ -39,6 +48,12 @@ void bk__audit_set_transform(const cw_xform2d *m);
 #define cw_r2d_begin(...) bk__audit_begin(__VA_ARGS__)
 #define cw_r2d_end() bk__audit_end()
 #define cw_r2d_set_transform(...) bk__audit_set_transform(__VA_ARGS__)
+#define cw_r2d_rect(...) bk__audit_rect(__VA_ARGS__)
+#define cw_r2d_round_rect(...) bk__audit_round_rect(__VA_ARGS__)
+#define cw_r2d_circle(...) bk__audit_circle(__VA_ARGS__)
+#define cw_r2d_polygon(...) bk__audit_polygon(__VA_ARGS__)
+#define cw_r2d_sprite(...) bk__audit_sprite(__VA_ARGS__)
+#define cw_r2d_quad(...) bk__audit_quad(__VA_ARGS__)
 #endif
 
 #endif

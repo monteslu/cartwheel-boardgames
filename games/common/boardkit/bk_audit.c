@@ -6,11 +6,18 @@
 #undef cw_r2d_begin
 #undef cw_r2d_end
 #undef cw_r2d_set_transform
+#undef cw_r2d_rect
+#undef cw_r2d_round_rect
+#undef cw_r2d_circle
+#undef cw_r2d_polygon
+#undef cw_r2d_sprite
+#undef cw_r2d_quad
 
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
+#include "bk_contrast.h"
 #include "cartwheel/debug.h"
 #include "cartwheel/platform.h"
 
@@ -119,9 +126,204 @@ static void publish(void) {
   snprintf(w, (size_t)(end - w), "]}");
 }
 
+/* ── faces: text painted into a render target, judged against the fills under it ── */
+#define FILL_MAX 512
+#define POLY_MAX 24
+#define FACE_FAILS 64
+#define FACE_TARGETS 512
+typedef struct fill {
+  int kind; /* 0 rect, 1 circle, 2 polygon, 3 unknown (a textured draw: its bbox) */
+  float x0, y0, x1, y1, cx, cy, r;
+  int np;
+  cw_vec2 p[POLY_MAX];
+  cw_color c;
+} fill;
+typedef struct face_fail { uint64_t target; float ratio, need; cw_color fg, bg; char t[33]; char at[40]; } face_fail;
+static struct {
+  bool open;
+  uint64_t target;
+  bool cleared;
+  cw_color clear;
+  fill fills[FILL_MAX];
+  int nf;
+  face_fail fails[FACE_FAILS];
+  int nfail;
+  struct { uint64_t target; int judged, unknown; } per[FACE_TARGETS];
+  int nper;
+  char json[16384];
+} F;
+
+static int face_slot(uint64_t t) {
+  for (int i = 0; i < F.nper; i++) if (F.per[i].target == t) return i;
+  if (F.nper == FACE_TARGETS) return -1;
+  F.per[F.nper].target = t, F.per[F.nper].judged = 0, F.per[F.nper].unknown = 0;
+  return F.nper++;
+}
+
+static void face_publish(void) {
+  int judged = 0, unknown = 0;
+  for (int i = 0; i < F.nper; i++) judged += F.per[i].judged, unknown += F.per[i].unknown;
+  char *w = F.json, *end = F.json + sizeof F.json;
+  w += snprintf(w, (size_t)(end - w), "{\"faces\":%d,\"judged\":%d,\"unknown\":%d,\"fails\":[", F.nper, judged, unknown);
+  for (int i = 0; i < F.nfail && w < end - 400; i++) {
+    const face_fail *e = &F.fails[i];
+    w += snprintf(w, (size_t)(end - w), "%s{\"ratio\":%.2f,\"need\":%.1f,\"fg\":[%.3f,%.3f,%.3f,%.3f],\"bg\":[%.3f,%.3f,%.3f],\"t\":\"", i ? "," : "",
+                  (double)e->ratio, (double)e->need, (double)e->fg.r, (double)e->fg.g, (double)e->fg.b, (double)e->fg.a, (double)e->bg.r,
+                  (double)e->bg.g, (double)e->bg.b);
+    esc(&w, end, e->t);
+    w += snprintf(w, (size_t)(end - w), "\",\"at\":\"");
+    esc(&w, end, e->at);
+    w += snprintf(w, (size_t)(end - w), "\"}");
+  }
+  snprintf(w, (size_t)(end - w), "]}");
+}
+
+static void face_reg(void) {
+  static bool done;
+  if (done) return;
+  done = true;
+  F.json[0] = 0;
+  cw_debug_bytes("bk.faces", F.json, sizeof F.json);
+}
+
+static void add_fill(fill f) {
+  if (!F.open) return;
+  if (F.nf == FILL_MAX) memmove(F.fills, F.fills + 1, sizeof(fill) * (FILL_MAX - 1)), F.nf--; /* keep the latest */
+  if (A.has_xf) { /* a transformed fill: its bbox, an unknown ground unless a plain translate/scale */
+    cw_vec2 a = xf_pt(f.x0, f.y0), b = xf_pt(f.x1, f.y1);
+    if (A.xf.b != 0 || A.xf.c != 0) f.kind = 3;
+    f.x0 = fminf(a.x, b.x), f.x1 = fmaxf(a.x, b.x), f.y0 = fminf(a.y, b.y), f.y1 = fmaxf(a.y, b.y);
+    cw_vec2 cc = xf_pt(f.cx, f.cy);
+    f.cx = cc.x, f.cy = cc.y, f.r *= xf_scale();
+    for (int i = 0; i < f.np; i++) f.p[i] = xf_pt(f.p[i].x, f.p[i].y);
+  }
+  F.fills[F.nf++] = f;
+}
+
+static bool inside(const fill *f, float x, float y) {
+  if (x < f->x0 || x > f->x1 || y < f->y0 || y > f->y1) return false;
+  if (f->kind == 1) return (x - f->cx) * (x - f->cx) + (y - f->cy) * (y - f->cy) <= f->r * f->r;
+  if (f->kind == 2 && f->np > 2) {
+    bool in = false;
+    for (int i = 0, j = f->np - 1; i < f->np; j = i++)
+      if ((f->p[i].y > y) != (f->p[j].y > y) && x < (f->p[j].x - f->p[i].x) * (y - f->p[i].y) / (f->p[j].y - f->p[i].y) + f->p[i].x) in = !in;
+    return in;
+  }
+  return true;
+}
+
+/* the ground under a point: the fills there, composited over the clear colour; false when a textured draw or nothing
+ * opaque is under it */
+static bool ground_at(float x, float y, cw_color *out) {
+  int k = F.nf - 1;
+  cw_color acc = { 0, 0, 0, 0 };
+  float cover = 0; /* how much of the result is decided */
+  for (; k >= 0 && cover < 0.995f; k--) {
+    const fill *f = &F.fills[k];
+    if (!inside(f, x, y)) continue;
+    if (f->kind == 3) return false;
+    float a = f->c.a * (1 - cover);
+    acc.r += f->c.r * a, acc.g += f->c.g * a, acc.b += f->c.b * a, cover += a;
+  }
+  if (cover < 0.995f) {
+    if (!F.cleared) return false;
+    float a = 1 - cover;
+    acc.r += F.clear.r * a, acc.g += F.clear.g * a, acc.b += F.clear.b * a;
+  }
+  *out = (cw_color){ acc.r, acc.g, acc.b, 1 };
+  return true;
+}
+
+static void face_text(float x, float y, float w, float h, float em, cw_color c, cw_color o, float ow, const char *s, const char *file,
+                      int line) {
+  if (!F.open || !s || !*s || w <= 0 || h <= 0 || c.a < 0.6f) return;
+  int slot = face_slot(F.target);
+  if (slot < 0) return;
+  cw_vec2 p = xf_pt(x + w * 0.5f, y + h * 0.5f);
+  cw_color g;
+  if (!ground_at(p.x, p.y, &g)) {
+    F.per[slot].unknown++;
+    return;
+  }
+  F.per[slot].judged++;
+  if (o.a >= 0.6f && ow >= BK_OUTLINE_MIN) g = bk_over(o, g);
+  float ratio = bk_contrast(c, g), need = BK_TEXT_CONTRAST; /* a face is small on the table: the body floor always */
+  (void)em;
+  if (ratio >= need || F.nfail == FACE_FAILS) return;
+  face_fail *e = &F.fails[F.nfail++];
+  e->target = F.target, e->ratio = ratio, e->need = need, e->fg = c, e->bg = g;
+  int k = 0;
+  for (; s[k] && k < 32; k++) e->t[k] = s[k];
+  while (k > 0 && ((unsigned char)e->t[k - 1] & 0xc0) == 0x80) k--;
+  if (k > 0 && ((unsigned char)e->t[k - 1] & 0x80)) k--;
+  e->t[k] = 0;
+  const char *b = file ? strrchr(file, '/') : NULL;
+  snprintf(e->at, sizeof e->at, "%s:%d", b ? b + 1 : file ? file : "?", line);
+}
+
+static void face_begin(const cw_r2d_pass_desc *d) {
+  face_reg();
+  F.open = true, F.target = d->target.id, F.nf = 0, F.cleared = d->clear, F.clear = d->clear_color;
+  /* a repaint: the target's old findings go */
+  int w = 0;
+  for (int i = 0; i < F.nfail; i++) if (F.fails[i].target != F.target) F.fails[w++] = F.fails[i];
+  F.nfail = w;
+  int slot = face_slot(F.target);
+  if (slot >= 0) F.per[slot].judged = F.per[slot].unknown = 0;
+}
+
+void bk__audit_rect(cw_rect r, cw_color c) {
+  if (F.open) add_fill((fill){ .kind = 0, .x0 = r.x, .y0 = r.y, .x1 = r.x + r.w, .y1 = r.y + r.h, .c = c });
+  cw_r2d_rect(r, c);
+}
+void bk__audit_round_rect(cw_rect r, float radius, int segments, cw_color c) {
+  if (F.open) add_fill((fill){ .kind = 0, .x0 = r.x, .y0 = r.y, .x1 = r.x + r.w, .y1 = r.y + r.h, .c = c });
+  cw_r2d_round_rect(r, radius, segments, c);
+}
+void bk__audit_circle(cw_vec2 center, float radius, int segments, cw_color c) {
+  if (F.open)
+    add_fill((fill){ .kind = 1, .x0 = center.x - radius, .y0 = center.y - radius, .x1 = center.x + radius, .y1 = center.y + radius,
+                     .cx = center.x, .cy = center.y, .r = radius, .c = c });
+  cw_r2d_circle(center, radius, segments, c);
+}
+void bk__audit_polygon(const cw_vec2 *pts, int n, cw_color c) {
+  if (F.open && pts && n > 2) {
+    fill f = { .kind = n <= POLY_MAX ? 2 : 0, .x0 = pts[0].x, .y0 = pts[0].y, .x1 = pts[0].x, .y1 = pts[0].y, .c = c };
+    for (int i = 0; i < n; i++) {
+      f.x0 = fminf(f.x0, pts[i].x), f.x1 = fmaxf(f.x1, pts[i].x), f.y0 = fminf(f.y0, pts[i].y), f.y1 = fmaxf(f.y1, pts[i].y);
+      if (i < POLY_MAX) f.p[i] = pts[i];
+    }
+    f.np = n <= POLY_MAX ? n : 0;
+    add_fill(f);
+  }
+  cw_r2d_polygon(pts, n, c);
+}
+void bk__audit_sprite(const cw_sprite *s) {
+  if (F.open && s) {
+    cw_vec2 sc = { s->scale.x == 0 && s->scale.y == 0 ? 1 : s->scale.x, s->scale.x == 0 && s->scale.y == 0 ? 1 : s->scale.y };
+    float w = (s->size.x ? s->size.x : s->src.w) * sc.x, h = (s->size.y ? s->size.y : s->src.h) * sc.y;
+    float x = s->pos.x - w * s->pivot.x, y = s->pos.y - h * s->pivot.y;
+    cw_color c = s->color;
+    if (c.r == 0 && c.g == 0 && c.b == 0 && c.a == 0) c = CW_WHITE;
+    bool solid = CW_HANDLE_IS_NULL(s->texture) && s->rotation == 0;
+    add_fill((fill){ .kind = solid ? 0 : 3, .x0 = fminf(x, x + w), .y0 = fminf(y, y + h), .x1 = fmaxf(x, x + w), .y1 = fmaxf(y, y + h), .c = c });
+  }
+  cw_r2d_sprite(s);
+}
+void bk__audit_quad(cw_texture tex, const cw_vec2 pos[4], const cw_vec2 uv[4], cw_color c) {
+  if (F.open && pos) {
+    fill f = { .kind = 3, .x0 = pos[0].x, .y0 = pos[0].y, .x1 = pos[0].x, .y1 = pos[0].y, .c = c };
+    for (int i = 1; i < 4; i++) f.x0 = fminf(f.x0, pos[i].x), f.x1 = fmaxf(f.x1, pos[i].x), f.y0 = fminf(f.y0, pos[i].y), f.y1 = fmaxf(f.y1, pos[i].y);
+    add_fill(f);
+  }
+  cw_r2d_quad(tex, pos, uv, c);
+}
+
 void bk__audit_begin(const cw_r2d_pass_desc *d) {
   A.window = !d || CW_HANDLE_IS_NULL(d->target);
   A.has_xf = false;
+  F.open = false;
+  if (!A.window) face_begin(d);
   if (A.window && on() && cw_frame_index() != A.frame) A.frame = cw_frame_index(), A.n = 0, A.dropped = 0;
   cw_r2d_begin(d);
 }
@@ -129,6 +331,7 @@ void bk__audit_begin(const cw_r2d_pass_desc *d) {
 void bk__audit_end(void) {
   cw_r2d_end();
   if (A.window && A.on) publish();
+  if (F.open) face_publish(), F.open = false;
   A.window = false;
 }
 
@@ -158,6 +361,21 @@ cw_text_metrics bk__audit_text(const char *file, int line, cw_font f, const char
     float w = m.width;
     if (t->wrap_width > 0 && t->align != CW_ALIGN_LEFT) w = fmaxf(w, t->wrap_width);
     note(p.x, p.y, w, m.height, em, c, o, ow, false, s, file, line);
+  }
+  if (F.open) {
+    cw_text_style z = { 0 };
+    const cw_text_style *t = st ? st : &z;
+    cw_color c = t->color, o = { 0, 0, 0, 0 };
+    if (c.r == 0 && c.g == 0 && c.b == 0 && c.a == 0) c = CW_WHITE;
+    float ow = 0;
+    if (t->outline_width > 0) {
+      o = t->outline_color;
+      if (o.r == 0 && o.g == 0 && o.b == 0 && o.a == 0) o = (cw_color){ 0, 0, 0, 1 };
+      ow = t->size > 0 ? t->outline_width / t->size : 0;
+    }
+    float w = m.width;
+    if (t->wrap_width > 0 && t->align != CW_ALIGN_LEFT) w = fmaxf(w, t->wrap_width);
+    face_text(p.x, p.y, w, m.height, t->size, c, o, ow, s, file, line);
   }
   return m;
 }

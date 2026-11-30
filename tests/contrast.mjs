@@ -20,7 +20,7 @@ import { mkdirSync, readFileSync, existsSync, readdirSync, writeFileSync } from 
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openCart, cartPath, ROOT } from './lib/romdev.mjs';
-import { measureFrame, measureText, TEXT_CONTRAST } from './lib/contrast.mjs';
+import { hex, measureFrame, measureText, measureScene, sceneControls, TEXT_CONTRAST, SCENE } from './lib/contrast.mjs';
 import { readImage } from '../deps/cartwheel-engine/tools/lib/png.mjs';
 
 const argv = process.argv.slice(2);
@@ -31,6 +31,8 @@ const FRAMES = opt('--frames', '600,1800').split(',').map(Number);
 const OUT = resolve(ROOT, opt('--out', 'out/contrast'));
 const EXPECT_FAIL = argv.includes('--expect-fail');
 const ALL = readFileSync(join(ROOT, 'games.txt'), 'utf8').split('\n').map((l) => l.trim().split(/\s+/)[0]).filter((l) => l && !l.startsWith('#'));
+// scenes being reworked by another hand right now: measured and reported, not judged
+const SCENE_SKIP = new Set((process.env.CONTRAST_SCENE_SKIP || 'lanternharbor').split(',').filter(Boolean));
 const games = argv.filter((a, i) => !a.startsWith('--') && !VALUED.has(argv[i - 1]));
 
 // ---- self-test: the measurement on a frame drawn here ----
@@ -48,7 +50,21 @@ function selftest() {
   const okA = a.ok === false, okB = b.ok === true;
   console.log(`${okA ? 'CONTROL' : 'FAIL'} self-test: the old blue ink on the dark band measures ${a.ratio?.toFixed(2)}:1 (under ${TEXT_CONTRAST})${okA ? ': caught' : ': NOT caught'}`);
   console.log(`${okB ? 'ok  ' : 'FAIL'} self-test: the readable blue ink measures ${b.ratio?.toFixed(2)}:1`);
-  return okA && okB;
+  // the scene: a drawn table (a warm board, light and dark pieces on it) passes; darkened and flattened it must fail
+  const SW = 480, SH = 270, t = new Uint8Array(SW * SH * 4);
+  for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
+    const grain = 12 * Math.sin(y * 0.7 + Math.sin(x * 0.05) * 3);
+    let c = [150 + grain, 110 + grain, 70 + grain];
+    const px = x % 60, py = y % 54;
+    if ((px - 30) ** 2 + (py - 27) ** 2 < 14 ** 2) c = ((x / 60 + y / 54) | 0) % 2 ? [235, 228, 210] : [40, 34, 30];
+    t.set([...c.map((v) => Math.max(0, Math.min(255, Math.round(v)))), 255], (y * SW + x) * 4);
+  }
+  const table = { w: SW, h: SH, rgba: t }, good = measureScene(table), ctl = sceneControls(table);
+  const okS = good.ok, okD = !ctl.dark.ok, okF = !ctl.flat.ok;
+  console.log(`${okS ? 'ok  ' : 'FAIL'} self-test: a drawn table passes the scene check (L* ${good.meanL.toFixed(1)}, spread ${good.spread.toFixed(1)}, standout ${(good.standout * 100).toFixed(1)}%)`);
+  console.log(`${okD ? 'CONTROL' : 'FAIL'} self-test: the table darkened fails (${ctl.dark.fails.join(', ') || 'passed'})${okD ? ': caught' : ''}`);
+  console.log(`${okF ? 'CONTROL' : 'FAIL'} self-test: the table flattened (pieces blending in) fails (${ctl.flat.fails.join(', ') || 'passed'})${okF ? ': caught' : ''}`);
+  return okA && okB && okS && okD && okF;
 }
 if (!selftest()) process.exit(1);
 if (argv.includes('--selftest')) process.exit(0);
@@ -88,7 +104,8 @@ const summary = [];
 for (const game of games.length ? games : ALL) {
   const app = existsSync(cartPath(`${game}_auto`)) ? `${game}_auto` : game;
   const found = new Map();
-  let judged = 0, hidden = 0, minRatio = Infinity, minAt = '';
+  let judged = 0, hidden = 0, minRatio = Infinity, minAt = '', faces = null;
+  const scenes = [], sceneBroken = [];
   let h;
   try {
     h = await openCart(app, { gpu: GPU, tag: `contrast-${game}` });
@@ -108,7 +125,18 @@ for (const game of games.length ? games : ALL) {
         const key = `${r.at}|${r.fill}|${r.ground}`;
         if (!r.ok && (!found.has(key) || found.get(key).ratio > r.ratio)) found.set(key, { ...r, frame: f });
       }
+      // the scene: the same moment with the HUD hidden (two frames on)
+      await h.command('env BK_NO_HUD=1');
+      await h.step(1);
+      const spng = join(OUT, `${GPU}-${game}-f${f}-scene.png`);
+      await h.shot(spng);
+      await h.command('env BK_NO_HUD=0');
+      const simg = readImage(spng), sc = measureScene(simg), ctl = sceneControls(simg);
+      scenes.push({ frame: f, meanL: +sc.meanL.toFixed(1), spread: +sc.spread.toFixed(1), standout: +(sc.standout * 100).toFixed(1), fails: sc.fails });
+      if (ctl.dark.ok || ctl.flat.ok) sceneBroken.push(`frame ${f}: the ${ctl.dark.ok ? 'darkened' : 'flattened'} control passed`);
     }
+    const faceAudit = decodeField(await h.read('bk.faces'));
+    if (faceAudit) faces = faceAudit;
   } catch (e) {
     console.log(`FAIL ${game}: ${e.message}`);
     failedGames++;
@@ -118,9 +146,20 @@ for (const game of games.length ? games : ALL) {
   }
   await h.close();
   const fails = [...found.values()].sort((a, b) => a.ratio - b.ratio);
-  const row = { game, app, gpu: GPU, frames: FRAMES, judged, hidden, minRatio: +minRatio.toFixed(2), minAt, fails };
+  const row = { game, app, gpu: GPU, frames: FRAMES, judged, hidden, minRatio: +minRatio.toFixed(2), minAt, fails, scenes, faces };
   summary.push(row);
   if (!judged) { failedGames++; console.log(`FAIL ${game}: no HUD text could be judged on ${FRAMES.join(', ')} (${hidden} hidden)`); continue; }
+  const sceneLine = scenes.map((x) => `f${x.frame} L*${x.meanL} spread ${x.spread} standout ${x.standout}%`).join('; ');
+  const sceneFails = scenes.filter((x) => x.fails.length);
+  if (sceneBroken.length) { failedGames++; console.log(`FAIL ${game}: the scene check cannot fail here: ${sceneBroken.join('; ')}`); }
+  if (sceneFails.length && !SCENE_SKIP.has(game)) { failedGames++; console.log(`FAIL ${game} scene: ${sceneFails.map((x) => `frame ${x.frame}: ${x.fails.join(', ')}`).join('; ')}`); }
+  console.log(`     scene ${sceneLine}${SCENE_SKIP.has(game) ? ' (reported, not judged)' : ''}`);
+  const faceFails = faces?.fails || [];
+  if (faceFails.length) {
+    failedGames++;
+    console.log(`FAIL ${game} faces: ${faceFails.length} face text(s) under the rule (${faces.judged} judged, ${faces.unknown} on art)`);
+    for (const e of faceFails.slice(0, 12)) console.log(`     ${e.ratio.toFixed(2)}:1 < ${e.need} "${e.t}" ${hex(e.fg)} on ${hex(e.bg)} at ${e.at}`);
+  } else if (faces) console.log(`     faces: ${faces.judged} face texts judged, all reach the rule (${faces.unknown} on art, not judged)`);
   if (fails.length) {
     failedGames++;
     console.log(`FAIL ${game}: ${fails.length} text colour(s) under the rule (${judged} judged); lowest ${minRatio.toFixed(2)}:1`);
