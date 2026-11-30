@@ -16,6 +16,16 @@ static cw_color rgb(uint32_t c, float a) {
   k.a = a;
   return k;
 }
+/* a seat's colour made readable as text on the dark panels and bands: the colour lifted 42% toward white (each passes
+ * 4.5:1 against the panel's near-black; WCAG relative luminance, see tests in the report) */
+static cw_color seat_ink(int seat) {
+  uint32_t c = TH_SEAT_RGB[seat], o = 0;
+  for (int s = 0; s < 24; s += 8) {
+    float x = (float)((c >> s) & 255);
+    o |= (uint32_t)(x + (255.0f - x) * 0.42f + 0.5f) << s;
+  }
+  return rgb(o, 1);
+}
 static float text(float x, float y, float size, cw_color col, const char *s, int align, float outline) {
   cw_font f = cw_ui_font_sans();
   cw_text_style st = { .size = size, .color = col, .outline_width = outline, .fixed_size = true, .own_backdrop = true };
@@ -337,13 +347,19 @@ int th_option_face(const th_state *s, bk_move m) {
 }
 
 /* ── the players' open hands, down the left ── */
+/* the hands down the left: the column shared by the players there are, so three players get taller, wider panels
+ * (bigger cards and text) and no empty space is left where a fourth would sit */
 static cw_rect panel_rect(int seat) {
   cw_vec2 sz = cw_r2d_canvas_size();
-  return cw_rect_make(sz.x * 0.008f, sz.y * (0.012f + 0.208f * (float)seat), sz.x * 0.228f, sz.y * 0.198f);
+  int n = TV.g && TV.g->match ? th_game_state(TV.g)->players : 4;
+  float gap = 0.01f, h = (0.832f - gap * (float)(n - 1)) / (float)n;
+  if (h > 0.27f) h = 0.27f;
+  float w = n >= 4 ? 0.228f : 0.25f;
+  return cw_rect_make(sz.x * 0.008f, sz.y * (0.012f + (h + gap) * (float)seat), sz.x * w, sz.y * h);
 }
 cw_vec2 th_hud_res_point(int seat, int r) {
   cw_rect pr = panel_rect(seat);
-  return cw_v2(pr.x + pr.h * 0.28f + (float)r * pr.w * 0.182f, pr.y + pr.h * 0.5f);
+  return cw_v2(pr.x + pr.w * 0.137f + (float)r * pr.w * 0.182f, pr.y + pr.h * 0.5f);
 }
 cw_vec2 th_hud_vp_point(int seat) {
   cw_rect r = panel_rect(seat);
@@ -365,7 +381,7 @@ static void draw_panels(void) {
     if (now || asked) cw_r2d_round_rect_lines(r, u * 0.08f, u * 0.025f, 6, rgb(TH_SEAT_RGB[p], 1));
     cw_r2d_rect(cw_rect_make(r.x + u * 0.05f, r.y + u * 0.08f, u * 0.045f, u * 0.84f), rgb(TH_SEAT_RGB[p], 1));
     float x = r.x + u * 0.14f;
-    float nw = fit_text(x, r.y + u * 0.03f, u * 0.19f, r.w * 0.34f, rgb(TH_SEAT_RGB[p], 1), TH_SEAT_NAMES[p], 0, 0);
+    float nw = fit_text(x, r.y + u * 0.03f, u * 0.19f, r.w * 0.34f, seat_ink(p), TH_SEAT_NAMES[p], 0, 0);
     const bk_seat *st = &TV.g->seat[p];
     int cards = th_cards(s, p);
     snprintf(line, sizeof line, "%s%s%d card%s", st->kind == BK_SEAT_CPU ? LEVEL_NAMES[st->level] : "", st->kind == BK_SEAT_CPU ? ", " : "", cards,
@@ -375,7 +391,7 @@ static void draw_panels(void) {
     snprintf(pts, sizeof pts, "%d", bk_counter_value(&TV.vp[p]));
     float pw = text_w(u * 0.3f, pts) + u * 0.32f;
     fit_text(x + nw + u * 0.08f, r.y + u * 0.07f, u * 0.13f, r.x + r.w - pw - (x + nw + u * 0.12f), cards > TH_HAND_LIMIT ? cw_hex(0xff9a7aff) : cw_hex(0xb9ad98ff), line, 0, 0);
-    if (asked) text(r.x + r.w * 0.52f, r.y + u * 0.24f, u * 0.12f, rgb(TH_SEAT_RGB[p], 1), s->phase == TH_PH_REPLY ? "answering" : "giving back", 0, 0);
+    if (asked) text(r.x + r.w * 0.52f, r.y + u * 0.24f, u * 0.12f, seat_ink(p), s->phase == TH_PH_REPLY ? "answering" : "giving back", 0, 0);
     /* points: a star and a big number */
     snprintf(line, sizeof line, "%d", bk_counter_value(&TV.vp[p]));
     float vw = text(r.x + r.w - u * 0.08f, r.y + u * 0.0f, u * 0.3f, cw_hex(0xf6e7bdff), line, 2, 0);
@@ -383,33 +399,35 @@ static void draw_panels(void) {
     /* the hand: five kinds, icon and count, face up for everyone */
     for (int k = 0; k < TH_RES; k++) {
       cw_vec2 c = th_hud_res_point(p, k);
-      cw_r2d_round_rect(cw_rect_make(c.x - u * 0.13f, c.y - u * 0.15f, r.w * 0.17f, u * 0.3f), u * 0.05f, 6, cw_rgba(0.95f, 0.91f, 0.82f, 0.1f));
-      th_icon_res(k, c.x, c.y, u * 0.1f);
+      float ir = fminf(u * 0.1f, r.w * 0.049f), off = fminf(u * 0.12f, r.w * 0.059f), fs = fminf(u * 0.25f, r.w * 0.122f);
+      cw_r2d_round_rect(cw_rect_make(c.x - r.w * 0.0445f, c.y - u * 0.15f, r.w * 0.17f, u * 0.3f), u * 0.05f, 6, cw_rgba(0.95f, 0.91f, 0.82f, 0.1f));
+      th_icon_res(k, c.x, c.y, ir);
       int v = bk_counter_value(&TV.res[p][k]);
       snprintf(line, sizeof line, "%d", v);
-      text(c.x + u * 0.12f, c.y - u * 0.15f, u * 0.25f, v ? cw_hex(0xfbf6ecff) : cw_hex(0x6f675cff), line, 0, 0);
+      text(c.x + off, c.y - fs * 0.6f, fs, v ? cw_hex(0xfbf6ecff) : cw_hex(0x6f675cff), line, 0, 0);
     }
+    float v = fminf(u, r.w * 0.488f); /* the row's own unit: the panel's width bounds it */
     /* charts held, face up (a chart drawn this turn is dimmed: it plays next turn); then the run and the fleet */
-    float cx = r.x + u * 0.25f, cy = r.y + u * 0.83f;
+    float cx = r.x + v * 0.25f, cy = r.y + u * 0.83f;
     for (int k = 0; k < TH_CHARTS; k++) {
       if (!pl->charts[k]) continue;
-      icon_chart(k, cx, cy, u * 0.085f);
+      icon_chart(k, cx, cy, v * 0.085f);
       snprintf(line, sizeof line, "%d", pl->charts[k]);
-      text(cx + u * 0.11f, cy - u * 0.11f, u * 0.19f, pl->fresh[k] == pl->charts[k] && k != TH_C_LANDMARK ? cw_hex(0x9a8f80ff) : cw_hex(0xf4efe4ff), line, 0, 0);
-      cx += u * 0.42f;
+      text(cx + v * 0.11f, cy - v * 0.11f, v * 0.19f, pl->fresh[k] == pl->charts[k] && k != TH_C_LANDMARK ? cw_hex(0x9a8f80ff) : cw_hex(0xf4efe4ff), line, 0, 0);
+      cx += v * 0.42f;
     }
-    if (cx == r.x + u * 0.25f) text(cx - u * 0.08f, cy - u * 0.1f, u * 0.14f, cw_hex(0x8a8070ff), "no charts", 0, 0);
+    if (cx == r.x + v * 0.25f) text(cx - v * 0.08f, cy - v * 0.1f, v * 0.14f, cw_hex(0x8a8070ff), "no charts", 0, 0);
     /* the run of paths and the fleet, gold when held */
-    float bx = r.x + r.w - u * 0.98f;
+    float bx = r.x + r.w - v * 0.98f;
     bool lp = s->longest == p, lf = s->fleet == p;
-    icon_path(bx, cy, u * 0.09f, lp ? cw_hex(0xf2c64aff) : rgb(TH_SEAT_RGB[p], 1));
+    icon_path(bx, cy, v * 0.09f, lp ? cw_hex(0xf2c64aff) : rgb(TH_SEAT_RGB[p], 1));
     snprintf(line, sizeof line, "%d", pl->path_len);
-    text(bx + u * 0.12f, cy - u * 0.11f, u * 0.19f, lp ? cw_hex(0xf2d27aff) : cw_hex(0xd8d0c0ff), line, 0, 0);
-    for (int k = 0; k < 3; k++) icon_ship(bx + u * (0.4f + 0.09f * (float)k), cy + u * (0.04f - 0.04f * (float)k), u * 0.06f); /* the fleet: Privateers played */
+    text(bx + v * 0.12f, cy - v * 0.11f, v * 0.19f, lp ? cw_hex(0xf2d27aff) : cw_hex(0xd8d0c0ff), line, 0, 0);
+    for (int k = 0; k < 3; k++) icon_ship(bx + v * (0.4f + 0.09f * (float)k), cy + v * (0.04f - 0.04f * (float)k), v * 0.06f); /* the fleet: Privateers played */
     snprintf(line, sizeof line, "%d", pl->played_privateers);
-    text(bx + u * 0.62f, cy - u * 0.11f, u * 0.19f, lf ? cw_hex(0xf2d27aff) : cw_hex(0xd8d0c0ff), line, 0, 0);
-    if (lp) cw_r2d_round_rect_lines(cw_rect_make(bx - u * 0.14f, cy - u * 0.14f, u * 0.46f, u * 0.28f), u * 0.06f, u * 0.02f, 6, cw_hex(0xf2c64aff));
-    if (lf) cw_r2d_round_rect_lines(cw_rect_make(bx + u * 0.36f, cy - u * 0.14f, u * 0.46f, u * 0.28f), u * 0.06f, u * 0.02f, 6, cw_hex(0xf2c64aff));
+    text(bx + v * 0.62f, cy - v * 0.11f, v * 0.19f, lf ? cw_hex(0xf2d27aff) : cw_hex(0xd8d0c0ff), line, 0, 0);
+    if (lp) cw_r2d_round_rect_lines(cw_rect_make(bx - v * 0.14f, cy - v * 0.14f, v * 0.46f, v * 0.28f), v * 0.06f, v * 0.02f, 6, cw_hex(0xf2c64aff));
+    if (lf) cw_r2d_round_rect_lines(cw_rect_make(bx + v * 0.36f, cy - v * 0.14f, v * 0.46f, v * 0.28f), v * 0.06f, v * 0.02f, 6, cw_hex(0xf2c64aff));
   }
   /* cards in flight from a land to a hand */
   for (int i = 0; i < TH_FLIERS; i++) {
@@ -673,7 +691,7 @@ static void draw_results(void) {
   cw_r2d_round_rect_lines(r, sz.y * 0.02f, sz.y * 0.004f, 8, cw_hex(0xc9a45aff));
   char line[96];
   snprintf(line, sizeof line, "%s settles Tideholm", TH_SEAT_NAMES[s->winner]);
-  text(r.x + r.w * 0.5f, r.y + sz.y * 0.025f, sz.y * 0.055f, rgb(TH_SEAT_RGB[s->winner], 1), line, 1, 0);
+  text(r.x + r.w * 0.5f, r.y + sz.y * 0.025f, sz.y * 0.055f, seat_ink(s->winner), line, 1, 0);
   static const char *const HEAD[6] = { "hamlets", "towns", "landmarks", "path", "fleet", "total" };
   for (int i = 0; i < 6; i++) text(r.x + r.w * (0.33f + 0.115f * (float)i), r.y + sz.y * 0.11f, sz.y * 0.022f, cw_hex(0xd8c8a8ff), HEAD[i], 1, 0);
   int order[TH_MAX_PLAYERS];
@@ -688,7 +706,7 @@ static void draw_results(void) {
     int p = order[k];
     const th_player *pl = &s->p[p];
     float y = r.y + sz.y * (0.155f + 0.075f * (float)k);
-    fit_text(r.x + r.w * 0.04f, y, sz.y * 0.034f, r.w * 0.22f, rgb(TH_SEAT_RGB[p], 1), TH_SEAT_NAMES[p], 0, 0);
+    fit_text(r.x + r.w * 0.04f, y, sz.y * 0.034f, r.w * 0.22f, seat_ink(p), TH_SEAT_NAMES[p], 0, 0);
     int ham = TH_HAMLETS - pl->hamlets_left, town = TH_TOWNS - pl->towns_left;
     int v[6] = { ham, 2 * town, pl->charts[TH_C_LANDMARK], s->longest == p ? 2 : 0, s->fleet == p ? 2 : 0, th_points(s, p) };
     for (int i = 0; i < 6; i++) {
@@ -714,7 +732,7 @@ void th_view_hud(float dt, bool help) {
     bool offer = s->phase == TH_PH_REPLY || TV.g->trade_open;
     float by = offer ? sz.y * 0.175f : sz.y * 0.02f;
     cw_r2d_round_rect(cw_rect_make(sz.x * 0.54f - bw * 0.5f, by, bw, sz.y * 0.055f), sz.y * 0.02f, 8, cw_rgba(0.07f, 0.06f, 0.05f, 0.82f));
-    text(sz.x * 0.54f, by + sz.y * 0.008f, sz.y * 0.034f, rgb(TH_SEAT_RGB[s->turn], 1), line, 1, 0);
+    text(sz.x * 0.54f, by + sz.y * 0.008f, sz.y * 0.034f, seat_ink(s->turn), line, 1, 0);
     if (s->dice && s->phase != TH_PH_SETUP_HAMLET && s->phase != TH_PH_SETUP_PATH && s->phase != TH_PH_ROLL) {
       snprintf(line, sizeof line, "rolled %d", s->dice);
       text(sz.x * 0.54f + bw * 0.5f + sz.y * 0.015f, by + sz.y * 0.01f, sz.y * 0.03f, cw_hex(0xf4efe4ff), line, 0, 2.5f);
@@ -726,7 +744,7 @@ void th_view_hud(float dt, bool help) {
   }
   draw_offer(s);
   /* the focus band: what the choice does, what it costs, and the prompt */
-  cw_r2d_rect(cw_rect_make(0, sz.y * 0.865f, sz.x, sz.y * 0.135f), cw_rgba(0.04f, 0.04f, 0.05f, 0.74f));
+  cw_r2d_rect(cw_rect_make(0, sz.y * 0.865f, sz.x, sz.y * 0.135f), cw_rgba(0.03f, 0.03f, 0.04f, 0.9f));
   cw_color ink = cw_rgba(1, 1, 1, 0.95f);
   cw_vec2 at = cw_v2(sz.x * 0.5f, sz.y * 0.955f);
   if (bk_match_over(TV.g->match)) {
@@ -744,7 +762,7 @@ void th_view_hud(float dt, bool help) {
     }
     if (cpu) {
       snprintf(line, sizeof line, s->phase == TH_PH_REPLY ? "%s is thinking about the offer" : "%s is thinking", TH_SEAT_NAMES[turn]);
-      text(sz.x * 0.5f, sz.y * 0.948f, sz.y * 0.031f, rgb(TH_SEAT_RGB[turn], 1), line, 1, 0);
+      text(sz.x * 0.5f, sz.y * 0.948f, sz.y * 0.031f, seat_ink(turn), line, 1, 0);
     } else {
       cw_prompt_text(f, prompt_for(s, tg, TV.g->trade_open), turn, at, sz.y * 0.031f, ink, CW_ALIGN_CENTER);
     }

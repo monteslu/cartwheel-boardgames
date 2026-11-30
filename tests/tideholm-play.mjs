@@ -108,7 +108,7 @@ async function play(gpu, { control = '' } = {}) {
       s = await st();
       if (s.phase === PH.OVER || (s.pad_moves >= 25 && undone && ghostShot)) break;
       if (s.turn !== 0) { await h.step(60); continue; }
-      if (s.phase === PH.MAIN && !ghostShot && s.ghost_shown > 0 && s.turns >= 6 && s.target < 265) { await h.step(4); await shot('3-ghost'); ghostShot = true; }
+      if (!ghostShot && s.phase >= PH.ROLL && s.ghost_shown > 0 && s.turns >= 2 && s.target < 265 && s.target_code[s.target] >= 1000) { await h.step(4); await shot('3-ghost'); ghostShot = true; }
       if (s.phase === PH.SETUP_PATH && !undone && s.decisions >= 2) {
         await press('east');
         const t = await st();
