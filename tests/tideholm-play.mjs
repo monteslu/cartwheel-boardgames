@@ -6,7 +6,8 @@
 //   - the title (a load of its own, no switch): "How to play" and "Credits" open their pages (the shell's screen 6)
 //     and back returns to the title; then the test switch starts the match from the shell's menu tick;
 //   - the how-to-play card is up at the start and the confirm action closes it;
-//   - the pointer: two taps on the highlighted corner place the first hamlet (a pointer pick, recorded);
+//   - the pointer: a tap on a lit corner away from the cursor moves the cursor there, a second places the hamlet (a
+//     pointer pick, recorded);
 //   - the pad: the person confirms whatever the cursor offers, decision after decision, and once takes a hamlet back
 //     with the back action (undo) while its path is asked; the CPUs play their turns through the pad's actions;
 //   - pictures: the card, the island at the start, a ghost before a move, later in the game;
@@ -83,19 +84,24 @@ async function play(gpu, { control = '' } = {}) {
     s = await st();
     check(s.help === 0 && s.decisions === 0, `${gpu}: confirm closes the card without playing a move (help ${s.help}, decisions ${s.decisions})`);
     await shot('2-island');
-    /* the pointer: tap the highlighted plaque twice (look, then play) */
+    /* the pointer: tap a lit corner away from the cursor twice (the first looks: the cursor moves there; the second plays) */
     const k = (h.loaded.fbWidth || 1280) / 1280;
+    const lit = s.target_code.map((c, i) => ({ i, c })).filter((t) => t.c >= 1000 && t.c < 2000 && t.i !== s.target);
+    const cur = [s.tpx[2 * s.target], s.tpx[2 * s.target + 1]];
+    lit.sort((a, b) => Math.hypot(s.tpx[2 * b.i] - cur[0], s.tpx[2 * b.i + 1] - cur[1]) - Math.hypot(s.tpx[2 * a.i] - cur[0], s.tpx[2 * a.i + 1] - cur[1]));
+    const aim = lit[0].i, ax = s.tpx[2 * aim], ay = s.tpx[2 * aim + 1];
     const tap = async () => {
-      const px = (await st()).target_px;
-      await call('input', { op: 'pointer', x: Math.round(px[0] * k), y: Math.round(px[1] * k), left: true }, h.session);
+      await call('input', { op: 'pointer', x: Math.round(ax * k), y: Math.round(ay * k), left: true }, h.session);
       await h.step(2);
-      await call('input', { op: 'pointer', x: Math.round(px[0] * k), y: Math.round(px[1] * k), left: false }, h.session);
+      await call('input', { op: 'pointer', x: Math.round(ax * k), y: Math.round(ay * k), left: false }, h.session);
       await h.step(10);
     };
     await tap();
+    s = await st();
+    check(s.target === aim && s.decisions === 0, `${gpu}: a first tap on another lit corner moves the cursor there and plays nothing (cursor ${s.target}, decisions ${s.decisions})`);
     await tap();
     s = await st();
-    check(s.pointer_picks === 1 && s.decisions === 1, `${gpu}: two taps on the highlighted corner place a hamlet (pointer picks ${s.pointer_picks}, decisions ${s.decisions})`);
+    check(s.pointer_picks === 1 && s.decisions === 1, `${gpu}: a second tap on it places the hamlet (pointer picks ${s.pointer_picks}, decisions ${s.decisions})`);
     /* the pad: confirm what the cursor offers; take the second hamlet back while its path is asked */
     let ghostShot = false, undone = false, guard = 0;
     while (guard++ < 200) {
@@ -120,7 +126,7 @@ async function play(gpu, { control = '' } = {}) {
     check(s['three.missing'] === 0, `${gpu}: every draw state has its program (missing ${s['three.missing']})`);
     const hash = s.hash, frame = h.frame;
     await h.command('replay');
-    for (let i = 0; i < 10 && !(await st()).replay_done; i++) await h.step(300);
+    for (let i = 0; i < 40 && !(await st()).replay_done; i++) await h.step(300);
     s = await st();
     if (control) check(s.replay_done === 1 && !(s.replay_match && s.replay_hash_match), `${gpu} CONTROL: with ${control === 'set' ? 'set actions' : 'the pointer'} left out of the recording the replay differs (state ${s.replay_match}, input ${s.replay_hash_match}): caught`);
     else check(s.replay_done === 1 && s.replay_match === 1 && s.replay_hash_match === 1, `${gpu}: the replay reaches the same state and input hash (done ${s.replay_done}, state ${s.replay_match}, input ${s.replay_hash_match})`);

@@ -38,8 +38,8 @@ convert "$OUT/key-0.png" -crop ${COVER_W:-1240}x${COVER_H:-1860}+${COVER_X:-1260
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 # the background: the table, darkened; the title: the same with the name over a band
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -20x-5 -quality 90 "$ART/background.jpg"
-convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -30x-5 -fill "rgba(0,0,0,0.55)" -draw "rectangle 0,390 1920,690" \
-  \( "$ART/logo.png" -resize 1500x \) -gravity center -composite -quality 92 "$ART/title.jpg"
+convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -30x-5 -fill "rgba(0,0,0,0.55)" -draw "rectangle 0,760 1920,1000" \
+  \( "$ART/logo.png" -resize 1300x \) -gravity south -geometry +0+110 -composite -quality 92 "$ART/title.jpg"
 # the icon: a close square of hamlets and paths on the land
 convert "$OUT/key-0.png" -crop ${ICON_S:-760}x${ICON_S:-760}+${ICON_X:-1600}+${ICON_Y:-700} +repage -resize 512x512! "$ART/icon.png"
 # the README screenshot: a mid-game frame with its HUD
