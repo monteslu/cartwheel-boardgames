@@ -110,6 +110,18 @@ async function play(gpu, { control = '' } = {}) {
     };
     const g = s.ntargets > 1 ? 1 : 0; /* the second group: the cursor starts on the first */
     const gx = s.target_px[2 * g], gy = s.target_px[2 * g + 1];
+
+    /* a hover first: the pointer resting on it shows its tooltip (bk_tip.h); on an empty corner, none (the control) */
+    const hover = async (x, y) => {
+      await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: false }, h.session);
+      await h.step(6);
+      const r = await h.state();
+      return { focus: r['bk.tip_focus'], ptr: r['bk.tip_pointer'] };
+    };
+    let hv = await hover(1278, 718);
+    check(hv.focus === -1 && hv.ptr === 0, `${gpu} CONTROL: the pointer on an empty corner shows no tooltip (focus ${hv.focus}): caught`);
+    hv = await hover(gx, gy);
+    check(hv.focus >= 0 && hv.ptr === 1, `${gpu}: the pointer resting on a group shows its tooltip (focus ${hv.focus}, pointer ${hv.ptr})`);
     await pt(gx, gy);
     s = await st();
     check(s.mode === 0 && s.pointer_picks === 1, `${gpu}: a first tap on a group points at it (mode ${s.mode}, picks ${s.pointer_picks})`);
