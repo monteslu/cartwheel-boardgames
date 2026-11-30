@@ -45,9 +45,23 @@ async function play(gpu, input, { control = false } = {}) {
   const k = (h.loaded.fbWidth || 1280) / 1280;
   const on = (s, t) => ((s.enabled[t >> 5] >>> (t & 31)) & 1) === 1;
   const press = async (button, frames = 8) => { const at = await h.now(); await h.timeline([{ frame: at + 2, buttons: [button], until: at + 5 }], at + frames); };
+  let hovered = false;
   const tap = async (t) => {
     const s = await st();
     const x = Math.round(s.target_px[2 * t] * k), y = Math.round(s.target_px[2 * t + 1] * k);
+    if (!hovered) { /* the first tap: a hover first, the pointer resting on the thing shows its tooltip (bk_tip.h); on an empty corner, none (the control) */
+      hovered = true;
+      const hover = async (hx, hy) => {
+        await call('input', { op: 'pointer', x: hx, y: hy, left: false }, h.session);
+        await h.step(6);
+        const r = await h.state();
+        return { focus: r['bk.tip_focus'], ptr: r['bk.tip_pointer'] };
+      };
+      let hv = await hover(Math.round(1278 * k), Math.round(718 * k));
+      check(hv.focus === -1 && hv.ptr === 0, `${tag} CONTROL: the pointer on an empty corner shows no tooltip (focus ${hv.focus}): caught`);
+      hv = await hover(x, y);
+      check(hv.focus >= 0 && hv.ptr === 1, `${tag}: the pointer resting on target ${t} shows its tooltip (focus ${hv.focus}, pointer ${hv.ptr})`);
+    }
     await call('input', { op: 'pointer', x, y, left: true }, h.session);
     await h.step(2);
     await call('input', { op: 'pointer', x, y, left: false }, h.session);
