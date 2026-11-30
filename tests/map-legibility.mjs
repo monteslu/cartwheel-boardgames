@@ -5,7 +5,8 @@
 //   node tests/map-legibility.mjs <game> --routes-only [--board PNG]   (the board texture alone: no GPU)
 //
 // Words: the game's self-playing cart runs through romdev (four computer seats) to each frame; the frame is taken with
-// the HUD, then (one frame on, BK_NO_HUD=1) without it. Where the two differ on the table is a word the HUD drew; under
+// the HUD, then (one frame on, BK_NO_HUD=1) without it, then with it again (what moved between the two HUD frames is a
+// piece in motion, not a word, and is left out). Where the two differ on the table is a word the HUD drew; under
 // it, the frame without the HUD is the map it sits on. Each word's ink (its darkest or lightest pixels, whichever
 // stands further from the map) is measured against every map pixel under it: the word passes when nine in ten of
 // those pixels give at least 4.5:1 (WCAG text contrast) even before its outline is counted. The outline is reported
@@ -200,8 +201,14 @@ if (!argv.includes('--routes-only')) {
         await h.command('env BK_NO_HUD=1', 1);
         await h.shot(fb);
         await h.command('env BK_NO_HUD=0', 1);
-        const A = readImage(fa), B = readImage(fb);
-        const { words, rows } = judgeWords(A, B, `${gpu} f${f}`);
+        const fc = join(OUT, `${gpu}-f${f}-hud2.png`);
+        await h.shot(fc);
+        const A = readImage(fa), B = readImage(fb), A2 = readImage(fc);
+        // what moved between the two frames with the HUD (a trader in flight, a pulsing light) is not a word
+        const moving = (wd) => wd.px.filter((i) => Math.max(...[0, 1, 2].map((k) => Math.abs(A.rgba[i * 4 + k] - A2.rgba[i * 4 + k]))) > 40).length > wd.px.length * 0.2;
+        const found = judgeWords(A, B, `${gpu} f${f}`), keep = found.words.map((wd) => !moving(wd));
+        const words = found.words.filter((_, k) => keep[k]), rows = found.rows.filter((_, k) => keep[k]);
+        console.log(`     ${gpu} frame ${f}: ${found.words.length - words.length} changed areas left out as moving pieces`);
         report.words.push(...rows);
         boxPicture(A, rows, join(OUT, `${gpu}-f${f}-words.png`));
         const bad = rows.filter((r) => !r.ok), worst = rows.length ? rows.reduce((a, b) => (b.p10 < a.p10 ? b : a)) : null;
