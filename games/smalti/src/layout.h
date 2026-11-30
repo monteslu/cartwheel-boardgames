@@ -18,6 +18,7 @@
 #define LY_TRAY_R 1.22f        /* a tray's radius */
 #define LY_TILE 0.84f          /* a tile's side */
 #define LY_TILE_H 0.30f        /* a tile's thickness */
+#define LY_SEAT_EDGE 17.7f     /* how far out from the middle a grown board may reach and stay on screen (its near corner too) */
 #define LY_POOL_SLOTS 8        /* tiles in one lane of the centre pool before they stack */
 
 typedef struct ly_point { float x, z; } ly_point;
@@ -25,6 +26,7 @@ typedef struct ly_point { float x, z; } ly_point;
 typedef struct ly_table {
   int players, trays;
   ly_point board[BK_MAX_SEATS]; /* each board's top-left corner */
+  float scale[BK_MAX_SEATS];    /* each board's size (and what lies on it) against four seats': fewer seats, bigger boards */
   ly_point tray[MS_MAX_TRAYS];  /* tray centres */
   ly_point pool;                /* the centre pool's centre */
   float pool_w, pool_h;

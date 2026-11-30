@@ -3,21 +3,40 @@
 
 #include <string.h>
 
+#include "boardkit/bk_view.h"
+
 void ly_table_make(ly_table *t, int players, int trays) {
   memset(t, 0, sizeof *t);
   t->players = players;
   t->trays = trays;
   const float side = 4.9f; /* half the middle column's width, boards beyond it */
-  float zt = -LY_BOARD_H - 0.3f, zb = 0.3f, zc = -LY_BOARD_H * 0.5f;
   /* seats in play order round the table, clockwise: four: left top, right top, right bottom, left bottom; three:
-   * left top, right middle, left bottom; two: left and right, middle */
+   * left top, right middle, left bottom; two: left and right. Each side's boards share their column (bk_seat_areas):
+   * two stacked fill it at four seats' size, a board alone grows into the room the missing one leaves, out toward
+   * the screen's edge and as tall as that width allows, kept against the middle column */
+  int side_of[BK_MAX_SEATS], nside[2] = { 0, 0 }, at[BK_MAX_SEATS];
   for (int s = 0; s < players; s++) {
-    bool left;
-    float z;
-    if (players == 2) { left = s == 0; z = zc; }
-    else if (players == 3) { left = s != 1; z = s == 0 ? zt : s == 1 ? zc : zb; }
-    else { left = s == 0 || s == 3; z = s < 2 ? zt : zb; }
-    t->board[s] = (ly_point){ left ? -side - LY_BOARD_W : side, z };
+    bool left = players == 2 ? s == 0 : players == 3 ? s != 1 : (s == 0 || s == 3);
+    side_of[s] = left ? 0 : 1;
+  }
+  /* each column top to bottom in seat order (the left column: 0 over 3, or 0 over 2) */
+  for (int k = 0; k < 2; k++)
+    for (int s = 0; s < players; s++)
+      if (side_of[s] == k) at[s] = nside[k]++;
+  for (int k = 0; k < 2; k++) {
+    if (!nside[k]) continue;
+    const float colh = 2 * LY_BOARD_H + 0.6f;
+    bk_seat_layout L = { .space = { 0, -colh * 0.5f, LY_SEAT_EDGE - side - 0.3f, colh + 0.001f }, .w = LY_BOARD_W, .h = LY_BOARD_H,
+                         .gap = 0.6f, .arrange = BK_SEATS_COLUMN, .align_x = 0, .align_y = 0.5f };
+    bk_seat_area a[BK_MAX_SEATS];
+    bk_seat_areas(&L, nside[k], a);
+    for (int s = 0; s < players; s++) {
+      if (side_of[s] != k) continue;
+      bk_seat_area *r = &a[at[s]];
+      t->scale[s] = r->scale;
+      /* the left column mirrors the right: its boards end at the middle column */
+      t->board[s] = (ly_point){ k == 0 ? -side - r->r.x - r->r.w : side + r->r.x, r->r.y };
+    }
   }
   /* trays: rows of up to three, centred, at the top of the middle column */
   static const int ROWS5[] = { 3, 2 }, ROWS7[] = { 2, 3, 2 }, ROWS9[] = { 3, 3, 3 };
@@ -40,7 +59,7 @@ void ly_table_make(ly_table *t, int players, int trays) {
 }
 
 static ly_point on_board(const ly_table *t, int seat, float x, float z) {
-  return (ly_point){ t->board[seat].x + x, t->board[seat].z + z };
+  return (ly_point){ t->board[seat].x + x * t->scale[seat], t->board[seat].z + z * t->scale[seat] };
 }
 
 ly_point ly_line_cell(const ly_table *t, int seat, int row, int k) {

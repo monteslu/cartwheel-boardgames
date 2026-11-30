@@ -16,6 +16,7 @@
 #include "cartwheel/ui.h"
 #include "boardkit/bk_contrast.h"
 #include "boardkit/bk_shell.h"
+#include "cartwheel/debug.h"
 #include "three.h"
 
 #define NTILES (MS_COLOURS * MS_TILES_PER_COLOUR)
@@ -46,6 +47,7 @@ typedef struct tile_view {
   int settle;        /* ticks of the landing settle left */
   bool moving, hide_on_arrival, visible, hi;
   float lift, prev_lift; /* picked-group lift */
+  float size;            /* its scale: a grown board's tiles are grown with it (eases toward its slot's) */
 } tile_view;
 
 typedef struct popup {
@@ -85,6 +87,9 @@ static struct {
   int nres;
   bool attract; /* the title screens' mosaic panel is laid out */
 } V;
+
+/* debug fields: the share of the screen the seats' boards cover, and each board's scale (tests/seat-shots.mjs) */
+static float seat_cover, seat_scale[BK_MAX_SEATS];
 
 /* ── helpers ─────────────────────────────────────────────────────────── */
 
@@ -249,6 +254,8 @@ void view_init(cw_tree *t) {
   if (!cw_node_valid(V.world)) V.world = cw_tree_root(t);
   V.camera = cw_node_get(V.world, "Camera");
   if (!cw_node_valid(V.camera)) CW_FATAL("smalti: main.cwscene has no Camera");
+  cw_debug_f32("bk.seat_cover", &seat_cover);
+  cw_debug_f32_array("bk.seat_scale", seat_scale, BK_MAX_SEATS);
   V.table_root = cw_node_new("Node3D", "Table");
   cw_node_add_child(V.world, V.table_root);
 
@@ -371,6 +378,9 @@ static void clear_layout_nodes(void) {
   V.pool = (cw_node){ 0 };
 }
 
+/* a slot's tile size: on a board, that board's scale */
+static float slot_size(slot s) { return s.kind == SL_LINE || s.kind == SL_FLOOR || s.kind == SL_WALL ? V.lay.scale[s.a] : 1.0f; }
+
 static t3_vec3 slot_pos(slot s, const ms_state *st) {
   (void)st;
   ly_point p;
@@ -411,22 +421,25 @@ void view_start(const mg_game *g) {
     char name[24];
     snprintf(name, sizeof name, "Board%d", s);
     ly_point o = V.lay.board[s];
+    float bs = V.lay.scale[s];
     V.boards[s] = mesh_node(V.table_root, name, bg, bm, true, true);
-    cw_node3d_set_position(V.boards[s], (t3_vec3){ o.x + LY_BOARD_W * 0.5f, BOARD_TOP * 0.5f, o.z + LY_BOARD_H * 0.5f });
+    cw_node3d_set_position(V.boards[s], (t3_vec3){ o.x + LY_BOARD_W * bs * 0.5f, BOARD_TOP * 0.5f, o.z + LY_BOARD_H * bs * 0.5f });
+    cw_node3d_set_scale(V.boards[s], (t3_vec3){ bs, 1, bs });
     /* the turn glow: a low lit rim under the board's edge */
     t3_geometry *fg = t3_box_geometry_new(LY_BOARD_W + 0.45f, 0.05f, LY_BOARD_H + 0.45f, 1, 1, 1);
     t3_material *own = t3_material_clone(fm);
     cw_color sc = bk_seat_color(s);
     own->emissive = (t3_color){ sc.r, sc.g, sc.b };
     V.frames[s] = mesh_node(V.table_root, "Glow", fg, own, false, false);
-    cw_node3d_set_position(V.frames[s], (t3_vec3){ o.x + LY_BOARD_W * 0.5f, 0.03f, o.z + LY_BOARD_H * 0.5f });
+    cw_node3d_set_position(V.frames[s], (t3_vec3){ o.x + LY_BOARD_W * bs * 0.5f, 0.03f, o.z + LY_BOARD_H * bs * 0.5f });
+    cw_node3d_set_scale(V.frames[s], (t3_vec3){ (LY_BOARD_W * bs + 0.45f) / (LY_BOARD_W + 0.45f), 1, (LY_BOARD_H * bs + 0.45f) / (LY_BOARD_H + 0.45f) });
     t3_release(own);
     t3_release(fg);
     for (int r = 0; r <= MS_SIZE; r++) {
       V.rowhit[s][r] = mesh_node(V.table_root, "RowHit", hit, hm, false, false);
       ly_point c = r < MS_SIZE ? ly_line_centre(&V.lay, s, r) : ly_floor_centre(&V.lay, s);
       cw_node3d_set_position(V.rowhit[s][r], (t3_vec3){ c.x, BOARD_TOP + 0.2f, c.z });
-      cw_node3d_set_scale(V.rowhit[s][r], (t3_vec3){ r < MS_SIZE ? r + 1.0f : 7.2f, 1, 0.98f });
+      cw_node3d_set_scale(V.rowhit[s][r], (t3_vec3){ (r < MS_SIZE ? r + 1.0f : 7.2f) * bs, 1, 0.98f * bs });
       cw_node_add_group(V.rowhit[s][r], "rowhit");
       cw_node_set_user(V.rowhit[s][r], (void *)(intptr_t)(s * 8 + r + 1));
       cw_node_set(V.rowhit[s][r], "visible", cw_val_bool(false));
@@ -482,6 +495,7 @@ void view_start(const mg_game *g) {
     tile_view *tv = &V.tile[i];
     tv->at = (slot){ SL_HIDDEN, 0, 0, 0 };
     tv->pos = tv->prev = tv->from = tv->to = slot_pos(tv->at, NULL);
+    tv->size = 1;
     tv->moving = false;
     tv->visible = false;
     cw_node_set(tv->node, "visible", cw_val_bool(false));
@@ -563,6 +577,7 @@ static void follow(const ms_state *st, bool instant) {
       tv->at = w[k].s;
       if (instant) {
         tv->pos = tv->prev = tv->from = tv->to = w[k].p;
+        tv->size = slot_size(w[k].s);
         tv->moving = false;
         tv->visible = w[k].s.kind != SL_HIDDEN;
         continue;
@@ -706,10 +721,10 @@ void view_tick(const mg_game *g) {
 
 /* ── the frame ───────────────────────────────────────────────────────── */
 
-static void set_tile(cw_node n, t3_vec3 p, float yaw, float squash) {
+static void set_tile(cw_node n, t3_vec3 p, float yaw, float squash, float size) {
   cw_node3d_set_position(n, p);
   cw_node3d_set_rotation(n, (t3_vec3){ 0, yaw, 0 });
-  cw_node3d_set_scale(n, (t3_vec3){ 1 + squash * 0.5f, 1 - squash, 1 + squash * 0.5f });
+  cw_node3d_set_scale(n, (t3_vec3){ size * (1 + squash * 0.5f), size * (1 - squash), size * (1 + squash * 0.5f) });
 }
 
 void view_frame(const mg_game *g, float alpha) {
@@ -726,13 +741,22 @@ void view_frame(const mg_game *g, float alpha) {
       float k = (14 - tv->settle + alpha) / 14.0f;
       squash = sinf(k * 3.14159f * 2.0f) * 0.07f * (1 - k);
     }
-    set_tile(tv->node, p, tv->prev_yaw + (tv->yaw - tv->prev_yaw) * alpha, squash);
+    /* the size eases toward its slot's over the glide (a frame-rate ease: it only shows) */
+    float want_size = slot_size(tv->at);
+    if (tv->size <= 0) tv->size = want_size;
+    tv->size += (want_size - tv->size) * 0.12f;
+    if (fabsf(want_size - tv->size) < 0.002f) tv->size = want_size;
+    set_tile(tv->node, p, tv->prev_yaw + (tv->yaw - tv->prev_yaw) * alpha, squash, tv->size);
     t3_object *to = cw_node3d_object(tv->node);
     if (to && to->child_count) mesh_material((t3_mesh *)to->children[0], tv->hi ? V.glass_hi[tv->colour] : V.glass[tv->colour]);
   }
   t3_vec3 m = { V.marker_prev.x + (V.marker_pos.x - V.marker_prev.x) * alpha, V.marker_prev.y + (V.marker_pos.y - V.marker_prev.y) * alpha,
                 V.marker_prev.z + (V.marker_pos.z - V.marker_prev.z) * alpha };
   cw_node3d_set_position(V.marker, m);
+  { /* on a grown board the marker grows with it */
+    float ms = V.marker_key < (uint32_t)BK_MAX_SEATS ? V.lay.scale[V.marker_key] : 1.0f;
+    cw_node3d_set_scale(V.marker, (t3_vec3){ ms, ms, ms });
+  }
   for (int s = 0; s < V.players; s++) {
     t3_object *o = cw_node3d_object(V.frames[s]);
     if (o && o->child_count > 0) {
@@ -761,7 +785,7 @@ void view_frame(const mg_game *g, float alpha) {
         cw_node gn = V.ghost_nodes[ng++];
         t3_object *o = cw_node3d_object(gn);
         if (o && o->child_count) mesh_material((t3_mesh *)o->children[0], V.ghost[c]);
-        set_tile(gn, (t3_vec3){ p.x, BOARD_TOP + 0.02f + 0.04f * sinf(V.ticks * 0.08f), p.z }, 0, 0);
+        set_tile(gn, (t3_vec3){ p.x, BOARD_TOP + 0.02f + 0.04f * sinf(V.ticks * 0.08f), p.z }, 0, 0, V.lay.scale[seat]);
       }
     }
     int slots_used = pl->floor_tiles + pl->floor_marker + (ms_move_source(pv) == MS_CENTRE && st->centre_marker ? 1 : 0);
@@ -772,7 +796,7 @@ void view_frame(const mg_game *g, float alpha) {
       cw_node gn = V.ghost_nodes[ng++];
       t3_object *o = cw_node3d_object(gn);
       if (o && o->child_count) mesh_material((t3_mesh *)o->children[0], V.ghost[c]);
-      set_tile(gn, (t3_vec3){ p.x, BOARD_TOP + 0.02f, p.z }, 0.25f, 0);
+      set_tile(gn, (t3_vec3){ p.x, BOARD_TOP + 0.02f, p.z }, 0.25f, 0, V.lay.scale[seat]);
     }
   }
   for (int i = 0; i < 12; i++) cw_node_set(V.ghost_nodes[i], "visible", cw_val_bool(i < ng));
@@ -883,29 +907,42 @@ void view_hud(const mg_game *g) {
   cw_vec2 sz = cw_r2d_canvas_size();
   float u = sz.y / 720.0f;
   const ms_state *st = &g->shown;
+  seat_cover = 0;
+  for (int s = 0; s < BK_MAX_SEATS; s++) seat_scale[s] = s < g->players ? V.lay.scale[s] : 0;
+  for (int s = 0; s < g->players; s++) { /* each board on screen, by its projected corners (shoelace) */
+    ly_point o = V.lay.board[s];
+    float bw = LY_BOARD_W * V.lay.scale[s], bh = LY_BOARD_H * V.lay.scale[s];
+    cw_vec2 q[4] = { project((t3_vec3){ o.x, BOARD_TOP, o.z }), project((t3_vec3){ o.x + bw, BOARD_TOP, o.z }),
+                     project((t3_vec3){ o.x + bw, BOARD_TOP, o.z + bh }), project((t3_vec3){ o.x, BOARD_TOP, o.z + bh }) };
+    float a = 0;
+    for (int i = 0; i < 4; i++) a += q[i].x * q[(i + 1) % 4].y - q[(i + 1) % 4].x * q[i].y;
+    seat_cover += fabsf(a) * 0.5f / (sz.x * sz.y);
+  }
   /* under each breakage cell, what a tile there costs, as a number */
   for (int s = 0; s < g->players; s++) {
     static const int PEN[7] = { 1, 1, 2, 2, 2, 3, 3 };
     for (int i = 0; i < 7; i++) {
       ly_point c = ly_floor_cell(&V.lay, s, i);
-      cw_vec2 at = project((t3_vec3){ c.x, BOARD_TOP, c.z + 0.66f });
+      float bs = V.lay.scale[s];
+      cw_vec2 at = project((t3_vec3){ c.x, BOARD_TOP, c.z + 0.66f * bs });
       char pen[8];
       snprintf(pen, sizeof pen, "-%d", PEN[i]);
       /* dark ink on the board, with a thin pale outline: the lit plaster is a mid tone that dark ink alone does not clear
-       * at 4.5:1 (bk_contrast.h) */
-      cw_text_style ps = { .size = 17 * u, .color = cw_rgba(0.45f, 0.08f, 0.05f, 1), .align = CW_ALIGN_CENTER };
+       * at 4.5:1 (bk_contrast.h); a grown board's numbers grow with it */
+      cw_text_style ps = { .size = 17 * u * bs, .color = cw_rgba(0.45f, 0.08f, 0.05f, 1), .align = CW_ALIGN_CENTER };
       bk_text_outline(&ps);
-      put_text(pen, (cw_vec2){ at.x, at.y - 12 * u }, ps);
+      put_text(pen, (cw_vec2){ at.x, at.y - 12 * u * bs }, ps);
     }
   }
   /* plates: name, who plays it, score */
   for (int s = 0; s < g->players; s++) {
     /* the plate fills the empty corner above the staging stairs: rows 0 and 1, left of their cells (2.9 x 1.9 cells) */
     ly_point o = V.lay.board[s];
-    cw_vec2 a = project((t3_vec3){ o.x + LY_MARGIN + 0.05f, BOARD_TOP, o.z + LY_MARGIN + 0.06f });
-    cw_vec2 b = project((t3_vec3){ o.x + LY_MARGIN + 2.92f, BOARD_TOP, o.z + LY_MARGIN + 1.92f });
+    float bs = V.lay.scale[s];
+    cw_vec2 a = project((t3_vec3){ o.x + (LY_MARGIN + 0.05f) * bs, BOARD_TOP, o.z + (LY_MARGIN + 0.06f) * bs });
+    cw_vec2 b = project((t3_vec3){ o.x + (LY_MARGIN + 2.92f) * bs, BOARD_TOP, o.z + (LY_MARGIN + 1.92f) * bs });
     /* never below the text floor (render2d.h: 1.67% of the canvas height): the smallest line is 0.25 of the plate */
-    float h = fmaxf(b.y - a.y, sz.y * 0.072f);
+    float h = fmaxf(b.y - a.y, sz.y * 0.072f * bs);
     cw_rect plate = { a.x, a.y, fmaxf(b.x - a.x, h * 1.62f), h };
     char line[48];
     cw_color sc = bk_seat_color(s);
@@ -945,7 +982,8 @@ void view_hud(const mg_game *g) {
     for (int i = 0; i < n; i++)
       for (int cx = -1; cx <= 1; cx += 2)
         for (int cz = -1; cz <= 1; cz += 2) {
-          cw_vec2 q = project((t3_vec3){ cells[i].x + cx * 0.5f, BOARD_TOP + 0.4f, cells[i].z + cz * 0.5f });
+          float hs = g->mode == UI_PICK || tg->line == -2 ? 0.5f : 0.5f * V.lay.scale[g->turn];
+          cw_vec2 q = project((t3_vec3){ cells[i].x + cx * hs, BOARD_TOP + 0.4f, cells[i].z + cz * hs });
           x0 = fminf(x0, q.x), y0 = fminf(y0, q.y), x1 = fmaxf(x1, q.x), y1 = fmaxf(y1, q.y);
         }
     if (n) {
@@ -1047,7 +1085,8 @@ void view_attract(void) {
   for (int i = 0; i < NTILES; i++) {
     tile_view *tv = &V.tile[i];
     cw_node_set(tv->node, "visible", cw_val_bool(true));
-    set_tile(tv->node, tv->pos, 0, 0);
+    set_tile(tv->node, tv->pos, 0, 0, 1);
+    tv->size = 0; /* a match takes its sizes from its slots */
     t3_object *to = cw_node3d_object(tv->node);
     if (to && to->child_count) mesh_material((t3_mesh *)to->children[0], V.glass[tv->colour]);
   }
