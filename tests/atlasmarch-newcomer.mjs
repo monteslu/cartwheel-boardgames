@@ -59,6 +59,7 @@ async function game(gpu, seats, seed, { control = false } = {}) {
       }
     }
     s = await d.st();
+    if (s.winner < 0) console.log('  (stuck: ' + JSON.stringify({ phase: s.phase, stage: s.stage, turn: s.turn, cursor: s.cursor, kind: s.target_kind, decisions: s.decisions, pending: s.pending, cards: s.cards, round: s.round, lit: s.tkind.map((k, i) => (k ? [i, k, s.targ[i]] : null)).filter(Boolean) }) + ')');
     check(s.winner >= 0 && s.games_done === 1, `${gpu}: the newcomer finishes a whole game on the pad with ${seats.length} seats (winner ${s.winner}, ${moves} of its moves, round ${s.round + 1})`);
     check(s.pointer_picks === 0, `${gpu}: no pointer used (${s.pointer_picks})`);
     return s;
