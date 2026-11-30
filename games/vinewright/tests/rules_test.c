@@ -62,6 +62,8 @@ static void placing(vw_state *s, int season) {
     s->vis_deck |= pl->visitors;
     pl->visitors = 0;
     pl->dawn = (uint8_t)i;
+    pl->coins = 4; /* the unit checks count from here, whatever the game's start */
+    pl->workers = 2;
   }
   memset(s->dawn_seat, VW_NONE, sizeof s->dawn_seat);
   s->dawn_seat[0] = 0, s->dawn_seat[1] = 1;
@@ -288,7 +290,15 @@ static void test_units(void) {
   t.task[0] = (vw_task){ O_FILL, 1, 1, 0 };
   int vp = t.p[0].vp;
   vw_apply(&t, vw_move(M_FILL, 2, 0, 0, 0));
-  CHECK(t.p[0].wine[W_RED] == 1u << 6 && t.p[0].wine[W_WHITE] == 1u << 5 && t.p[0].vp == vp + vw_order[2].vp && t.p[0].income == 2, "the order took red 3 and white 2, its points, income 2");
+  /* the player picks the wines: red 3 or 6 for "red 3", white 2 or 5 for "white 2"; the lowest is listed first */
+  bk_move fm[8];
+  int fn = vw_moves(&t, fm, 8);
+  CHECK(vw_task_op(&t) == O_FILL_WINE && fn == 2 && fm[0] == vw_move(M_WINE, W_RED, 3, 0, 0), "the order asks which red: 3 (first) or 6");
+  CONTROL(!listed(&t, vw_move(M_WINE, W_RED, 2, 0, 0)), "a red below the order's 3 is not offered");
+  vw_apply(&t, vw_move(M_WINE, W_RED, 6, 0, 0));
+  CHECK(t.p[0].vp == vp && vw_task_op(&t) == O_FILL_WINE, "no points until every want has its wine");
+  vw_apply(&t, vw_move(M_WINE, W_WHITE, 2, 0, 0));
+  CHECK(t.p[0].wine[W_RED] == 1u << 3 && t.p[0].wine[W_WHITE] == 1u << 5 && t.p[0].vp == vp + vw_order[2].vp && t.p[0].income == 2 && t.p[0].orders[2] == 0, "filled with red 6 and white 2 as chosen: its points, income 2");
   /* grape prices */
   CHECK(vw_grape_price(3) == 1 && vw_grape_price(4) == 2 && vw_grape_price(9) == 3, "grape prices 1 / 2 / 3");
   /* places: one per action at two seats, the foreman beside a full one */
@@ -415,6 +425,9 @@ static void test_cpu_games(void) {
     int lv[4] = { 2, 1, 0, 1 };
     cpu_result r = cpu_game(p, lv, (uint64_t)p * 11);
     CHECK(r.winners != 0, "a CPU game at %d seats ends with a winner", p);
+    int top = -99;
+    for (int i = 0; i < p; i++) if (r.vp[i] > top) top = r.vp[i];
+    CHECK(top >= VW_WIN_POINTS && r.years < VW_YEAR_CAP, "the CPU game at %d seats ends on 20 points (%d) before the year cap (year %d)", p, top, r.years);
     printf("CPU game %d seats: %d moves, %d years, points", p, r.moves, r.years);
     for (int i = 0; i < p; i++) printf(" %d", r.vp[i]);
     printf(", winners %x\n", r.winners);
@@ -462,6 +475,7 @@ static void bench(int players, int n, uint64_t seed) {
 int main(int argc, char **argv) {
   if (argc >= 2 && !strcmp(argv[1], "trace")) { void vw_trace(int, uint64_t); vw_trace(atoi(argv[2]), strtoull(argv[3], NULL, 10)); return 0; }
   if (argc >= 2 && !strcmp(argv[1], "vsrandom")) { void vw_vsrandom(int); vw_vsrandom(atoi(argv[2])); return 0; }
+  if (argc >= 2 && !strcmp(argv[1], "pace")) { void vw_pace(int, int, int, int *, int *, bool); int md, cp; for (int p = 2; p <= 4; p++) for (int l = (argc > 3 ? atoi(argv[3]) : 0); l <= (argc > 3 ? atoi(argv[3]) : 2); l++) vw_pace(p, l, argc > 2 ? atoi(argv[2]) : 10, &md, &cp, true); return 0; }
   if (argc >= 2 && !strcmp(argv[1], "bench")) {
     bench(argc > 2 ? atoi(argv[2]) : 2, argc > 3 ? atoi(argv[3]) : 10, argc > 4 ? strtoull(argv[4], NULL, 10) : 1);
     return 0;
@@ -515,5 +529,47 @@ void vw_vsrandom(int n) {
     }
     printf("vsrandom %d: random %d, CPU %d, years %d, cpu moves %d\n", g, s.p[0].vp, s.p[1].vp, s.year, cpu_moves);
     vw_cpu_free(c);
+  }
+}
+
+/* pace P L N: N seeded games at P seats, every seat at level L (3: the move sense alone, the best of vw_move_worth);
+ * the median year the game ends and how many end on the year cap with nobody at 20 points */
+static int cmp_int(const void *a, const void *b) { return *(const int *)a - *(const int *)b; }
+void vw_pace(int players, int level, int n, int *median, int *capped, bool print);
+void vw_pace(int players, int level, int n, int *median, int *capped, bool print) {
+  int years[512], cap = 0;
+  if (n > 512) n = 512;
+  for (int g = 0; g < n; g++) {
+    vw_state s;
+    vw_init(&s, players);
+    vw_cpu *c[BK_MAX_SEATS] = { 0 };
+    if (level < 3) for (int i = 0; i < players; i++) c[i] = vw_cpu_new(players, level, bk_seed_mix(9000 + (uint64_t)g, (uint64_t)i));
+    cw_rng r;
+    cw_rng_seed(&r, 31337 + (uint64_t)g * 7);
+    while (!vw_terminal(&s)) {
+      int t = vw_turn(&s);
+      if (t == BK_CHANCE) { vw_chance(&s, &r); continue; }
+      bk_move m;
+      if (level < 3) m = vw_cpu_choose(c[t], &s);
+      else {
+        bk_move mv[BK_MAX_MOVES];
+        int k = vw_moves(&s, mv, BK_MAX_MOVES), best = 0;
+        for (int i = 1; i < k; i++) if (vw_move_worth(&s, mv[i]) > vw_move_worth(&s, mv[best])) best = i;
+        m = mv[best];
+      }
+      vw_apply(&s, m);
+    }
+    int top = -99;
+    for (int i = 0; i < players; i++) { if (s.p[i].vp > top) top = s.p[i].vp; if (c[i]) vw_cpu_free(c[i]); }
+    years[g] = s.year;
+    if (getenv("VW_PACE_VERBOSE") && s.year >= 11) { printf("  slow game %d: year %d points", g, s.year); for (int i = 0; i < players; i++) printf(" %d (w%d c%d inc%d st%x f%d/%d/%d o%d)", s.p[i].vp, s.p[i].workers, s.p[i].coins, s.p[i].income, s.p[i].structs, vw_field_used(&s.p[i], 0), vw_field_used(&s.p[i], 1), vw_field_used(&s.p[i], 2), orders_held(&s.p[i])); printf("\n"); }
+    if (top < VW_WIN_POINTS) cap++;
+  }
+  qsort(years, (size_t)n, sizeof years[0], cmp_int);
+  *median = years[n / 2];
+  *capped = cap;
+  if (print) {
+    static const char *const LV[4] = { "Easy", "Normal", "Hard", "move sense" };
+    printf("pace %d seats %s: median year %d (from %d to %d), %d of %d ended on the cap\n", players, LV[level], *median, years[0], years[n - 1], cap, n);
   }
 }

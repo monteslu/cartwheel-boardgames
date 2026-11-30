@@ -1,0 +1,66 @@
+// Vinewright: every text colour the game draws against what it is drawn on, as WCAG 2 contrast ratios (numbers, not
+// by eye). Body text needs 4.5:1, large text (24 px at 1080 lines and up) 3:1. A see-through backdrop is blended over
+// the lightest and the darkest thing under it (the oak table, the turf, the soil, the board) and the worse ratio
+// counts. The colours are the ones in games/vinewright/src/view.c. CONTROL that must fail: a seat's blue as text on the
+// oak table, the case the rule was made for.
+//
+//   node tests/vinewright-contrast.mjs
+const hex = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255].map((v) => v / 255);
+const rgb = (r, g, b) => [r, g, b];
+const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const lum = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const over = (top, alpha, under) => top.map((v, i) => v * alpha + under[i] * (1 - alpha));
+
+// what lies under the HUD: the oak table (dark and light grain), the turf, the soil, the board's parchment
+const UNDER = { oakDark: rgb(70 / 255, 44 / 255, 24 / 255), oakLight: rgb(146 / 255, 102 / 255, 62 / 255), turf: rgb(84 / 255, 122 / 255, 52 / 255),
+  turfDry: rgb(128 / 255, 130 / 255, 70 / 255), soil: rgb(104 / 255, 72 / 255, 46 / 255), board: hex(0xe9d9b4) };
+const ALL_UNDER = Object.values(UNDER);
+
+const cream = rgb(1, 0.95, 0.86), ink = rgb(0.16, 0.1, 0.07), plate = rgb(0.07, 0.05, 0.06);
+// [what, text colour, backdrop colour, backdrop alpha (1 opaque), large text]
+const PAIRS = [
+  ['plate: names and numbers', cream, plate, 0.84, false],
+  ['plate: points', rgb(1, 0.86, 0.5), plate, 0.84, true],
+  ['top line: year and season', rgb(1, 0.9, 0.74), rgb(0.07, 0.05, 0.06), 0.75, false],
+  ['prompt line', rgb(1, 0.96, 0.88), rgb(0.07, 0.05, 0.06), 0.8, false],
+  ['field badge', cream, rgb(0.12, 0.08, 0.05), 0.78, false],
+  ['structure cost chip', cream, rgb(0.12, 0.08, 0.05), 0.82, false],
+  ['red grape badge', cream, rgb(0.35, 0.1, 0.25), 0.95, false],
+  ['white grape badge', rgb(0.1, 0.1, 0.05), rgb(0.85, 0.88, 0.55), 0.95, false],
+  ['red wine badge', cream, hex(0x7a1630), 1, false],
+  ['white wine badge', rgb(0.12, 0.06, 0.05), hex(0xe8d98a), 1, false],
+  ['blush wine badge', rgb(0.12, 0.06, 0.05), hex(0xe58a9a), 1, false],
+  ['sparkling wine badge', rgb(0.12, 0.06, 0.05), hex(0xf3e6b0), 1, false],
+  ['score popup', hex(0xffd27a), rgb(0.06, 0.05, 0.07), 0.8, true],
+  ['coin popup (a loss)', hex(0xffa080), rgb(0.06, 0.05, 0.07), 0.8, true],
+  ['pass sign word', cream, hex(0x6b4a2a), 1, false],
+  ['how-to-play and results panel', ink, rgb(0.98, 0.94, 0.86), 0.97, false],
+  ['results: soft column heads', rgb(0.42, 0.33, 0.25), rgb(0.98, 0.94, 0.86), 0.97, false],
+  ['vine card number', ink, hex(0xf4ecd6), 1, true],
+  ['order card numbers', ink, hex(0xfbf3e2), 1, true],
+  ['order card points', hex(0xfff3d6), hex(0x3a1a22), 1, true],
+  ['order card income', hex(0x8ad07a), hex(0x3a1a22), 1, true],
+  ['summer visitor numbers', ink, hex(0xfbefd2), 1, true],
+  ['winter visitor numbers', ink, hex(0xe6eef8), 1, true],
+  ['option card words', ink, hex(0xfdf6e6), 1, false],
+  ['recipe card number', ink, hex(0xf6efe0), 1, true],
+  ['summer plaque names', ink, hex(0xfff6e0), 1, false],
+  ['winter plaque names', ink, hex(0xf4f8fc), 1, false],
+  ['board heading: Summer', hex(0x8a4a1a), hex(0xf6dfa6), 1, true],
+  ['board heading: Winter', hex(0x2a4a7a), hex(0xd5e2ec), 1, true],
+  ['dawn row numbers', hex(0x8a5a2a), hex(0xf5e4c2), 1, true],
+];
+
+let failed = 0;
+const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; };
+const worst = (text, back, alpha) => Math.min(...(alpha >= 1 ? [back] : ALL_UNDER.map((u) => over(back, alpha, u))).map((b) => ratio(text, b)));
+for (const [what, text, back, alpha, large] of PAIRS) {
+  const r = worst(text, back, alpha), need = large ? 3 : 4.5;
+  check(r >= need, `${what}: ${r.toFixed(2)}:1 (needs ${need}:1)`);
+}
+// CONTROL: a seat colour as text straight on the table fails
+const blueOnOak = Math.min(ratio(hex(0x3f7fe0), UNDER.oakDark), ratio(hex(0x3f7fe0), UNDER.oakLight));
+check(blueOnOak < 4.5, `CONTROL: a seat's blue as text on the oak table is ${blueOnOak.toFixed(2)}:1, under 4.5: caught`);
+console.log(failed ? `${failed} failed` : 'vinewright contrast: all passed');
+process.exit(failed ? 1 : 0);

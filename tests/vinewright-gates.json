@@ -218,5 +218,45 @@
     "name": "vinewright-moves",
     "script": "tests/vinewright-moves.mjs",
     "note": "romdev: every kind of move played on the pad and with the pointer, each checked against the rules state (controls: a tap away from every choice, confirm under the how-to-play card)."
+  },
+  {
+    "name": "vinewright-tips",
+    "note": "Every icon-bearing thing has its words (the kit tooltip sweep, BK_TIP_SWEEP: every choice on the table and every HUD region, the hand cards of every seat, fields, structures, grapes, wines, coins, income, points, dawn rows, action plaques and decks, described each frame while a newcomer plays the test deal through every kind of step); bk.tip_ok must hold. The control drops the cards' words (BK_TIP_DROP=card), which must fail.",
+    "app": "vinewright",
+    "frames": 2400,
+    "env": {
+      "VINEWRIGHT_SEATS": "p,c1",
+      "VINEWRIGHT_NEWCOMER": "1",
+      "VINEWRIGHT_FAST": "1",
+      "VINEWRIGHT_RICH": "1",
+      "VINEWRIGHT_SEED": "6",
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "VINEWRIGHT_SEATS": "p,c1",
+      "VINEWRIGHT_NEWCOMER": "1",
+      "VINEWRIGHT_FAST": "1",
+      "VINEWRIGHT_RICH": "1",
+      "VINEWRIGHT_SEED": "6",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "card"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    }
+  },
+  {
+    "name": "vinewright-contrast",
+    "script": "tests/vinewright-contrast.mjs",
+    "webgpu": false,
+    "note": "Every text colour against what it is drawn on as WCAG 2 contrast ratios (4.5:1, 3:1 for large text), the see-through backdrops blended over the table, turf, soil and board; the control, a seat's blue on the oak table, must fail."
   }
 ]

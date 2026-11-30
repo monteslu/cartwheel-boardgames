@@ -1,6 +1,7 @@
 /* Vinewright (vinewright): the rules. See rules.h. */
 #include "rules.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -23,15 +24,15 @@ const vw_vine_info vw_vine[VW_VINES] = {
 #define B W_BLUSH
 #define S W_SPARKLING
 const vw_order_info vw_order[VW_ORDERS] = {
-  { 1, { R }, { 2 }, 2, 2 },          { 1, { Wh }, { 2 }, 2, 2 },
-  { 2, { R, Wh }, { 3, 2 }, 3, 2 },   { 2, { Wh, R }, { 3, 2 }, 3, 2 },
-  { 1, { R }, { 4 }, 3, 1 },          { 1, { Wh }, { 4 }, 3, 1 },
-  { 2, { R, Wh }, { 5, 3 }, 4, 1 },   { 2, { Wh, R }, { 5, 3 }, 4, 1 },
-  { 2, { R, Wh }, { 6, 6 }, 6, 1 },   { 1, { R }, { 7 }, 5, 1 },
-  { 1, { Wh }, { 7 }, 5, 1 },         { 1, { B }, { 4 }, 3, 2 },
-  { 1, { B }, { 6 }, 4, 1 },          { 2, { B, R }, { 5, 3 }, 5, 1 },
-  { 2, { B, Wh }, { 7, 4 }, 6, 1 },   { 1, { S }, { 7 }, 6, 1 },
-  { 2, { S, R }, { 8, 4 }, 8, 0 },    { 2, { R, Wh }, { 8, 8 }, 7, 0 },
+  { 1, { R }, { 2 }, 3, 2 },          { 1, { Wh }, { 2 }, 3, 2 },
+  { 2, { R, Wh }, { 3, 2 }, 4, 2 },   { 2, { Wh, R }, { 3, 2 }, 4, 2 },
+  { 1, { R }, { 4 }, 4, 1 },          { 1, { Wh }, { 4 }, 4, 1 },
+  { 2, { R, Wh }, { 5, 3 }, 5, 1 },   { 2, { Wh, R }, { 5, 3 }, 5, 1 },
+  { 2, { R, Wh }, { 6, 6 }, 7, 1 },   { 1, { R }, { 7 }, 6, 1 },
+  { 1, { Wh }, { 7 }, 6, 1 },         { 1, { B }, { 4 }, 4, 2 },
+  { 1, { B }, { 6 }, 5, 1 },          { 2, { B, R }, { 5, 3 }, 6, 1 },
+  { 2, { B, Wh }, { 7, 4 }, 7, 1 },   { 1, { S }, { 7 }, 7, 1 },
+  { 2, { S, R }, { 8, 4 }, 9, 0 },    { 2, { R, Wh }, { 8, 8 }, 8, 0 },
 };
 #undef R
 #undef Wh
@@ -365,7 +366,7 @@ static bool is_decision(int op) {
   switch (op) {
   case O_PICK_DECK: case O_PLANT: case O_PLANT_FREE: case O_BUILD: case O_HARVEST: case O_MAKE: case O_FILL: case O_SELL:
   case O_SELL_GRAPES: case O_UPROOT: case O_DISC_WINE: case O_DISC_VINE: case O_DISC_ORDER: case O_SELL_WINE: case O_VISIT:
-  case O_OPTION: case O_PLOUGH: case O_TRIM: return true;
+  case O_OPTION: case O_PLOUGH: case O_TRIM: case O_FILL_WINE: return true;
   default: return false;
   }
 }
@@ -574,6 +575,33 @@ static void harvest(vw_player *pl, int f) {
   pl->harvested |= (uint8_t)BIT(f);
 }
 
+/* the wines that may go to the order's next want: its kind, at least its value */
+static int fill_candidates(const vw_state *s, bk_move *out, int cap) {
+  const vw_order_info *o = &vw_order[s->fill_order];
+  const vw_player *pl = &s->p[s->actor];
+  int kind = o->kind[s->fill_i], n = 0;
+  for (int v = o->min[s->fill_i]; v <= 9 && n < cap; v++)
+    if ((pl->wine[kind] >> v) & 1u) out[n++] = vw_move(M_WINE, kind, v, 0, 0);
+  return n;
+}
+
+static void gain_vp(vw_player *pl, int n);
+/* a wine put to the order; the last want fills it */
+static void fill_pick(vw_state *s, int kind, int v) {
+  vw_player *pl = &s->p[s->actor];
+  const vw_order_info *o = &vw_order[s->fill_order];
+  if (kind != o->kind[s->fill_i] || v < o->min[s->fill_i] || !((pl->wine[kind] >> v) & 1u)) CW_FATAL("vinewright: a wine that does not suit the order");
+  pl->wine[kind] &= (uint16_t)~BIT(v);
+  s->fill_i++;
+  step_done(s);
+  if (s->fill_i < o->nwine) return;
+  int k = s->fill_order;
+  pl->orders[k]--;
+  s->order_disc[k]++;
+  gain_vp(pl, o->vp);
+  pl->income = (uint8_t)(pl->income + o->income > 5 ? 5 : pl->income + o->income);
+}
+
 /* run the queue until a decision, a draw, or the turn's end */
 static void run(vw_state *s) {
   for (;;) {
@@ -588,6 +616,10 @@ static void run(vw_state *s) {
     s->last_op = t->op, s->last_seat = (uint8_t)seat;
     if (is_decision(t->op)) {
       if (!vw_doable(s, seat, t->op, t->arg)) { pop(s); continue; }
+      if (t->op == O_FILL_WINE) { /* one wine that suits: it goes without asking */
+        bk_move c[16];
+        if (fill_candidates(s, c, 16) == 1) { fill_pick(s, vw_ma(c[0]), vw_mb(c[0])); continue; }
+      }
       if (t->op == O_OPTION) {
         int ok = 0, last = 0;
         for (int o = 0; o < vw_visitor[s->vis].noptions; o++)
@@ -740,6 +772,7 @@ int vw_moves(const vw_state *s, bk_move *out, int cap) {
           if ((pl->wine[k] >> v) & 1u) out[n++] = vw_move(M_WINE, k, v, 0, 0);
       break;
     }
+    case O_FILL_WINE: n = fill_candidates(s, out, cap - 1); break;
     case O_DISC_VINE: for (int k = 0; k < VW_VINES; k++) if (pl->vines[k]) out[n++] = vw_move(M_DISCARD, 0, k, 0, 0); break;
     case O_DISC_ORDER: for (int k = 0; k < VW_ORDERS; k++) if (pl->orders[k]) out[n++] = vw_move(M_DISCARD, 1, k, 0, 0); break;
     case O_TRIM:
@@ -880,15 +913,14 @@ void vw_apply(vw_state *s, bk_move m) {
     step_done(s);
     break;
   }
-  case M_FILL: {
+  case M_FILL: { /* the order chosen; then a wine for each of its wants (the lowest that suits comes first) */
     uint16_t take[VW_WINES];
     if (!order_take(pl, a, take)) CW_FATAL("vinewright: an order that cannot be filled");
-    for (int k = 0; k < VW_WINES; k++) pl->wine[k] &= (uint16_t)~take[k];
-    pl->orders[a]--;
-    s->order_disc[a]++;
-    gain_vp(pl, vw_order[a].vp);
-    pl->income = (uint8_t)(pl->income + vw_order[a].income > 5 ? 5 : pl->income + vw_order[a].income);
     step_done(s);
+    s->fill_order = (uint8_t)a;
+    s->fill_i = 0;
+    vw_task w = { O_FILL_WINE, vw_order[a].nwine, vw_order[a].nwine, 0 };
+    push_front(s, &w, 1);
     break;
   }
   case M_SELLGRAPE:
@@ -912,6 +944,7 @@ void vw_apply(vw_state *s, bk_move m) {
     break;
   }
   case M_WINE:
+    if (s->task[0].op == O_FILL_WINE) { fill_pick(s, a, b); break; }
     pl->wine[a] &= (uint16_t)~BIT(b);
     if (s->task[0].op == O_SELL_WINE) gain_coins(pl, b);
     step_done(s);
@@ -990,8 +1023,8 @@ void vw_init(vw_state *s, int players) {
   memset(s->dawn_seat, VW_NONE, sizeof s->dawn_seat);
   for (int i = 0; i < players; i++) {
     vw_player *pl = &s->p[i];
-    pl->coins = 4;
-    pl->workers = 2;
+    pl->coins = 6; /* with the third worker: the family's start, as the original's starting cards give one */
+    pl->workers = 3;
     pl->dawn = VW_NONE;
     add_draw(s, i, D_VINE);
     add_draw(s, i, D_VINE);
@@ -1073,14 +1106,21 @@ static float worth(const vw_state *s, int seat) {
   /* wines: a share of their value; an order in hand is worth part of its points, more for each wine it wants that the
    * cellar holds, most when it can be filled */
   v += 0.4f * (float)vw_wine_total(pl);
-  for (int k = 0; k < VW_ORDERS; k++) {
-    if (!pl->orders[k]) continue;
-    const vw_order_info *od = &vw_order[k];
-    float o = 0.25f * od->vp;
-    if (vw_can_fill(pl, k)) o += 0.65f * (float)od->vp + 0.2f * od->income * E;
-    else o += (0.75f * (float)od->vp + 0.15f * od->income * E) * order_progress(pl, k);
-    v += o * (pl->orders[k] > 1 ? 1.3f : 1.0f);
-  }
+  /* orders: the best three count in full, the rest hardly (a hand of orders that cannot be filled is not points) */
+  float ov[24];
+  int no = 0;
+  for (int k = 0; k < VW_ORDERS; k++)
+    for (int c = 0; c < pl->orders[k] && no < 24; c++) {
+      const vw_order_info *od = &vw_order[k];
+      float o = 0.25f * od->vp;
+      if (vw_can_fill(pl, k)) o += 0.65f * (float)od->vp + 0.2f * od->income * E;
+      else o += (0.75f * (float)od->vp + 0.15f * od->income * E) * order_progress(pl, k);
+      ov[no++] = o;
+    }
+  for (int i = 0; i < no; i++)
+    for (int j = i + 1; j < no; j++)
+      if (ov[j] > ov[i]) { float x = ov[i]; ov[i] = ov[j]; ov[j] = x; }
+  for (int i = 0; i < no; i++) v += ov[i] * (i < 3 ? 1.0f : 0.15f);
   for (int k = 0; k < VW_VINES; k++) v += pl->vines[k] * 0.15f * (float)(vw_vine[k].red + vw_vine[k].white + 1) * (E3 / 3);
   v += 0.4f * (float)popc64(pl->visitors);
   return v;
@@ -1142,51 +1182,140 @@ void vw_move_label(const vw_state *s, bk_move m, char *buf, int cap) {
 
 /* ── the CPU's hints: a rough worth of a move to its maker (ordering, playouts) ── */
 
+/* how much a structure helps its owner now (the CPU's sense of what to build) */
+static float struct_use(const vw_state *s, int seat, int st) {
+  const vw_player *pl = &s->p[seat];
+  int need_t = 0, need_c = 0, need_stone = 0, need_deep = 0;
+  for (int k = 0; k < VW_VINES; k++)
+    if (pl->vines[k]) need_t += (vw_vine[k].needs >> S_TRELLIS) & 1u, need_c += (vw_vine[k].needs >> S_CHANNEL) & 1u;
+  for (int k = 0; k < VW_ORDERS; k++)
+    if (pl->orders[k])
+      for (int i = 0; i < vw_order[k].nwine; i++) {
+        if (vw_order[k].min[i] > 3 || vw_order[k].kind[i] == W_BLUSH) need_stone = 1;
+        if (vw_order[k].min[i] > 6 || vw_order[k].kind[i] == W_SPARKLING) need_deep = 1;
+      }
+  bool early = s->year <= 4;
+  float v;
+  switch (st) {
+  case S_TRELLIS: v = need_t ? 6.0f : early ? 2.0f : 0.8f; break;
+  case S_CHANNEL: v = need_c ? 5.5f : early ? 1.6f : 0.6f; break;
+  case S_STONE_CELLAR: v = need_stone ? 4.0f : 2.0f; break;
+  case S_DEEP_CELLAR: v = need_deep ? 4.0f : 0.8f; break;
+  case S_WINDPUMP: v = early ? 3.0f : 1.0f; break;
+  case S_LODGE: v = early ? 2.0f : 0.5f; break;
+  case S_HALL: v = 1.4f; break;
+  default: v = 0.8f; break;
+  }
+  return s->year >= 8 ? v * 0.5f : v;
+}
+
+/* a visitor option's rough worth to the one playing it */
+static float option_worth(const vw_state *s, int seat, int v, int o) {
+  const vw_option *op = &vw_visitor[v].opt[o];
+  bool early = s->year <= 5;
+  float w = -0.5f * op->pay;
+  for (int i = 0; i < VW_OPT_STEPS; i++) {
+    int n = op->step[i].n;
+    switch (op->step[i].op) {
+    case O_VP: w += 2.2f * n; break;
+    case O_COIN: w += 0.5f * n; break;
+    case O_RES: w += early ? 3.0f : 1.0f; break;
+    case O_DRAW_VINE: case O_DRAW_ORDER: case O_DRAW_SV: case O_DRAW_WV: w += 0.8f * n; break;
+    case O_PLANT: case O_PLANT_FREE: case O_HARVEST: case O_MAKE: w += 2.5f; break;
+    case O_FILL: w += 5.0f; break;
+    case O_BUILD: w += 2.0f + 0.5f * op->step[i].arg; break;
+    case O_TRAIN: w += early ? 3.0f : 0.3f; break;
+    case O_VP_KINDS: { int k = 0; for (int x = 0; x < VW_WINES; x++) k += s->p[seat].wine[x] != 0; w += 2.2f * k; break; }
+    case O_COIN_STRUCT: w += 0.5f * popc16(s->p[seat].structs); break;
+    case O_SELL_WINE: w += 1.5f; break;
+    case O_TEMP: w += 1.5f; break;
+    case O_OTHERS_COIN: w -= 0.2f * (s->players - 1); break;
+    case O_OTHERS_VP: w -= 1.0f * (s->players - 1); break;
+    default: w += 0.5f;
+    }
+  }
+  return w;
+}
+
+/* would making this wine let an order in hand be filled? */
+static bool make_enables_fill(const vw_state *s, bk_move m) {
+  const vw_player *pl = &s->p[s->actor];
+  if (any_fill(pl)) return false;
+  int v = vw_wine_value(s, s->actor, vw_ma(m), vw_mb(m), vw_mc(m), vw_md(m));
+  if (!v) return false;
+  vw_player q = *pl;
+  q.wine[vw_ma(m)] |= (uint16_t)BIT(v);
+  return any_fill(&q);
+}
+
+/* the CPU's sense of a move: the steady work of a vineyard (plant, harvest, make wine, fill orders early; build what
+ * the vines and orders need; train in the first years), used for move ordering and as the playouts' policy */
 float vw_move_worth(const vw_state *s, bk_move m) {
   int t = vw_mt(m), a = vw_ma(m), b = vw_mb(m), c = vw_mc(m), d = vw_md(m);
   int seat = s->actor;
   const vw_player *pl = &s->p[seat];
-  int lead = 0;
-  for (int i = 0; i < s->players; i++) if (s->p[i].vp > lead) lead = s->p[i].vp;
-  bool late = lead >= 13;
+  int vines = 0, orders = 0;
+  for (int k = 0; k < VW_VINES; k++) vines += pl->vines[k];
+  for (int k = 0; k < VW_ORDERS; k++) orders += pl->orders[k];
+  bool room = false;
+  for (int f = 0; f < VW_FIELDS; f++) room |= !((pl->sold >> f) & 1u) && vw_field_used(pl, f) < vw_field_value[f] - 1;
+  int free_now = vw_workers_free(pl) + !pl->foreman_used;
   switch (t) {
-  case M_WAKE: { static const float R[VW_DAWN_ROWS] = { 1.2f, 1.0f, 1.0f, 0.8f, 1.0f, 1.1f, 1.1f }; return R[a]; }
-  case M_PASS: return vw_workers_free(pl) + !pl->foreman_used > 0 ? 0.05f : 1.0f;
-  case M_DONE: return 0.15f;
+  case M_WAKE: {
+    switch (a) {
+    case 0: return 1.2f;
+    case 1: return vines < 2 && room ? 1.6f : 0.6f;
+    case 2: return orders < 2 ? 1.7f : 0.6f;
+    case 3: return 0.8f;
+    case 4: return 1.0f;
+    case 5: return s->year >= 5 ? 1.8f : 1.2f;
+    default: return s->year <= 6 ? 1.5f : 1.0f;
+    }
+  }
+  case M_PASS:
+    /* summer: keep three hands for winter's harvest, wine and orders */
+    if (s->season == SEASON_SUMMER) return free_now <= 2 ? 2.5f : 0.05f;
+    return 0.05f;
+  case M_DONE: return 0.3f;
   case M_PLACE: {
     float w;
     switch (a) {
-    case A_FILL: w = 4.0f; break;
-    case A_MAKE: w = 2.2f; break;
-    case A_HARVEST: w = pl->red || pl->white ? 1.2f : 2.2f; break;
-    case A_PLANT: w = late ? 0.8f : 2.0f; break;
-    case A_BUILD: w = late ? 0.6f : 1.6f; break;
-    case A_TRAIN: w = late ? 0.2f : (pl->workers + pl->trained < 4 ? 1.8f : 0.8f); break;
-    case A_SVISIT: case A_WVISIT: w = 1.6f; break;
-    case A_VINE: { int h = 0; for (int k = 0; k < VW_VINES; k++) h += pl->vines[k]; w = h < 2 && !late ? 1.3f : 0.4f; break; }
-    case A_ORDER: { int h = 0; for (int k = 0; k < VW_ORDERS; k++) h += pl->orders[k]; w = h == 0 ? 2.6f : h < 2 ? 1.4f : 0.4f; break; }
-    case A_TOUR: w = pl->coins < 4 ? 1.3f : 0.7f; break;
-    case A_SELL: w = 0.5f; break;
-    case A_JOBS: w = 0.3f; break;
-    default: w = 0.6f;
+    case A_PLANT: { float best = 0; for (int k = 0; k < VW_VINES; k++) for (int f = 0; f < VW_FIELDS; f++) if (vw_can_plant(pl, k, f, false)) best = fmaxf(best, (float)(vw_vine[k].red + vw_vine[k].white)); w = best > 0 ? 6.0f + 0.5f * best : 0.1f; break; }
+    case A_BUILD: { float best = 0; for (int st = 0; st < VW_STRUCTS; st++) if (can_build(pl, st, b == 1, pl->coins)) best = fmaxf(best, struct_use(s, seat, st)); w = best; break; }
+    case A_VINE: w = vines < 2 && room ? 3.5f : 0.8f; break;
+    case A_TOUR: w = pl->coins < 4 ? 3.2f : 1.2f; break;
+    case A_SVISIT: case A_WVISIT: w = 2.5f; break;
+    case A_SELL: w = pl->coins < 2 && (pl->red || pl->white) ? 2.0f : 0.4f; break;
+    case A_PLOUGH: w = 0.5f; break;
+    case A_FILL: { int best = 0; for (int k = 0; k < VW_ORDERS; k++) if (vw_can_fill(pl, k) && vw_order[k].vp > best) best = vw_order[k].vp; w = 12.0f + (float)best; break; }
+    case A_MAKE: { bk_move r[BK_MAX_MOVES]; int n = recipes(s, seat, r, BK_MAX_MOVES); bool en = false; for (int i = 0; i < n && !en; i++) en = make_enables_fill(s, r[i]); w = en ? 9.0f : 7.0f; break; }
+    case A_HARVEST: { int best = 0; for (int f = 0; f < VW_FIELDS; f++) if (harvestable(pl, f) && vw_field_used(pl, f) > best) best = vw_field_used(pl, f); w = 6.0f + 0.3f * (float)best - (popc16(pl->red) + popc16(pl->white) >= 2 ? 3.0f : 0); break; }
+    case A_ORDER: w = orders == 0 ? 6.0f : orders == 1 ? 3.5f : orders == 2 ? 1.0f : 0.2f; break;
+    case A_TRAIN: w = pl->workers + pl->trained < 4 && s->year <= 4 ? 7.0f : pl->workers + pl->trained < 5 && s->year <= 6 ? 3.0f : 0.3f; break;
+    case A_JOBS: w = 0.6f; break;
+    default: w = 0.5f;
     }
-    if (b == 1) w += 0.4f;
-    if (c) w -= 0.25f;
+    if (b == 1) w += 1.0f;
+    if (c) w -= 0.3f;
     return w > 0.05f ? w : 0.05f;
   }
-  case M_PLANT: return 1.0f + 0.3f * (vw_vine[a].red + vw_vine[a].white) + 0.1f * b;
-  case M_BUILD: return 0.6f + STRUCT_WORTH[a];
-  case M_HARVEST: return 1.0f + 0.2f * vw_field_used(pl, a);
-  case M_MAKE: return 0.6f + 0.15f * (float)vw_wine_value(s, seat, a, b, c, d) + (a >= W_BLUSH ? 0.6f : 0);
-  case M_FILL: return 1.5f + (float)vw_order[a].vp;
-  case M_SELLGRAPE: return 0.2f;
-  case M_FIELD: return 0.2f;
-  case M_VISIT: return 1.0f;
-  case M_OPTION: return 1.0f;
-  case M_UPROOT: return 0.4f;
-  case M_WINE: return 0.5f;
-  case M_DISCARD: return a == 2 ? 0.3f : a == 0 ? 0.6f : 0.4f;
-  case M_DECK: return 1.0f;
+  case M_PLANT: return 2.0f + (float)(vw_vine[a].red + vw_vine[a].white) + 0.05f * (float)b;
+  case M_BUILD: return 0.3f + struct_use(s, seat, a);
+  case M_HARVEST: return 1.0f + (float)vw_field_used(pl, a);
+  case M_MAKE: {
+    if (make_enables_fill(s, m)) return 6.0f;
+    int v = vw_wine_value(s, seat, a, b, c, d);
+    return 1.0f + 0.3f * (float)v + (a >= W_BLUSH ? 0.8f : 0);
+  }
+  case M_FILL: return 5.0f + (float)vw_order[a].vp;
+  case M_WINE: return s->ntask && s->task[0].op == O_FILL_WINE ? 3.0f - 0.25f * (float)b : 0.5f + 0.1f * (float)b;
+  case M_SELLGRAPE: return 0.3f;
+  case M_FIELD: return s->year >= 8 && !((pl->sold >> a) & 1u) ? 0.5f : 0.1f;
+  case M_VISIT: { float best = 0; for (int o = 0; o < vw_visitor[a].noptions; o++) if (vw_option_ok(s, seat, a, o)) best = fmaxf(best, option_worth(s, seat, a, o)); return fmaxf(0.1f, 1.0f + best * 0.5f); }
+  case M_OPTION: return fmaxf(0.1f, 1.0f + option_worth(s, seat, s->vis, a) * 0.5f);
+  case M_UPROOT: return 0.3f;
+  case M_DISCARD: return a == 2 ? 1.0f : a == 0 ? (room ? 0.4f : 1.2f) : orders > 3 ? (vw_can_fill(pl, b) ? 0.2f : 1.5f + 0.1f * vw_order[b].min[0]) : 0.3f;
+  case M_DECK: return a == D_WINTER ? 1.1f : 1.0f;
   default: return 0.5f;
   }
 }
@@ -1207,7 +1336,7 @@ static bk_move g_playout(const void *st, const bk_move *moves, int n, cw_rng *rn
   float w[BK_MAX_MOVES], total = 0;
   for (int i = 0; i < n; i++) {
     float x = vw_move_worth(st, moves[i]) + 0.05f;
-    w[i] = x * x;
+    w[i] = x * x * x; /* near the best move most of the time */
     total += w[i];
   }
   float r = cw_rng_float(rng) * total;

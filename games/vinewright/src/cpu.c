@@ -16,12 +16,12 @@ void vw_cpu_options(int players, int level, uint64_t seed, cw_search_options *o)
   o->seed = seed;
   /* MCTS with playouts that pick plausible moves (rules.c g_playout) for a few rounds' worth of decisions, then the
    * evaluation. Easy thinks little and slips often, Normal thinks more and slips now and then, Hard thinks most */
-  static const int64_t nodes[3] = { 6000, 40000, 160000 };
-  static const float mistake[3] = { 0.3f, 0.08f, 0 };
-  static const int depth[3] = { 16, 30, 40 };
+  static const int64_t nodes[3] = { 20000, 50000, 160000 };
+  static const float mistake[3] = { 0.15f, 0.06f, 0 };
+  static const int depth[3] = { 30, 34, 40 };
   o->max_nodes = nodes[level];
   o->mistake = mistake[level];
-  o->mistake_spread = 3;
+  o->mistake_spread = 2;
   o->playout_depth = depth[level];
   o->uct_c = 1.0f;
   o->tree_nodes = 1 << 15;

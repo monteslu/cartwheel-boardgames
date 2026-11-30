@@ -8,6 +8,7 @@
 
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_shell.h"
+#include "boardkit/bk_tip.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/audio.h"
 #include "cartwheel/input.h"
@@ -90,6 +91,7 @@ static struct {
   cw_sound snd_knock, snd_coin, snd_chime, snd_turn, snd_pour, snd_card;
   bool attract;
   int warm;
+  bk_tip *tip;
 } V;
 
 static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
@@ -584,6 +586,8 @@ static void frame_camera(const ly_table *l) {
   cw_node3d_look_at(V.camera, v3(cx, 0, cz), v3(0, 1, 0));
 }
 
+static void tips_init(void);
+
 void view_init(cw_tree *t) {
   memset(&V, 0, sizeof V);
   V.tree = t;
@@ -692,6 +696,7 @@ void view_init(cw_tree *t) {
   V.snd_turn = synth(3);
   V.snd_pour = synth(4);
   V.snd_card = synth(5);
+  tips_init();
 }
 
 static void piece_init(piece *p, cw_node n) {
@@ -1325,8 +1330,8 @@ static const char *const HELP[] = {
   "late one brings a better gift.",
   "Summer and winter: in dawn order, send one worker at a time to an action of the season, or pass. Each action has "
   "room for one (two with three or four players; the starred place adds a bonus). Your foreman fits anywhere, even a full action.",
-  "Plant vine cards in your fields, harvest them into grapes, make wine in your cellar, then fill a wine order for "
-  "points and steady income. Visitors from your hand help along the way. In fall, draw a visitor.",
+  "Plant vine cards in your fields, harvest them into grapes, make wine in your cellar, then fill a wine order (you pick "
+  "which wines go to it) for points and steady income. Visitors from your hand help along the way. In fall, draw a visitor.",
   "At the year's end grapes and wines age by one and steady income pays out. The year someone reaches 20 points is "
   "the last: most points wins. Every hand lies face up on the table.",
 };
@@ -1344,7 +1349,7 @@ static void draw_help(cw_vec2 sz, bool prompt) {
     hs.size = floor_size(hs.size);
     y += cw_font_measure(cw_ui_font_sans(), HELP[i], &hs).height + 22 * u;
   }
-  if (prompt) cw_prompt_text(cw_ui_font_sans(), "{choose} play    {how_to_play} this card any time", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 44 * u }, 22 * u, ink, CW_ALIGN_CENTER);
+  if (prompt) cw_prompt_text(cw_ui_font_sans(), "{choose} play    {how_to_play} this card any time    {look} look closer", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 44 * u }, 22 * u, ink, CW_ALIGN_CENTER);
 }
 
 static void draw_results(const mg_game *g, cw_vec2 sz) {
@@ -1392,7 +1397,7 @@ static const char *const STEP_PROMPT[VW_OPS] = {
   [O_SELL] = "sell grapes, or sell or buy back a field", [O_SELL_GRAPES] = "sell grapes", [O_UPROOT] = "uproot a vine",
   [O_DISC_WINE] = "pour out a wine", [O_DISC_VINE] = "give up a vine card", [O_DISC_ORDER] = "give up a wine order", [O_SELL_WINE] = "sell a wine",
   [O_VISIT] = "play a visitor", [O_OPTION] = "choose what the visitor does", [O_PLOUGH] = "uproot a vine or harvest a field",
-  [O_TRIM] = "too many cards: give one up",
+  [O_TRIM] = "too many cards: give one up", [O_FILL_WINE] = "choose the wine for the order",
 };
 
 static const char *phase_prompt(const vw_state *s, ui_mode mode) {
@@ -1406,109 +1411,320 @@ static const char *phase_prompt(const vw_state *s, ui_mode mode) {
 }
 
 /* the focus panel: what the cursor is on, in words */
-static void draw_info(const mg_game *g, cw_vec2 sz) {
-  const mg_target *t = mg_cursor_target(g);
-  int hv = g->sel ? bk_select_hover(g->sel) : -1; /* the pointer's hover wins over the cursor */
-  if (hv >= 0 && hv < g->ntargets) t = &g->target[hv];
-  if (!t || mg_busy(g) || g->over || mg_seat_is_cpu(g, g->turn)) return;
+/* a choice on the table in words: its title, what it does, and a footnote (cost, bonus) */
+static void target_words(const mg_game *g, const mg_target *t, char *title, char *body, char *foot) {
   const vw_state *s = &g->shown;
   const vw_player *pl = &s->p[s->actor];
-  float u = sz.y / 720.0f;
-  char title[80] = "", body[240] = "", foot[120] = "";
+  title[0] = body[0] = foot[0] = 0;
   if (t->kind == TG_VINE) {
     const vw_vine_info *v = &vw_vine[t->vine];
-    snprintf(title, sizeof title, "%s vine", v->name);
-    snprintf(body, sizeof body, "%s%s%s Choose it, then the field it goes in. A field holds vines up to its number.", v->red ? "Red grapes" : "", v->red && v->white ? " and white grapes" : v->white ? "White grapes" : "",
+    snprintf(title, 80, "%s vine", v->name);
+    snprintf(body, 240, "%s%s%s Choose it, then the field it goes in. A field holds vines up to its number.", v->red ? "Red grapes" : "", v->red && v->white ? " and white grapes" : v->white ? "White grapes" : "",
              v->needs == 0 ? "; needs nothing." : v->needs == (1u << S_TRELLIS) ? "; needs a trellis." : v->needs == (1u << S_CHANNEL) ? "; needs a water channel." : "; needs a trellis and a water channel.");
   } else if (t->kind == TG_PUTBACK) {
-    snprintf(title, sizeof title, "Put the vine back");
-    snprintf(body, sizeof body, "Choose another vine card.");
+    snprintf(title, 80, "Put the vine back");
+    snprintf(body, 240, "Choose another vine card.");
   } else {
     bk_move m = t->move;
     int a = vw_ma(m), b = vw_mb(m), c = vw_mc(m), d = vw_md(m);
     switch (vw_mt(m)) {
     case M_WAKE:
-      snprintf(title, sizeof title, "Dawn row %d", a + 1);
-      snprintf(body, sizeof body, "%s Rows play in order this year: row 1 first.", vw_dawn_text[a]);
+      snprintf(title, 80, "Dawn row %d", a + 1);
+      snprintf(body, 240, "%s Rows play in order this year: row 1 first.", vw_dawn_text[a]);
       break;
     case M_PLACE:
-      snprintf(title, sizeof title, "%s%s", vw_action[a].name, c ? ": your foreman" : "");
-      snprintf(body, sizeof body, "%s", vw_action[a].text);
-      if (b == 1 && a != A_JOBS) snprintf(foot, sizeof foot, "bonus place: %s", vw_action[a].bonus);
-      else if (c && b == 2) snprintf(foot, sizeof foot, "the foreman stands beside the full action (no bonus)");
-      else if (c && b < 2) snprintf(foot, sizeof foot, "the foreman takes the %s place", b == 1 ? "bonus" : "open");
+      snprintf(title, 80, "%s%s", vw_action[a].name, c ? ": your foreman" : "");
+      snprintf(body, 240, "%s", vw_action[a].text);
+      if (b == 1 && a != A_JOBS) snprintf(foot, 120, "bonus place: %s", vw_action[a].bonus);
+      else if (c && b == 2) snprintf(foot, 120, "the foreman stands beside the full action (no bonus)");
+      else if (c && b < 2) snprintf(foot, 120, "the foreman takes the %s place", b == 1 ? "bonus" : "open");
       break;
-    case M_PASS: snprintf(title, sizeof title, "Pass"); snprintf(body, sizeof body, "Send no more workers this %s.", s->season == SEASON_SUMMER ? "summer" : "winter"); break;
-    case M_DONE: snprintf(title, sizeof title, "Done"); snprintf(body, sizeof body, "Stop here; the rest of this is optional."); break;
-    case M_PLANT: snprintf(title, sizeof title, "Plant in field %d", b + 1); snprintf(body, sizeof body, "This field holds vines worth up to %d; %d used now.", vw_field_value[b], vw_field_used(pl, b)); break;
-    case M_BUILD: snprintf(title, sizeof title, "Build: %s", vw_struct[a].name); snprintf(body, sizeof body, "%s", vw_struct[a].text);
-      snprintf(foot, sizeof foot, "costs %d of your %d coins", vw_build_cost(a, s->task[0].arg), pl->coins); break;
-    case M_HARVEST: snprintf(title, sizeof title, "Harvest field %d", a + 1);
-      snprintf(body, sizeof body, "A red grape worth %d and a white grape worth %d go to your crush pad (a taken value slides down one).", vw_field_red(pl, a), vw_field_white(pl, a)); break;
+    case M_PASS: snprintf(title, 80, "Pass"); snprintf(body, 240, "Send no more workers this %s.", s->season == SEASON_SUMMER ? "summer" : "winter"); break;
+    case M_DONE: snprintf(title, 80, "Done"); snprintf(body, 240, "Stop here; the rest of this is optional."); break;
+    case M_PLANT: snprintf(title, 80, "Plant in field %d", b + 1); snprintf(body, 240, "This field holds vines worth up to %d; %d used now.", vw_field_value[b], vw_field_used(pl, b)); break;
+    case M_BUILD: snprintf(title, 80, "Build: %s", vw_struct[a].name); snprintf(body, 240, "%s", vw_struct[a].text);
+      snprintf(foot, 120, "costs %d of your %d coins", vw_build_cost(a, s->task[0].arg), pl->coins); break;
+    case M_HARVEST: snprintf(title, 80, "Harvest field %d", a + 1);
+      snprintf(body, 240, "A red grape worth %d and a white grape worth %d go to your crush pad (a taken value slides down one).", vw_field_red(pl, a), vw_field_white(pl, a)); break;
     case M_MAKE: {
       int v = vw_wine_value(s, s->actor, a, b, c, d);
-      snprintf(title, sizeof title, "Make %s wine %d", vw_wine_name[a], v);
-      if (a == W_RED || a == W_WHITE) snprintf(body, sizeof body, "From your %s grape worth %d.", a == W_RED ? "red" : "white", b);
-      else if (a == W_BLUSH) snprintf(body, sizeof body, "Blush: your red %d and white %d together.", b, c);
-      else snprintf(body, sizeof body, "Sparkling: your reds %d and %d with white %d.", b, c, d);
-      snprintf(foot, sizeof foot, "your cellar keeps wines up to %d", (pl->structs >> S_DEEP_CELLAR) & 1u ? 9 : (pl->structs >> S_STONE_CELLAR) & 1u ? 6 : 3);
+      snprintf(title, 80, "Make %s wine %d", vw_wine_name[a], v);
+      if (a == W_RED || a == W_WHITE) snprintf(body, 240, "From your %s grape worth %d.", a == W_RED ? "red" : "white", b);
+      else if (a == W_BLUSH) snprintf(body, 240, "Blush: your red %d and white %d together.", b, c);
+      else snprintf(body, 240, "Sparkling: your reds %d and %d with white %d.", b, c, d);
+      snprintf(foot, 120, "your cellar keeps wines up to %d", (pl->structs >> S_DEEP_CELLAR) & 1u ? 9 : (pl->structs >> S_STONE_CELLAR) & 1u ? 6 : 3);
       break;
     }
     case M_FILL: {
       const vw_order_info *o = &vw_order[a];
-      snprintf(title, sizeof title, "Fill this order: %d points", o->vp);
-      int n = snprintf(body, sizeof body, "Wants ");
-      for (int i = 0; i < o->nwine; i++) n += snprintf(body + n, sizeof body - (size_t)n, "%s%s %d or more", i ? " and " : "", vw_wine_name[o->kind[i]], o->min[i]);
-      snprintf(body + n, sizeof body - (size_t)n, ". Your lowest wines that are enough are used.");
-      if (o->income) snprintf(foot, sizeof foot, "steady income +%d", o->income);
+      snprintf(title, 80, "Fill this order: %d points", o->vp);
+      int n = snprintf(body, 240, "Wants ");
+      for (int i = 0; i < o->nwine; i++) n += snprintf(body + n, 240 - (size_t)n, "%s%s %d or more", i ? " and " : "", vw_wine_name[o->kind[i]], o->min[i]);
+      snprintf(body + n, 240 - (size_t)n, ". Your lowest wines that are enough are used.");
+      if (o->income) snprintf(foot, 120, "steady income +%d", o->income);
       break;
     }
-    case M_SELLGRAPE: snprintf(title, sizeof title, "Sell %s grape %d", a ? "white" : "red", b); snprintf(body, sizeof body, "For %d coin%s.", vw_grape_price(b), vw_grape_price(b) == 1 ? "" : "s"); break;
+    case M_SELLGRAPE: snprintf(title, 80, "Sell %s grape %d", a ? "white" : "red", b); snprintf(body, 240, "For %d coin%s.", vw_grape_price(b), vw_grape_price(b) == 1 ? "" : "s"); break;
     case M_FIELD:
-      if ((pl->sold >> a) & 1u) { snprintf(title, sizeof title, "Buy back field %d", a + 1); snprintf(body, sizeof body, "Pay %d coins to plant here again.", vw_field_value[a]); }
-      else { snprintf(title, sizeof title, "Sell field %d", a + 1); snprintf(body, sizeof body, "Gain %d coins. You can buy it back later for the same.", vw_field_value[a]); }
+      if ((pl->sold >> a) & 1u) { snprintf(title, 80, "Buy back field %d", a + 1); snprintf(body, 240, "Pay %d coins to plant here again.", vw_field_value[a]); }
+      else { snprintf(title, 80, "Sell field %d", a + 1); snprintf(body, 240, "Gain %d coins. You can buy it back later for the same.", vw_field_value[a]); }
       break;
     case M_VISIT: case M_DISCARD: {
       int cls = vw_mt(m) == M_VISIT ? 2 : a, kind = vw_mt(m) == M_VISIT ? a : b;
       if (cls == 2) {
         const vw_visitor_info *vi = &vw_visitor[kind];
-        snprintf(title, sizeof title, "%s%s (%s visitor)", vw_mt(m) == M_DISCARD ? "Give up: " : "", vi->name, kind < VW_SUMMER_VIS ? "summer" : "winter");
-        if (vi->noptions == 2) snprintf(body, sizeof body, "Either: %s  Or: %s", vi->opt[0].text, vi->opt[1].text);
-        else snprintf(body, sizeof body, "%s", vi->opt[0].text);
+        snprintf(title, 80, "%s%s (%s visitor)", vw_mt(m) == M_DISCARD ? "Give up: " : "", vi->name, kind < VW_SUMMER_VIS ? "summer" : "winter");
+        if (vi->noptions == 2) snprintf(body, 240, "Either: %s  Or: %s", vi->opt[0].text, vi->opt[1].text);
+        else snprintf(body, 240, "%s", vi->opt[0].text);
       } else if (cls == 1) {
         const vw_order_info *o = &vw_order[kind];
-        snprintf(title, sizeof title, "Give up a wine order (%d points)", o->vp);
-        snprintf(body, sizeof body, "It goes to the discards.");
+        snprintf(title, 80, "Give up a wine order (%d points)", o->vp);
+        snprintf(body, 240, "It goes to the discards.");
       } else {
-        snprintf(title, sizeof title, "Give up: %s vine", vw_vine[kind].name);
-        snprintf(body, sizeof body, "It goes to the discards.");
+        snprintf(title, 80, "Give up: %s vine", vw_vine[kind].name);
+        snprintf(body, 240, "It goes to the discards.");
       }
       break;
     }
-    case M_OPTION: snprintf(title, sizeof title, "%s", vw_visitor[s->vis].name); snprintf(body, sizeof body, "%s", vw_visitor[s->vis].opt[a].text); break;
-    case M_UPROOT: snprintf(title, sizeof title, "Uproot the %s", vw_vine[pl->field[a][b]].name); snprintf(body, sizeof body, "The vine goes back to your hand and frees room in field %d.", a + 1); break;
-    case M_WINE: snprintf(title, sizeof title, "%s wine %d", vw_wine_name[a], b);
-      snprintf(body, sizeof body, vw_task_op(s) == O_SELL_WINE ? "Sell it for %d coins." : "Pour it out for the visitor's reward.", b); break;
-    case M_DECK: snprintf(title, sizeof title, "Draw a %s visitor", a == D_SUMMER ? "summer" : "winter"); snprintf(body, sizeof body, a == D_SUMMER ? "Played on the summer visitor action." : "Played on the winter visitor action."); break;
+    case M_OPTION: snprintf(title, 80, "%s", vw_visitor[s->vis].name); snprintf(body, 240, "%s", vw_visitor[s->vis].opt[a].text); break;
+    case M_UPROOT: snprintf(title, 80, "Uproot the %s", vw_vine[pl->field[a][b]].name); snprintf(body, 240, "The vine goes back to your hand and frees room in field %d.", a + 1); break;
+    case M_WINE: snprintf(title, 80, "%s wine %d", vw_wine_name[a], b);
+      if (vw_task_op(s) == O_FILL_WINE) snprintf(body, 240, "Put it to the order: it wants %s %d or more. A lower one that suits keeps this one for later.", vw_wine_name[a], vw_order[s->fill_order].min[s->fill_i]);
+      else snprintf(body, 240, vw_task_op(s) == O_SELL_WINE ? "Sell it for %d coins." : "Pour it out for the visitor's reward.", b);
+      break;
+    case M_DECK: snprintf(title, 80, "Draw a %s visitor", a == D_SUMMER ? "summer" : "winter"); snprintf(body, 240, a == D_SUMMER ? "Played on the summer visitor action." : "Played on the winter visitor action."); break;
     default: break;
     }
   }
-  if (!title[0]) return;
-  float w = 640 * u;
-  cw_text_style bs = { .size = floor_size(20 * u), .wrap_width = w - 36 * u, .line_spacing = 1.0f };
-  float h = 56 * u + cw_font_measure(cw_ui_font_sans(), body, &bs).height + (foot[0] ? 34 * u : 12 * u);
-  cw_vec2 at = project(v3(t->at.x, t->y, t->at.z));
-  float top = at.y > sz.y * 0.5f ? 46 * u : sz.y - h - 54 * u;
-  float left = at.x < sz.x * 0.5f ? sz.x * 0.5f + 20 * u : sz.x * 0.5f - w - 20 * u;
-  if (s->phase == PH_PLACE || s->phase == PH_WAKE || vw_task_op(s) == O_OPTION || vw_task_op(s) == O_MAKE) left = sz.x * 0.5f - w * 0.5f; /* board choices: the middle */
-  cw_rect r = { left, top, w, h };
-  cw_r2d_round_rect(r, 12 * u, 8, cw_rgba(0.09f, 0.06f, 0.08f, 0.92f));
-  cw_r2d_round_rect_lines(r, 12 * u, 2 * u, 8, cw_rgba(0.9f, 0.62f, 0.66f, 0.9f));
-  put_text(title, (cw_vec2){ r.x + 18 * u, r.y + 8 * u }, (cw_text_style){ .size = 27 * u, .color = cw_rgba(1, 0.86f, 0.6f, 1) });
-  put_text(body, (cw_vec2){ r.x + 18 * u, r.y + 44 * u }, (cw_text_style){ .size = 20 * u, .color = cw_rgba(0.98f, 0.95f, 0.9f, 1), .wrap_width = w - 36 * u, .line_spacing = 1.0f });
-  if (foot[0]) put_text(foot, (cw_vec2){ r.x + 18 * u, r.y + h - 30 * u }, (cw_text_style){ .size = 18 * u, .color = cw_rgba(1, 0.8f, 0.55f, 1) });
 }
 
+
+/* ── tooltips (bk_tip.h): every icon-bearing thing on the table and the HUD in words ── */
+
+static const char *const TIP_KINDS[] = { "card", "field", "structure", "grape", "wine", "coins", "income", "points", "dawn row",
+                                         "action", "deck", "place", "choice", "pass", NULL };
+static const char *const TIP_FACES[] = { "card", NULL };
+enum { R_CARD, R_FIELD, R_STRUCT, R_GRAPE, R_WINE, R_COINS, R_INCOME, R_POINTS, R_DAWN, R_ACTION, R_DECK };
+typedef struct tip_region { uint8_t type, seat, a, b; } tip_region;
+static tip_region TR[BK_TIP_REGIONS_MAX];
+static int ntr;
+static const mg_game *TIP_GAME;
+
+/* a long sentence into the box's short lines */
+static void tip_body(bk_tip_text *t, const char *body) {
+  char buf[256];
+  snprintf(buf, sizeof buf, "%s", body);
+  char *p = buf;
+  while (*p && t->nlines < BK_TIP_LINES) {
+    size_t n = strlen(p);
+    if (n <= 60) { bk_tip_line(t, "%s", p); break; }
+    size_t cut = 60;
+    while (cut > 20 && p[cut] != ' ') cut--;
+    p[cut] = 0;
+    bk_tip_line(t, "%s", p);
+    p += cut + 1;
+  }
+}
+
+static const char *target_kind(const mg_target *t) {
+  if (t->kind != TG_MOVE) return "card";
+  switch (vw_mt(t->move)) {
+  case M_WAKE: return "dawn row";
+  case M_PLACE: return vw_ma(t->move) == A_PLOUGH ? "structure" : "place";
+  case M_PASS: case M_DONE: return "pass";
+  case M_PLANT: case M_HARVEST: case M_FIELD: case M_UPROOT: return "field";
+  case M_BUILD: return "structure";
+  case M_MAKE: case M_OPTION: return "choice";
+  case M_FILL: case M_VISIT: case M_DISCARD: return "card";
+  case M_SELLGRAPE: return "grape";
+  case M_WINE: return "wine";
+  case M_DECK: return "deck";
+  default: return "choice";
+  }
+}
+
+static void card_words(bk_tip_text *t, int cls, int kind, int seat) {
+  t->kind = "card";
+  if (seat >= 0) t->accent = bk_seat_color(seat);
+  if (cls == 0) {
+    const vw_vine_info *v = &vw_vine[kind];
+    bk_tip_title(t, "%s vine", v->name);
+    if (v->red && v->white) bk_tip_line(t, "Grows red 1 and white 1 grapes");
+    else bk_tip_line(t, "Grows %s grapes worth %d", v->red ? "red" : "white", v->red + v->white);
+    bk_tip_line(t, "Needs %s", v->needs == 0 ? "no structure" : v->needs == (1u << S_TRELLIS) ? "a trellis" : v->needs == (1u << S_CHANNEL) ? "a water channel" : "a trellis and a water channel");
+    bk_tip_card(t, FACE_VINE + kind);
+  } else if (cls == 1) {
+    const vw_order_info *o = &vw_order[kind];
+    bk_tip_title(t, "Wine order: %d points", o->vp);
+    for (int i = 0; i < o->nwine; i++) bk_tip_line(t, "Wants %s wine %d or more", vw_wine_name[o->kind[i]], o->min[i]);
+    if (o->income) bk_tip_line(t, "Steady income +%d", o->income);
+    bk_tip_card(t, FACE_ORDER + kind);
+  } else {
+    const vw_visitor_info *vi = &vw_visitor[kind];
+    bk_tip_title(t, "%s (%s visitor)", vi->name, kind < VW_SUMMER_VIS ? "summer" : "winter");
+    for (int o = 0; o < vi->noptions; o++) tip_body(t, vi->opt[o].text);
+    bk_tip_card(t, FACE_VIS + kind);
+  }
+  if (seat >= 0) bk_tip_line(t, "In %s's hand", mg_seat_name(seat));
+}
+
+static bool describe(int thing, bk_tip_text *t, void *user) {
+  (void)user;
+  const mg_game *g = TIP_GAME;
+  if (!g || !g->match) return false;
+  const vw_state *s = &g->shown;
+  if (thing < BK_TIP_REGION) {
+    if (thing >= g->ntargets) { t->absent = true; return true; }
+    const mg_target *tg = &g->target[thing];
+    char title[80], body[240], foot[120];
+    target_words(g, tg, title, body, foot);
+    if (!title[0]) return false;
+    t->kind = target_kind(tg);
+    bk_tip_title(t, "%s", title);
+    tip_body(t, body);
+    if (foot[0]) bk_tip_line(t, "%s", foot);
+    int ty = tg->kind == TG_MOVE ? vw_mt(tg->move) : -1;
+    if (tg->kind != TG_MOVE) bk_tip_card(t, FACE_VINE + tg->vine);
+    else if (ty == M_FILL) bk_tip_card(t, FACE_ORDER + vw_ma(tg->move));
+    else if (ty == M_VISIT) bk_tip_card(t, FACE_VIS + vw_ma(tg->move));
+    else if (ty == M_DISCARD) bk_tip_card(t, vw_ma(tg->move) == 0 ? FACE_VINE + vw_mb(tg->move) : vw_ma(tg->move) == 1 ? FACE_ORDER + vw_mb(tg->move) : FACE_VIS + vw_mb(tg->move));
+    return true;
+  }
+  int id = thing - BK_TIP_REGION;
+  if (id < 0 || id >= ntr) return false;
+  tip_region r = TR[id];
+  const vw_player *pl = &s->p[r.seat];
+  switch (r.type) {
+  case R_CARD: card_words(t, r.a, r.b, r.seat); return true;
+  case R_FIELD:
+    t->kind = "field";
+    t->accent = bk_seat_color(r.seat);
+    bk_tip_title(t, "%s's field %d", mg_seat_name(r.seat), r.a + 1);
+    if ((pl->sold >> r.a) & 1u) { bk_tip_line(t, "Sold: buy it back at the market for %d coins", vw_field_value[r.a]); return true; }
+    bk_tip_line(t, "Holds vines worth up to %d; %d planted", vw_field_value[r.a], vw_field_used(pl, r.a));
+    if (pl->field_n[r.a]) bk_tip_line(t, "A harvest gives red %d and white %d", vw_field_red(pl, r.a), vw_field_white(pl, r.a));
+    if ((pl->harvested >> r.a) & 1u) bk_tip_line(t, "Picked this year");
+    return true;
+  case R_STRUCT:
+    t->kind = "structure";
+    t->accent = bk_seat_color(r.seat);
+    bk_tip_title(t, "%s%s", vw_struct[r.a].name, (pl->structs >> r.a) & 1u ? "" : " (not built)");
+    tip_body(t, vw_struct[r.a].text);
+    if (!((pl->structs >> r.a) & 1u)) bk_tip_line(t, "Costs %d coins", vw_struct[r.a].cost);
+    else bk_tip_line(t, "Built by %s", mg_seat_name(r.seat));
+    return true;
+  case R_GRAPE:
+    t->kind = "grape";
+    bk_tip_title(t, "%s grape, worth %d", r.a ? "White" : "Red", r.b);
+    bk_tip_line(t, "On %s's crush pad; ages by one each year", mg_seat_name(r.seat));
+    bk_tip_line(t, "Make it into wine, or sell it for %d coin%s", vw_grape_price(r.b), vw_grape_price(r.b) == 1 ? "" : "s");
+    return true;
+  case R_WINE:
+    t->kind = "wine";
+    bk_tip_title(t, "%s wine, worth %d", r.a == W_RED ? "Red" : r.a == W_WHITE ? "White" : r.a == W_BLUSH ? "Blush" : "Sparkling", r.b);
+    bk_tip_line(t, "In %s's cellar; ages by one each year", mg_seat_name(r.seat));
+    bk_tip_line(t, "Fills a wine order that wants %s %d or less", vw_wine_name[r.a], r.b);
+    return true;
+  case R_COINS:
+    t->kind = "coins"; t->accent = bk_seat_color(r.seat);
+    bk_tip_title(t, "%s's coins: %d", mg_seat_name(r.seat), pl->coins);
+    bk_tip_line(t, "Pay for structures, training and some visitors");
+    return true;
+  case R_INCOME:
+    t->kind = "income"; t->accent = bk_seat_color(r.seat);
+    bk_tip_title(t, "%s's steady income: %d", mg_seat_name(r.seat), pl->income);
+    bk_tip_line(t, "Paid in coins at the end of each year (5 at most)");
+    bk_tip_line(t, "Wine orders raise it");
+    return true;
+  case R_POINTS:
+    t->kind = "points"; t->accent = bk_seat_color(r.seat);
+    bk_tip_title(t, "%s: %d point%s", mg_seat_name(r.seat), pl->vp, pl->vp == 1 ? "" : "s");
+    bk_tip_line(t, "%s", mg_seat_is_cpu(g, r.seat) ? (g->cpu_level[r.seat] == 0 ? "Computer, Easy" : g->cpu_level[r.seat] == 1 ? "Computer, Normal" : "Computer, Hard") : "A person");
+    bk_tip_line(t, "%d workers, %d still at home, foreman %s", pl->workers + pl->temp, vw_workers_free(pl), pl->foreman_used ? "out" : "home");
+    bk_tip_line(t, "The year someone reaches 20 points is the last");
+    return true;
+  case R_DAWN:
+    t->kind = "dawn row";
+    bk_tip_title(t, "Dawn row %d", r.a + 1);
+    tip_body(t, vw_dawn_text[r.a]);
+    if (s->dawn_seat[r.a] != VW_NONE) bk_tip_line(t, "Taken by %s this year", mg_seat_name(s->dawn_seat[r.a]));
+    return true;
+  case R_ACTION:
+    t->kind = "action";
+    bk_tip_title(t, "%s (%s)", vw_action[r.a].name, r.a < VW_SUMMER_ACTIONS ? "summer" : "winter");
+    tip_body(t, vw_action[r.a].text);
+    if (r.a != A_JOBS && vw_spots(s) == 2) bk_tip_line(t, "The starred place: %s", vw_action[r.a].bonus);
+    return true;
+  case R_DECK: {
+    static const char *const NAME[VW_DECKS] = { "Vine cards", "Wine orders", "Summer visitors", "Winter visitors" };
+    int left = 0;
+    if (r.a == D_VINE) for (int k = 0; k < VW_VINES; k++) left += s->vine_deck[k];
+    else if (r.a == D_ORDER) for (int k = 0; k < VW_ORDERS; k++) left += s->order_deck[k];
+    else for (int k = r.a == D_SUMMER ? 0 : VW_SUMMER_VIS; k < (r.a == D_SUMMER ? VW_SUMMER_VIS : VW_VISITORS); k++) left += (s->vis_deck >> k) & 1u;
+    t->kind = "deck";
+    bk_tip_title(t, "%s deck", NAME[r.a]);
+    bk_tip_line(t, "%d card%s left, drawn at random", left, left == 1 ? "" : "s");
+    return true;
+  }
+  default: return false;
+  }
+}
+
+static cw_rect screen_box(t3_vec3 c, float hx, float hz) {
+  cw_vec2 a = project(v3(c.x - hx, c.y, c.z - hz)), b = project(v3(c.x + hx, c.y, c.z + hz));
+  return (cw_rect){ fminf(a.x, b.x), fminf(a.y, b.y), fabsf(b.x - a.x), fabsf(b.y - a.y) };
+}
+static void add_region(int type, int seat, int a, int b, cw_rect r) {
+  if (ntr >= BK_TIP_REGIONS_MAX) return;
+  TR[ntr] = (tip_region){ (uint8_t)type, (uint8_t)seat, (uint8_t)a, (uint8_t)b };
+  bk_tip_region(V.tip, ntr, r);
+  ntr++;
+}
+
+/* this frame's HUD regions: everything with an icon the pointer may rest on */
+static void tip_regions(const mg_game *g) {
+  const vw_state *s = &g->shown;
+  ntr = 0;
+  for (int i = 0; i < g->players; i++) {
+    const vw_player *pl = &s->p[i];
+    float es = V.e[i].s;
+    ly_point o = ly_plate(&V.lay, i);
+    cw_vec2 a = project(v3(o.x, EST_TOP, o.z)), b = project(v3(o.x + 11.6f * es, EST_TOP, o.z + 1.6f));
+    float u = cw_r2d_canvas_size().y / 720.0f, w = b.x - a.x;
+    add_region(R_COINS, i, 0, 0, (cw_rect){ a.x + w * 0.25f, a.y, w * 0.2f, 34 * u });
+    add_region(R_INCOME, i, 0, 0, (cw_rect){ a.x + w * 0.45f, a.y, w * 0.2f, 34 * u });
+    add_region(R_POINTS, i, 0, 0, (cw_rect){ a.x, a.y, w * 0.25f, 34 * u });
+    add_region(R_POINTS, i, 0, 0, (cw_rect){ a.x + w * 0.7f, a.y, w * 0.3f, 34 * u });
+    for (int f = 0; f < VW_FIELDS; f++) add_region(R_FIELD, i, f, 0, screen_box(at2(ly_field(&V.lay, i, f), EST_TOP), LY_FIELD_W * 0.5f * es, LY_FIELD_H * 0.5f * es));
+    for (int st = 0; st < VW_STRUCTS; st++) add_region(R_STRUCT, i, st, 0, screen_box(at2(ly_struct(&V.lay, i, st), EST_TOP), LY_STRUCT_W * 0.5f * es, 0.85f * es));
+    for (int c = 0; c < 2; c++) {
+      int n = 0;
+      for (int v = 1; v <= 9; v++) if (((c ? pl->white : pl->red) >> v) & 1u) add_region(R_GRAPE, i, c, v, screen_box(at2(ly_grape(&V.lay, i, c, n++), EST_TOP + 0.3f), 0.45f * es, 0.45f * es));
+    }
+    for (int k = 0; k < VW_WINES; k++) {
+      int n = 0;
+      for (int v = 1; v <= 9; v++) if ((pl->wine[k] >> v) & 1u) add_region(R_WINE, i, k, v, screen_box(at2(ly_wine(&V.lay, i, k, n++), EST_TOP + 0.3f), 0.45f * es, 0.4f * es));
+    }
+    mg_card h[MG_HAND];
+    int n = mg_hand(pl, h), shown = n < 20 ? n : 20;
+    float hs = ly_card_scale(shown) * es;
+    for (int k = 0; k < shown; k++) add_region(R_CARD, i, h[k].cls, h[k].kind, screen_box(at2(ly_card(&V.lay, i, k, shown), EST_TOP), LY_CARD_W * 0.45f * hs, LY_CARD_H * 0.5f * hs));
+  }
+  for (int r = 0; r < VW_DAWN_ROWS; r++) add_region(R_DAWN, 0, r, 0, screen_box(at2(ly_dawn(r), BOARD_TOP), 1.45f, 1.5f));
+  for (int a = 0; a < VW_BOARD_ACTIONS; a++) add_region(R_ACTION, 0, a, 0, screen_box(at2(ly_plaque(a), BOARD_TOP), LY_PLAQUE_W * 0.5f, 1.05f));
+  for (int d = 0; d < VW_DECKS; d++) add_region(R_DECK, 0, d, 0, screen_box(at2(ly_deck(d), BOARD_TOP), LY_DECK_W * 0.5f, LY_DECK_H * 0.5f));
+}
+
+static void tips_init(void) { V.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = TIP_KINDS, .face_kinds = TIP_FACES }); }
+
+/* the tooltip box, last in the HUD */
+static void draw_tips(const mg_game *g) {
+  TIP_GAME = g;
+  if (g->over || g->help) { bk_tip_hide(V.tip, 1.0f / 60.0f); return; }
+  tip_regions(g);
+  int person = !mg_seat_is_cpu(g, g->turn) && !mg_busy(g) ? g->turn : -1;
+  bk_tip_draw(V.tip, person >= 0 ? g->sel : NULL, person, 1.0f / 60.0f);
+}
 static const char *const SEASON_NAME[4] = { "Spring", "Summer", "Fall", "Winter" };
 
 void view_hud(const mg_game *g) {
@@ -1579,9 +1795,10 @@ void view_hud(const mg_game *g) {
       if ((pl->structs >> st) & 1u) continue;
       ly_point p = ly_struct(&V.lay, i, st);
       cw_vec2 q = project(v3(p.x, EST_TOP + 0.1f, p.z));
-      g_coin(q.x - 12 * u, q.y, 10 * u);
+      cw_r2d_round_rect((cw_rect){ q.x - 26 * u, q.y - 13 * u, 50 * u, 26 * u }, 13 * u, 6, cw_rgba(0.12f, 0.08f, 0.05f, 0.82f)); /* a dark chip: the cost reads on any turf */
+      g_coin(q.x - 12 * u, q.y, 9 * u);
       snprintf(line, sizeof line, "%d", vw_struct[st].cost);
-      text(line, (cw_vec2){ q.x + 2 * u, q.y - 11 * u }, 18 * u, cw_rgba(1, 0.92f, 0.75f, 0.9f), CW_ALIGN_LEFT);
+      put_text(line, (cw_vec2){ q.x + 2 * u, q.y - 11 * u }, (cw_text_style){ .size = 18 * u, .color = cw_rgba(1, 0.95f, 0.86f, 1) });
     }
   }
   /* the pass sign's word */
@@ -1652,7 +1869,7 @@ void view_hud(const mg_game *g) {
     cw_r2d_round_rect((cw_rect){ sz.x * 0.5f - w * 0.5f, y - 6 * u, w, 36 * u }, 12 * u, 6, cw_rgba(0.07f, 0.05f, 0.06f, 0.8f));
     cw_prompt_text(cw_ui_font_sans(), line, mg_seat_is_cpu(g, seat) ? -1 : seat, (cw_vec2){ sz.x * 0.5f, y }, 21 * u, ink, CW_ALIGN_CENTER);
   }
-  draw_info(g, sz);
+  draw_tips(g);
   if (g->help) draw_help(sz, true);
   if (g->over) draw_results(g, sz);
 }

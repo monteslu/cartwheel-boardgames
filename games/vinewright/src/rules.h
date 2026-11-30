@@ -15,6 +15,9 @@
  * income pays out, and hands above seven cards are cut to seven. The year someone reaches 20 points is the last;
  * the most points wins (then coins, then wine value, then grape value).
  *
+ * Each family starts alike, as the original's starting cards would give on average: three workers and the foreman, 6 coins,
+ * two vine cards, a wine order and a visitor of each season. Filling an order, its owner picks which wines go to it.
+ *
  * Every card a player holds lies face up on the shared table (vines, wine orders, visitors): nothing is hidden but
  * the order of the decks.
  *
@@ -92,6 +95,7 @@ enum {
   O_TOUR,                                           /* 2 coins (the tasting hall: a point with wine) */
   O_PLOUGH,                                         /* uproot a vine or harvest a field */
   O_TRIM,                                           /* discard down to seven cards */
+  O_FILL_WINE,                                      /* the wine for the next want of the order being filled */
   VW_OPS
 };
 
@@ -141,7 +145,7 @@ enum {
   M_VISIT,     /* a: visitor */
   M_OPTION,    /* a: 0 or 1 */
   M_UPROOT,    /* a: field, b: vine slot */
-  M_WINE,      /* a: wine kind, b: value (given up or sold) */
+  M_WINE,      /* a: wine kind, b: value (given up, sold, or put to the order being filled) */
   M_DISCARD,   /* a: 0 vine, 1 order, 2 visitor; b: kind */
   M_DECK,      /* a: D_SUMMER or D_WINTER */
   M_DRAW,      /* chance: a deck, b: card */
@@ -197,7 +201,8 @@ typedef struct vw_state {
   uint64_t vis_deck, vis_disc;
   uint16_t moves_played;
   uint8_t last_op, last_seat;       /* the view: the last step that ran (a sound, a line) */
-  uint8_t pad2[4];
+  uint8_t fill_order, fill_i;       /* the order being filled and its next want */
+  uint8_t pad2[2];
   vw_player p[BK_MAX_SEATS];
 } vw_state;
 
