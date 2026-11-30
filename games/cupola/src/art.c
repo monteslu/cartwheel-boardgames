@@ -844,7 +844,7 @@ static void ground_slab(mb *b, float x, float z, float hx, float hz, float yaw, 
   for (int k = 0; k < 4; k++) {
     float lx = SX[k] * hx, lz = SZ[k] * hz;
     top[k][0] = bot[k][0] = x + lx * c + lz * s, top[k][2] = bot[k][2] = z - lx * s + lz * c;
-    top[k][1] = art_ground_y(top[k][0], top[k][2]) + 0.018f;
+    top[k][1] = art_ground_y(top[k][0], top[k][2]) + 0.010f;
     lo = fminf(lo, top[k][1]);
   }
   for (int k = 0; k < 4; k++) bot[k][1] = lo - 0.06f;
@@ -897,10 +897,10 @@ static void terrace_wall(mb *b, int w) {
   for (int i = 0; i <= steps; i++) {
     float p[2];
     wall_pt(w, (float)i / (float)steps, p);
-    bool gap = path_dist(p[0], p[1]) < 0.55f || near_tree(p[0], p[1], 0.6f);
+    bool gap = path_dist(p[0], p[1]) < 0.55f || near_tree(p[0], p[1], 0.45f);
     if (!gap) pts[n][0] = p[0], pts[n][1] = p[1], n++;
     if ((gap || i == steps) && n) {
-      if (n >= 2) dry_wall(b, (const float(*)[2])pts, n, WALLS[w][4], 0.16f, 101 + w * 7 + i);
+      if (n >= 4) dry_wall(b, (const float(*)[2])pts, n, WALLS[w][4], 0.16f, 101 + w * 7 + i);
       n = 0;
     }
   }
@@ -962,7 +962,7 @@ static bool clear_ground(float x, float z, float pad) {
 t3_geometry *art_scatter_geometry(void) {
   mb b = { 0 };
   const float FLOWERS[3][3] = { { 0.95f, 0.86f, 0.30f }, { 0.94f, 0.93f, 0.88f }, { 0.72f, 0.42f, 0.66f } };
-  for (int i = 0; i < 1400; i++) {
+  for (int i = 0; i < 1000; i++) {
     float a = 2 * PI * hash3(i, 1, 201), r = 3.0f + 6.5f * sqrtf(hash3(i, 2, 201));
     float x = r * cosf(a) * 1.05f, z = r * sinf(a) * 0.95f - 0.6f;
     if (!clear_ground(x, z, 0.05f)) continue;
@@ -982,7 +982,7 @@ t3_geometry *art_scatter_geometry(void) {
       float p0[3] = { x - bz * w, gy - 0.02f, z + bx * w }, p1[3] = { x + bz * w, gy - 0.02f, z - bx * w };
       float tip[3] = { x + bx * lean, gy + hgt * (0.75f + 0.5f * hash3(i, k, 204)), z + bz * lean };
       float dark[3];
-      scale3(dark, col, 0.7f);
+      scale3(dark, col, 0.85f);
       int i0 = vtx(&b, p0[0], p0[1], p0[2], dark), i1 = vtx(&b, p1[0], p1[1], p1[2], dark), i2 = vtx(&b, tip[0], tip[1], tip[2], col);
       tri(&b, i0, i1, i2);
       tri(&b, i0, i2, i1);
@@ -1016,9 +1016,9 @@ t3_geometry *art_scatter_geometry(void) {
         sid++;
         float x = paths[p][i][0] + dx * t / len + 0.12f * (hash3(sid, 1, 211) - 0.5f), z = paths[p][i][1] + dz * t / len + 0.12f * (hash3(sid, 2, 211) - 0.5f);
         if (!clear_ground(x, z, 0)) continue;
-        float c[3] = { 0.70f, 0.66f, 0.58f };
+        float c[3] = { 0.60f, 0.56f, 0.49f };
         scale3(c, c, 0.88f + 0.18f * hash3(sid, 3, 211));
-        ground_slab(&b, x, z, 0.13f + 0.04f * hash3(sid, 4, 211), 0.10f + 0.03f * hash3(sid, 5, 211), atan2f(dz, dx) + 0.4f * hash3(sid, 6, 211), c);
+        ground_slab(&b, x, z, 0.10f + 0.03f * hash3(sid, 4, 211), 0.08f + 0.02f * hash3(sid, 5, 211), atan2f(dz, dx) + 0.4f * hash3(sid, 6, 211), c);
       }
     }
   /* pebbles on the shore, where the water meets the sand */
@@ -1222,7 +1222,7 @@ static void broom(mb *b, bool far) {
 }
 /* a weathered limestone boulder, its lumps broad, lichen spots on it; a flat one is a slab */
 static void rock(mb *b, bool flatter, bool far) {
-  blobc c = { { 0.74f, 0.70f, 0.62f }, { 0.42f, 0.39f, 0.34f }, { 0.70f, 0.60f, 0.34f }, 0.14f, flatter ? 381 : 383, 1.9f };
+  blobc c = { { 0.66f, 0.62f, 0.55f }, { 0.38f, 0.35f, 0.31f }, { 0.70f, 0.60f, 0.34f }, 0.14f, flatter ? 381 : 383, 1.9f };
   blob(b, 0, flatter ? 0.04f : 0.10f, 0, flatter ? 0.48f : 0.36f, flatter ? 0.16f : 0.30f, flatter ? 0.36f : 0.32f, far ? 10 : 14, far ? 6 : 9, 0.50f, &c);
   if (!flatter) {
     c.seed = 385;
