@@ -921,14 +921,40 @@ static void agent_label(const tg_game *g, int r, char *buf, size_t cap) {
   else snprintf(buf, cap, "%s, Player %d", fv_role_name(s->role[r]), g->ctl[r] + 1);
 }
 
-/* the agents along the bottom: portrait, name, city, actions left and every card in hand */
-static void hud_agents(const tg_game *g, float u) {
-  const fv_state *s = &g->shown;
+/* the agents' panels share the strip under the map (160u tall, it cannot grow without covering the map): fewer
+ * agents lay their hands out wider (four columns at two agents, three at three) and everything on a panel grows
+ * with it (bk_seat_areas with the panel's reflowed shapes). Published as bk.seat_scale, bk.seat_cover (the share of
+ * the screen the panels cover) and bk.seat_rects (x, y, w, h in canvas pixels per agent). */
+static float SEAT_SCALE, SEAT_COVER, SEAT_RECTS[16];
+static void seat_areas(int n, float u, bk_seat_area out[4]) {
+  static bool published;
+  if (!published) {
+    published = true;
+    cw_debug_f32("bk.seat_scale", &SEAT_SCALE);
+    cw_debug_f32("bk.seat_cover", &SEAT_COVER);
+    cw_debug_f32_array("bk.seat_rects", SEAT_RECTS, 16);
+  }
   cw_vec2 sz = cw_r2d_canvas_size();
+  /* the four-agent panel (two columns of cards), and the same panel with four columns or three */
+  bk_seat_layout L = { .space = { 12 * u, sz.y - 168 * u, sz.x - 24 * u, 160 * u }, .w = (sz.x - 24 * u - 30 * u) / 4, .h = 160 * u, .gap = 10 * u,
+                       .arrange = BK_SEATS_ROW, .align_x = 0.5f, .align_y = 1, .nshapes = 2, .shape = { { 466 * u, 120 * u }, { 356 * u, 139 * u } } };
+  SEAT_SCALE = bk_seat_areas(&L, n, out);
+  SEAT_COVER = 0;
+  memset(SEAT_RECTS, 0, sizeof SEAT_RECTS);
+  for (int i = 0; i < n; i++) {
+    SEAT_COVER += out[i].r.w * out[i].r.h / (sz.x * sz.y);
+    SEAT_RECTS[i * 4] = out[i].r.x, SEAT_RECTS[i * 4 + 1] = out[i].r.y, SEAT_RECTS[i * 4 + 2] = out[i].r.w, SEAT_RECTS[i * 4 + 3] = out[i].r.h;
+  }
+}
+
+/* the agents along the bottom: portrait, name, city, actions left and every card in hand */
+static void hud_agents(const tg_game *g, float u0) {
+  const fv_state *s = &g->shown;
   int n = g->roles;
-  float gap = 10 * u, margin = 12 * u, w = (sz.x - 2 * margin - (float)(n - 1) * gap) / (float)n, h = 160 * u, y = sz.y - h - 8 * u;
+  bk_seat_area A[4];
+  seat_areas(n, u0, A);
   for (int r = 0; r < n; r++) {
-    float x = margin + (float)r * (w + gap);
+    float x = A[r].r.x, y = A[r].r.y, w = A[r].r.w, h = A[r].r.h, u = u0 * A[r].scale;
     bool turn = !g->over && (s->phase == FV_PH_DISCARD ? s->disc_role == r : s->cur == r);
     panel(x, y, w, h, 1);
     cw_color rc = rgba(ROLE_RGBA[s->role[r]]);
@@ -942,7 +968,7 @@ static void hud_agents(const tg_game *g, float u) {
     text(line, x + 68 * u, y + 30 * u, 15 * u, rgba(0xdce6f0ff), CW_ALIGN_LEFT);
     /* the hand: a tag per card, the fever's colour and the city's name, two or three to a row */
     int cards[FV_NCITY], k = fv_hand(s, r, cards, FV_NCITY);
-    int cols = w > 380 * u ? 3 : 2;
+    int cols = A[r].shape == 1 ? 4 : A[r].shape == 2 ? 3 : w > 380 * u ? 3 : 2;
     float tw = (w - 16 * u - (float)(cols - 1) * 6 * u) / (float)cols, th = 20 * u;
     for (int i = 0; i < k; i++) {
       float tx = x + 8 * u + (float)(i % cols) * (tw + 6 * u), ty = y + 62 * u + (float)(i / cols) * (th + 3 * u);
@@ -967,7 +993,8 @@ static void hud_agents(const tg_game *g, float u) {
   /* a drawn card flying from the deck to its agent's panel */
   if (V.fly_card >= 0 && V.fly_role < n) {
     cw_vec2 from = view_to_screen(v3(LY_PDECK_X, 0.6f, LY_DECK_Z));
-    cw_vec2 to = cw_v2(margin + (float)V.fly_role * (w + gap) + w * 0.5f, y + 40 * u);
+    float u = u0;
+    cw_vec2 to = cw_v2(A[V.fly_role].r.x + A[V.fly_role].r.w * 0.5f, A[V.fly_role].r.y + 40 * u * A[V.fly_role].scale);
     float e = ease(V.fly_t), a = clampf((1 - V.fly_t) * 4, 0, 1);
     cw_vec2 p = cw_v2(from.x + (to.x - from.x) * e, from.y + (to.y - from.y) * e - sinf(e * 3.14159f) * 60 * u);
     int col = fv_colour(V.fly_card);
