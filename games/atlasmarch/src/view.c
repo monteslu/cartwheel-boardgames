@@ -206,7 +206,7 @@ void am_view_init(cw_tree *tree, cw_node world, cw_node cam, am_game *g) {
     mesh_node(AV.ghost[p], "Soldier", AV.piece_geo[0], gm, false, false);
     t3_release(gm);
     if (bk_ghost_set(AV.ghost[p], 0.5f) != 1) CW_FATAL("atlasmarch: the ghost has no mesh");
-    cw_node3d_set_scale(AV.ghost[p], v3(1.6f, 1.6f, 1.6f));
+    cw_node3d_set_scale(AV.ghost[p], v3(2.4f, 2.4f, 2.4f));
     show(AV.ghost[p], false);
   }
   /* the arrow of an attack or a move */
@@ -246,7 +246,7 @@ void am_view_init(cw_tree *tree, cw_node world, cw_node cam, am_game *g) {
   /* dice: three red for the attack, two ivory for the defence */
   for (int i = 0; i < AM_DICE; i++) {
     bool att = i < 3;
-    AV.die[i] = bk_die_node(world, "Die", 0.26f, att ? cw_rgba(0.72f, 0.1f, 0.08f, 1) : cw_rgba(0.93f, 0.9f, 0.82f, 1),
+    AV.die[i] = bk_die_node(world, "Die", 0.3f, att ? cw_rgba(0.72f, 0.1f, 0.08f, 1) : cw_rgba(0.93f, 0.9f, 0.82f, 1),
                             att ? cw_rgba(0.98f, 0.95f, 0.88f, 1) : cw_rgba(0.1f, 0.08f, 0.06f, 1));
     show(AV.die[i], false);
   }
@@ -297,7 +297,7 @@ static float ease_out_back(float t) {
 }
 /* where a region's k-th piece stands: a little cluster round the army's point */
 static t3_vec3 piece_at(int t, int k) {
-  static const float OX[AM_PIECES] = { 0, 0.17f, -0.17f, 0.09f, -0.09f, 0 }, OZ[AM_PIECES] = { 0.02f, 0.06f, 0.06f, -0.13f, -0.13f, 0.2f };
+  static const float OX[AM_PIECES] = { 0, 0.24f, -0.24f, 0.13f, -0.13f, 0 }, OZ[AM_PIECES] = { 0.04f, 0.1f, 0.1f, -0.16f, -0.16f, 0.27f };
   t3_vec3 p = ly_region(t);
   return v3(p.x + OX[k], p.y, p.z + OZ[k]);
 }
@@ -367,7 +367,8 @@ static void sync_pieces(float dt) {
       cw_node3d_set_position(nd, p);
       float sq = a->t > 0.8f && a->t < 1 ? 1 - 0.2f * sinf((a->t - 0.8f) / 0.2f * 3.14159f) : 1;
       float pop = AV.take_t[t] < 1 ? 1 + 0.25f * sinf(AV.take_t[t] * 3.14159f) : 1;
-      cw_node3d_set_scale(nd, v3(pop * (1 + (1 - sq) * 0.5f), pop * sq, pop * (1 + (1 - sq) * 0.5f)));
+      const float S = 2.4f;
+      cw_node3d_set_scale(nd, v3(S * pop * (1 + (1 - sq) * 0.5f), S * pop * sq, S * pop * (1 + (1 - sq) * 0.5f)));
       cw_node3d_set_rotation(nd, v3(0, -0.35f + 0.25f * (rnd((uint32_t)(t * 13 + k)) - 0.5f), 0));
     }
     if (AV.take_t[t] < 1) AV.take_t[t] = clampf(AV.take_t[t] + dt / 0.7f, 0, 1);
@@ -390,6 +391,7 @@ static void sync_pieces(float dt) {
     t3_vec3 a = AV.fly_from[i], b = AV.fly_to[i];
     float d = hypotf(b.x - a.x, b.z - a.z);
     cw_node3d_set_position(AV.flyer[i], v3(a.x + (b.x - a.x) * u, a.y + sinf(t * 3.14159f) * (0.3f + 0.25f * d), a.z + (b.z - a.z) * u));
+    cw_node3d_set_scale(AV.flyer[i], v3(2.4f, 2.4f, 2.4f));
     show(AV.flyer[i], t < 1);
   }
 }
@@ -397,7 +399,7 @@ static void sync_pieces(float dt) {
 /* the dice tray: in the open South Atlantic */
 static t3_vec3 tray(int i) {
   bool att = i < 3;
-  return v3(-2.85f + 0.36f * (float)(att ? i : i - 3) + (att ? 0 : 0.18f), LY_BOARD_Y + 0.13f, att ? 3.95f : 4.45f);
+  return v3(-1.75f + 0.38f * (float)(att ? i : i - 3) + (att ? 0 : 0.19f), LY_BOARD_Y + 0.13f, att ? 4.25f : 4.75f);
 }
 static void sync_dice(float dt) {
   const am_state *s = am_game_state(AV.g);
@@ -466,7 +468,7 @@ static void sync_table(float dt) {
     p.y += 0.04f * glow + 0.22f * AV.card_lift[i];
     p.z -= 0.25f * AV.card_lift[i];
     cw_node3d_set_position(AV.card[i], p);
-    cw_node3d_set_rotation(AV.card[i], v3(-1.5708f + 0.35f, 0, 0));
+    cw_node3d_set_rotation(AV.card[i], v3(-0.3f, 0, 0));
     float sc = 1 + 0.06f * glow;
     cw_node3d_set_scale(AV.card[i], v3(sc, sc, sc));
   }
@@ -490,7 +492,7 @@ static void sync_table(float dt) {
     cw_node3d_set_position(AV.plaque[i], at);
     float sc = 1 + 0.07f * glow;
     cw_node3d_set_scale(AV.plaque[i], v3(sc, sc, sc));
-    cw_node3d_set_rotation(AV.plaque[i], v3(-1.5708f + 0.5f, 0, 0));
+    cw_node3d_set_rotation(AV.plaque[i], v3(-0.3f, 0, 0));
   }
   /* rings round every lit region while a person chooses: a slow swell, never a flash */
   bool person_turn = person && !over && !g->help_open;

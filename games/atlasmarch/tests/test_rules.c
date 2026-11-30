@@ -57,9 +57,9 @@ static bool play_random(int players, int goal, uint64_t seed, bool policy, uint6
     if (e) { *err = e; bk_match_free(m); return false; }
     int n = bk_match_moves(m, mv, BK_MAX_MOVES);
     if (n <= 0) { *err = "no moves at a live state"; bk_match_free(m); return false; }
-    int pick = (int)cw_rng_range(&rng, 0, n - 1);
+    int pick = cw_rng_int(&rng, 0, n - 1);
     /* a random player mostly attacks while it can, then stops (else games crawl) */
-    if (policy || cw_rng_range(&rng, 0, 1)) {
+    if (policy || cw_rng_int(&rng, 0, 1)) {
       float bv = -1e30f;
       for (int i = 0; i < n; i++) {
         float v = am_move_value(s, mv[i]);
@@ -244,6 +244,29 @@ static void test_attack_and_fortify(void) {
   cw_rng_seed(&rng, 3);
   AM_RULES[2].chance(&s, &rng, NULL);
   CHECK(s.dice_d[1] == 0 && s.dice_a[2] > 0, "one defender rolls one die against three");
+  /* the dice are fair six-sided dice: every face, about a sixth each, over many rolls */
+  {
+    int faces[8] = { 0 };
+    cw_rng rr;
+    cw_rng_seed(&rr, 99);
+    for (int n = 0; n < 2000; n++) {
+      board(&s, 2, mine, 2);
+      s.phase = AM_PH_ATTACK, s.troops[a] = 4, s.troops[b] = 3;
+      am_apply(&s, am_mv(AM_MV_ATTACK, a, b, 3, 0));
+      AM_RULES[2].chance(&s, &rr, NULL);
+      for (int i = 0; i < 3; i++) faces[s.dice_a[i]]++;
+      for (int i = 0; i < 2; i++) faces[s.dice_d[i]]++;
+    }
+    int lo = 1 << 30, hi = 0;
+    for (int f = 1; f <= 6; f++) lo = faces[f] < lo ? faces[f] : lo, hi = faces[f] > hi ? faces[f] : hi;
+    CHECK(faces[0] == 0 && faces[7] == 0 && lo > 10000 / 6 * 0.9 && hi < 10000 / 6 * 1.1, "dice faces 1..6 each about a sixth (%d %d %d %d %d %d)", faces[1], faces[2], faces[3], faces[4], faces[5], faces[6]);
+    /* control: the same tally over a die cast from a float range (the slip that rolls 1..5) must fail the check */
+    int bad[8] = { 0 };
+    for (int n = 0; n < 10000; n++) bad[(int)cw_rng_range(&rr, 1, 6)]++;
+    int blo = 1 << 30;
+    for (int f = 1; f <= 6; f++) blo = bad[f] < blo ? bad[f] : blo;
+    CONTROL(!(blo > 10000 / 6 * 0.9), "a die rolled from a float range never shows a 6 (%d sixes)", bad[6]);
+  }
   /* fortify: only through your own regions */
   int ns[] = { find("Cascadia"), find("Appalachia"), find("Laurentia") };
   board(&s, 2, ns, 3);
@@ -352,6 +375,14 @@ static void test_cpu_games(int games) {
 }
 
 int main(int argc, char **argv) {
+  if (argc > 3 && strcmp(argv[1], "--first") == 0) { /* who the deal draws to begin: --first <players> <seed> (the gates pick seeds by it) */
+    am_state s0;
+    am_setup(&s0, atoi(argv[2]), AM_GOAL_WORLD, 0);
+    bk_match *m = bk_match_new(&AM_RULES[atoi(argv[2])], &s0, strtoull(argv[3], NULL, 10));
+    printf("%d\n", ((const am_state *)bk_match_state(m))->first);
+    bk_match_free(m);
+    return 0;
+  }
   int games = argc > 1 ? atoi(argv[1]) : 20, cpu = argc > 2 ? atoi(argv[2]) : 2;
   test_setup();
   test_income_and_cards();

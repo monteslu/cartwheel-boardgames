@@ -1,0 +1,63 @@
+[
+  {
+    "name": "atlasmarch-cpu-game",
+    "app": "atlasmarch_auto",
+    "frames": 9000,
+    "env": { "ATLASMARCH_ONCE": "1", "ATLASMARCH_SEATS": "c1,c2", "ATLASMARCH_SEED": "5" },
+    "controlEnv": { "ATLASMARCH_ONCE": "1", "ATLASMARCH_SEATS": "c1,c2", "ATLASMARCH_SEED": "6" },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "fields": ["am.games_done", "am.decisions", "am.cpu_moves", "am.pad_moves", "am.winner", "am.regions", "am.hash"],
+    "expect": { "am.games_done": 1, "am.pad_moves": 0 },
+    "note": "the self-playing cart, two CPUs (Normal, Hard) and the neutral army, conquer the world: every choice entered by pressing the pad's actions toward the lit region, card or plaque, part by part; a full game ends with a legal winner inside the frame budget, and both GPU hosts reach the same state hash. Control: another seed (6) plays another game, which must end differently"
+  },
+  {
+    "name": "atlasmarch-cpu-game-3p",
+    "app": "atlasmarch_auto",
+    "frames": 9000,
+    "env": { "ATLASMARCH_ONCE": "1", "ATLASMARCH_SEATS": "c1,c2,c0", "ATLASMARCH_SEED": "5", "ATLASMARCH_GOAL": "1" },
+    "controlEnv": { "ATLASMARCH_ONCE": "1", "ATLASMARCH_SEATS": "c1,c2,c0", "ATLASMARCH_SEED": "6", "ATLASMARCH_GOAL": "1" },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "fields": ["am.games_done", "am.decisions", "am.cpu_moves", "am.pad_moves", "am.winner", "am.regions", "am.hash"],
+    "expect": { "am.games_done": 1, "am.pad_moves": 0 },
+    "note": "three CPUs (Normal, Hard, Easy) playing capitals, the shorter game: setup, capitals named, a full game to a legal winner, both GPU hosts agree. Control: another seed plays another game, which must end differently"
+  },
+  {
+    "name": "atlasmarch-cpu-game-4p",
+    "app": "atlasmarch_auto",
+    "frames": 9000,
+    "env": { "ATLASMARCH_ONCE": "1", "ATLASMARCH_SEATS": "c1,c2,c0,c1", "ATLASMARCH_SEED": "5", "ATLASMARCH_GOAL": "1" },
+    "controlEnv": { "ATLASMARCH_ONCE": "1", "ATLASMARCH_SEATS": "c1,c2,c0,c1", "ATLASMARCH_SEED": "6", "ATLASMARCH_GOAL": "1" },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "fields": ["am.games_done", "am.decisions", "am.cpu_moves", "am.pad_moves", "am.winner", "am.regions", "am.hash"],
+    "expect": { "am.games_done": 1, "am.pad_moves": 0 },
+    "note": "four CPUs (Normal, Hard, Easy, Normal) playing capitals: a full four-player game ends with a legal winner and both GPU hosts agree. Control: another seed plays another game, which must end differently"
+  },
+  {
+    "name": "atlasmarch-idle-seat",
+    "app": "atlasmarch",
+    "frames": 900,
+    "env": { "ATLASMARCH_SEATS": "c1,p", "ATLASMARCH_SEED": "7" },
+    "controlEnv": { "ATLASMARCH_SEATS": "p,c1", "ATLASMARCH_SEED": "7" },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "fields": ["am.decisions", "am.cpu_moves", "am.turn", "am.help"],
+    "expect": { "am.decisions": 3, "am.cpu_moves": 3, "am.turn": 1, "am.help": 1 },
+    "note": "two players, the CPU (Normal) drawn to begin and a person who never touches the pad (the how-to-play card still up): the CPU sets its two starting troops and the neutral one under the card, and the game waits for the person. Control: the person sits first instead, the idle seat is to move from the start, and nothing is played (0 decisions)"
+  },
+  {
+    "name": "atlasmarch-newcomer",
+    "app": "atlasmarch",
+    "frames": 30000,
+    "input": "atlasmarch-newcomer.json",
+    "controlInput": "atlasmarch-newcomer-control.json",
+    "env": { "ATLASMARCH_SEATS": "p,c0", "ATLASMARCH_SEED": "11", "ATLASMARCH_FAST": "1" },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "fields": ["am.games_done", "am.decisions", "am.pad_moves", "am.cpu_moves", "am.hash"],
+    "expect": { "am.games_done": 1 },
+    "note": "a newcomer on one pad against CPU Easy and the neutral army, pressing only the confirm the how-to-play card and every prompt name, every 20 frames: it closes the card and then takes whatever the cursor starts on (the part of the move the table suggests) each time; a full game ends inside the budget (every move legal by construction: the cursor only stands on lit, legal choices). The pad-only bot that plays every kind of move is tests/atlasmarch-newcomer.mjs. Control: the same presses on the back action, which only steps back, so no game is played"
+  }
+]

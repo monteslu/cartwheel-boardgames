@@ -31,5 +31,5 @@ const out = `${r.stdout || ''}${r.stderr || ''}`;
 const controls = (out.match(/^CONTROL .* caught$/gm) || []).length;
 process.stdout.write(out);
 if (r.status !== 0) fail(`atlasmarch rules (exit ${r.status ?? r.signal})`);
-if (controls < 9) fail(`atlasmarch rules: ${controls} controls caught, expected 9`);
+if (controls < 10) fail(`atlasmarch rules: ${controls} controls caught, expected 10`);
 console.log(`ok   atlasmarch rules (${controls} controls caught)`);

@@ -32,7 +32,7 @@ const GAME = join(HERE, '..');
 export const BOARD_W = 24;
 export const LON0 = -169, LAT_S = -57, LAT_N = 84;
 const RW = 1440; // the rules raster: 4 pixels a degree across
-const LABEL_H = 0.36, CHAR_W = 0.175, DISC_W = 0.42, ARMY_R = 0.28; // a name's box and an army's footprint at the table camera (world units)
+const LABEL_H = 0.38, CHAR_W = 0.175, DISC_W = 0.44, ARMY_R = 0.36; // a name's box and an army's footprint at the table camera (world units)
 
 export const CONTINENTS = [
   { name: 'North America', rgb: 0xc9a25a, label: [-136, 24] },
@@ -75,7 +75,7 @@ export const REGIONS = [
   ['Kalahari', 3, { NAM: true, BWA: true, ZAF: true, LSO: true, SWZ: true, ZWE: true, MOZ: true, MWI: true, MDG: true, COM: true }, [24, -24]],
   ['Levant', 4, { TUR: true, CYP: true, CYN: true, GEO: true, ARM: true, AZE: true, SYR: true, LBN: true, ISR: true, PSX: true, JOR: true, IRQ: true }, [36, 37]],
   ['Arabia', 4, { SAU: true, YEM: true, OMN: true, ARE: true, QAT: true, KWT: true, BHR: true }, [46, 22]],
-  ['Persia', 4, { IRN: true, AFG: true, PAK: true, TKM: true }, [53, 32]],
+  ['Persia', 4, { IRN: true, AFG: true, PAK: true, TKM: true }, [67, 31]],
   ['Turan', 4, { KAZ: true, UZB: true, KGZ: true, TJK: true }, [67, 47]],
   ['Hindustan', 4, { IND: true, NPL: true, BGD: true, LKA: true, BTN: true }, [78, 21]],
   ['Indochina', 4, { MMR: true, THA: true, LAO: true, KHM: true, VNM: true, MYS: [[102, 4]], SGP: true }, [101, 17]],
@@ -109,7 +109,7 @@ const D2R = Math.PI / 180;
 const miller = (lat) => 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * lat * D2R));
 const Y_N = miller(LAT_N), Y_S = miller(LAT_S), SPAN_X = 2 * Math.PI, SPAN_Y = Y_N - Y_S;
 export const BOARD_D = +(BOARD_W * SPAN_Y / SPAN_X).toFixed(3);
-const EU = { x: (15 - LON0) * D2R, y: miller(51), s2: 0.42 ** 2, k: 0.75 };
+const EU = { x: (20 - LON0) * D2R, y: miller(46), s2: 0.5 ** 2, k: 1.2 };
 /* lon/lat to board units (x east from the left edge 0..BOARD_W, y south from the top 0..BOARD_D), Europe bulged */
 export function proj(lon, lat) {
   let X = (lon - LON0) * D2R, Y = Y_N - miller(Math.max(LAT_S - 5, Math.min(LAT_N + 5, lat)));
@@ -212,47 +212,57 @@ export function build({ control = false } = {}) {
     if (adj[a].has(b)) problems.push(`sea lane ${an}-${bn} joins regions whose land already meets`);
     adj[a].add(b), adj[b].add(a), sea.push([a, b]);
   }
-  // areas, the deepest point, the centroid
+  // armies and their name plates: each army stands inside its region with its plate (the troop count's disc, then the
+  // name) just below it (or above), the plate kept off other regions' land where it can be; the pair goes where it hits no other pair and no continent's name, as deep inside the region
+  // as it can and near the region's preferred point (its anchor, else its middle). The smallest regions choose first.
   const area = new Array(n).fill(0), cx = new Array(n).fill(0), cy = new Array(n).fill(0);
   for (let i = 0; i < rw * rh; i++) if (region[i] >= 0) { const r = region[i]; area[r]++, cx[r] += i % rw, cy[r] += Math.floor(i / rw); }
-  const regions = REGIONS.map(([name, cont, , anchor], r) => {
-    let ax, ay;
-    if (anchor) [ax, ay] = R.toPx(anchor[0], anchor[1]);
-    else {
-      const d = seedDistance(rw, rh, (i) => region[i] !== r, 40);
-      let best = -1, bv = -1e9;
-      const mx = cx[r] / area[r], my = cy[r] / area[r];
-      for (let i = 0; i < rw * rh; i++) if (region[i] === r) {
-        const v = d[i] - 0.02 * Math.hypot((i % rw) - mx, Math.floor(i / rw) - my);
-        if (v > bv) bv = v, best = i;
-      }
-      ax = (best % rw) + 0.5, ay = Math.floor(best / rw) + 0.5;
-    }
-    if (region[Math.floor(ay) * rw + Math.floor(ax)] !== r) problems.push(`${name}: its army stands outside it`);
-    return { name, cont, area: area[r], x: +(ax / sc - BOARD_W / 2).toFixed(3), z: +(ay / sc - BOARD_D / 2).toFixed(3) };
-  });
-  // name plates (the troop count's disc, then the name): below the army, else above, else beside, wherever nothing is
-  // hit (the armies, the continents' names and the plates already placed)
+  const inside = seedDistance(rw, rh, (i) => region[i] < 0 || (i % rw < rw - 1 && region[i + 1] !== region[i]) || (i >= rw && region[i - rw] !== region[i]), 40);
   const boxes = [];
   const hit = (b) => boxes.some((q) => b[0] < q[2] && q[0] < b[2] && b[1] < q[3] && q[1] < b[3]);
-  for (const g of regions) {
-    boxes.push([g.x - ARMY_R, g.z - ARMY_R, g.x + ARMY_R, g.z + ARMY_R]);
-  }
-  for (const c of CONTINENTS) {
-    const [lx, lz] = proj(c.label[0], c.label[1]), x = lx - BOARD_W / 2, z = lz - BOARD_D / 2, w = (c.name.length + 3) * 0.2;
+  for (const cn of CONTINENTS) {
+    const [lx, lz] = proj(cn.label[0], cn.label[1]), x = lx - BOARD_W / 2, z = lz - BOARD_D / 2, w = (cn.name.length + 3) * 0.2;
     boxes.push([x - w / 2, z - 0.05, x + w / 2, z + 0.5]);
   }
-  for (const g of regions) {
-    const w = g.name.length * CHAR_W + DISC_W, h = LABEL_H;
-    const tries = [[0, ARMY_R + 0.22], [0, -ARMY_R - 0.62], [w / 2 + ARMY_R + 0.05, 0.05], [-w / 2 - ARMY_R - 0.05, 0.05],
-      [w / 2 + 0.1, ARMY_R + 0.22], [-w / 2 - 0.1, ARMY_R + 0.22], [0, ARMY_R + 0.6], [w / 2 + ARMY_R, ARMY_R + 0.5], [-w / 2 - ARMY_R, ARMY_R + 0.5],
-      [-w / 2 - ARMY_R - 0.05, -0.4], [w / 2 + ARMY_R + 0.4, 0.05]];
-    let placed = false;
-    for (const [ox, oz] of tries) {
-      const lx = g.x + ox, lz = g.z + oz, b = [lx - w / 2, lz - h / 2, lx + w / 2, lz + h / 2];
-      if (!hit(b) && b[0] > -BOARD_W / 2 && b[2] < BOARD_W / 2) { boxes.push(b); g.lx = +lx.toFixed(3), g.lz = +lz.toFixed(3); placed = true; break; }
-    }
-    if (!placed) problems.push(`${g.name}: no room for its name`), g.lx = g.x, g.lz = +(g.z + ARMY_R + 0.22).toFixed(3);
+  const regions = REGIONS.map(([name, cont], r) => ({ name, cont, area: area[r] }));
+  const smallFirst = regions.map((_, r) => r).sort((p, q) => area[p] - area[q]);
+  const PLATE_DZ = ARMY_R + 0.2;
+  const pairBoxes = (r, x, z, dz) => {
+    const far = 1 + 0.04 * Math.max(0, -z); // (the far side of the board looks smaller: a name there covers more of it)
+    const w = (regions[r].name.length * CHAR_W + DISC_W) * far, h = LABEL_H * far;
+    return [[x - ARMY_R, z - ARMY_R, x + ARMY_R, z + ARMY_R], [x - w / 2, z + dz - h / 2, x + w / 2, z + dz + h / 2]];
+  };
+  /* how much of a plate lies on another region's land (it may hang over the sea) */
+  const onOthers = (r, b) => {
+    let n = 0, k = 0;
+    for (let i = 0; i <= 6; i++)
+      for (let j = 0; j <= 2; j++) {
+        const x = Math.floor((b[0] + ((b[2] - b[0]) * i) / 6 + BOARD_W / 2) * sc), y = Math.floor((b[1] + ((b[3] - b[1]) * j) / 2 + BOARD_D / 2) * sc);
+        k++;
+        if (x >= 0 && y >= 0 && x < rw && y < rh && region[y * rw + x] >= 0 && region[y * rw + x] !== r) n++;
+      }
+    return n / k;
+  };
+  for (const r of smallFirst) {
+    const [, , , anchor] = REGIONS[r];
+    const [px, py] = anchor ? R.toPx(anchor[0], anchor[1]) : [cx[r] / area[r], cy[r] / area[r]];
+    let best = null, bv = -1e9;
+    const step = 2;
+    for (let y = 0; y < rh; y += step)
+      for (let x = 0; x < rw; x += step) {
+        const i = y * rw + x;
+        if (region[i] !== r || inside[i] < 1.5) continue;
+        const wx = (x + 0.5) / sc - BOARD_W / 2, wz = (y + 0.5) / sc - BOARD_D / 2;
+        for (const dz of [PLATE_DZ, -PLATE_DZ - 0.05]) {
+          const bx = pairBoxes(r, wx, wz, dz);
+          if (bx[1][0] < -BOARD_W / 2 || bx[1][2] > BOARD_W / 2 || bx[1][1] < -BOARD_D / 2 + 0.1 || bx[1][3] > BOARD_D / 2 - 0.9 || bx.some(hit)) continue;
+          const v = Math.min(inside[i], 10) - 0.06 * Math.hypot(x - px, y - py) - 8 * onOthers(r, bx[1]) - (dz < 0 ? 1.5 : 0);
+          if (v > bv) bv = v, best = { x: wx, z: wz, bx, dz };
+        }
+      }
+    if (!best) { problems.push(`${regions[r].name}: no room for its army and name`); regions[r].x = regions[r].z = regions[r].lx = regions[r].lz = 0; continue; }
+    boxes.push(...best.bx);
+    Object.assign(regions[r], { x: +best.x.toFixed(3), z: +best.z.toFixed(3), lx: +best.x.toFixed(3), lz: +(best.z + best.dz).toFixed(3) });
   }
   // continents
   const conts = CONTINENTS.map((c, ci) => {

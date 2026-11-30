@@ -438,13 +438,31 @@ static void draw_results(const char *const *names) {
 static void draw_battle(const am_state *s) {
   if (AV.dice_n == 0 || AV.die_t > 6.0f) return;
   cw_vec2 sz = cw_r2d_canvas_size();
-  cw_vec2 p = am_view_screen((t3_vec3){ -2.5f, LY_BOARD_Y, 3.6f });
+  cw_vec2 p = am_view_screen((t3_vec3){ -1.35f, LY_BOARD_Y, 3.75f });
   char line[96];
   if (s->rolls > 1) snprintf(line, sizeof line, "%d rolls: attack -%d, defence -%d", s->rolls, s->lost_a, s->lost_d);
   else snprintf(line, sizeof line, "attack -%d, defence -%d", s->lost_a, s->lost_d);
   float w = measure(sz.y * 0.022f, line);
   cw_r2d_round_rect(cw_rect_make(p.x - w * 0.5f - sz.y * 0.01f, p.y - sz.y * 0.006f, w + sz.y * 0.02f, sz.y * 0.034f), sz.y * 0.008f, 4, cw_rgba(0.08f, 0.06f, 0.04f, 0.85f));
   text(p.x, p.y, sz.y * 0.022f, CW_WHITE, line, 1, 0);
+}
+
+/* the card or plaque under the cursor of the player to move: a frame round it in the player's colour */
+static void draw_focus(void) {
+  int turn = bk_match_turn(AV.g->match);
+  if (turn < 0 || bk_match_over(AV.g->match)) return;
+  int t = bk_select_target(AV.g->sel, turn);
+  if (t < LY_T_CARD0 || AV.g->act[t].type == A_NONE) return;
+  bool card = t < LY_T_BTN0;
+  t3_vec3 c = AV.g->tpos[t];
+  float hw = (card ? LY_CARD_W : LY_BTN_W) * 0.5f + 0.06f, hh = (card ? LY_CARD_H : LY_BTN_H) * 0.5f + 0.06f;
+  float cy = cosf(0.3f), sy = sinf(0.3f);
+  cw_vec2 a = am_view_screen((t3_vec3){ c.x - hw, c.y + hh * sy + (card ? 0.22f * AV.card_lift[t - LY_T_CARD0] : 0), c.z - hh * cy });
+  cw_vec2 b = am_view_screen((t3_vec3){ c.x + hw, c.y - hh * sy, c.z + hh * cy });
+  cw_vec2 sz = cw_r2d_canvas_size();
+  cw_rect r = cw_rect_make(fminf(a.x, b.x), fminf(a.y, b.y), fabsf(b.x - a.x), fabsf(b.y - a.y));
+  float pulse = 0.75f + 0.25f * sinf((float)cw_time() * 3.0f);
+  cw_r2d_round_rect_lines(r, sz.y * 0.008f, sz.y * 0.005f, 6, rgb(AM_SEAT_RGB[turn], pulse));
 }
 
 void am_view_hud(float dt, bool help, const char *const *names) {
@@ -454,6 +472,7 @@ void am_view_hud(float dt, bool help, const char *const *names) {
   cw_vec2 sz = cw_r2d_canvas_size();
   draw_labels();
   draw_battle(s);
+  draw_focus();
   draw_panels(names);
   bk_deltas_draw(&AV.deltas, cw_ui_font_sans(), sz.y * 0.04f);
   int turn = bk_match_turn(AV.g->match);

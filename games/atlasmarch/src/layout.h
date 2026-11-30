@@ -10,8 +10,8 @@
 #define LY_BOARD_Y 0.16f /* the board's top */
 #define LY_HAND 12       /* card places in the hand of the player to move */
 #define LY_BTNS 7        /* plaque places in the row under the map */
-#define LY_CARD_W 0.84f
-#define LY_CARD_H 1.2f
+#define LY_CARD_W 0.92f
+#define LY_CARD_H 1.3f
 #define LY_BTN_W 2.1f
 #define LY_BTN_H 0.66f
 
@@ -26,7 +26,7 @@ enum {
 static inline t3_vec3 ly_region(int t) { return (t3_vec3){ AM_TERRS[t].x, LY_BOARD_Y, AM_TERRS[t].z }; }
 /* the hand: two rows of six in the open South Pacific, tipped toward the players */
 static inline t3_vec3 ly_card(int i) {
-  return (t3_vec3){ -11.25f + 0.98f * (float)(i % 6), LY_BOARD_Y + 0.03f, 3.0f + 1.42f * (float)(i / 6) };
+  return (t3_vec3){ -11.2f + 1.0f * (float)(i % 6), LY_BOARD_Y + 0.03f, 2.95f + 1.45f * (float)(i / 6) };
 }
 /* the plaques: one row along the Southern Ocean, n of them centred under Africa and the Indian Ocean */
 static inline t3_vec3 ly_button(int i, int n) {

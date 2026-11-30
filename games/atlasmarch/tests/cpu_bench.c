@@ -12,9 +12,7 @@
 #include "boardkit/bk_match.h"
 #include "rules.h"
 
-extern float am_knob[8];
 int main(int argc, char **argv) {
-  for (int k = 0; k < 8; k++) { char n[16]; snprintf(n, sizeof n, "AM_K%d", k); if (getenv(n)) am_knob[k] = (float)atof(getenv(n)); }
   if (argc < 4) { fprintf(stderr, "usage: atlasmarch_cpu_bench <levelA> <levelB> <games> [players] [goal] [first-seed]\n"); return 2; }
   int la = atoi(argv[1]), lb = atoi(argv[2]), games = atoi(argv[3]), players = argc > 4 ? atoi(argv[4]) : 2, goal = argc > 5 ? atoi(argv[5]) : 0;
   uint64_t seed0 = argc > 6 ? strtoull(argv[6], NULL, 10) : 5000;

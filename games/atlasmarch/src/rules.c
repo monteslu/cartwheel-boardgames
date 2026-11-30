@@ -131,11 +131,11 @@ static void deal(am_state *s, cw_rng *rng) {
   int order[AM_NTERR];
   for (int i = 0; i < AM_NTERR; i++) order[i] = i;
   for (int i = AM_NTERR - 1; i > 0; i--) {
-    int j = (int)cw_rng_range(rng, 0, i);
+    int j = cw_rng_int(rng, 0, i);
     int t = order[i]; order[i] = order[j]; order[j] = t;
   }
   int shares = s->players == 2 ? 3 : s->players;
-  s->first = (int)cw_rng_range(rng, 0, s->players - 1);
+  s->first = cw_rng_int(rng, 0, s->players - 1);
   for (int i = 0; i < AM_NTERR; i++) {
     int k = (s->first + i) % shares; /* the first player is dealt first (with four, the first two get 11) */
     int who = s->players == 2 && k == 2 ? AM_NEUTRAL : k;
@@ -293,8 +293,8 @@ static void roll(am_state *s, cw_rng *rng) {
   int a = att_dice(s), d = def_dice(s);
   memset(s->dice_a, 0, sizeof s->dice_a);
   memset(s->dice_d, 0, sizeof s->dice_d);
-  for (int i = 0; i < a; i++) s->dice_a[i] = (int8_t)cw_rng_range(rng, 1, 6);
-  for (int i = 0; i < d; i++) s->dice_d[i] = (int8_t)cw_rng_range(rng, 1, 6);
+  for (int i = 0; i < a; i++) s->dice_a[i] = (int8_t)cw_rng_int(rng, 1, 6);
+  for (int i = 0; i < d; i++) s->dice_d[i] = (int8_t)cw_rng_int(rng, 1, 6);
   sort3(s->dice_a, a), sort3(s->dice_d, d);
   int la = 0, ld = 0, pairs = a < d ? a : d;
   for (int i = 0; i < pairs; i++) {
@@ -678,7 +678,7 @@ static void g_chance(void *st, cw_rng *rng, void *user) {
   if (s->phase == AM_PH_DEAL) deal(s, rng);
   else if (s->phase == AM_PH_BATTLE) roll(s, rng);
   else if (s->phase == AM_PH_DRAW) {
-    int pick = (int)cw_rng_range(rng, 0, popc(s->deck) - 1);
+    int pick = cw_rng_int(rng, 0, popc(s->deck) - 1);
     for (int c = 0; c < AM_NCARDS; c++)
       if ((s->deck >> c) & 1u && pick-- == 0) { draw_card(s, c); break; }
   }
@@ -721,7 +721,6 @@ uint64_t am_hash(const am_state *s) { return cw_hash_bytes(s, sizeof *s, 0); }
  * (Hard and Normal: the troops a region has against the rival troops next to it, worse on a continent held whole and
  * on a capital), cards and the sets they make (a card owed for a region taken this turn too). Each player's score is
  * its own value less half the best rival's and half the rivals' mean. */
-float am_knob[8] = { 1, 1, 2, 1, 1, 1, 1, 1 }; /* (tuning, bench only) */
 static float player_value(const am_state *s, int p, int level) {
   if (s->out[p]) return -500.0f;
   float v = 0;
@@ -735,7 +734,7 @@ static float player_value(const am_state *s, int p, int level) {
   /* troops owed count as troops: the next turn's income for everyone, or what is left to set down this turn (so the
    * value is the same before and after a turn starts, a set is traded or a troop lands) */
   float owed = p == s->cur && (s->phase == AM_PH_TRADE || s->phase == AM_PH_PLACE) ? (float)s->pending : inc + whole;
-  v += 0.35f * ((float)troops + owed) + 1.6f * am_knob[3] * (float)regions;
+  v += 0.35f * ((float)troops + owed) + 1.6f * (float)regions;
   for (int c = 0; c < AM_NCONT; c++) {
     const am_cont_def *d = &AM_CONTS[c];
     int mine = 0, rival = 0;
@@ -746,7 +745,7 @@ static float player_value(const am_state *s, int p, int level) {
     if (mine == d->count) inc += (float)d->bonus;
     else if (level >= 1) {
       float f = (float)mine / (float)d->count;
-      v += (level >= 2 ? am_knob[1] : 1.0f) * (float)d->bonus * f * f * 2.2f / (1.0f + 0.08f * (float)rival);
+      v += (float)d->bonus * f * f * 2.2f / (1.0f + 0.08f * (float)rival);
     }
   }
   v += 3.0f * inc;
@@ -759,7 +758,7 @@ static float player_value(const am_state *s, int p, int level) {
       for (int u = 0; u < AM_NTERR; u++)
         if (am_adjacent(t, u) && s->owner[u] != p && s->owner[u] != AM_NEUTRAL && s->owner[u] >= 0 && s->troops[u] - 1 > press) press = s->troops[u] - 1;
       if (!press) continue;
-      float w = am_knob[0] * (am_holds_continent(s, p, AM_TERRS[t].cont) ? 1.0f : 0.4f);
+      float w = (am_holds_continent(s, p, AM_TERRS[t].cont) ? 1.0f : 0.4f);
       if (s->goal == AM_GOAL_CAPITALS && s->capital[p] == t) w = 3.0f;
       float gap = (float)(press - s->troops[t]);
       if (gap > 0) v -= w * (gap * 0.3f < 3.0f ? gap * 0.3f : 3.0f);
@@ -767,7 +766,7 @@ static float player_value(const am_state *s, int p, int level) {
     }
     /* where the next attack can come from (the player to move, setting troops down): the best odds against a weak
      * rival region next door, more for one in a continent being taken */
-    if (am_knob[2] > 0 && p == s->cur && (s->phase == AM_PH_PLACE || s->phase == AM_PH_TRADE)) {
+    if (p == s->cur && (s->phase == AM_PH_PLACE || s->phase == AM_PH_TRADE)) {
       float best = 0;
       for (int t = 0; t < AM_NTERR; t++) {
         if (s->owner[t] != p) continue;
@@ -781,11 +780,11 @@ static float player_value(const am_state *s, int p, int level) {
           if (edge * worth > best) best = edge * worth;
         }
       }
-      v += am_knob[2] * 0.15f * best;
+      v += 0.3f * best;
     }
   }
   /* a card is worth about a third of the next set; one is owed for a region taken this turn */
-  float card = (level >= 2 ? am_knob[5] : 1.0f) * (float)am_set_value(s->sets_traded) / 3.0f;
+  float card = (float)am_set_value(s->sets_traded) / 3.0f;
   if (card < 1.5f) card = 1.5f;
   int cards = am_hand_count(s->hand[p]);
   if (p == s->cur && s->took > 0 && (s->phase == AM_PH_ATTACK || s->phase == AM_PH_OCCUPY || s->phase == AM_PH_BATTLE || s->forced)) cards++;
@@ -812,8 +811,7 @@ void am_evaluate(const am_state *s, float score[BK_MAX_SEATS], int level) {
     int n = 0;
     for (int q = 0; q < s->players; q++)
       if (q != p && !s->out[q]) sum += v[q], n++, best = v[q] > best ? v[q] : best;
-    float rel = level >= 2 ? am_knob[4] : 1.0f;
-    score[p] = n ? v[p] - rel * (0.25f * best + 0.75f * sum / (float)n) : v[p];
+    score[p] = n ? v[p] - (0.25f * best + 0.75f * sum / (float)n) : v[p];
   }
 }
 
@@ -848,7 +846,7 @@ void am_cpu_options(int level, cw_search_options *o) {
   o->tt_entries = 4096;
   if (level <= 0) o->max_depth = 1, o->mistake = 0.3f, o->mistake_spread = 4, o->max_nodes = 20000;
   else if (level == 1) o->max_depth = 1, o->mistake = 0.06f, o->mistake_spread = 2, o->max_nodes = 60000;
-  else o->max_depth = 1, o->mistake = 0, o->max_nodes = 120000;
+  else o->max_depth = 2, o->mistake = 0, o->max_nodes = 120000; /* (two of its own decisions ahead: an attack and what follows) */
 }
 
 void am_move_label(const void *state, bk_move m, char *buf, size_t cap, void *user) {
