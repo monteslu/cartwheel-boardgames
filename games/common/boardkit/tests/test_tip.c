@@ -1,6 +1,6 @@
 /* bk_tip: the tooltip's pure parts and its audit (no window, no GPU).
  *
- * Placement, over a sweep of thing positions and sizes and box sizes on a 1920 x 1080 canvas: the box lies on the
+ * Placement (a thing inside a keep-out takes the whole keep-out), over a sweep of thing positions and sizes and box sizes on a 1920 x 1080 canvas: the box lies on the
  * canvas and never overlaps the thing it describes (whenever some side fits); near the right edge it flips to the
  * left; with the person's panel to the right of a thing it goes elsewhere instead of covering the panel.
  * Contrast: the box's ink on its paper is at least WCAG 4.5:1.
@@ -81,6 +81,9 @@ int main(void) {
   cw_rect mid = { 900, 500, 60, 80 }, panel = { 980, 300, 500, 500 };
   r = bk_tip_place(cv, mid, cw_v2(400, 300), &panel, 1, 20, &side);
   CHECK(!overlaps(r, panel) && !overlaps(r, mid), "with the person's panel to the right it goes elsewhere (side %d)", side);
+  cw_rect part = { 120, 60, 60, 40 }, own = { 20, 10, 460, 160 };
+  r = bk_tip_place(cv, part, cw_v2(400, 200), &own, 1, 20, &side);
+  CHECK(!overlaps(r, own), "a thing inside the person's own panel: the box goes beside the whole panel (side %d)", side);
   cw_rect top = { 900, 4, 60, 60 };
   r = bk_tip_place(cv, top, cw_v2(400, 300), NULL, 0, 20, &side);
   CHECK(on_canvas(cv, r) && !overlaps(r, top), "a thing at the top edge: the box stays on screen");

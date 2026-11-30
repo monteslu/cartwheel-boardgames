@@ -62,6 +62,16 @@ static float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ?
 
 cw_rect bk_tip_place(cw_vec2 canvas, cw_rect thing, cw_vec2 box, const cw_rect *keep, int nkeep, float gap, int *side) {
   const float m = canvas.y * 0.012f; /* the canvas margin */
+  /* a thing inside a keep-out (a seat panel's part, in its own panel) takes the whole keep-out: the box goes beside the
+   * panel, never over the rest of it */
+  for (int k = 0; k < nkeep; k++) {
+    float tx = thing.x + thing.w * 0.5f, ty = thing.y + thing.h * 0.5f;
+    const cw_rect *q = &keep[k];
+    if (tx >= q->x && tx <= q->x + q->w && ty >= q->y && ty <= q->y + q->h) {
+      float x0 = fminf(thing.x, q->x), y0 = fminf(thing.y, q->y), x1 = fmaxf(thing.x + thing.w, q->x + q->w), y1 = fmaxf(thing.y + thing.h, q->y + q->h);
+      thing = (cw_rect){ x0, y0, x1 - x0, y1 - y0 };
+    }
+  }
   float cx = thing.x + thing.w * 0.5f, cy = thing.y + thing.h * 0.5f;
   cw_rect cand[4] = {
     { thing.x + thing.w + gap, cy - box.y * 0.5f, box.x, box.y }, /* right */
