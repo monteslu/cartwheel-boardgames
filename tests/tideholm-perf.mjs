@@ -22,7 +22,7 @@ for (const gpu of GPUS) {
     if (!best || t.gpuMs.mean < best.gpuMs.mean) best = t;
     if (!t.contention?.noisy) break;
   }
-  const raw = best.gpuMs.mean, ref = best.scaledMs ?? raw;
+  const raw = best.gpuMs.mean, ref = best.scaledMs ? best.scaledMs.mean : raw; /* scaledMs: the reference GPU's stats through the lane's fit */
   check(ref <= BUDGET, `${gpu}: ${raw.toFixed(2)} ms of GPU a frame (reference ${ref.toFixed(2)} ms${best.scaledMs == null ? ', unscaled' : ''}), budget ${BUDGET} ms`);
   check(ref + 10 > BUDGET, `${gpu} CONTROL: the same frame 10 ms dearer (${(ref + 10).toFixed(2)} ms) breaks the budget: caught`);
 }
