@@ -556,7 +556,8 @@ static void hud_rings(float u) {
   for (int i = 0; i < 4; i++) {
     float x, y;
     if (!view_to_canvas(cosf(a) * R[i], sinf(a) * R[i], 0.0005f, &x, &y)) continue;
-    cw_color c = i == 3 ? rgba(1, 0.95f, 0.85f, 0.9f) : rgba(0.3f, 0.18f, 0.08f, 0.72f);
+    /* dark ink printed on the light wood: full strength, 4.5:1 and more on the lit board (bk_contrast.h) */
+    cw_color c = i == 3 ? rgba(1, 0.95f, 0.85f, 0.9f) : rgba(0.14f, 0.08f, 0.03f, 0.95f);
     text(V[i], x, y - 14 * u, 28 * u, c, CW_ALIGN_CENTER);
   }
 }

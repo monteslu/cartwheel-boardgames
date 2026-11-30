@@ -5,10 +5,10 @@
 [node name="Env" parent="." type="WorldEnvironment"]
 background = color(0.03, 0.022, 0.016, 1)
 ambient_color = color(1, 0.9, 0.78, 1)
-ambient_energy = 0.2
+ambient_energy = 0.4
 sky_color = color(0.88, 0.84, 0.76, 1)
 ground_color = color(0.24, 0.15, 0.09, 1)
-hemi_energy = 0.5
+hemi_energy = 0.7
 
 [node name="Sun" parent="." type="DirectionalLight3D"]
 rotation = vec3(-1.0, 0.6, 0)
