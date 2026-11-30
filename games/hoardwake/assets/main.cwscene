@@ -5,10 +5,10 @@
 [node name="Env" parent="." type="WorldEnvironment"]
 background = color(0.03, 0.025, 0.025, 1)
 ambient_color = color(1, 0.9, 0.8, 1)
-ambient_energy = 0.3
+ambient_energy = 0.65
 sky_color = color(0.55, 0.6, 0.8, 1)
 ground_color = color(0.25, 0.16, 0.12, 1)
-hemi_energy = 0.8
+hemi_energy = 1.0
 
 [node name="Post" parent="." type="PostProcess"]
 tonemap = AGX
@@ -20,7 +20,7 @@ bloom_threshold = 1.1
 [node name="Sun" parent="." type="DirectionalLight3D"]
 rotation = vec3(-1.05, 0.45, 0)
 color = color(1, 0.88, 0.72, 1)
-energy = 2.5
+energy = 3.4
 shadow = true
 shadow_extent = 30
 shadow_far = 120

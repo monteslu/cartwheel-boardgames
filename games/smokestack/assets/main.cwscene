@@ -4,12 +4,12 @@
 
 [node name="Env" parent="." type="WorldEnvironment"]
 background = color(0.13, 0.1, 0.08, 1)
-ambient_energy = 0.5
-hemi_energy = 0.6
+ambient_energy = 0.85
+hemi_energy = 0.9
 
 [node name="Sun" parent="." type="DirectionalLight3D"]
 rotation = vec3(-0.85, 0.55, 0)
-energy = 3.6
+energy = 4.4
 shadow = true
 
 [node name="Camera" parent="." type="Camera3D"]
