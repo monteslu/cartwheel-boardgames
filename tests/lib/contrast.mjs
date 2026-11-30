@@ -68,42 +68,44 @@ export function measureFrame(img, audit) {
 }
 
 // ---- the scene: the table at the table camera, with the HUD hidden (BK_NO_HUD) ----
-// meanL:    the frame's mean CIE L* (0 black .. 100 white): a dark table makes every piece murky.
-// spread:   the standard deviation of L*: a scene all in one tone (grey on grey, brown on brown) has none.
-// standout: the share of tiles (a 24 px square at 1080 lines, native scale) where something meets its surround at
-//           3:1 or more (WCAG 1.4.11, non-text contrast of graphical objects): the 90th against the 10th percentile
-//           luminance inside the tile. Pieces that blend into the board leave few such tiles.
-export const SCENE = { meanL: 30, spread: 14, standout: 0.04 };
+// meanL:    the frame's mean CIE L* (0 black .. 100 white) at least 30: darker, a table and its pieces go murky.
+// range:    the 2nd to 98th percentile span of L* at least 45: a scene all in one tone (grey on grey, brown on brown)
+//           has no darks and lights to tell pieces from ground; 45 L* is about what two colours 3:1 apart span at
+//           mid tones, with room for the shading in between.
+// standout: where something meets its surround (a 24 px tile at 1080 lines, native scale, whose 90th and 10th
+//           percentile luminance differ by 1.25:1 or more), the share that reaches 3:1 (WCAG 1.4.11, the contrast of
+//           graphical objects) at least 15%: pieces that blend into the board leave edges but few strong ones. Measured
+//           among the edges, not the whole frame, so a sparse board on a plain table is not penalised for its cloth.
+export const SCENE = { meanL: 30, range: 45, standout: 0.15 };
 const lstar = (y) => (y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : (24389 / 27) * y);
 const LIN = Array.from({ length: 256 }, (_, i) => lin(i / 255));
 export function measureScene(img) {
   const { w: W, h: H, rgba: d } = img;
-  const Y = new Float32Array(W * H);
-  let sum = 0, sum2 = 0;
+  const Y = new Float32Array(W * H), L = new Float32Array(W * H);
+  let sum = 0;
   for (let i = 0; i < W * H; i++) {
-    const y = 0.2126 * LIN[d[i * 4]] + 0.7152 * LIN[d[i * 4 + 1]] + 0.0722 * LIN[d[i * 4 + 2]];
-    Y[i] = y;
-    const l = lstar(y);
-    sum += l, sum2 += l * l;
+    Y[i] = 0.2126 * LIN[d[i * 4]] + 0.7152 * LIN[d[i * 4 + 1]] + 0.0722 * LIN[d[i * 4 + 2]];
+    L[i] = lstar(Y[i]);
+    sum += L[i];
   }
-  const n = W * H, meanL = sum / n, spread = Math.sqrt(Math.max(0, sum2 / n - meanL * meanL));
+  const meanL = sum / (W * H), Ls = Float32Array.from(L).sort();
+  const range = Ls[Math.floor(0.98 * (Ls.length - 1))] - Ls[Math.floor(0.02 * (Ls.length - 1))];
   const T = Math.max(8, Math.round(H / 45));
-  let tiles = 0, stand = 0;
+  let edges = 0, strong = 0;
   const v = new Float32Array(T * T);
   for (let ty = 0; ty + T <= H; ty += T) for (let tx = 0; tx + T <= W; tx += T) {
     let k = 0;
     for (let y = ty; y < ty + T; y++) for (let x = tx; x < tx + T; x++) v[k++] = Y[y * W + x];
     const s = v.slice(0, k).sort();
-    const lo = s[Math.floor(k * 0.1)], hi = s[Math.floor(k * 0.9)];
-    tiles++;
-    if ((hi + 0.05) / (lo + 0.05) >= 3) stand++;
+    const r = (s[Math.floor(k * 0.9)] + 0.05) / (s[Math.floor(k * 0.1)] + 0.05);
+    if (r >= 1.25) { edges++; if (r >= 3) strong++; }
   }
-  const standout = stand / tiles;
+  const standout = edges ? strong / edges : 0;
   const fails = [];
   if (meanL < SCENE.meanL) fails.push(`mean L* ${meanL.toFixed(1)} < ${SCENE.meanL}`);
-  if (spread < SCENE.spread) fails.push(`L* spread ${spread.toFixed(1)} < ${SCENE.spread}`);
+  if (range < SCENE.range) fails.push(`L* range ${range.toFixed(1)} < ${SCENE.range}`);
   if (standout < SCENE.standout) fails.push(`standout ${(standout * 100).toFixed(1)}% < ${SCENE.standout * 100}%`);
-  return { meanL, spread, standout, ok: !fails.length, fails };
+  return { meanL, range, spread: range, standout, ok: !fails.length, fails };
 }
 // the controls a scene check must fail: the same frame darkened (a dim table) and flattened toward its mean colour
 // (pieces blending into the board)

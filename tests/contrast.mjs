@@ -63,7 +63,7 @@ function selftest() {
   }
   const table = { w: SW, h: SH, rgba: t }, good = measureScene(table), ctl = sceneControls(table);
   const okS = good.ok, okD = !ctl.dark.ok, okF = !ctl.flat.ok;
-  console.log(`${okS ? 'ok  ' : 'FAIL'} self-test: a drawn table passes the scene check (L* ${good.meanL.toFixed(1)}, spread ${good.spread.toFixed(1)}, standout ${(good.standout * 100).toFixed(1)}%)`);
+  console.log(`${okS ? 'ok  ' : 'FAIL'} self-test: a drawn table passes the scene check (L* ${good.meanL.toFixed(1)}, range ${good.range.toFixed(1)}, standout ${(good.standout * 100).toFixed(1)}%)`);
   console.log(`${okD ? 'CONTROL' : 'FAIL'} self-test: the table darkened fails (${ctl.dark.fails.join(', ') || 'passed'})${okD ? ': caught' : ''}`);
   console.log(`${okF ? 'CONTROL' : 'FAIL'} self-test: the table flattened (pieces blending in) fails (${ctl.flat.fails.join(', ') || 'passed'})${okF ? ': caught' : ''}`);
   return okA && okB && okS && okD && okF;
@@ -134,7 +134,7 @@ for (const game of games.length ? games : ALL) {
       await h.shot(spng);
       await h.command('env BK_NO_HUD=0');
       const simg = readImage(spng), sc = measureScene(simg), ctl = sceneControls(simg);
-      scenes.push({ frame: f, meanL: +sc.meanL.toFixed(1), spread: +sc.spread.toFixed(1), standout: +(sc.standout * 100).toFixed(1), fails: sc.fails });
+      scenes.push({ frame: f, meanL: +sc.meanL.toFixed(1), range: +sc.range.toFixed(1), standout: +(sc.standout * 100).toFixed(1), fails: sc.fails });
       if (ctl.dark.ok || ctl.flat.ok) sceneBroken.push(`frame ${f}: the ${ctl.dark.ok ? 'darkened' : 'flattened'} control passed`);
     }
     // (a cart built before the face audit has no such field: its faces are not judged)
@@ -153,7 +153,7 @@ for (const game of games.length ? games : ALL) {
   summary.push(row);
   writeFileSync(join(OUT, `${GPU}-${game}.json`), JSON.stringify(row, null, 1));
   if (!judged) { failedGames++; console.log(`FAIL ${game}: no HUD text could be judged on ${FRAMES.join(', ')} (${hidden} hidden)`); continue; }
-  const sceneLine = scenes.map((x) => `f${x.frame} L*${x.meanL} spread ${x.spread} standout ${x.standout}%`).join('; ');
+  const sceneLine = scenes.map((x) => `f${x.frame} L*${x.meanL} range ${x.range} standout ${x.standout}%`).join('; ');
   const sceneFails = scenes.filter((x) => x.fails.length);
   if (sceneBroken.length) { failedGames++; console.log(`FAIL ${game}: the scene check cannot fail here: ${sceneBroken.join('; ')}`); }
   if (sceneFails.length && !SCENE_SKIP.has(game)) { failedGames++; console.log(`FAIL ${game} scene: ${sceneFails.map((x) => `frame ${x.frame}: ${x.fails.join(', ')}`).join('; ')}`); }

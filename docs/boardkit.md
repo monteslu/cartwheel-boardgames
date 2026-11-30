@@ -217,10 +217,11 @@ what it sits on. It fails on any text under the rule, naming the file and line t
 card or tile face (a render target) is judged where it is painted, against the fills under it (debug field
 `bk.faces`; a face text over painted art is counted, not judged). The scene is judged too, on the same moment with
 the HUD hidden (`BK_NO_HUD`), at native scale: the frame's mean CIE L* at least 30 (darker, a table and its pieces go
-murky), the spread of L* at least 14 (less, everything is one tone: grey on grey, brown on brown), and at least 4% of
-the 24 px tiles (at 1080 lines) holding something that meets its surround at 3:1, WCAG's contrast for graphical
-objects (fewer, the pieces blend into the board). Each sampled frame is also judged darkened and flattened toward its
-mean colour, and both of those must fail. Its self-test and
+murky), its 2nd to 98th percentile span of L* at least 45 (less, everything is one tone: grey on grey, brown on brown;
+45 L* is about what two colours 3:1 apart span at mid tones), and, of the 24 px tiles (at 1080 lines) where something
+meets its surround, at least 15% reaching 3:1, WCAG's contrast for graphical objects (fewer, the pieces blend into the
+board; counted among the edges, so a sparse board on a plain cloth is not penalised). Each sampled frame is also
+judged darkened and flattened toward its mean colour, and both of those must fail. Its self-test and
 `node tests/boardkit.mjs contrast` hold the controls that must fail (the blue seat's old ink on a dark band; a red
 and a green one colour for deuteranopia); `--expect-fail` with `BG_CART_DIR` set to carts built before a fix is the
 control on real frames.
