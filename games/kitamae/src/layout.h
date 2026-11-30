@@ -12,7 +12,7 @@
 #define LY_BOARD_W 22.0f
 #define LY_BOARD_D 12.4f
 #define LY_BOARD_Y 0.16f /* the board's top */
-#define LY_HAND_MAX 24
+#define LY_HAND_MAX (KI_START_CARDS + KI_MARKET_CARDS) /* every card one player could ever hold */
 #define LY_HAND_W 0.95f
 #define LY_HAND_H 1.33f
 
@@ -53,12 +53,12 @@ static inline t3_vec3 ly_pile(int seat) { return (t3_vec3){ KI_PILE_X[seat], LY_
 /* the hand: rows in the hand area, as many to a row as fit, overlapping when there are more */
 static inline t3_vec3 ly_hand(int i, int n) {
   const float x0 = KI_AREA_HAND[0] + 0.15f, x1 = KI_AREA_HAND[2] - 0.15f, z0 = KI_AREA_HAND[1] + 0.12f;
-  int rows = n <= 12 ? 2 : 3, per = (n + rows - 1) / rows;
+  int rows = n <= 12 ? 2 : n <= 27 ? 3 : 4, per = (n + rows - 1) / rows;
   if (per < 4) per = 4;
   int r = i / per, c = i % per;
   float step = (x1 - x0 - LY_HAND_W) / (float)(per - 1);
   if (step > LY_HAND_W + 0.1f) step = LY_HAND_W + 0.1f;
-  float rowz = rows == 2 ? 1.5f : 1.0f;
+  float rowz = rows == 2 ? 1.5f : rows == 3 ? 1.0f : 0.68f;
   return (t3_vec3){ x0 + LY_HAND_W * 0.5f + step * (float)c, LY_BOARD_Y + 0.03f + 0.004f * (float)c, z0 + LY_HAND_H * 0.5f + rowz * (float)r };
 }
 /* the trade plaques: a column a good across the hand area, buy above and sell below */
