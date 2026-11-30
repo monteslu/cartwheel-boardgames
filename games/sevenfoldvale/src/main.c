@@ -7,7 +7,9 @@
  *
  * Test switches (cw_test_env): SEVENFOLDVALE_SEATS=p,c1 (bk_lobby_test_start: p a pad, h a hot seat, c0..c2 a CPU),
  * SEVENFOLDVALE_SEED=<n>, SEVENFOLDVALE_FAST=1 (CPUs without pauses), SEVENFOLDVALE_NEWCOMER=1 (the cursor starts on a
- * kind of move the seat has not made yet), SEVENFOLDVALE_CLEAN=1 (no HUD: the launcher art). Debug command `replay`:
+ * kind of move the seat has not made yet), SEVENFOLDVALE_CLEAN=1 (no HUD: the launcher art), SEVENFOLDVALE_LINEUP=1..4 (the
+ * building types side by side, the match held still: view.c; sv.lineup_* say where), SEVENFOLDVALE_TEST_ONE_MODEL=1 and
+ * SEVENFOLDVALE_TEST_LIFT=<m> (controls for the building checks). Debug command `replay`:
  * replay the match so far from its own input recording and compare the state (sv.replay_match) and the input hash
  * (sv.replay_hash_match). */
 #include <math.h>
@@ -16,12 +18,14 @@
 #include <string.h>
 
 #include "cartwheel/debug.h"
+#include "cartwheel/pick3d.h"
 #include "cartwheel/platform.h"
 #include "cartwheel/prompt.h"
 #include "cartwheel/render3d.h"
 #include "cartwheel/scene_file.h"
 #include "cartwheel/ui.h"
 #include "game.h"
+#include "layout.h"
 #include "sound.h"
 #include "view.h"
 
@@ -38,6 +42,8 @@ static struct {
   int32_t pad_kinds[SV_MV_KINDS], pointer_kinds[SV_MV_KINDS];
   int32_t target_code[SV_TARGETS], tpx[SV_TARGETS * 2];
   int32_t kinds_missing, first_over, reshapes_shown, buildings_landed, ghost_shown, tokens_flown, cost_shown;
+  int32_t grounded_checked, ground_gap_um;
+  int32_t lineup_n, lineup_hex[SV_LINEUP], lineup_kind[SV_LINEUP], lineup_seat[SV_LINEUP], lineup_px[SV_LINEUP * 2], canvas[2];
   uint32_t hash;
   int32_t replaying, replay_done, replay_match, replay_hash_match;
   uint32_t want_hash, want_input;
@@ -81,7 +87,8 @@ static void pause_item(int index, void *user) {
 static const char *const CREDIT_LINES[] = {
   "A game of land and building for two to four players, people or computer players.",
   "Code, rules, the valley map, the folks and all art: this repository (MIT). The map comes from "
-  "games/sevenfoldvale/tools/gen-map.mjs; the land, buildings, boards and tiles are drawn by code in games/sevenfoldvale/src, and the "
+  "games/sevenfoldvale/tools/gen-map.mjs; the land, boards and tiles are drawn by code in games/sevenfoldvale/src, the buildings are "
+  "our own models made in Blender (games/sevenfoldvale/models/buildings.blend), and the "
   "sounds are made by games/sevenfoldvale/src/sound.c.",
   "Font: Fira Sans (the engine's built-in sans), SIL Open Font License 1.1.",
   NULL,
@@ -187,6 +194,14 @@ static void init(void *user) {
   cw_debug_i32("sv.ghost_shown", &V.ghost_shown);
   cw_debug_i32("sv.tokens_flown", &V.tokens_flown);
   cw_debug_i32("sv.cost_shown", &V.cost_shown);
+  cw_debug_i32("sv.grounded_checked", &V.grounded_checked);
+  cw_debug_i32("sv.ground_gap_um", &V.ground_gap_um);
+  cw_debug_i32("sv.lineup_n", &V.lineup_n);
+  cw_debug_field("sv.lineup_hex", V.lineup_hex, CW_DBG_I32, SV_LINEUP);
+  cw_debug_field("sv.lineup_kind", V.lineup_kind, CW_DBG_I32, SV_LINEUP);
+  cw_debug_field("sv.lineup_seat", V.lineup_seat, CW_DBG_I32, SV_LINEUP);
+  cw_debug_field("sv.lineup_px", V.lineup_px, CW_DBG_I32, SV_LINEUP * 2);
+  cw_debug_field("sv.canvas", V.canvas, CW_DBG_I32, 2);
   cw_debug_i32("sv.replaying", &V.replaying);
   cw_debug_i32("sv.replay_done", &V.replay_done);
   cw_debug_i32("sv.replay_match", &V.replay_match);
@@ -208,7 +223,17 @@ static void fixed_update(void *user, double dt) {
   cw_view3d view;
   if (cw_canvas_views3d(V.tree, &view, 1) == 1)
     for (int p = 0; p < SV_MAX_PLAYERS; p++) cw_cursors_set_view(bk_select_cursors(V.g.sel), p, &view);
-  sv_game_tick(&V.g);
+  int nl = sv_view_lineup(V.lineup_hex, V.lineup_kind, V.lineup_seat, SV_LINEUP);
+  if (!nl) sv_game_tick(&V.g); /* the lineup holds the match still */
+  V.lineup_n = nl;
+  if (nl && cw_canvas_views3d(V.tree, &view, 1) == 1) { /* where each lineup hex's centre is on the canvas */
+    const sv_state *s0 = sv_game_state(&V.g);
+    V.canvas[0] = (int32_t)lroundf(view.rect.w), V.canvas[1] = (int32_t)lroundf(view.rect.h);
+    for (int i = 0; i < nl; i++) {
+      cw_vec2 q = cw_camera3d_world_to_screen(view.camera, view.rect, sv_hex_at(V.lineup_hex[i], sv_ground(s0->terrain[V.lineup_hex[i]])), NULL);
+      V.lineup_px[2 * i] = (int32_t)lroundf(q.x), V.lineup_px[2 * i + 1] = (int32_t)lroundf(q.y);
+    }
+  }
   const sv_state *s = sv_game_state(&V.g);
   if (bk_match_over(V.g.match) && V.g.over_ticks > 360) {
 #ifdef SEVENFOLDVALE_AUTO
@@ -277,6 +302,7 @@ static void update(void *user, double dt) {
   const sv_view_stats *st = sv_view_stats_get();
   V.reshapes_shown = st->reshapes_shown, V.buildings_landed = st->buildings_landed, V.ghost_shown = st->ghost_shown;
   V.tokens_flown = st->tokens_flown, V.cost_shown = st->cost_shown;
+  V.grounded_checked = st->grounded_checked, V.ground_gap_um = st->ground_gap_um;
 }
 
 static void render(void *user, double alpha) {

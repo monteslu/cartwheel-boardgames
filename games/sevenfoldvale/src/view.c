@@ -3,12 +3,15 @@
 #include "view.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_view.h"
+#include "cartwheel/debug.h"
 #include "cartwheel/render3d.h"
+#include "cartwheel/resource.h"
 #include "geom.h"
 #include "sound.h"
 #include "view_internal.h"
@@ -112,80 +115,65 @@ static t3_geometry *decor_geometry(int t, int variant) {
   return g;
 }
 
-/* the buildings: group 0 walls (the owner's colour), 1 roof, 2 trim */
-static t3_geometry *building_geometry(int kind) {
-  sv_gb *b = sv_gb_new();
-  switch (kind) {
-  case SV_B_COTTAGE:
-    sv_gb_group(b, 0);
-    sv_gb_box(b, (t3_vec3){ 0, 0.075f, 0 }, (t3_vec3){ 0.11f, 0.075f, 0.085f }, 0, 0xffffff);
-    sv_gb_group(b, 1);
-    sv_gb_gable(b, (t3_vec3){ 0, 0, 0 }, 0.13f, 0.105f, 0.15f, 0.27f, 0, 0xffffff);
-    sv_gb_group(b, 2);
-    sv_gb_box(b, (t3_vec3){ 0, 0.045f, 0.087f }, (t3_vec3){ 0.025f, 0.045f, 0.004f }, 0, 0xffffff);
-    sv_gb_box(b, (t3_vec3){ 0.07f, 0.29f, -0.03f }, (t3_vec3){ 0.017f, 0.04f, 0.017f }, 0, 0xffffff);
-    break;
-  case SV_B_MARKET:
-    sv_gb_group(b, 0);
-    sv_gb_box(b, (t3_vec3){ 0, 0.11f, 0 }, (t3_vec3){ 0.16f, 0.11f, 0.11f }, 0, 0xffffff);
-    sv_gb_group(b, 1);
-    sv_gb_gable(b, (t3_vec3){ 0, 0, 0 }, 0.18f, 0.13f, 0.22f, 0.34f, 0, 0xffffff);
-    sv_gb_group(b, 2); /* an awning over the stall and its posts */
-    sv_gb_quad(b, (t3_vec3){ -0.15f, 0.12f, 0.11f }, (t3_vec3){ 0.15f, 0.12f, 0.11f }, (t3_vec3){ 0.15f, 0.08f, 0.2f }, (t3_vec3){ -0.15f, 0.08f, 0.2f }, 0xffffff);
-    for (int i = -1; i <= 1; i += 2) sv_gb_box(b, (t3_vec3){ 0.14f * (float)i, 0.04f, 0.19f }, (t3_vec3){ 0.008f, 0.04f, 0.008f }, 0, 0xffffff);
-    sv_gb_box(b, (t3_vec3){ 0, 0.04f, 0.112f }, (t3_vec3){ 0.03f, 0.04f, 0.004f }, 0, 0xffffff);
-    break;
-  case SV_B_SHRINE:
-    sv_gb_group(b, 0);
-    sv_gb_cyl(b, (t3_vec3){ 0, 0, 0 }, (t3_vec3){ 0, 0.2f, 0 }, 0.12f, 14, 0xffffff);
-    sv_gb_group(b, 1);
-    sv_gb_cone(b, (t3_vec3){ 0, 0.2f, 0 }, 0.16f, 0.17f, 14, 0xffffff);
-    sv_gb_group(b, 2);
-    sv_gb_cyl(b, (t3_vec3){ 0, 0.36f, 0 }, (t3_vec3){ 0, 0.44f, 0 }, 0.012f, 6, 0xffffff);
-    sv_gb_cyl(b, (t3_vec3){ 0, -0.002f, 0 }, (t3_vec3){ 0, 0.03f, 0 }, 0.15f, 14, 0xffffff);
-    break;
-  case SV_B_KEEP:
-    sv_gb_group(b, 0);
-    sv_gb_box(b, (t3_vec3){ 0, 0.2f, 0 }, (t3_vec3){ 0.13f, 0.2f, 0.13f }, 0, 0xffffff);
-    sv_gb_box(b, (t3_vec3){ 0.16f, 0.12f, 0.1f }, (t3_vec3){ 0.06f, 0.12f, 0.06f }, 0, 0xffffff);
-    sv_gb_group(b, 2);
-    for (int i = 0; i < 4; i++)
-      for (int k = -1; k <= 1; k += 2) {
-        float o = 0.09f * (float)k;
-        float x = i < 2 ? o : (i == 2 ? -0.12f : 0.12f), z = i < 2 ? (i == 0 ? -0.12f : 0.12f) : o;
-        sv_gb_box(b, (t3_vec3){ x, 0.43f, z }, (t3_vec3){ 0.025f, 0.03f, 0.025f }, 0, 0xffffff);
-      }
-    sv_gb_box(b, (t3_vec3){ 0, 0.405f, 0 }, (t3_vec3){ 0.14f, 0.008f, 0.14f }, 0, 0xffffff);
-    sv_gb_group(b, 1);
-    sv_gb_cyl(b, (t3_vec3){ 0, 0.41f, 0 }, (t3_vec3){ 0, 0.62f, 0 }, 0.008f, 5, 0xffffff);
-    sv_gb_quad(b, (t3_vec3){ 0.005f, 0.61f, 0 }, (t3_vec3){ 0.12f, 0.58f, 0 }, (t3_vec3){ 0.12f, 0.53f, 0 }, (t3_vec3){ 0.005f, 0.53f, 0 }, 0xffffff);
-    break;
-  case SV_B_SANCTUM:
-    sv_gb_group(b, 0);
-    sv_gb_cyl(b, (t3_vec3){ 0, 0, 0 }, (t3_vec3){ 0, 0.17f, 0 }, 0.17f, 18, 0xffffff);
-    sv_gb_group(b, 1);
-    sv_gb_dome(b, (t3_vec3){ 0, 0.17f, 0 }, 0.18f, 0.19f, 18, 0xffffff);
-    sv_gb_group(b, 2);
-    for (int i = 0; i < 8; i++) {
-      float a = (float)i * (float)M_PI / 4;
-      sv_gb_box(b, (t3_vec3){ 0.19f * cosf(a), 0.085f, 0.19f * sinf(a) }, (t3_vec3){ 0.014f, 0.085f, 0.014f }, -a, 0xffffff);
-    }
-    sv_gb_cyl(b, (t3_vec3){ 0, 0.35f, 0 }, (t3_vec3){ 0, 0.42f, 0 }, 0.02f, 8, 0xffffff);
-    break;
-  default: break;
-  }
-  t3_geometry *g = sv_gb_geometry(b);
-  sv_gb_free(b);
-  return g;
+/* the buildings: modelled in Blender (models/buildings.blend), drawn from assets/models/buildings.glb. Each type is
+ * one glTF mesh (named after it) with up to four primitives, one per material slot: the owner's colour (walls,
+ * banners, awning stripes), a deep shade of it (roofs, spires, domes), neutral matte detail in its vertex colours
+ * (stone, timber, windows, doors) and metal where metal is (finials, a bell, a portcullis). The models carry their
+ * size: footprint and height grow from the cottage to the sanctum. Every instance shares the parts and the
+ * materials. */
+static const char *const MODEL_NAMES[SV_B_KINDS] = { NULL, "cottage", "market", "shrine", "keep", "sanctum" };
+static const char *const SLOT_NAMES[SV_SLOTS] = { "sv_seat", "sv_seatdark", "sv_detail", "sv_metal" };
+
+static int model_kind(const t3_object *o) {
+  for (; o; o = o->parent)
+    if (o->name)
+      for (int k = 1; k < SV_B_KINDS; k++)
+        if (strcmp(o->name, MODEL_NAMES[k]) == 0) return k;
+  return 0;
+}
+static void take_part(t3_object *o, void *user) {
+  (void)user;
+  if (o->type != T3_MESH) return;
+  t3_mesh *mesh = (t3_mesh *)o;
+  int kind = model_kind(o), slot = -1;
+  const char *mn = mesh->material_count == 1 && mesh->materials[0] ? mesh->materials[0]->name : NULL;
+  for (int i = 0; mn && i < SV_SLOTS; i++)
+    if (strcmp(mn, SLOT_NAMES[i]) == 0) slot = i;
+  if (!kind || slot < 0) CW_FATAL("sevenfoldvale: buildings.glb has a part '%s' with material '%s' (not a building and slot)", o->name ? o->name : "?", mn ? mn : "?");
+  if (SV.bld_part[kind][slot]) CW_FATAL("sevenfoldvale: buildings.glb: %s has two %s parts", MODEL_NAMES[kind], SLOT_NAMES[slot]);
+  t3_geometry *g = mesh->geometry;
+  if (!g->attributes[T3_ATTR_COLOR]) CW_FATAL("sevenfoldvale: buildings.glb: %s %s has no vertex colours", MODEL_NAMES[kind], SLOT_NAMES[slot]);
+  t3_retain(g);
+  SV.bld_part[kind][slot] = g;
+  if (!g->has_bounding_box) t3_geometry_compute_bounding_box(g);
+  if (g->bounding_box.min.y < SV.bld_low[kind]) SV.bld_low[kind] = g->bounding_box.min.y;
+  if (g->bounding_box.max.y > SV.bld_high[kind]) SV.bld_high[kind] = g->bounding_box.max.y;
+}
+static void load_buildings(void) {
+  cw_res r = cw_res_load("models/buildings.glb", CW_RES_GLTF);
+  const cw_gltf *gl = cw_res_gltf(r);
+  if (!gl) CW_FATAL("sevenfoldvale: models/buildings.glb did not load");
+  for (int k = 1; k < SV_B_KINDS; k++) SV.bld_low[k] = 1e9f, SV.bld_high[k] = -1e9f;
+  t3_object_traverse(gl->gltf->scene, take_part, NULL);
+  for (int k = 1; k < SV_B_KINDS; k++)
+    if (!SV.bld_part[k][SV_SLOT_SEAT] || !SV.bld_part[k][SV_SLOT_SEATDARK] || !SV.bld_part[k][SV_SLOT_DETAIL])
+      CW_FATAL("sevenfoldvale: buildings.glb: %s lacks a seat, roof or detail part", MODEL_NAMES[k]);
+  /* (the parts are retained here; the resource stays loaded for the cart's life) */
 }
 
-static cw_node building_node(cw_node parent, int kind, int seat) {
-  t3_material *mats[3] = { SV.wall[seat], SV.roof[seat], SV.trim };
-  if (kind == SV_B_KEEP) mats[1] = SV.wall[seat]; /* the keep's banner is the owner's */
-  return sv_mesh_node(parent, SV_BUILD_NAMES[kind], SV.bld_geo[kind], mats, 3, true);
-}
+/* the test switch SEVENFOLDVALE_TEST_ONE_MODEL=1 draws every type with the cottage (a control the lineup check must
+ * catch); SEVENFOLDVALE_TEST_LIFT=<m> lifts every building off its hex (a control the grounding check must catch) */
+static int model_of(int kind) { return SV.one_model ? SV_B_COTTAGE : kind; }
 
-static float bld_scale(int kind) { return kind == SV_B_COTTAGE ? 1.75f : kind == SV_B_MARKET ? 1.55f : 1.45f; }
+static cw_node building_node(cw_node parent, int kind, int seat, bool shadow) {
+  shadow = shadow && !SV.no_shadow;
+  int m = model_of(kind);
+  t3_material *mats[SV_SLOTS] = { SV.seat_mat[seat][0], SV.seat_mat[seat][1], SV.detail_mat, SV.metal_mat };
+  cw_node last = { 0 };
+  for (int i = 0; i < SV_SLOTS; i++)
+    if (SV.bld_part[m][i]) last = sv_mesh_node(parent, SV_BUILD_NAMES[kind], SV.bld_part[m][i], &mats[i], 1, shadow);
+  return last;
+}
 
 /* ── the table ── */
 static void build_land(void) {
@@ -231,19 +219,24 @@ static void build_land(void) {
 }
 
 static void build_pieces(void) {
-  for (int k = 1; k < SV_B_KINDS; k++) SV.bld_geo[k] = building_geometry(k);
-  /* walls in the seat's colour, roofs a deep shade of it: a building reads as its owner's from across the table */
+  load_buildings();
+  /* walls in the seat's colour, roofs a deeper shade of it (still clearly the seat's from the table camera, which
+   * mostly sees roofs): a building reads as its owner's from across the table. Matte; the vertex colours shade the
+   * roof's tile rows */
   for (int p = 0; p < SV_MAX_PLAYERS; p++) {
-    SV.wall[p] = sv_flat_material(SV_SEAT_RGB[p], 0.82f, 0);
-    SV.roof[p] = sv_flat_material(sv_mix(sv_shade(SV_SEAT_RGB[p], 0.45f), 0x3a2418, 0.35f), 0.85f, 0);
+    SV.seat_mat[p][0] = sv_flat_material(SV_SEAT_RGB[p], 0.85f, 0);
+    SV.seat_mat[p][1] = sv_flat_material(sv_mix(sv_shade(SV_SEAT_RGB[p], 0.72f), 0x3a2418, 0.18f), 0.88f, 0);
+    for (int i = 0; i < 2; i++) SV.seat_mat[p][i]->vertex_colors = true;
   }
-  SV.trim = sv_flat_material(0x2f251d, 0.8f, 0);
+  SV.detail_mat = sv_vc_material(0.88f);
+  SV.metal_mat = sv_flat_material(0xffffff, 0.42f, 0.85f);
+  SV.metal_mat->vertex_colors = true;
   /* ghosts: one of each building, and the land a reshape would make */
   for (int p = 0; p < SV_MAX_PLAYERS; p++)
     for (int k = 1; k < SV_B_KINDS; k++) {
       SV.ghost_bld[p][k] = cw_node_new("Node3D", "Ghost");
       cw_node_add_child(SV.world, SV.ghost_bld[p][k]);
-      building_node(SV.ghost_bld[p][k], k, p);
+      building_node(SV.ghost_bld[p][k], k, p, false);
       bk_ghost_set(SV.ghost_bld[p][k], 0.55f);
       set_vis(SV.ghost_bld[p][k], false);
     }
@@ -316,6 +309,30 @@ static void build_side(void) {
 void sv_view_init(cw_tree *tree, cw_node world, cw_node cam, sv_game *g) {
   memset(&SV, 0, sizeof SV);
   SV.tree = tree, SV.world = world, SV.cam = cam, SV.g = g;
+  /* test switches: SEVENFOLDVALE_LINEUP=1 shows the lineup of building types instead of the match's buildings (2: the
+   * same hexes bare, the baseline a measurement diffs against; 3: the lineup without shadows, 4: bare without),
+   * SEVENFOLDVALE_TEST_ONE_MODEL=1 and SEVENFOLDVALE_TEST_LIFT=<m> (controls, see model_of) */
+  const char *e = cw_test_env("SEVENFOLDVALE_LINEUP");
+  SV.lineup = e ? atoi(e) : 0;
+  SV.no_shadow = SV.lineup >= 3;
+  e = cw_test_env("SEVENFOLDVALE_TEST_ONE_MODEL");
+  SV.one_model = e && e[0] == '1';
+  e = cw_test_env("SEVENFOLDVALE_TEST_LIFT");
+  SV.test_lift = e ? (float)atof(e) : 0;
+  if (SV.lineup) { /* rows 2 and 5 of the valley: land hexes two or more columns apart, cottage to sanctum */
+    const sv_map_def *m = sv_map();
+    static const int ROW[2] = { 2, 5 }, SEAT[2] = { 0, 2 };
+    for (int r = 0; r < 2; r++) {
+      int last = -9, k = SV_B_COTTAGE;
+      for (int h = 0; h < m->nhex && k < SV_B_KINDS; h++) {
+        int col = h - ROW[r] * m->cols;
+        if (m->r[h] != ROW[r] || m->terrain[h] == SV_T_RIVER || col - last < 2) continue;
+        SV.lineup_hex[SV.nlineup] = h, SV.lineup_kind[SV.nlineup] = k++, SV.lineup_seat[SV.nlineup++] = SEAT[r];
+        last = col;
+      }
+      if (k != SV_B_KINDS) CW_FATAL("sevenfoldvale: the lineup row %d has too few land hexes", ROW[r]);
+    }
+  }
   build_land();
   build_pieces();
   build_side();
@@ -348,6 +365,11 @@ void sv_view_start(void) {
 }
 
 const sv_view_stats *sv_view_stats_get(void) { return &SV.stats; }
+int sv_view_lineup(int *hex, int *kind, int *seat, int cap) {
+  int n = SV.nlineup < cap ? SV.nlineup : cap;
+  for (int i = 0; i < n; i++) hex[i] = SV.lineup_hex[i], kind[i] = SV.lineup_kind[i], seat[i] = SV.lineup_seat[i];
+  return SV.lineup ? SV.nlineup : 0;
+}
 
 /* ── per frame ── */
 static void sync_land(float dt) {
@@ -389,16 +411,23 @@ static void sync_land(float dt) {
 static void sync_buildings(float dt) {
   const sv_state *s = sv_game_state(SV.g);
   bool town_rang = false;
+  int32_t checked = 0;
+  float gap_max = 0;
   for (int h = 0; h < sv_map()->nhex; h++) {
     int b = s->bld[h], o = s->owner[h];
+    if (SV.lineup) { /* the test view: the lineup's buildings only (none at all in the bare modes) */
+      b = 0, o = -1;
+      for (int i = 0; i < SV.nlineup && (SV.lineup == 1 || SV.lineup == 3); i++)
+        if (SV.lineup_hex[i] == h) b = SV.lineup_kind[i], o = SV.lineup_seat[i];
+    }
     if (b != SV.shown_bld[h] || o != SV.shown_owner[h]) {
       if (cw_node_valid(SV.bld[h])) cw_node_free(SV.bld[h]), SV.bld[h] = (cw_node){ 0 };
       SV.shown_bld[h] = b, SV.shown_owner[h] = o;
       if (b) {
         SV.bld[h] = cw_node_new("Node3D", "Building");
         cw_node_add_child(SV.world, SV.bld[h]);
-        building_node(SV.bld[h], b, o);
-        SV.bld_t[h] = 0;
+        building_node(SV.bld[h], b, o, true);
+        SV.bld_t[h] = SV.lineup ? 10 : 0;
       }
     }
     if (b) { /* it drops in and lands with a bounce */
@@ -408,17 +437,26 @@ static void sync_buildings(float dt) {
       if (t0 < 0.6f && SV.bld_t[h] >= 0.6f) /* it touches down: the knock, deeper for the bigger buildings */
         SV.stats.buildings_landed++, sv_sound_play(SV_SND_LAND, sv_hex_at(h, 0).x / 8.0f, b == SV_B_COTTAGE ? 1.08f : b == SV_B_MARKET ? 0.95f : 0.84f);
       t3_vec3 c = sv_hex_at(h, sv_ground(s->terrain[h]));
-      float y = c.y + 0.9f * (1 - ease_out_back(u));
-      float sc = bld_scale(b) * (u < 1 ? 1 : 1);
+      float y = c.y + 0.9f * (1 - ease_out_back(u)) + SV.test_lift;
       float squash = u >= 1 ? 1 : 1 + 0.12f * sinf(u * (float)M_PI);
       cw_node3d_set_position(SV.bld[h], (t3_vec3){ c.x, y, c.z });
-      cw_node3d_set_scale(SV.bld[h], (t3_vec3){ sc / sqrtf(squash), sc * squash, sc / sqrtf(squash) });
-      cw_node3d_set_rotation(SV.bld[h], (t3_vec3){ 0, 0.35f * (float)((h % 3) - 1), 0 });
+      cw_node3d_set_scale(SV.bld[h], (t3_vec3){ 1 / sqrtf(squash), squash, 1 / sqrtf(squash) });
+      cw_node3d_set_rotation(SV.bld[h], (t3_vec3){ 0, SV.lineup ? 0 : 0.35f * (float)((h % 3) - 1), 0 });
+      if (u >= 1 && cw_node_valid(SV.hex[h])) { /* grounding: the model's foot against the hex's top, as the scene has them */
+        const t3_mat4 *w = cw_node3d_global_transform(SV.bld[h]);
+        float foot = w->e[5] * SV.bld_low[model_of(b)] + w->e[13];
+        float top = cw_node3d_global_position(SV.hex[h]).y; /* the hex prism's top is its origin */
+        float gap = fabsf(foot - top);
+        if (gap > gap_max) gap_max = gap;
+        checked++;
+      }
     }
-    bool town = b && s->town[h];
+    /* the keep and the sanctum fill their hex: the rim's decor would stand in their walls, so it goes while they do */
+    if (cw_node_valid(SV.decor[h])) set_vis(SV.decor[h], !(b == SV_B_KEEP || b == SV_B_SANCTUM));
+    bool town = b && s->town[h] && !SV.lineup;
     if (town && !cw_node_valid(SV.town_flag[h])) {
       if (!town_rang) sv_sound_play(SV_SND_TOWN, sv_hex_at(h, 0).x / 8.0f, 1), town_rang = true; /* once for the whole town */
-      SV.town_flag[h] = prim(SV.world, "Town", "CYLINDER", (t3_vec3){ 0.62f, 0.02f, 0.62f }, 0xe8c25a, 0.35f);
+      SV.town_flag[h] = prim(SV.world, "Town", "CYLINDER", (t3_vec3){ 0.72f, 0.02f, 0.72f }, 0xe8c25a, 0.35f);
       cw_node_set(SV.town_flag[h], "metalness", cw_val_float(0.6f));
       cw_node_set(SV.town_flag[h], "cast_shadow", cw_val_bool(false));
     }
@@ -428,6 +466,8 @@ static void sync_buildings(float dt) {
       cw_node3d_set_position(SV.town_flag[h], c);
     }
   }
+  SV.stats.grounded_checked = checked;
+  SV.stats.ground_gap_um = (int32_t)lroundf(gap_max * 1e6f);
 }
 
 static void sync_side(float dt) {
@@ -519,7 +559,7 @@ static void sync_cursor(void) {
     set_col(SV.marker, SV_SEAT_RGB[turn], 0.6f);
     set_col(SV.pointer, SV_SEAT_RGB[turn], 0.7f);
     cw_node3d_set_position(SV.marker, (t3_vec3){ at.x, at.y + 0.006f, at.z });
-    float up = tg >= SV_T_HEX0 ? 0.75f : 0.42f;
+    float up = tg >= SV_T_HEX0 ? 1.12f : 0.42f; /* over the hex: above the tallest building's finial */
     cw_node3d_set_position(SV.pointer, (t3_vec3){ at.x, at.y + up + bob, at.z });
     bk_move m = SV.g->tmove[tg];
     int k = sv_mv_kind(m), a = sv_mv_a(m), b = sv_mv_b(m);
@@ -543,7 +583,7 @@ static void sync_cursor(void) {
         cw_node3d_set_position(SV.ghost_land, (t3_vec3){ c.x, sv_ground(s->terrain[hex]) + 0.004f, c.z });
       }
       if (ghost) {
-        float sc = bld_scale(ghost);
+        float sc = 1;
         cw_node gn = SV.ghost_bld[turn][ghost]; /* in the mover's colour */
         cw_node3d_set_position(gn, (t3_vec3){ c.x, c.y + (s->bld[hex] ? 0.02f : 0), c.z });
         cw_node3d_set_scale(gn, (t3_vec3){ sc * 1.04f, sc * 1.04f, sc * 1.04f });

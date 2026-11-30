@@ -19,6 +19,9 @@ enum {
   SV_FACE_LAST,
 };
 
+/* the material slots of a building model (the glTF material names sv_seat, sv_seatdark, sv_detail, sv_metal) */
+enum { SV_SLOT_SEAT, SV_SLOT_SEATDARK, SV_SLOT_DETAIL, SV_SLOT_METAL, SV_SLOTS };
+
 /* a power token flying between two bowls of a seat's panel */
 typedef struct sv_token { int seat, from, to; float t, delay; bool live; } sv_token;
 
@@ -36,9 +39,15 @@ typedef struct sv_view_state {
   cw_node bld[SV_MAX_HEX];
   int shown_bld[SV_MAX_HEX], shown_owner[SV_MAX_HEX];
   float bld_t[SV_MAX_HEX];
-  t3_geometry *bld_geo[SV_B_KINDS];
-  t3_material *wall[SV_MAX_PLAYERS], *roof[SV_MAX_PLAYERS], *trim;
+  /* each building type: its parts from models/buildings.glb, one per material slot (SV_SLOT_*) */
+  t3_geometry *bld_part[SV_B_KINDS][SV_SLOTS];
+  float bld_low[SV_B_KINDS], bld_high[SV_B_KINDS]; /* the model's lowest and highest point (y) */
+  t3_material *seat_mat[SV_MAX_PLAYERS][2], *detail_mat, *metal_mat;
   cw_node town_flag[SV_MAX_HEX];
+  /* test switches (view.c sv_view_init): the lineup, one model for all, a lift off the hexes */
+  int lineup, nlineup, lineup_hex[SV_LINEUP], lineup_kind[SV_LINEUP], lineup_seat[SV_LINEUP];
+  bool one_model, no_shadow;
+  float test_lift;
   /* previews and the cursor */
   cw_node ghost_bld[SV_MAX_PLAYERS][SV_B_KINDS], ghost_land, marker, pointer;
   t3_material *ghost_land_mat;
