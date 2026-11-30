@@ -3,11 +3,215 @@
     "name": "vinewright-cpu-4p",
     "note": "The self-playing cart: four computer seats (Hard, Normal, Normal, Easy) play a whole game by pressing the pad's actions, to the results, with the same year, points, moves and state natively and in the cart on GL and WebGPU. The control stops the same run before the last year ends.",
     "app": "vinewright_auto",
-    "frames": 20000,
-    "hosts": ["native", "romdev"],
+    "frames": 3960,
+    "hosts": [
+      "native",
+      "romdev"
+    ],
     "webgpu": true,
-    "fields": ["game.over", "game.year", "game.score", "game.moves", "game.matches_done", "game.state_hash"],
-    "expect": { "game.over": 1, "game.matches_done": 1 },
-    "controlFrames": 3000
+    "fields": [
+      "game.over",
+      "game.year",
+      "game.score",
+      "game.moves",
+      "game.matches_done",
+      "game.first_over_frame",
+      "game.state_hash"
+    ],
+    "expect": {
+      "game.over": 1,
+      "game.matches_done": 1
+    },
+    "controlFrames": 3460
+  },
+  {
+    "name": "vinewright-cpu-2p",
+    "note": "Two computer seats (Hard against Easy) play a whole game to the results, the same on every host. The control stops it before the end.",
+    "app": "vinewright_auto",
+    "frames": 3850,
+    "env": {
+      "VINEWRIGHT_SEATS": "c2,c0",
+      "VINEWRIGHT_SEED": "2"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "game.over",
+      "game.year",
+      "game.score",
+      "game.moves",
+      "game.matches_done",
+      "game.first_over_frame",
+      "game.state_hash"
+    ],
+    "expect": {
+      "game.over": 1,
+      "game.matches_done": 1
+    },
+    "controlFrames": 3350
+  },
+  {
+    "name": "vinewright-cpu-3p",
+    "note": "Three computer seats (Normal, Easy, Hard) play a whole game to the results, the same on every host. The control stops it before the end.",
+    "app": "vinewright_auto",
+    "frames": 4270,
+    "env": {
+      "VINEWRIGHT_SEATS": "c1,c0,c2",
+      "VINEWRIGHT_SEED": "3"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "game.over",
+      "game.year",
+      "game.score",
+      "game.moves",
+      "game.matches_done",
+      "game.first_over_frame",
+      "game.state_hash"
+    ],
+    "expect": {
+      "game.over": 1,
+      "game.matches_done": 1
+    },
+    "controlFrames": 3770
+  },
+  {
+    "name": "vinewright-newcomer",
+    "note": "A newcomer on pad 1 who knows only what the screen shows (VINEWRIGHT_NEWCOMER: hops over the offered choices, then on toward the step the how-to-play card names next or a kind of choice not made yet, and chooses) finishes a whole game against a Normal computer and makes every kind of move at least once (game.pad_types: dawn row, place, pass, done, plant, build, harvest, make, fill, sell a grape, a field, visitor, option, uproot, a wine, give up a card, draw a visitor). The control is the same player lost (it hops but never chooses), who never makes a move.",
+    "app": "vinewright",
+    "frames": 10000,
+    "env": {
+      "VINEWRIGHT_SEATS": "p,c1",
+      "VINEWRIGHT_NEWCOMER": "1",
+      "VINEWRIGHT_FAST": "1",
+      "VINEWRIGHT_SEED": "6"
+    },
+    "controlEnv": {
+      "VINEWRIGHT_SEATS": "p,c1",
+      "VINEWRIGHT_NEWCOMER": "lost",
+      "VINEWRIGHT_FAST": "1",
+      "VINEWRIGHT_SEED": "6"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "game.over",
+      "game.year",
+      "game.newcomer_moves",
+      "game.moves",
+      "game.score",
+      "game.pad_types"
+    ],
+    "expect": {
+      "game.over": 1,
+      "game.year": 14,
+      "game.newcomer_moves": 204,
+      "game.moves": 342,
+      "game.score": [
+        12,
+        17,
+        0,
+        0
+      ],
+      "game.pad_types": [
+        14,
+        65,
+        14,
+        1,
+        7,
+        8,
+        7,
+        10,
+        3,
+        1,
+        6,
+        3,
+        2,
+        3,
+        1,
+        32,
+        27,
+        0
+      ]
+    }
+  },
+  {
+    "name": "vinewright-idle-seat",
+    "note": "The newcomer game again with a second pad connected that belongs to no seat and presses buttons all game: it must change nothing and block nothing (the same moves and points as vinewright-newcomer). The control presses the same buttons on the newcomer's own pad, which changes the game.",
+    "app": "vinewright",
+    "frames": 10000,
+    "env": {
+      "VINEWRIGHT_SEATS": "p,c1",
+      "VINEWRIGHT_NEWCOMER": "1",
+      "VINEWRIGHT_FAST": "1",
+      "VINEWRIGHT_SEED": "6"
+    },
+    "input": "vinewright-idle-pad2.json",
+    "controlInput": "vinewright-idle-pad1.json",
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "game.over",
+      "game.year",
+      "game.newcomer_moves",
+      "game.moves",
+      "game.score",
+      "game.pad_types"
+    ],
+    "expect": {
+      "game.over": 1,
+      "game.year": 14,
+      "game.newcomer_moves": 204,
+      "game.moves": 342,
+      "game.score": [
+        12,
+        17,
+        0,
+        0
+      ],
+      "game.pad_types": [
+        14,
+        65,
+        14,
+        1,
+        7,
+        8,
+        7,
+        10,
+        3,
+        1,
+        6,
+        3,
+        2,
+        3,
+        1,
+        32,
+        27,
+        0
+      ]
+    }
+  },
+  {
+    "name": "vinewright-play",
+    "script": "tests/vinewright-play.mjs",
+    "note": "romdev, GL and WebGPU: the title's How to play and Credits pages, a year on the pad, the computer's turns, a dawn row with the pointer, a replay of the match from its recording (controls: set actions or the pointer left out of the recording, no seats switch)."
+  },
+  {
+    "name": "vinewright-moves",
+    "script": "tests/vinewright-moves.mjs",
+    "note": "romdev: every kind of move played on the pad and with the pointer, each checked against the rules state (controls: a tap away from every choice, confirm under the how-to-play card)."
   }
 ]

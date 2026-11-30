@@ -319,7 +319,7 @@ static int newcomer_want(const mg_target *t) {
     switch (a) {
     case A_FILL: case A_MAKE: return 4;
     case A_HARVEST: case A_PLANT: return 3;
-    case A_ORDER: return orders == 0 ? 3 : 1;
+    case A_ORDER: return orders < 3 ? 3 : 1;
     case A_VINE: return vines == 0 ? 3 : 1;
     case A_SELL: return !used[M_FIELD] || !used[M_SELLGRAPE] ? 3 : 0;
     case A_BUILD: case A_SVISIT: case A_WVISIT: return 2;
@@ -328,14 +328,28 @@ static int newcomer_want(const mg_target *t) {
     }
   }
   case M_DECK: return want_wine && !wine_visitor && a == D_WINTER ? 2 : 1;
-  case M_WAKE: return want_wine && !wine_visitor && a == 4 ? 2 : 1;
+  case M_WAKE: {
+    int orders = 0;
+    for (int k = 0; k < VW_ORDERS; k++) orders += me->orders[k];
+    if (want_wine && !wine_visitor && a == 4) return 2;
+    return a == 2 && orders < 2 ? 2 : 1;
+  }
   case M_BUILD:
     if (want_uproot && a == S_PLOUGH) return 3;
-    if (want_wine && a == S_STONE_CELLAR) return 3;
+    if ((want_wine || !used[M_FILL]) && a == S_STONE_CELLAR) return 3; /* a cellar for the stronger wines orders ask for */
     return used[type] ? 1 : 2;
   case M_VISIT:
     if ((want_wine && (a == VIS_TASTER || a == VIS_AUCTIONEER)) || (want_uproot && a == VIS_UPROOTER)) return 3;
     return used[type] ? 1 : 2;
+  case M_MAKE: { /* the wine an order in hand asks for */
+    for (int k = 0; k < VW_ORDERS; k++)
+      if (me->orders[k])
+        for (int i = 0; i < vw_order[k].nwine; i++)
+          if (vw_order[k].kind[i] == a) return 3;
+    return 1;
+  }
+  case M_DISCARD: return a == 1 && !used[M_FILL] ? 0 : a == 2 ? 2 : 1;
+  case M_FILL: return 3;
   case M_PASS: return used[type] ? 0 : 1;
   case M_DONE: return used[type] ? 0 : 1;
   default: return used[type] ? 1 : 2;

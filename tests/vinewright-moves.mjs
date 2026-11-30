@@ -149,6 +149,7 @@ async function match(seed) {
       if (!pick && need(M.PASS)) pick = moves.find((x) => x.type === M.PASS);
       pick ??= moves.find((x) => x.type !== M.PASS) ?? moves[0] ?? t[0];
       const type = pick.vine >= 0 ? M.PLANT : pick.type;
+      if ((need(M.MAKE) === "pointer" || need(M.FILL) === "pointer") && process.env.VW_MOVES_DEBUG) console.log(`  y${s.year} season ${s.season} phase ${s.phase}: offered [${[...new Set(moves.map((x) => x.type === M.PLACE ? `p${x.a}` : x.type))].join(" ")}] picked ${pick.type === M.PLACE ? `p${pick.a}` : pick.type}`);
       const how = need(type) ?? 'pad';
       const ok = await choose(pick.i, how, type, pick.vine >= 0);
       if (need(type) === how) {
@@ -161,6 +162,7 @@ async function match(seed) {
       }
       s = await settle(await st());
     }
+    console.log(`match ${seed} ended: over ${s.over}, year ${s.year}, phase ${s.phase}, turn ${s.turn}, busy ${s.busy}, targets ${s.ntargets}`);
   } finally {
     await h.close();
   }
