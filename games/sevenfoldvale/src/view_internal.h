@@ -65,6 +65,11 @@ extern sv_view_state SV;
 
 void sv_paint_face(int face, cw_vec2 px);                 /* hud.c */
 int sv_option_face(const sv_state *s, bk_move m);         /* hud.c */
+cw_rect sv_hud_panel_rect(int seat);                     /* hud.c: a seat's panel on the canvas */
+cw_rect sv_hud_round_rect(int i);                        /* hud.c: round tile i on the canvas */
+void sv_choice_words(const sv_state *s, int seat, bk_move m, char *l1, char *l2, size_t cap); /* hud.c: a choice in words */
+void sv_tips_init(void);                                 /* tips.c: the tooltips (after the game's actions) */
+void sv_tips_draw(float dt, bool covered);               /* tips.c: in the HUD pass, last */
 cw_vec2 sv_hud_vp_point(int seat);                        /* hud.c: where a seat's points sit on the canvas */
 cw_vec2 sv_hud_bowl_point(int seat, int bowl);            /* hud.c: the centre of a seat's bowl */
 

@@ -272,6 +272,7 @@ static void paint(int face, cw_vec2 px, void *user) {
 
 static void build_side(void) {
   bk_cards_init(SV.tree, paint, NULL);
+  sv_tips_init();
   /* the path board */
   SV.paths = bk_card_new(SV.world, "Paths", &(bk_card_desc){ .width = SV_PATH_BOARD_W, .height = 6.25f, .thickness = 0.05f, .corner = 0.08f,
                                                               .front = SV_FACE_PATHS, .back = -1, .face_px = 1100,

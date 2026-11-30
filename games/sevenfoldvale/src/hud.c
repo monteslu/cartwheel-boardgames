@@ -334,17 +334,17 @@ int sv_option_face(const sv_state *s, bk_move m) {
 }
 
 /* ── the player panels ── */
-static cw_rect panel_rect(int seat) {
+cw_rect sv_hud_panel_rect(int seat) {
   cw_vec2 sz = cw_r2d_canvas_size();
   float w = sz.x * 0.232f, gap = sz.x * 0.008f, x0 = sz.x * 0.02f;
   return cw_rect_make(x0 + (float)seat * (w + gap), sz.y * 0.01f, w, sz.y * 0.158f);
 }
 cw_vec2 sv_hud_vp_point(int seat) {
-  cw_rect r = panel_rect(seat);
+  cw_rect r = sv_hud_panel_rect(seat);
   return cw_v2(r.x + r.w * 0.86f, r.y + r.h * 1.18f);
 }
 cw_vec2 sv_hud_bowl_point(int seat, int bowl) {
-  cw_rect r = panel_rect(seat);
+  cw_rect r = sv_hud_panel_rect(seat);
   return cw_v2(r.x + r.w * (0.215f + 0.17f * (float)bowl), r.y + r.h * 0.86f);
 }
 
@@ -367,7 +367,7 @@ static void draw_panels(const char *const *names) {
   const sv_state *s = sv_game_state(SV.g);
   int turn = bk_match_turn(SV.g->match);
   for (int p = 0; p < s->players; p++) {
-    cw_rect r = panel_rect(p);
+    cw_rect r = sv_hud_panel_rect(p);
     float u = r.h;
     const sv_player *pl = &s->p[p];
     bool now = p == turn && !bk_match_over(SV.g->match);
@@ -434,7 +434,7 @@ static void draw_panels(const char *const *names) {
   for (int i = 0; i < SV_TOKENS; i++) {
     const sv_token *t = &SV.tok[i];
     if (!t->live || t->delay > 0) continue;
-    cw_rect r = panel_rect(t->seat);
+    cw_rect r = sv_hud_panel_rect(t->seat);
     cw_vec2 a = sv_hud_bowl_point(t->seat, t->from);
     float u = t->t * t->t * (3 - 2 * t->t);
     cw_vec2 b = t->to >= 0 ? sv_hud_bowl_point(t->seat, t->to) : cw_v2(a.x, a.y - r.h * 0.5f);
@@ -450,6 +450,11 @@ static void tile_reward_words(const sv_round_tile *rt, char *buf, size_t cap) {
   static const char *const R[4] = { "sage", "worker", "coins", "power" };
   snprintf(buf, cap, "%s %d: %d %s", SV_PATH_NAMES[rt->path], rt->per, rt->amount, rt->amount > 1 && rt->reward < 2 ? (rt->reward ? "workers" : "sages") : R[rt->reward]);
 }
+cw_rect sv_hud_round_rect(int i) {
+  cw_vec2 sz = cw_r2d_canvas_size();
+  float w = sz.x * 0.105f, h = sz.y * 0.086f;
+  return cw_rect_make(sz.x * 0.006f, sz.y * 0.255f + (float)i * (h + sz.y * 0.008f), w, h);
+}
 static void draw_rounds(void) {
   const sv_state *s = sv_game_state(SV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
@@ -457,7 +462,7 @@ static void draw_rounds(void) {
   for (int i = 0; i < SV_ROUNDS; i++) {
     const sv_round_tile *rt = &SV_ROUND_TILE[s->tiles[i]];
     bool now = s->round == i + 1, past = s->round > i + 1;
-    cw_rect r = cw_rect_make(x, y0 + (float)i * (h + sz.y * 0.008f), w, h);
+    cw_rect r = sv_hud_round_rect(i);
     cw_r2d_round_rect(r, h * 0.12f, 6, past ? cw_rgba(0.12f, 0.1f, 0.08f, 0.55f) : cw_rgba(0.94f, 0.89f, 0.77f, now ? 1.0f : 0.86f));
     if (now) cw_r2d_round_rect_lines(r, h * 0.12f, h * 0.05f, 6, cw_hex(0xf2c64aff));
     cw_color ink = past ? cw_hex(0x8a8070ff) : cw_hex(0x2b1d10ff);
@@ -614,6 +619,8 @@ static void choice_words(const sv_state *s, int seat, bk_move m, char *l1, char 
   }
 }
 
+void sv_choice_words(const sv_state *s, int seat, bk_move m, char *l1, char *l2, size_t cap) { choice_words(s, seat, m, l1, l2, cap); }
+
 static const char *prompt_for(const sv_state *s, int target) {
   switch (s->phase) {
   case SV_PH_FOLK: return "{left|right} choose a folk    {ok} play it    {how_to_play} how to play";
@@ -688,7 +695,9 @@ static void draw_help(cw_vec2 sz, bool prompt) {
     "Six rounds: take one action a turn until all pass. The round tile on the left scores what it shows.",
     "At the end: the biggest joined group, each path's leaders and what is left score too. Most points wins.",
   };
-  for (int i = 0; i < 7; i++) wrap(r.x + sz.x * 0.04f, r.y + sz.y * (0.11f + 0.088f * (float)i), r.w - sz.x * 0.08f, sz.y * 0.029f, ink, LINES[i], 0);
+  for (int i = 0; i < 7; i++) wrap(r.x + sz.x * 0.04f, r.y + sz.y * (0.11f + 0.082f * (float)i), r.w - sz.x * 0.08f, sz.y * 0.029f, ink, LINES[i], 0);
+  cw_prompt_text(cw_ui_font_sans(), "Point at anything, or move the cursor onto it, to read what it is.    {look} look closer", -1,
+                 cw_v2(sz.x * 0.5f, r.y + r.h - sz.y * (prompt ? 0.105f : 0.06f)), sz.y * 0.026f, ink, CW_ALIGN_CENTER);
   if (prompt) cw_prompt_text(cw_ui_font_sans(), "{ok} back to the valley", -1, cw_v2(sz.x * 0.5f, r.y + r.h - sz.y * 0.065f), sz.y * 0.032f, ink, CW_ALIGN_CENTER);
 }
 
@@ -768,6 +777,7 @@ void sv_view_hud(float dt, bool help, const char *const *names) {
       cw_prompt_text(f, prompt_for(s, tg), turn, at, sz.y * 0.032f, ink, CW_ALIGN_CENTER);
     }
   }
+  sv_tips_draw(dt, help);
   if (help) draw_help(sz, true);
 }
 
