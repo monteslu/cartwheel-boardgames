@@ -240,6 +240,19 @@ static thing target_thing(int tg) {
   return (thing){ TH_ORDER_DRAWN, -1, (int8_t)tg };
 }
 
+static cw_rect project(t3_vec3 c, float hx, float hz);
+/* a target's whole thing on the canvas, so the box never covers it */
+static cw_rect target_rect(int tg) {
+  const bw_state *s = bw_game_state(BV.g);
+  float ht = LY_TILE * 0.5f;
+  t3_vec3 at = BV.g->tpos[tg];
+  if (tg >= LY_T_OPT0) return project(at, LY_OPT_W * 0.5f, LY_OPT_D * 0.5f);
+  if (tg >= LY_T_KEPT0) return project(at, 0.42f, 0.42f);
+  if (tg < LY_T_COL0) return project(at, 0.48f, 0.48f);
+  if (tg < LY_T_MKT0) at.y += 0.062f * (float)bw_column_count(s, tg - LY_T_COL0);
+  return project(at, ht, ht);
+}
+
 static bool describe(int th, bk_tip_text *t, void *user) {
   (void)user;
   if (!BV.g->match) return false;
@@ -249,6 +262,7 @@ static bool describe(int th, bk_tip_text *t, void *user) {
   }
   if (th < 0 || th >= LY_TARGETS) return false;
   if (BV.g->tmove[th] == BK_MOVE_NONE) { t->absent = true; return false; } /* parked off the table: not legal now */
+  t->bounds = target_rect(th);
   return thing_words(target_thing(th), t);
 }
 

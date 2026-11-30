@@ -783,8 +783,9 @@ int view_focus_words(const hg_game *g, const hg_target *t, char title[64], char 
     int c = t->kind == TG_ROW ? s->row[t->value] : t->value;
     const hw_card *d = &HW_CARD[c];
     snprintf(title, 64, "%s", d->name);
-    if (d->kind == K_MONSTER) snprintf(sub, 96, "%s, %d swords", kind_word(c), d->cost);
-    else snprintf(sub, 96, "%s, %d skill", kind_word(c), d->cost);
+    if (d->kind == K_MONSTER) snprintf(sub, 96, "%s; needs %d swords", kind_word(c), d->cost);
+    else if (d->kind == K_START) snprintf(sub, 96, "starting card");
+    else snprintf(sub, 96, "%s; costs %d skill", kind_word(c), d->cost);
     snprintf(body, 220, "%s.%s%s", d->text, d->danger ? " Danger: one more cube each time the dragon wakes." : "",
              d->mark ? " Coming into the row it wakes the dragon." : "");
     ic = d->kind == K_MONSTER ? ART_SKULL : d->kind == K_DEVICE ? ART_GEAR : ART_DRAW;

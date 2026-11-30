@@ -57,6 +57,8 @@ static void lines_of(bk_tip_text *t, const char *s) {
 }
 
 static void card_face_fn(int th, cw_rect r, void *user);
+static cw_rect stage(float x, float y, float w, float h);
+static cw_rect room_rect(int r);
 
 static void card_words(int c, bk_tip_text *t) {
   hg_target fake = { .kind = TG_RES, .value = c };
@@ -118,6 +120,13 @@ static bool target_words(int i, bk_tip_text *t) {
   if (i < 0 || i >= g->ntargets) { t->absent = true; return false; }
   const hg_target *tg = &g->target[i];
   char title[64], sub[96], body[220];
+  /* the whole thing on screen, so the box never covers it */
+  cw_vec2 at = hg_unstage(g, tg->at);
+  if (tg->kind == TG_ROW) t->bounds = stage(ly_row_x(tg->value), ly_row_y(tg->value), LY_ROW_W, LY_ROW_H);
+  else if (tg->kind == TG_RES) t->bounds = stage(ly_res_x(tg->value - C_SELLSWORD), ly_res_y(tg->value - C_SELLSWORD), LY_ROW_W, LY_RES_H);
+  else if (tg->kind == TG_PLATE) t->bounds = stage(at.x - LY_PLATE_W * 0.5f, at.y - LY_PLATE_H * 0.5f, LY_PLATE_W, LY_PLATE_H);
+  else if (tg->kind == TG_TRASH) t->bounds = stage(at.x - 32, at.y - 16, 64, 44);
+  else if (tg->kind == TG_ROOM) t->bounds = room_rect(tg->value);
   switch (tg->kind) {
   case TG_ROW:
     if (s->row[tg->value] < 0) {
