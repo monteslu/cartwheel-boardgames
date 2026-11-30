@@ -1,0 +1,15 @@
+Atlas March: credits and licences
+
+Inspired by Risk (Albert Lamorisse). Our own rules text, map regions, region and continent names, card art, art and
+layout; no component, art or text of the original is used.
+
+Code, rules and art: this repository (MIT, see LICENSE). The map is cut into regions by
+games/atlasmarch/tools/gen-map.mjs (whole countries, the largest split by seed points of our own choosing) and painted
+by games/atlasmarch/tools/make-textures.mjs; the armies, dice, cards and plaques are built by code in
+games/atlasmarch/src, and every sound is synthesised at load by games/atlasmarch/src/sound.c (no audio files). The
+launcher art is made from the game's own frames by games/atlasmarch/tools/make-art.sh. No third-party art or audio is
+shipped.
+
+Map data: coastlines and countries from Natural Earth (naturalearthdata.com), public domain.
+
+Font in the game: Fira Sans, the engine's built-in sans (cartwheel-engine), SIL Open Font License 1.1.
