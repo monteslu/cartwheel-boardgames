@@ -290,9 +290,12 @@ static void draw_panels(const char *const *names) {
     text(alone ? x0 : x1, y, small, ki_store_room(s, p) == 0 ? cw_hex(0xff9a7aff) : cw_hex(0xd0c4a8ff), line, alone ? 0 : 2, 0);
     /* goods: an icon over its count, five across */
     y += small * 1.45f;
-    float gw = (x1 - x0) / 5;
+    /* (a tall panel: three goods a row, room to spare) */
+    int gcols = alone ? 3 : 5;
+    float gw = (x1 - x0) / (float)gcols;
     for (int g = 0; g < KI_GOODS; g++) {
-      float cx = x0 + gw * ((float)g + 0.5f);
+      if (g && g % gcols == 0) y += small * 1.5f;
+      float cx = x0 + gw * ((float)(g % gcols) + 0.5f);
       ki_hud_icon(KI_ICON_GOOD0 + g, cw_v2(cx - small * 0.45f, y + small * 0.6f), ic * 1.1f, rgb(KI_GOOD_RGB[g], 1));
       hit_add(cw_rect_make(cx - small * 0.45f - ic * 0.55f, y, gw, small * 1.2f), HIT_GOOD, g);
       snprintf(line, sizeof line, "%d", pl->goods[g]);
@@ -305,7 +308,7 @@ static void draw_panels(const char *const *names) {
     memset(cnt, 0, sizeof cnt);
     for (int c = 0; c < KI_NCARD; c++)
       if (s->where[c] == KI_W_HAND + p) cnt[KI_CARD[c].type][KI_CARD[c].patron]++;
-    float cell = small * 1.35f, gap = small * 0.3f;
+    float cell = small * (alone ? 1.8f : 1.35f), gap = small * 0.3f;
     x = x0;
     for (int t = 0; t < KI_CTYPES; t++)
       for (int pt = 0; pt < KI_PATRONS; pt++) {
