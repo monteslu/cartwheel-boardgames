@@ -1,0 +1,26 @@
+[
+  {
+    "name": "kitdemo-tips",
+    "app": "kitdemo_auto",
+    "frames": 2400,
+    "env": { "BK_TIP_SWEEP": "1" },
+    "controlEnv": { "BK_TIP_SWEEP": "1", "BK_TIP_DROP": "bank" },
+    "hosts": ["romdev"],
+    "webgpu": true,
+    "fields": ["bk.tip_ok", "bk.tip_missing", "bk.tip_zoom_missing", "bk.tip_hover_missing", "bk.tip_kinds", "bk.tip_kinds_seen"],
+    "expect": { "bk.tip_ok": 1 },
+    "note": "the tooltip sweep (bk_tip.h): through two CPU matches every target and HUD region is described every frame, every card shows its close-up, the pointer can rest on each, and every kind of the inventory is seen. Control: the bank's words removed must fail"
+  },
+  {
+    "name": "kitdemo-tips-zoom",
+    "app": "kitdemo_auto",
+    "frames": 600,
+    "env": { "BK_TIP_SWEEP": "1", "BK_TIP_DROP_ZOOM": "" },
+    "controlEnv": { "BK_TIP_SWEEP": "1", "BK_TIP_DROP_ZOOM": "card" },
+    "hosts": ["romdev"],
+    "webgpu": true,
+    "fields": ["bk.tip_zoom_missing"],
+    "expect": { "bk.tip_zoom_missing": 0 },
+    "note": "every card's tooltip shows the card's face big. Control: the cards' close-up removed must fail"
+  }
+]

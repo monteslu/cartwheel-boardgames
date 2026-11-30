@@ -31,6 +31,7 @@ so the engine's input recording, a replay and the input hash carry every move wh
 | `bk_select.h` | choosing among targets on the table with a pad, a mouse or a finger, on the engine's cursors: legal targets only, pointer taps resolved in the tick from the recorded pointer, tap to look and tap again to play, eased highlights | `bk_select_new`, `_set_enabled`, `_pointer` (per frame), `_feed` and `_tick` (per tick), `_glow` |
 | `bk_view.h` | counters that count to their new value, "+3" score deltas that rise and fade, ghost previews (the mesh nodes' opacity), a die that tumbles onto the rolled face | `bk_counter_*`, `bk_deltas_*`, `bk_ghost_set`, `bk_die_throw_make`, `bk_die_pose`, `bk_die_node` |
 | `bk_card.h` | cards: faces drawn once by the game's painter into 2D render targets worn in 3D (`cw_target_texture3d`), rounded slabs as procedural meshes, flip and fan poses | `bk_cards_init`, `bk_card_new`, `bk_card_set_front`, `bk_card_flip_pose`, `bk_card_fan`, `bk_pose_approach` |
+| `bk_tip.h` | tooltips: whatever the pad cursor is on or the pointer rests on shows its words (title, lines) in a box beside it, a large close-up of a card's or tile's face above them, and a held look closer that enlarges it in the middle of the screen; the per-game sweep check | `bk_tip_new`, `bk_tip_region`, `bk_tip_keepout`, `bk_tip_draw`, `bk_tip_title` / `_line` / `_card`, `bk_card_paint_big` |
 | `bk_shell.h` | the lobby (seats as a pad, a hot seat, or a CPU at three levels, on the shell's join screen), the title's How to play and Credits pages, the test start in the menu tick | `bk_lobby_desc`, `bk_title_desc`, `bk_lobby_seats`, `bk_lobby_test_start`, `bk_seat_color`, `bk_credits_page` |
 
 ## Rules: a bk_game
@@ -136,6 +137,37 @@ gate control `CW_TEST_POINTER_UNRECORDED=1` leaves the pointer out of a recordin
 - Program tables: one per game, shared by its apps (`PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/<game>.txt` on
   `<game>_auto`, see kitdemo's CMakeLists.txt). Ghosts and card faces are material states of their own. Run the programs survey with them on
   screen (kitdemo uses `--scenes KITDEMO_SEATS=p:c1` so a person's ghost shows) and then `--carts`.
+
+## Tooltips and the close look
+
+Every icon-bearing thing a game shows (cards, tiles, spaces, pieces, market slots, tracks, HUD icons and chips, seat
+panels) carries its full meaning in words: whatever a person's pad cursor is on, or the pointer rests on, shows a
+tooltip beside it (`bk_tip.h`). It names the thing, says what it does or is worth, its cost and its state (whose, how
+many). A card or a tile also shows its face big above the words, and a held "look closer" (the action `look`, the
+pointer's second button, or a finger held still) enlarges it in the middle of the screen until it is let go.
+
+- The inventory: `bk_tip_desc.kinds` lists every kind of thing the game shows ("card", "space", "score"...),
+  `face_kinds` the ones with a face to show big. One `describe(thing, text, user)` gives each thing its words
+  (`bk_tip_title`, `bk_tip_line`), its kind, and its face (`bk_tip_card(text, face)` for a `bk_card` face, which
+  the kit draws big with the game's own painter, crisp at any size; or `text->face`, a function that draws it
+  into a rectangle). Plain words for players: no internal names, no coordinates.
+- Things are the select targets (thing = target index, every target, legal now or not; `absent` for one not on
+  the table now) and HUD regions the game names each frame with `bk_tip_region(tip, id, rect)` (thing =
+  `BK_TIP_REGION + id`), which only the pointer reaches.
+- Each frame, in the HUD's 2D pass, last: the regions, `bk_tip_keepout` for the person's own key information (their
+  seat panel or hand), then `bk_tip_draw(tip, sel, seat, dt)` with the person's seat (-1 on a CPU's turn: the
+  pointer alone). The pad cursor or the pointer, whichever moved last, picks the thing; the box shows at once and
+  fades gently, sits beside the thing with a little pointer toward it, flips side to stay on screen, never covers
+  the thing and keeps off the keep-outs where it can. Its ink is 13:1 or better on its paper.
+- `bk_tip_new` adds the action `look` (`pad:west, key:v` unless `look_bind` names another button, for a game
+  whose west button is taken). Prompts name it as `{look}`.
+- The check: a gate on the game's self-playing cart with `BK_TIP_SWEEP=1` describes every target and region every
+  frame, checks the pointer can rest on each, and publishes `bk.tip_ok` (1: no thing without words, no face kind
+  without its close-up, every kind of the inventory seen). Controls: `BK_TIP_DROP=<kind>` removes a kind's words
+  and `BK_TIP_DROP_ZOOM=<kind>` a face kind's close-up; each must fail. `tests/kitdemo-gates.json` is the pattern.
+- Pictures: `node tests/tips-shots.mjs <app> <frames> <dir> --pointer x,y --look <GAME>_SEATS=p:c1` (through the GPU
+  pool) takes the pad's tooltip, a mouse resting at each point (`BK_TIP_POINTER`) and the close look
+  (`BK_TIP_LOOK`) on GL and WebGPU.
 
 ## Lobby, title and credits
 

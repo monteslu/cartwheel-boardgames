@@ -50,6 +50,11 @@ cw_texture bk_card_face(int face, int px_w, int px_h);
 /* Draw a face again (its art changed). */
 void bk_card_face_refresh(int face);
 int bk_card_faces_made(void);
+/* Draw a face with the game's painter straight into r (canvas px) of the current 2D pass, scaled from its own pixel size:
+ * a crisp big copy (a tooltip's close-up), not the small texture stretched. */
+void bk_card_paint_big(int face, cw_rect r);
+/* a face's width over height (0: not made yet) */
+float bk_card_face_aspect(int face);
 
 /* ── poses (pure: the game eases its card nodes along them) ── */
 typedef struct bk_pose { t3_vec3 pos; t3_quat rot; } bk_pose;

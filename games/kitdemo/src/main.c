@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "boardkit/bk_card.h"
+#include "boardkit/bk_tip.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/debug.h"
 #include "cartwheel/pick3d.h"
@@ -39,6 +40,8 @@ static struct {
   kd_game g;
   cw_tree *tree;
   cw_node world, cam, card[KD_CARDS], ghost, die, coin, marker, target[KD_TARGETS];
+  bk_tip *tip;
+  cw_rect seat_box[2]; /* each seat's name and score on the HUD (its tooltip region) */
   bk_pose pose[KD_CARDS];
   bk_counter shown[2];
   bk_deltas deltas;
@@ -64,6 +67,69 @@ static t3_vec3 deck_at(int k) { return (t3_vec3){ -4.0f, 0.012f + 0.014f * (floa
 static t3_vec3 held_at(void) { return (t3_vec3){ 0, 0.35f, 1.25f }; }
 static t3_vec3 pile_at(int seat, int k) { return (t3_vec3){ seat ? 4.3f : -4.3f, 0.012f + 0.014f * (float)k, 2.0f }; }
 static const t3_vec3 COIN_AT = { 3.0f, 0.06f, -0.9f }, DIE_AT = { 4.4f, 0.2f, -0.9f };
+
+/* ── tooltips: every thing on the table and the HUD in words (bk_tip.h) ──
+ * The inventory: the three market cards (a close-up of the face), an empty market slot, the bank coin, the die, the
+ * deck and each seat's score (HUD regions). */
+static const char *const COLOUR_NAMES[3] = { "Crimson", "Teal", "Amber" };
+static const char *const TIP_KINDS[] = { "card", "slot", "bank", "die", "deck", "seat", NULL };
+static const char *const TIP_FACES[] = { "card", NULL };
+enum { TIP_SEAT0 = 0, TIP_DECK = 2 }; /* HUD region ids */
+
+static bool describe(int thing, bk_tip_text *t, void *user) {
+  (void)user;
+  const kd_state *s = kd_game_state(&V.g);
+  if (thing < KD_SLOTS) {
+    int c = s->market[thing];
+    if (c == BK_NO_CARD) {
+      t->kind = "slot";
+      bk_tip_title(t, "Empty market slot");
+      bk_tip_line(t, "The deck has no card left to fill it");
+      return true;
+    }
+    int v = kd_value(c);
+    t->kind = "card";
+    t->accent = cw_hex(CARD_COL[kd_colour(c)]);
+    bk_tip_title(t, "%s %d", COLOUR_NAMES[kd_colour(c)], v);
+    bk_tip_line(t, "Bank it: scores %d point%s", v, v == 1 ? "" : "s");
+    bk_tip_line(t, "Roll for it: %d or more scores %d, under scores nothing", v, 2 * v);
+    bk_tip_card(t, c);
+    return true;
+  }
+  if (thing == KD_T_BANK) {
+    t->kind = "bank";
+    bk_tip_title(t, "Bank");
+    bk_tip_line(t, "Score the card you took at its value, no risk");
+    return true;
+  }
+  if (thing == KD_T_ROLL) {
+    t->kind = "die";
+    bk_tip_title(t, "Roll for double");
+    bk_tip_line(t, "At or over the card's value: twice its value");
+    bk_tip_line(t, "Under it: nothing");
+    if (s->last_die) bk_tip_line(t, "Last roll: %d", s->last_die);
+    return true;
+  }
+  if (thing == BK_TIP_REGION + TIP_DECK) {
+    t->kind = "deck";
+    bk_tip_title(t, "Deck");
+    bk_tip_line(t, "%d card%s left to fill the market", s->deck_n, s->deck_n == 1 ? "" : "s");
+    return true;
+  }
+  if (thing == BK_TIP_REGION + TIP_SEAT0 || thing == BK_TIP_REGION + TIP_SEAT0 + 1) {
+    int p = thing - BK_TIP_REGION - TIP_SEAT0, pile = 0;
+    for (int c = 0; c < KD_CARDS; c++) pile += s->owner[c] == p;
+    const bk_seat *st = &V.g.seat[p];
+    t->kind = "seat";
+    t->accent = bk_seat_color(p);
+    bk_tip_title(t, "%s%s", SEAT_NAMES[p], s->turn == p && !bk_match_over(V.g.match) ? ", to play" : "");
+    bk_tip_line(t, "%d point%s", s->score[p], s->score[p] == 1 ? "" : "s");
+    bk_tip_line(t, "%d card%s played", pile, pile == 1 ? "" : "s");
+    bk_tip_line(t, "%s", st->kind == BK_SEAT_CPU ? (st->level == 0 ? "Computer, Easy" : st->level == 1 ? "Computer, Normal" : "Computer, Hard") : "A person");
+    return true;
+  }
+  return false;
+}
 
 /* ── the card painter: faces drawn once into textures ── */
 static void paint(int face, cw_vec2 px, void *user) {
@@ -227,6 +293,7 @@ static void init(void *user) {
   cw_node felt = mesh(V.world, "Felt", "BOX", (t3_vec3){ 0, -0.01f, 0.4f }, (t3_vec3){ 12.2f, 0.02f, 7.4f }, 0x123d29ff, 0.95f);
   cw_node_set(felt, "receive_shadow", cw_val_bool(true));
   bk_cards_init(V.tree, paint, NULL);
+  V.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = TIP_KINDS, .face_kinds = TIP_FACES });
   for (int c = 0; c < KD_CARDS; c++) {
     char nm[16];
     snprintf(nm, sizeof nm, "Card%d", c);
@@ -413,6 +480,7 @@ static void hud(float dt) {
     cw_text_style sc = { .size = ts * 1.6f, .color = CW_WHITE, .outline_width = 3 };
     m = cw_font_measure(f, line, &sc);
     cw_r2d_text(f, line, cw_v2(cx - m.width * 0.5f, sz.y * 0.09f), &sc);
+    V.seat_box[p] = cw_rect_make(cx - sz.x * 0.08f, sz.y * 0.03f, sz.x * 0.16f, sz.y * 0.17f);
     if (p == turn) cw_r2d_rect(cw_rect_make(cx - sz.x * 0.06f, sz.y * 0.205f, sz.x * 0.12f, sz.y * 0.006f), bk_seat_color(p));
   }
   bk_deltas_draw(&V.deltas, f, ts * 1.2f);
@@ -445,6 +513,18 @@ static void hud(float dt) {
   }
 }
 
+/* the tooltip: the seat to play's cursor (a person's), or the pointer */
+static void tips(float dt) {
+  cw_vec2 sz = cw_r2d_canvas_size();
+  int turn = bk_match_turn(V.g.match);
+  bool person = turn >= 0 && !kd_game_is_cpu(&V.g, turn) && !bk_match_over(V.g.match);
+  for (int p = 0; p < 2; p++) bk_tip_region(V.tip, TIP_SEAT0 + p, V.seat_box[p]);
+  cw_vec2 d = cw_camera3d_world_to_screen(V.cam, (cw_rect){ 0, 0, sz.x, sz.y }, deck_at(0), NULL);
+  bk_tip_region(V.tip, TIP_DECK, cw_rect_make(d.x - sz.y * 0.06f, d.y - sz.y * 0.08f, sz.y * 0.12f, sz.y * 0.14f));
+  if (person) bk_tip_keepout(V.tip, V.seat_box[turn]);
+  bk_tip_draw(V.tip, V.g.sel, person ? turn : -1, dt);
+}
+
 static void render(void *user, double alpha) {
   (void)user, (void)alpha;
   static double last;
@@ -454,6 +534,7 @@ static void render(void *user, double alpha) {
   if (V.playing && (cw_shell_screen_now() == CW_SHELL_PLAY || cw_shell_screen_now() == CW_SHELL_PAUSE) && cw_shell_hud_shown() && !bk_hud_hidden()) {
     cw_r2d_begin(&(cw_r2d_pass_desc){ 0 });
     hud(dt);
+    tips(dt);
     cw_r2d_end();
   }
   cw_shell_draw();

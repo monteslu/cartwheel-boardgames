@@ -261,3 +261,25 @@ bk_pose bk_pose_approach(bk_pose from, bk_pose to, float rate, float dt) {
   p.rot = t3_quat_slerp(from.rot, to.rot, k);
   return p;
 }
+
+void bk_card_paint_big(int face, cw_rect r) {
+  if (!K.paint) CW_FATAL("bk_card_paint_big: call bk_cards_init first");
+  /* the face's own pixel size (its render target's), so the painter lays it out as on the table */
+  int i = face_index(face), pw = 0, ph = 0;
+  if (i >= 0) cw_texture_size(K.faces[i].target, &pw, &ph);
+  if (pw <= 0 || ph <= 0) ph = 256, pw = (int)lroundf(256.0f * r.w / r.h);
+  float k = r.w / (float)pw;
+  cw_r2d_push_clip(r);
+  cw_r2d_rect(r, CW_WHITE);
+  cw_xform2d m = { k, 0, 0, k, r.x, r.y };
+  cw_r2d_set_transform(&m);
+  K.paint(face, cw_v2((float)pw, (float)ph), K.user);
+  cw_r2d_set_transform(NULL);
+  cw_r2d_pop_clip();
+}
+
+float bk_card_face_aspect(int face) {
+  int i = face_index(face), pw = 0, ph = 0;
+  if (i >= 0) cw_texture_size(K.faces[i].target, &pw, &ph);
+  return pw > 0 && ph > 0 ? (float)pw / (float)ph : 0;
+}
