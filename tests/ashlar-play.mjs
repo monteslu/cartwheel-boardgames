@@ -124,13 +124,13 @@ async function play(gpu, { control = '' } = {}) {
     s = await st();
     if (!control || control === 'pointer') check(s.phase === ACT, `${gpu}: a second tap picks it (phase ${s.phase})`);
     const tpq = s.tkind.findIndex((x, i) => i >= TB && x > 0);
-    const d1 = s.decisions;
+    const d1 = s.decisions, p1 = s.pointer_picks, hp = s.hand[0];
     if (tpq >= 0) {
       if (s.target !== tpq) await pt(tpq);
       await pt(tpq, 40);
     }
     s = await st();
-    if (!control || control === 'pointer') check(s.decisions === d1 + 1 && s.pointer_picks >= 2, `${gpu}: taps on a plaque play the card (decisions ${d1} to ${s.decisions}, pointer picks ${s.pointer_picks})`);
+    if (!control || control === 'pointer') check(s.decisions >= d1 + 1 && s.pointer_picks === p1 + 1 && s.hand[0] === hp - 1, `${gpu}: taps on a plaque play the card (decisions ${d1} to ${s.decisions}: the computer next may have picked too; pointer picks ${p1} to ${s.pointer_picks}, hand ${hp} to ${s.hand[0]})`);
     await shot('6-pointer');
     s = await untilMine();
     await h.step(30);

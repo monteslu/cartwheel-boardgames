@@ -336,7 +336,7 @@ hands. The neutral city fights both players and is scored, but it cannot win.
 
 - **Players:** 2-4 (two play with the neutral city between them; computer at Easy, Normal or Hard for any empty seat; a lone person plays two Normal computer players)
 - **Folder:** `games/ashlar`
-- **Credits:** inspired by 7 Wonders
+- **Credits:** inspired by 7 Wonders (the two-player game is its official two-player rules)
 
 ### Ochre Row
 
