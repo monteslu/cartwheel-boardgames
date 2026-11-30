@@ -404,7 +404,8 @@ out with nothing. Most points wins, from treasures, gold, cards, caches and crow
 Each turn raise troops from the regions and whole continents you hold, trade sets of cards for more, then attack your
 neighbours with the dice: up to three for the attacker, two for the defender, highest against highest. Take a region
 and earn a card; end with one move of troops through your own land. Every hand of cards lies face up. Put every rival
-out of the game, or play capitals, the shorter game: hold your own capital and take every rival's.
+out of the game, or play capitals, the shorter game: hold your own capital and take every rival's. The defender always
+rolls the most dice allowed, and a war still on after 100 rounds goes to the player with the most regions.
 
 - **Players:** 2-4, any mix of people and computer opponents (Easy, Normal or Hard); with two, a neutral army holds a
   third of the map; one person plays a Normal computer opponent

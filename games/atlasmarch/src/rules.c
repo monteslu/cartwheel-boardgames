@@ -721,8 +721,9 @@ uint64_t am_hash(const am_state *s) { return cw_hash_bytes(s, sizeof *s, 0); }
 /* ── the CPU's view of a position ───────────────────────────────────── */
 /* For each player: troops coming in (territory and continents, weighted most), troops and regions held, how near
  * each continent is to being held whole (more when few rival troops stand in it), how well the front is held
- * (Hard and Normal: the troops a region has against the rival troops next to it, worse on a continent held whole and
- * on a capital), cards and the sets they make (a card owed for a region taken this turn too). Each player's score is
+ * (Hard: the troops a region has against the rival troops next to it, worse on a continent held whole; every level
+ * but Easy keeps its capital over the stack next door plus that rival's turn of troops, and in a capital game minds
+ * only its capital), cards and the sets they make (a card owed for a region taken this turn too). Each player's score is
  * its own value less half the best rival's and half the rivals' mean. */
 static float player_value(const am_state *s, int p, int level) {
   if (s->out[p]) return -500.0f;
@@ -758,7 +759,7 @@ static float player_value(const am_state *s, int p, int level) {
     for (int t = 0; t < AM_NTERR; t++) {
       if (s->owner[t] != p || (s->phase == AM_PH_OCCUPY && t == s->occ_to)) continue;
       bool cap = s->goal == AM_GOAL_CAPITALS && s->capital[p] == t;
-      if (level < 2 && !cap) continue; /* (Normal minds its capital only) */
+      if ((level < 2 || s->goal == AM_GOAL_CAPITALS) && !cap) continue; /* (Normal, and any level racing for capitals, minds its capital only) */
       if (cap) { /* the capital: its loss ends a capital game, so it is kept well over the biggest stack next door plus all
                   * the troops that rival could set down there on its turn */
         int worst = 0;
