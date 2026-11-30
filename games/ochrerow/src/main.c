@@ -364,7 +364,7 @@ static void build_table(void) {
   box(w, "Cloth", (t3_vec3){-2.45f, -0.012f, 0.0f}, (t3_vec3){13.6f, 0.02f, 12.2f}, cw_rgba(0.075f, 0.12f, 0.105f, 1), 0.97f, 0);
   V.rail = box(w, "Rail", (t3_vec3){-2.45f, -0.004f, 3.8f}, (t3_vec3){13.0f, 0.02f, 2.6f}, cw_rgba(0.15f, 0.085f, 0.045f, 1), 0.7f, 0);
   box(w, "RailTrim", (t3_vec3){-2.45f, -0.008f, 3.8f}, (t3_vec3){13.12f, 0.02f, 2.72f}, cw_rgba(0.62f, 0.45f, 0.18f, 1), 0.35f, 0.8f);
-  V.played_tray = box(w, "PlayedTray", (t3_vec3){3.27f, 0.0f, 3.8f}, (t3_vec3){2.55f, 0.03f, 2.3f}, cw_rgba(0.16f, 0.09f, 0.05f, 1), 0.65f, 0);
+  V.played_tray = box(w, "PlayedTray", (t3_vec3){2.97f, 0.0f, 3.8f}, (t3_vec3){2.55f, 0.03f, 2.3f}, cw_rgba(0.16f, 0.09f, 0.05f, 1), 0.65f, 0);
   /* the row slots: faint inlays where the open cards lie */
   for (int i = 0; i < OR_CROW; i++) {
     char nm[24];
@@ -929,7 +929,7 @@ static void sync(float dt) {
     else if (t < TG_REST) sx = 1.0f, sz = 1.0f;
     else sx = 1.4f, sz = 2.2f;
     if (t >= TG_HAND && t < TG_GOOD) p.z -= 0.2f;
-    cw_node3d_set_position(V.halo[t], (t3_vec3){p.x, 0.006f, p.z});
+    cw_node3d_set_position(V.halo[t], (t3_vec3){p.x, t >= TG_HAND && t < TG_GOOD ? 0.03f : t >= TG_GOOD && t < TG_REST ? 0.04f : t == TG_REST ? 0.05f : 0.012f, p.z});
     cw_node3d_set_scale(V.halo[t], (t3_vec3){sx, sz, 1});
     cw_node_set(V.halo[t], "opacity", cw_val_float(0.55f * V.halo_k[t]));
   }
@@ -1194,7 +1194,7 @@ static void hud_labels(float u) {
   text_c(V.serif, "Commissions", p.x, p.y, 24 * u, ink, CW_ALIGN_LEFT);
   p = screen_of((t3_vec3){-7.62f, 0, 0.25f});
   text_c(V.serif, "Trade cards", p.x, p.y, 24 * u, ink, CW_ALIGN_LEFT);
-  p = screen_of((t3_vec3){3.27f, 0, 2.45f});
+  p = screen_of((t3_vec3){2.97f, 0, 2.45f});
   text_c(V.serif, "Played", p.x, p.y, 24 * u, cw_rgba(0.85f, 0.72f, 0.55f, 0.9f), CW_ALIGN_CENTER);
   p = screen_of((t3_vec3){-7.62f, 0, 2.45f});
   text_c(V.serif, "Hand", p.x, p.y, 24 * u, cw_rgba(0.85f, 0.72f, 0.55f, 0.9f), CW_ALIGN_LEFT);
@@ -1582,6 +1582,7 @@ static void fixed_update_inner(void) {
   }
   const or_state *st = or_game_state(&V.g);
   if (V.flow == FLOW_HOWTO) {
+    cw_shell_set_turn(st->seat); /* a hot seat's shared pad closes the card too */
     for (int p = 0; p < V.players; p++)
       if (cw_action_just_pressed(p, a_pick)) V.flow = FLOW_PLAY;
     /* the CPU seats keep their pads released while the card is up */

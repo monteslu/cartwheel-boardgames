@@ -157,7 +157,7 @@ async function drive(gpu, OUT, { control = false, maxDecisions = 220 } = {}) {
     await h.step(90);
     let s = await d.st();
     if (s.flow === 0) { await d.press('south', 20); s = await d.st(); }
-    check(s.flow === 1 && s.in_match === 1, `${gpu}: the match is open, the card closed`);
+    check(s.flow === 1 && s.in_match === 1, `${gpu}: the match is open, the card closed (flow ${s.flow}, in match ${s.in_match}, players ${s.players})`);
     let undoPending = false;
     for (let iter = 0; iter < maxDecisions; iter++) {
       s = await d.st();

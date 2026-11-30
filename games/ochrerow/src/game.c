@@ -18,14 +18,14 @@ t3_vec3 or_coin_pos(int slot) { return (t3_vec3){COL0 + COLW * (float)slot, 0, -
 t3_vec3 or_bowl_pos(int g) { return (t3_vec3){COL0 + 0.05f + 1.3f * (float)g, 0, 1.5f}; }
 t3_vec3 or_plaque_pos(int i) { return (t3_vec3){-1.35f + 2.05f * (float)i, 0, 1.5f}; }
 t3_vec3 or_hand_pos(int n, int i) {
-  float sp = n > 1 ? 8.0f / (float)(n - 1) : 0;
+  float sp = n > 1 ? 7.7f / (float)(n - 1) : 0;
   if (sp > 1.6f) sp = 1.6f;
   return (t3_vec3){COL0 + sp * (float)i, 0, 3.8f};
 }
 t3_vec3 or_played_pos(int n, int i) {
   float sp = n > 1 ? 1.05f / (float)(n - 1) : 0;
   if (sp > 0.32f) sp = 0.32f;
-  return (t3_vec3){2.75f + sp * (float)i, 0.004f * (float)i, 3.8f};
+  return (t3_vec3){2.45f + sp * (float)i, 0.004f * (float)i, 3.8f};
 }
 float or_mat_h(int players) { return (10.7f - 0.25f * (float)(players - 1)) / (float)players; }
 t3_vec3 or_mat_pos(int players, int seat) {
