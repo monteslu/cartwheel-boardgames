@@ -50,6 +50,9 @@ jobs:
       # the board-game kit's headless tests, each with a control that must fail
       - name: Kit tests
         run: node tests/boardkit.mjs
+      # the contrast check's measurement on drawn frames (the rendered-frame check runs through romdev: tests/contrast.mjs)
+      - name: Contrast self-test
+        run: node tests/contrast.mjs --selftest
       # each game's own headless rules tests where it has them (tests/<game>-rules.mjs), each with its controls
       - name: Game rules tests
         run: |
