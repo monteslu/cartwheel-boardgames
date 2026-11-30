@@ -1090,6 +1090,7 @@ static float eval_seat_w(const wo_state *s, int seat, const float *w, const floa
   if (pl->money < 10 && al > 0) v -= (float)(10 - pl->money) * w[9];
   int deep = -5 - wo_income_level(pl->inc);
   if (deep > 0) v -= w[21] * (float)deep * (float)rl;
+  v += 0.05f * (float)wo_income_level(pl->inc); /* (the first tie-break: a loan for nothing at the very end is no gain) */
   int reach = 0, markets = 0;
   for (int p = 0; p < WO_NPLACE; p++)
     if (wo_in_network(s, seat, p)) reach++, markets += WO_PLACES[p].kind == 2;
@@ -1160,12 +1161,6 @@ static int cpu_moves(const void *st, bk_move *out, int cap, void *u) {
   const wo_cpu_cfg *cfg = u;
   bk_move all[BK_MAX_MOVES];
   int n = moves_cb(st, all, BK_MAX_MOVES, NULL);
-  if (cfg->careful) { /* (Easy) never borrows its income below -4: a careful beginner */
-    int k = 0;
-    for (int i = 0; i < n; i++)
-      if (!(wo_mv_kind(all[i]) == WO_MV_LOAN && wo_income_level(s->p[s->cur].inc) - 3 < -4)) all[k++] = all[i];
-    n = k;
-  }
   int keep = s->phase == WO_PH_CARD ? 2 : cfg->keep;
   if (keep <= 0 || n <= keep) {
     for (int i = 0; i < n && i < cap; i++) out[i] = all[i];
@@ -1237,11 +1232,10 @@ const bk_game WO_RULES[WO_MAX_P + 1] = { { 0 }, { 0 }, RULES_FOR(2), RULES_FOR(3
 
 /* the CPU levels: how many actions each choice keeps */
 static const int KEEP[3] = { 6, 6, 12 };
-static wo_cpu_cfg CFG[3] = { { 6, WO_EVAL_DEFAULT, 0 }, { 6, WO_EVAL_DEFAULT, 0 }, { 12, WO_EVAL_DEFAULT, 0 } };
+static wo_cpu_cfg CFG[3] = { { 6, WO_EVAL_DEFAULT }, { 6, WO_EVAL_DEFAULT }, { 12, WO_EVAL_DEFAULT } };
 static bk_game CPU_GAMES[3][WO_MAX_P + 1];
 void wo_cpu_game_make(bk_game *g, wo_cpu_cfg *cfg, int level, int players, const float *w) {
   cfg->keep = KEEP[level < 0 ? 0 : level > 2 ? 2 : level];
-  cfg->careful = 0;
   cfg->w = w ? w : WO_EVAL_DEFAULT;
   *g = (bk_game){ .players = players, .state_size = sizeof(wo_state), .moves = cpu_moves, .apply = cpu_apply, .turn = turn_cb,
                   .terminal = cpu_terminal, .evaluate = evaluate_cb, .outcomes = outcomes_cb, .priority = cpu_priority, .user = cfg };

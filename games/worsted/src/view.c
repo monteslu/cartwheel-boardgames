@@ -727,7 +727,7 @@ static void sync_scores(float dt) {
   }
   if (s->era != WV.last_era) WV.last_era = s->era, WV.era_banner = 0.001f;
   if (WV.era_banner > 0) WV.era_banner += dt;
-  if (WV.era_banner > 6) WV.era_banner = 0;
+  if (WV.era_banner > 4.5f) WV.era_banner = 0;
   WV.event_age += dt;
 }
 

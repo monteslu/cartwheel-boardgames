@@ -449,7 +449,7 @@ static void draw_era(const wo_state *s) {
   cw_r2d_round_rect(cw_rect_make(cx - w * 0.5f - sz.y * 0.015f, sz.y * 0.006f, w + sz.y * 0.03f, size * 1.45f), size * 0.5f, 8, cw_rgba(0.1f, 0.075f, 0.05f, 0.85f));
   text(cx, sz.y * 0.006f + size * 0.12f, size, cw_hex(0xf6e6b8ff), line, 1, 0);
   if (WV.era_banner > 0 && s->era == 1) {
-    float t = WV.era_banner, a = t < 1 ? t : t > 5 ? 6 - t : 1;
+    float t = WV.era_banner, a = t < 0.8f ? t / 0.8f : t > 3.5f ? 4.5f - t : 1;
     a = a * a * (3 - 2 * a);
     cw_rect r = cw_rect_make(sz.x * 0.33f, sz.y * 0.36f, sz.x * 0.52f, sz.y * 0.14f);
     cw_r2d_round_rect(r, sz.y * 0.02f, 8, cw_rgba(0.1f, 0.075f, 0.05f, 0.9f * a));
