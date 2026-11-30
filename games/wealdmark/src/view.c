@@ -636,13 +636,25 @@ static void draw_results(const mg_game *g, cw_vec2 sz) {
 }
 
 /* the player plates across the top: name, who plays, score (big), wardens at home */
-static void draw_plates(const mg_game *g, const wm_state *s, float u) {
-  float pw = 248 * u, ph = 74 * u, x = 16 * u, y = 12 * u;
+/* The seat plates share the strip above the land, left of the next tile: four side by side at the size they always
+ * had; fewer seats grow into the strip's height (bk_seat_areas), and the caption under them moves down with them. */
+float view_seat_scale, view_seat_cover;
+static float plates_bottom;
+static void draw_plates(const mg_game *g, const wm_state *s, float u0) {
+  cw_vec2 sz = cw_r2d_canvas_size();
+  bk_seat_layout L = { .space = { 16 * u0, 12 * u0, 4 * 248 * u0 + 3 * 10 * u0, 100 * u0 }, .w = 248 * u0, .h = 74 * u0, .gap = 10 * u0,
+                       .arrange = BK_SEATS_ROW };
+  bk_seat_area A[BK_MAX_SEATS];
+  view_seat_scale = bk_seat_areas(&L, s->players, A);
+  view_seat_cover = 0;
+  for (int p = 0; p < s->players; p++) view_seat_cover += A[p].r.w * A[p].r.h / (sz.x * sz.y);
+  plates_bottom = A[0].r.y + A[0].r.h;
   char line[48];
-  for (int p = 0; p < s->players; p++, x += pw + 10 * u) {
+  for (int p = 0; p < s->players; p++) {
+    float u = u0 * A[p].scale, pw = A[p].r.w;
     bool turn = !g->over && p == g->turn;
     cw_color sc = bk_seat_color(p);
-    cw_rect r = whole((cw_rect){ x, y, pw, ph });
+    cw_rect r = whole((cw_rect){ A[p].r.x, A[p].r.y, A[p].r.w, A[p].r.h });
     cw_r2d_round_rect(r, 14 * u, 8, cw_rgba(0.07f, 0.06f, 0.04f, turn ? 0.92f : 0.78f));
     if (turn) cw_r2d_round_rect_lines(r, 14 * u, 3 * u, 8, sc);
     cw_r2d_circle((cw_vec2){ r.x + 22 * u, r.y + 24 * u }, 9 * u, 18, sc);
@@ -851,8 +863,8 @@ void view_hud(const mg_game *g, float dt) {
   if (g->caption[0] && g->caption_age < 300 && !g->over) {
     float a = g->caption_age < 240 ? 1.0f : (300 - g->caption_age) / 60.0f;
     float w = text_w(g->caption, 23 * u) + 30 * u;
-    cw_r2d_round_rect(whole((cw_rect){ sz.x * 0.5f - w * 0.5f, 98 * u, w, 36 * u }), 10 * u, 6, cw_rgba(0.06f, 0.05f, 0.03f, 0.6f * a));
-    text(g->caption, (cw_vec2){ sz.x * 0.5f, 102 * u }, 23 * u, cw_rgba(1, 0.95f, 0.85f, 0.95f * a), CW_ALIGN_CENTER);
+    cw_r2d_round_rect(whole((cw_rect){ sz.x * 0.5f - w * 0.5f, plates_bottom + 12 * u, w, 36 * u }), 10 * u, 6, cw_rgba(0.06f, 0.05f, 0.03f, 0.6f * a));
+    text(g->caption, (cw_vec2){ sz.x * 0.5f, plates_bottom + 16 * u }, 23 * u, cw_rgba(1, 0.95f, 0.85f, 0.95f * a), CW_ALIGN_CENTER);
   }
   if (!g->over && !g->help && !mg_busy(g)) {
     cw_color ink = cw_rgba(1, 0.96f, 0.88f, 1);

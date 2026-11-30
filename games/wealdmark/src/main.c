@@ -227,6 +227,8 @@ static void init(void *user) {
   cw_debug_i32("game.busy", &M.busy);
   cw_debug_i32("game.ticks", &M.ticks);
   cw_debug_i32("game.players", &M.players_dbg);
+  cw_debug_f32("bk.seat_scale", &view_seat_scale);
+  cw_debug_f32("bk.seat_cover", &view_seat_cover);
   cw_debug_field("game.person_kinds", M.person_kinds, CW_DBG_I32, 6);
   cw_debug_i32("game.person_wardens", &M.person_wardens);
   cw_debug_i32("game.cursor", &M.cursor);

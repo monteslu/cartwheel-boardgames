@@ -15,6 +15,7 @@ void view_start(const mg_game *g);
 void view_frame(const mg_game *g, float dt);
 /* the HUD, inside a cw_r2d pass */
 void view_hud(const mg_game *g, float dt);
+extern float view_seat_scale, view_seat_cover; /* the seat plates' content scale (1 at four seats) and their share of the screen */
 /* the title screens' table: a landscape half grown, the camera drifting over it */
 void view_attract(float dt);
 /* debug: tiles still dropping, a ghost shown, wardens standing in 3D */
