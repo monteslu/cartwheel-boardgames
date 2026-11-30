@@ -161,6 +161,18 @@ async function play(gpu, { control = '' } = {}) {
     s = await g();
     check(s.cpu_moves === 4 && s.seat === 0, `${gpu}: the CPU stepped and built through the pad's actions (cpu moves ${s.cpu_moves})`);
     await shot('6-after-cpu');
+    /* a hover alone (no press) on a space nothing can be done with: its tooltip shows at once, picked by the pointer,
+     * and the rules do not move (bk_tip.h) */
+    {
+      const free = s.target_op.findIndex((o, i) => i < 25 && o === 0 && s.heights[i] < 4);
+      const t0 = await h.state();
+      await call('input', { op: 'pointer', x: Math.round(s.target_px[2 * free] * k), y: Math.round(s.target_px[2 * free + 1] * k), left: false }, h.session);
+      await h.step(4);
+      const t1 = await h.state();
+      check(free >= 0 && t1['bk.tip_pointer'] === 1 && t1['bk.tip_focus'] >= 0 && t1['bk.tip_shown'] > t0['bk.tip_shown'] && t1['cu.hash'] === t0['cu.hash'],
+        `${gpu}: pointer: resting on a space shows its tooltip and changes no rules (space ${free}, focus ${t1['bk.tip_focus']}, by the pointer ${t1['bk.tip_pointer']}, frames shown ${t0['bk.tip_shown']} to ${t1['bk.tip_shown']})`);
+      s = await g();
+    }
     /* the pointer: a builder, a space, a build */
     const picks0 = s.pointer_picks;
     const pb = lit(s, OP_PICK);

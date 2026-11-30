@@ -119,5 +119,69 @@
     "name": "cupola-flash",
     "script": "tests/cupola-flash.mjs",
     "note": "romdev, GL and WebGPU at High: twenty seconds of the self-playing cart over the moving sea, the planar reflection drawn, checked frame by frame against the photosensitive flash rules (the engine flash-check) held to 2 flashes a second, whose 8 Hz strobe control must fail; and the open water behind the title is lit, where the ripple grid size 0 of engines before v0.93 (control CW_TEST_WATER_RIPPLE_ZERO=1, which must fail) drew it black."
+  },
+  {
+    "name": "cupola-tips",
+    "app": "cupola_auto",
+    "frames": 1500,
+    "env": {
+      "CUPOLA_SEATS": "c1,c1,c1,c1",
+      "CUPOLA_SEED": "4",
+      "CUPOLA_GIFTS": "1",
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "CUPOLA_SEATS": "c1,c1,c1,c1",
+      "CUPOLA_SEED": "4",
+      "CUPOLA_GIFTS": "1",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "builder"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "tooltips (bk_tip.h): a four-seat CPU match with gifts (seed 4 deals Keeper, Reef, Rigger and Gull, so the Skip, Level, Cupola and Build first plates come up): every space, builder, choice plate, seat panel and gift has words every frame, the gifts show their emblem big, the pointer can rest on each, and every kind of the inventory is seen. Control: the builders lose their words, which must fail"
+  },
+  {
+    "name": "cupola-tips-zoom",
+    "app": "cupola_auto",
+    "frames": 400,
+    "env": {
+      "CUPOLA_SEATS": "c1,c1,c1,c1",
+      "CUPOLA_SEED": "4",
+      "CUPOLA_GIFTS": "1",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": ""
+    },
+    "controlEnv": {
+      "CUPOLA_SEATS": "c1,c1,c1,c1",
+      "CUPOLA_SEED": "4",
+      "CUPOLA_GIFTS": "1",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": "gift"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every gift (on the seat panels and the gift panel of the seat to move) shows its emblem big in its tooltip. Control: the gifts lose their close-up, which must fail"
   }
 ]

@@ -3,7 +3,7 @@
 #   cupola_auto     the self-playing cart cart-smoke runs (CPU seats, rematches by themselves)
 #   cupola_test_rules   the rules tests (native only; tests/cupola-rules.mjs runs them)
 #   cupola_test_art     the models: triangles, the ground lookup, nothing floats (native only; tests/cupola-models.mjs)
-set(CU_SRC src/main.c src/game.c src/rules.c src/art.c src/sound.c)
+set(CU_SRC src/main.c src/game.c src/rules.c src/art.c src/sound.c src/tips.c)
 set(CU_ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets)
 bk_add_app(cupola SOURCES ${CU_SRC} ASSETS ${CU_ASSETS} ART ${CMAKE_CURRENT_SOURCE_DIR}/art TITLE "Cupola" DESCRIPTION "Step your builders up the white towers of a sunny island terrace and be first onto the third level, while your rivals cap the tops with blue cupolas. Two to four players, optional gifts that bend the rules." AUTHOR "Luis Montes")
 bk_add_app(cupola_auto SOURCES ${CU_SRC} ASSETS ${CU_ASSETS} PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/cupola.txt TITLE "Cupola Self-Playing" DESCRIPTION "Cupola played by computer seats." AUTHOR "Luis Montes")

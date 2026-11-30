@@ -39,6 +39,7 @@
 #include "cartwheel/shell.h"
 #include "cartwheel/ui.h"
 #include "sound.h"
+#include "tips.h"
 
 #ifndef CUPOLA_AUTO
 #define CUPOLA_AUTO 0
@@ -53,6 +54,8 @@ static const float PLATE_X[2] = { -0.95f, 0.95f };
 #define SETTLE 0.16f /* then it settles: a short squash, the weight of stone */
 
 static int help_page;
+/* where the HUD drew the gift panel and each plate's name this frame (the tooltips' pointer regions, tips.c) */
+static cw_rect GIFT_PANEL_R, PLATE_LABEL_R[T_TARGETS - T_SKIP];
 
 static struct {
   cg_game g;
@@ -924,6 +927,7 @@ static void draw_plate_labels(const cu_state *s, cw_vec2 sz, float u) {
     cw_vec2 p = cw_camera3d_world_to_screen(views[0].camera, views[0].rect, (t3_vec3){ at.x, at.y, at.z + 0.45f }, NULL);
     const char *nm = NAME[t - T_SKIP];
     cw_text_metrics m = cw_font_measure(cw_ui_font_sans(), nm, &(cw_text_style){ .size = 22 * u });
+    PLATE_LABEL_R[t - T_SKIP] = (cw_rect){ p.x - m.width * 0.5f - 10 * u, p.y - 2 * u, m.width + 20 * u, 32 * u };
     cw_r2d_round_rect((cw_rect){ p.x - m.width * 0.5f - 10 * u, p.y - 2 * u, m.width + 20 * u, 32 * u }, 8 * u, 6, rgba(0.06f, 0.08f, 0.11f, 0.82f));
     text(nm, p.x, p.y + 2 * u, 22 * u, rgba(1, 0.97f, 0.88f, 1), CW_ALIGN_CENTER);
   }
@@ -948,7 +952,7 @@ static const char *const HOW[2][9] = {
     "Keeper: build under your own builder.",
     "Sirocco: after you step up, rivals cannot step up until your next turn.",
     "Gifts that can be skipped show a Skip stone in front of the terrace.",
-    "" },
+    "Point at anything, or move the cursor onto it, to read what it is." },
 };
 
 
@@ -960,7 +964,7 @@ static void draw_help(cw_vec2 sz, bool in_play) {
   cw_color ink = rgba(0.12f, 0.12f, 0.16f, 1);
   text(help_page == 0 ? "How to play (1 of 2)" : "Gifts (2 of 2)", r.x + 34 * u, r.y + 22 * u, 34 * u, rgba(0.10f, 0.26f, 0.60f, 1), CW_ALIGN_LEFT);
   for (int i = 0; i < 9; i++) text(HOW[help_page][i], r.x + 34 * u, r.y + 82 * u + (float)i * 38 * u, 23 * u, ink, CW_ALIGN_LEFT);
-  cw_prompt_text(cw_ui_font_sans(), in_play ? "{left|right} page    {ok} play" : "{ui_left|ui_right} page", -1, (cw_vec2){ sz.x * 0.5f, r.y + r.h - 46 * u },
+  cw_prompt_text(cw_ui_font_sans(), in_play ? "{left|right} page    {ok} play    {look} look closer" : "{ui_left|ui_right} page    {look} look closer", -1, (cw_vec2){ sz.x * 0.5f, r.y + r.h - 46 * u },
                  23 * u, ink, CW_ALIGN_CENTER);
 }
 
@@ -1023,6 +1027,8 @@ static void draw_hud(void) {
     return;
   }
   if (V.g.help) return; /* the card covers the table: nothing else to read */
+  GIFT_PANEL_R = (cw_rect){ 0 };
+  for (int t = 0; t < T_TARGETS - T_SKIP; t++) PLATE_LABEL_R[t] = (cw_rect){ 0 };
   caption(s, line, sizeof line);
   float cy = 96 * u;
   cw_text_metrics m = cw_font_measure(cw_ui_font_sans(), line, &(cw_text_style){ .size = 25 * u });
@@ -1040,6 +1046,7 @@ static void draw_hud(void) {
     const char *tx = cu_gift_text(gg);
     cw_text_metrics gm = cw_font_measure(cw_ui_font_sans(), tx, &(cw_text_style){ .size = 21 * u });
     float w = fmaxf(gm.width + 90 * u, 300 * u), x = sz.x - w - 14 * u, y = sz.y - 140 * u;
+    GIFT_PANEL_R = (cw_rect){ x, y, w, 76 * u };
     cw_r2d_round_rect((cw_rect){ x, y, w, 76 * u }, 10 * u, 8, rgba(0.06f, 0.08f, 0.11f, 0.78f));
     gift_icon(gg, (cw_vec2){ x + 36 * u, y + 38 * u }, 22 * u);
     text(cu_gift_name(gg), x + 70 * u, y + 8 * u, 25 * u, rgba(1, 0.86f, 0.55f, 1), CW_ALIGN_LEFT);
@@ -1107,6 +1114,7 @@ static void render(void *user, double alpha) {
     bk_hud_ground(cw_hex(0x8fb4c4ff), NULL, 0); /* the panels lie on the bright sea and hill: their words lifted for it (bk_contrast.h) */
     draw_hud();
     if (V.g.help && !V.g.setup) draw_help(cw_r2d_canvas_size(), true);
+    cu_tips_draw(&V.g, 1.0f / 60.0f, V.g.setup || V.g.help || !cg_state(&V.g) || cu_terminal(cg_state(&V.g)));
     cw_r2d_end();
   }
   cw_shell_draw();
@@ -1119,6 +1127,7 @@ static void init(void *user) {
   bk_title_desc(&d, &TITLE);
   cw_shell_init(&d);
   cg_init(&V.g);
+  cu_tips_init(&V.g); /* after the game's actions: adds look */
   build_scene();
   cs_sound_init();
   cw_debug_i32("cu.phase", &V.phase);
@@ -1161,6 +1170,14 @@ static void init(void *user) {
   cw_debug_command("setup", "setup plain|reef|gull|tide|rigger|mason|place: go on from a test position, seat 0 to choose", cmd_setup);
   cw_debug_command("replay", "replay: replay the match from its start out of its own recording, then compare (cu.replay_match)", cmd_replay);
 }
+
+/* ── for the tooltips (tips.c) ──────────────────────────────────────── */
+cw_rect cupola_seat_rect(int seat) { return seat_panel(seat, V.g.players, cw_r2d_canvas_size()); }
+cw_rect cupola_gift_panel_rect(void) { return GIFT_PANEL_R; }
+cw_rect cupola_plate_label_rect(int t) { return PLATE_LABEL_R[t - T_SKIP]; }
+void cupola_gift_icon(int gift, cw_vec2 c, float r) { gift_icon(gift, c, r); }
+cw_color cupola_side_color(int side) { return side_col(side, 1); }
+cw_tree *cupola_tree(void) { return V.tree; }
 
 cw_app_desc cw_main(int argc, char **argv) {
   (void)argc, (void)argv;
