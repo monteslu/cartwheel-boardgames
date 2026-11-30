@@ -1107,7 +1107,7 @@ static void put_text(const char *s, cw_vec2 at, cw_text_style st) {
 }
 
 static void text(const char *s, cw_vec2 at, float size, cw_color c, cw_text_align align) {
-  put_text(s, at, (cw_text_style){ .size = size, .color = c, .align = align, .outline_width = size * 0.07f, .outline_color = cw_rgba(0.04f, 0.03f, 0.02f, 0.9f) });
+  put_text(s, at, (cw_text_style){ .size = size, .color = c, .align = align, .outline_width = size * 0.1f, .outline_color = cw_rgba(0.04f, 0.03f, 0.02f, 0.9f) });
 }
 
 static void panel(cw_rect r, float u) {

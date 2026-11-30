@@ -567,8 +567,8 @@ static void flag_col(float x, float y, float z, float out[3], const void *u) {
   int cx = (int)floorf(x + 2.5f), cz = (int)floorf(z + 2.5f);
   float tone = hash3(cx, cz, 5) * 0.06f;
   float n = fbm(x * 3.1f, z * 3.1f, 21) * 0.08f;
-  float v = 0.70f + tone + n; /* warm sandstone flags: the white towers stand out on them */
-  out[0] = v * 1.0f, out[1] = v * 0.80f, out[2] = v * 0.60f;
+  float v = 0.50f + tone + n; /* warm terracotta flags, deep enough that the white towers and the pale pieces stand off them at 3:1 */
+  out[0] = v * 1.0f, out[1] = v * 0.72f, out[2] = v * 0.52f;
 }
 
 static const float COPE[3] = { 0.86f, 0.82f, 0.74f }; /* light limestone coping round the flags */
