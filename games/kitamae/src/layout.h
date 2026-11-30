@@ -63,10 +63,10 @@ static inline t3_vec3 ly_hand(int i, int n) {
 }
 /* the trade plaques: a column a good across the hand area, buy above and sell below */
 #define LY_TRADE_W 1.18f
-#define LY_TRADE_H 1.05f
+#define LY_TRADE_H 1.3f
 static inline t3_vec3 ly_trade(int g, int sell) {
   float step = (KI_AREA_HAND[2] - KI_AREA_HAND[0] - 0.2f) / (float)KI_GOODS;
-  return (t3_vec3){ KI_AREA_HAND[0] + 0.1f + step * ((float)g + 0.5f), LY_BOARD_Y + 0.05f, KI_AREA_HAND[1] + 0.35f + LY_TRADE_H * 0.5f + (sell ? LY_TRADE_H + 0.25f : 0.0f) };
+  return (t3_vec3){ KI_AREA_HAND[0] + 0.1f + step * ((float)g + 0.5f), LY_BOARD_Y + 0.05f, KI_AREA_HAND[1] + 0.12f + LY_TRADE_H * 0.5f + (sell ? LY_TRADE_H + 0.2f : 0.0f) };
 }
 static inline t3_vec3 ly_button(int i) {
   return (t3_vec3){ (KI_AREA_PLAQUES[0] + KI_AREA_PLAQUES[2]) * 0.5f, LY_BOARD_Y + 0.08f, KI_AREA_PLAQUES[1] + 0.6f + 1.2f * (float)i };

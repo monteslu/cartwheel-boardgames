@@ -144,7 +144,7 @@ static void plaque(float w, float h, const char *words, int icon, uint32_t icon_
   text(tx, h * 0.5f - size * 0.62f, size, cw_hex(0xf6e6b8ff), words, 1, 0);
 }
 static const char *const BTN_WORDS[LY_BTNS] = { "End turn", "Start building", "Take coins" };
-static const int BTN_ICON[LY_BTNS] = { -1, KI_ICON_HOUSE, KI_ICON_COIN };
+static const int BTN_ICON[LY_BTNS] = { -1, -1, -1 }; /* (words alone: they read larger) */
 void ki_paint_face(int face, cw_vec2 px) {
   float w = px.x, h = px.y;
   if (face >= KI_FACE_CARD0 && face < KI_FACE_CARD0 + KI_NCARD) { paint_card(face - KI_FACE_CARD0, w, h); return; }
@@ -181,10 +181,11 @@ void ki_paint_face(int face, cw_vec2 px) {
     char words[48];
     cw_r2d_rect(cw_rect_make(0, 0, w, h), cw_hex(sell ? 0x2c2216ff : 0x1c2a22ff));
     cw_r2d_rect_lines(cw_rect_make(h * 0.04f, h * 0.04f, w - h * 0.08f, h * 0.92f), h * 0.025f, cw_hex(0xc8a660ff));
-    cw_r2d_circle(cw_v2(w * 0.5f, h * 0.34f), h * 0.25f, 28, rgb(PAPER, 1));
-    ki_hud_icon(KI_ICON_GOOD0 + g, cw_v2(w * 0.5f, h * 0.34f), h * 0.38f, rgb(KI_GOOD_RGB[g], 1));
-    snprintf(words, sizeof words, "%s %d", sell ? "Sell" : "Buy", KI_PRICE[g]);
-    text(w * 0.5f, h * 0.64f, h * 0.26f, cw_hex(0xf6e6b8ff), words, 1, 0);
+    text(w * 0.5f, h * 0.06f, h * 0.34f, cw_hex(sell ? 0xffc890ff : 0xb8f0c0ff), sell ? "Sell" : "Buy", 1, 0);
+    cw_r2d_circle(cw_v2(w * 0.3f, h * 0.68f), h * 0.22f, 28, rgb(PAPER, 1));
+    ki_hud_icon(KI_ICON_GOOD0 + g, cw_v2(w * 0.3f, h * 0.68f), h * 0.34f, rgb(KI_GOOD_RGB[g], 1));
+    snprintf(words, sizeof words, "%d", KI_PRICE[g]);
+    text(w * 0.7f, h * 0.68f - h * 0.24f, h * 0.42f, cw_hex(0xf6e6b8ff), words, 1, 0);
     return;
   }
 }

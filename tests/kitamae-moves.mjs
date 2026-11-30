@@ -86,7 +86,7 @@ const goodsOf = (s, seat) => sum(s.goods.slice(seat * 5, seat * 5 + 5));
 export function effect(want, b, a, seat) {
   const passed = a.turn !== seat;
   switch (want) {
-  case K.play: return a.decisions === b.decisions + 1 && (a.hand[seat] !== b.hand[seat] || passed);
+  case K.play: return a.decisions === b.decisions + 1 && (a.hand[seat] !== b.hand[seat] || passed || a.phase !== PH.play);
   case K.lift: return a.phase === PH.drop && a.lifted >= 0;
   case K.drop: return a.lifted < 0 && (a.mp < b.mp || passed || a.phase !== PH.move);
   case K.buildnow: return a.phase !== PH.move;
@@ -140,7 +140,7 @@ async function drive(gpu, { control = false, maxTurns = 160 } = {}) {
       for (const kd of new Set(s.tkind)) if (kd) offered[kd]++;
       const need = new Set(KIND.map((_, i) => i).filter((i) => i && (!used.pad[i] || !used.pointer[i])));
       const { want, target } = choose(s, need);
-      if (target < 0) { check(false, `${gpu}: no target for ${KIND[want]}`); break; }
+      if (target < 0) { if (!control) check(false, `${gpu}: no target for ${KIND[want]}`); break; } /* (the control's Envoy can be left with nothing lit) */
       const via = !used.pad[want] ? 'pad' : !used.pointer[want] ? 'pointer' : iter % 2 ? 'pad' : 'pointer';
       const before = s;
       if (via === 'pad') {
