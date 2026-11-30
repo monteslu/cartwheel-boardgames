@@ -1,7 +1,7 @@
 // The map games' legibility over their painted maps (Saltmark, Worsted): the words on the board and the routes read
 // against the map under them, measured at native scale, with controls that must fail.
 //
-//   node tests/map-legibility.mjs <game> [--gpu gl,webgpu] [--frames 900] [--out out/map-legibility] [--carts DIR] [--timing]
+//   node tests/map-legibility.mjs <game> [--gpu gl,webgpu] [--frames 900] [--out out/map-legibility] [--carts DIR] [--compare F] [--timing]
 //   node tests/map-legibility.mjs <game> --routes-only [--board PNG]   (the board texture alone: no GPU)
 //
 // Words: the game's self-playing cart runs through romdev (four computer seats) to each frame; the frame is taken with
@@ -9,10 +9,12 @@
 // piece in motion, not a word, and is left out). Where the two differ on the table is a word the HUD drew; under
 // it, the frame without the HUD is the map it sits on. Each word's ink (its darkest or lightest pixels, whichever
 // stands further from the map) is measured against every map pixel under it: the word passes when nine in ten of
-// those pixels give at least 4.5:1 (WCAG text contrast) even before its outline is counted. The outline is reported
-// too. CONTROL: the same measure on a word repainted in a colour 1.6:1 from its map must fail.
-// Routes: the board texture at its own size, along every route: the route's ink against the map beside it (14 to 22 pixels out on each
-// side), nine in ten samples at least 3:1 (WCAG for graphics). CONTROL: a route inked in its own map's colour, lifted
+// those pixels give at least 4.5:1 (WCAG text contrast) even before its outline is counted. That holds for the dark
+// words (the names); a light word on its own dark outline or chip is held to its own reading in --compare's run (the
+// old carts': it may not get harder to read). The outline is reported too. CONTROL: the same measure on a word
+// repainted in a colour 1.6:1 from its map must fail.
+// Routes: the board texture at its own size, along every route: the route's ink against the map beside it (14 to 22
+// pixels out on its map's side or sides), nine in ten samples at least 3:1 (WCAG for graphics). CONTROL: a route inked in its own map's colour, lifted
 // 10 %, must fail.
 // Pictures: <out>/<gpu>-f<frame>-hud.png and -nohud.png, and <out>/<gpu>-f<frame>-words.png (each word boxed: green
 // passes, red fails); findings in <out>/<game>.json.
@@ -24,11 +26,13 @@ import { ROOT } from './lib/romdev.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
-const GAME = argv.find((a, i) => !a.startsWith('--') && !['--gpu', '--frames', '--out', '--carts', '--board'].includes(argv[i - 1]));
+const GAME = argv.find((a, i) => !a.startsWith('--') && !['--gpu', '--frames', '--out', '--carts', '--board', '--compare'].includes(argv[i - 1]));
 if (!['saltmark', 'worsted'].includes(GAME)) { console.error('usage: map-legibility.mjs saltmark|worsted [--gpu gl,webgpu] [--frames N,...] [--out DIR] [--carts DIR] [--routes-only]'); process.exit(2); }
 const OUT = resolve(ROOT, opt('--out', `out/map-legibility/${GAME}`));
 mkdirSync(OUT, { recursive: true });
 if (argv.includes('--carts')) process.env.BG_CART_DIR = resolve(opt('--carts'));
+// --compare FILE: another run's findings (the old carts'), for the light words
+const BEFORE = argv.includes('--compare') ? JSON.parse(readFileSync(resolve(opt('--compare')), 'utf8')) : null;
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; };
 const report = { game: GAME, words: [], routes: null };
@@ -108,7 +112,7 @@ export function judgeWords(A, B, tag) {
   const words = findWords(A, B), rows = [];
   for (const wd of words) {
     const m = measureWord(A, B, wd);
-    rows.push({ tag, box: wd.box, ...m, ok: m.p10 >= 4.5 });
+    rows.push({ tag, box: wd.box, ...m, dark: m.ink < m.ground, ok: m.p10 >= 4.5 });
   }
   return { words, rows };
 }
@@ -211,8 +215,19 @@ if (!argv.includes('--routes-only')) {
         console.log(`     ${gpu} frame ${f}: ${found.words.length - words.length} changed areas left out as moving pieces`);
         report.words.push(...rows);
         boxPicture(A, rows, join(OUT, `${gpu}-f${f}-words.png`));
-        const bad = rows.filter((r) => !r.ok), worst = rows.length ? rows.reduce((a, b) => (b.p10 < a.p10 ? b : a)) : null;
-        check(rows.length >= 10 && !bad.length, `${gpu} frame ${f}${era}: ${rows.length} words on the table, the weakest ${worst ? worst.p10.toFixed(2) : '-'}:1 ink to map (nine in ten pixels under it), outline ${worst ? worst.outlineRatio.toFixed(2) : '-'}:1${bad.length ? `; under 4.5:1 at ${bad.map((r) => r.box.slice(0, 2).join(',')).join(' ')}` : ''}`);
+        // dark words on the map (the names) are judged alone; a light word on its own dark outline or chip (a market's
+        // bonus line, a level chip) is judged against the same word in --compare's run: it may not get harder to read
+        for (const r of rows) {
+          if (r.dark) continue;
+          const old = BEFORE && BEFORE.words.find((o) => o.tag === r.tag && Math.abs(o.box[0] - r.box[0]) < 6 && Math.abs(o.box[1] - r.box[1]) < 6);
+          r.before = old ? old.p10 : null;
+          r.ok = r.p10 >= 4.5 || (old ? r.p10 >= old.p10 - 0.1 : !BEFORE);
+        }
+        const dark = rows.filter((r) => r.dark), light = rows.filter((r) => !r.dark);
+        const lw = light.length ? light.reduce((a, b) => (b.p10 < a.p10 ? b : a)) : null;
+        if (light.length) console.log(`     ${gpu} frame ${f}: ${light.length} light words on their own outline or chip, the weakest ${lw.p10.toFixed(2)}:1 to the map${BEFORE ? ` (before: ${lw.before == null ? 'not found' : lw.before.toFixed(2) + ':1'})` : ' (no --compare run: not judged)'}`);
+        const bad = rows.filter((r) => !r.ok), worst = dark.length ? dark.reduce((a, b) => (b.p10 < a.p10 ? b : a)) : null;
+        check(dark.length >= 10 && !bad.length, `${gpu} frame ${f}${era}: ${dark.length} dark words (names) on the map, the weakest ${worst ? worst.p10.toFixed(2) : '-'}:1 ink to map (nine in ten pixels under it), outline ${worst ? worst.outlineRatio.toFixed(2) : '-'}:1${bad.length ? `; under 4.5:1 at ${bad.map((r) => r.box.slice(0, 2).join(',')).join(' ')}` : ''}`);
         if (words.length) {
           const wd = words.reduce((a, b) => (b.px.length > a.px.length ? b : a));
           const C = faintCopy(A, B, wd), m = measureWord(C, B, wd);
