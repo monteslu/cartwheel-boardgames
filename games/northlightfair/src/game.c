@@ -1,8 +1,10 @@
 /* Northlight Fair: the match (game.h). */
 #include "game.h"
 
+#include <math.h>
 #include <string.h>
 
+#include "boardkit/bk_view.h"
 #include "cartwheel/shell.h"
 #include "cpu.h"
 
@@ -10,22 +12,53 @@
 
 t3_vec3 nf_slot_pos(int i) { return (t3_vec3){ -4.9f + 1.4f * (float)i, 0.0f, -0.55f }; }
 t3_vec3 nf_light_pos(int i) { return (t3_vec3){ NF_SKY_X + 1.4f * ((float)i - 1.5f), 0.0f, -2.35f }; }
+/* the mats' row: its back edge under the bid spots, the four-seat row's width (the screen's edges at its front), and
+ * down over the cloth's border to the screen's foot for fewer seats */
+#define MAT_ROOM_X0 (-7.805f)
+#define MAT_ROOM_Z0 1.85f
+#define MAT_ROOM_D 3.6f
+#define MAT_GAP 0.07f
+typedef struct mat_area { float x, z, s; } mat_area;
+static mat_area mat_at(int players, int seat) {
+  static mat_area cache[NF_MAX_SEATS + 1][NF_MAX_SEATS];
+  static bool done[NF_MAX_SEATS + 1];
+  if (players < 2 || players > NF_MAX_SEATS || seat < 0 || seat >= players) return (mat_area){ 0, 3.25f, 1 };
+  if (!done[players]) {
+    bk_seat_layout L = { .space = { MAT_ROOM_X0, MAT_ROOM_Z0, -2 * MAT_ROOM_X0, MAT_ROOM_D }, .w = NF_MAT_W, .h = NF_MAT_D, .gap = MAT_GAP,
+                         .arrange = BK_SEATS_ROW, .align_x = 0.5f, .align_y = 0 };
+    bk_seat_area a[NF_MAX_SEATS];
+    bk_seat_areas(&L, players, a);
+    for (int i = 0; i < players; i++) cache[players][i] = (mat_area){ a[i].r.x + a[i].r.w * 0.5f, a[i].r.y + a[i].r.h * 0.5f, a[i].scale };
+    done[players] = true;
+  }
+  return cache[players][seat];
+}
 t3_vec3 nf_mat_pos(int players, int seat) {
-  float span = players == 2 ? 5.6f : players == 3 ? 4.6f : 3.92f;
-  return (t3_vec3){ span * ((float)seat - (float)(players - 1) * 0.5f), 0.0f, 3.25f };
+  mat_area m = mat_at(players, seat);
+  return (t3_vec3){ m.x, 0.0f, m.z };
+}
+float nf_mat_scale(int players, int seat) { return mat_at(players, seat).s; }
+float nf_scale_at(int players, t3_vec3 p) {
+  for (int i = 0; i < players; i++) {
+    mat_area m = mat_at(players, i);
+    if (fabsf(p.x - m.x) > NF_MAT_W * 0.5f * m.s + MAT_GAP * 0.5f) continue;
+    float t = (p.z - (MAT_ROOM_Z0 - 0.6f)) / 0.6f;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    return 1 + (m.s - 1) * t;
+  }
+  return 1;
 }
 /* a mat: the stones in a row from the left, the Pass plaque (while that seat bids) on the right, the ledger below */
 t3_vec3 nf_stone_home(int players, int seat, int slot) {
-  (void)players;
-  t3_vec3 m = nf_mat_pos(players, seat);
-  return (t3_vec3){ m.x - NF_MAT_W * 0.5f + 0.44f + 0.66f * (float)slot, 0.0f, m.z - 0.6f };
+  mat_area m = mat_at(players, seat);
+  return (t3_vec3){ m.x + (-NF_MAT_W * 0.5f + 0.44f + 0.66f * (float)slot) * m.s, 0.0f, m.z - 0.6f * m.s };
 }
 t3_vec3 nf_pass_pos(int players, int seat) {
-  t3_vec3 m = nf_mat_pos(players, seat);
-  return (t3_vec3){ m.x + NF_MAT_W * 0.5f - 0.62f, 0.0f, m.z - 0.6f };
+  mat_area m = mat_at(players, seat);
+  return (t3_vec3){ m.x + (NF_MAT_W * 0.5f - 0.62f) * m.s, 0.0f, m.z - 0.6f * m.s };
 }
 t3_vec3 nf_bid_pos(int players, int seat) {
-  t3_vec3 m = nf_mat_pos(players, seat);
+  mat_area m = mat_at(players, seat);
   return (t3_vec3){ m.x - 0.55f, 0.0f, 0.66f };
 }
 t3_vec3 nf_target_pos(const nf_state *s, int t) {

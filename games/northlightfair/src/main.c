@@ -290,7 +290,11 @@ static void build_table(void) {
 static void place_seats(int players) {
   for (int s = 0; s < NF_MAX_SEATS; s++) {
     set_visible(V.mat[s], s < players);
-    if (s < players) cw_node3d_set_position(V.mat[s], v3(nf_mat_pos(players, s).x, 0.035f, nf_mat_pos(players, s).z));
+    if (s < players) {
+      float k = nf_mat_scale(players, s); /* fewer seats, bigger mats */
+      cw_node3d_set_position(V.mat[s], v3(nf_mat_pos(players, s).x, 0.035f, nf_mat_pos(players, s).z));
+      cw_node3d_set_scale(V.mat[s], v3(k, 1, k));
+    }
   }
 }
 /* the targets where the state puts them (Pass sits on the mat of the seat bidding) */
@@ -486,6 +490,8 @@ static void sync(float dt) {
     *p = bk_pose_approach(*p, to, 6.5f, dt);
     cw_node3d_set_position(V.stone[v], p->pos);
     cw_node3d_set_quaternion(V.stone[v], p->rot);
+    float sk = nf_scale_at(s->players, p->pos); /* on a mat, the mat's size */
+    cw_node3d_set_scale(V.stone[v], v3(sk, sk, sk));
   }
   /* the Pass plaque lies on the mat of the seat bidding */
   bool pass_on = s->phase == NF_BID && V.flow == FLOW_PLAY;
@@ -493,6 +499,8 @@ static void sync(float dt) {
   if (pass_on) {
     t3_vec3 pp = nf_pass_pos(s->players, s->bidder);
     cw_node3d_set_position(V.pass_plaque, v3(pp.x, 0.07f + 0.04f, pp.z));
+    float pk = nf_mat_scale(s->players, s->bidder);
+    cw_node3d_set_scale(V.pass_plaque, v3(pk, pk, pk));
   }
   /* the bell swings when a sale opens; the bag breathes while it may be drawn from */
   V.bell_swing = fmaxf(0, V.bell_swing - dt * 0.9f);
@@ -518,7 +526,7 @@ static void sync_cursor(float dt) {
     set_visible(V.glow[t], vis);
     if (!vis) continue;
     t3_vec3 p = nf_target_pos(s, t);
-    float r = t == TG_BAG ? 2.0f : t == TG_BELL ? 1.9f : t == TG_PASS ? 1.25f : 0.9f;
+    float r = (t == TG_BAG ? 2.0f : t == TG_BELL ? 1.9f : t == TG_PASS ? 1.25f : 0.9f) * nf_scale_at(s->players, p);
     cw_node3d_set_position(V.glow[t], v3(p.x, 0.005f, p.z));
     float k = V.glow_k[t];
     cw_node3d_set_scale(V.glow[t], v3(r, 1, t == TG_PASS ? r * 0.7f : r));
@@ -529,7 +537,7 @@ static void sync_cursor(float dt) {
   set_visible(V.marker, show);
   if (show) {
     t3_vec3 p = nf_target_pos(s, tgt);
-    float r = tgt == TG_BAG ? 2.2f : tgt == TG_BELL ? 2.1f : tgt == TG_PASS ? 1.35f : 0.98f;
+    float r = (tgt == TG_BAG ? 2.2f : tgt == TG_BELL ? 2.1f : tgt == TG_PASS ? 1.35f : 0.98f) * nf_scale_at(s->players, p);
     float pulse = 1 + 0.04f * sinf(V.t * 3.0f); /* a slow breath, never a flash */
     cw_node3d_set_position(V.marker, v3(p.x, 0.012f, p.z));
     cw_node3d_set_scale(V.marker, v3(r * pulse, 1, (tgt == TG_PASS ? r * 0.7f : r) * pulse));
@@ -647,6 +655,9 @@ static void hud_top(const nf_state *s, float u) {
   }
 }
 
+/* the seat-area check (tests/seat-shots.mjs): the share of the screen the mats cover, and the smallest mat scale */
+static float seat_cover, seat_scale;
+
 /* each trader's ledger on their mat: name, points, what the row is worth to them, goods held, and the bid */
 static void hud_mats(const nf_state *s, float u, const int *worth) {
   static int stale = -1;
@@ -657,11 +668,23 @@ static void hud_mats(const nf_state *s, float u, const int *worth) {
   const nf_state *show = stale ? &frozen : s;
   int turn = nf_game_turn(&V.g);
   bool zero = test_on("NF_TEST_WORTH_ZERO");
+  float u0 = u;
+  seat_cover = 0, seat_scale = 9;
   for (int p = 0; p < s->players; p++) {
     t3_vec3 m = nf_mat_pos(s->players, p);
-    float y0 = 0.07f;
-    cw_vec2 tl = screen_of(v3(m.x - NF_MAT_W * 0.5f, y0, m.z - NF_MAT_D * 0.5f));
-    cw_vec2 tr = screen_of(v3(m.x + NF_MAT_W * 0.5f, y0, m.z - NF_MAT_D * 0.5f));
+    float k = nf_mat_scale(s->players, p), hx = NF_MAT_W * 0.5f * k, hz = NF_MAT_D * 0.5f * k;
+    cw_vec2 q[4] = { screen_of(v3(m.x - hx, 0.07f, m.z - hz)), screen_of(v3(m.x + hx, 0.07f, m.z - hz)), screen_of(v3(m.x + hx, 0.07f, m.z + hz)), screen_of(v3(m.x - hx, 0.07f, m.z + hz)) };
+    float a2 = 0;
+    for (int i = 0; i < 4; i++) a2 += q[i].x * q[(i + 1) % 4].y - q[(i + 1) % 4].x * q[i].y;
+    seat_cover += fabsf(a2) * 0.5f / (V.canvas.x * V.canvas.y);
+    seat_scale = fminf(seat_scale, k);
+  }
+  for (int p = 0; p < s->players; p++) {
+    t3_vec3 m = nf_mat_pos(s->players, p);
+    float y0 = 0.07f, mk = nf_mat_scale(s->players, p), MW = NF_MAT_W * mk, MD = NF_MAT_D * mk;
+    u = u0 * fminf(mk, 1.15f); /* the plate and its words grow with the mat (held short of the bid chips above it) */
+    cw_vec2 tl = screen_of(v3(m.x - MW * 0.5f, y0, m.z - MD * 0.5f));
+    cw_vec2 tr = screen_of(v3(m.x + MW * 0.5f, y0, m.z - MD * 0.5f));
     cw_color sc = bk_seat_color(p);
     char b[64];
     const bk_seat *seat = &V.g.seat[p];
@@ -695,8 +718,9 @@ static void hud_mats(const nf_state *s, float u, const int *worth) {
       nf_text(V.display, b, chip.x + 10 * u, py + 6 * u, 28 * u, CREAM, CW_ALIGN_LEFT);
     }
     /* the ledger over the mat's light panel. Top: amber, banners, fields, rain | five crafts; bottom: eight landmarks */
-    cw_vec2 l0 = screen_of(v3(m.x - NF_MAT_W * 0.475f, y0, m.z - NF_MAT_D * 0.5f + NF_MAT_D * 0.48f));
-    cw_vec2 l1 = screen_of(v3(m.x + NF_MAT_W * 0.475f, y0, m.z - NF_MAT_D * 0.5f + NF_MAT_D * 0.86f));
+    u = u0 * mk; /* the ledger's counts at the mat's scale */
+    cw_vec2 l0 = screen_of(v3(m.x - MW * 0.475f, y0, m.z - MD * 0.5f + MD * 0.48f));
+    cw_vec2 l1 = screen_of(v3(m.x + MW * 0.475f, y0, m.z - MD * 0.5f + MD * 0.86f));
     float lx = l0.x, ly = l0.y, lw = l1.x - l0.x, lh = l1.y - l0.y;
     for (int row = 0; row < 2; row++) {
       int n = row == 0 ? 9 : 8;
@@ -723,6 +747,7 @@ static void hud_mats(const nf_state *s, float u, const int *worth) {
       }
     }
     /* the bid: a chip over the bid spot */
+    u = u0; /* the bid chips sit on the shared table */
     if (s->phase == NF_BID && V.flow == FLOW_PLAY) {
       t3_vec3 bw = nf_bid_pos(s->players, p);
       cw_vec2 bp = screen_of(v3(bw.x + (s->bid[p] == 0xff ? 0.55f : 1.15f), 0.1f, bw.z));
@@ -1052,6 +1077,8 @@ static void menu_update(cw_shell_screen screen, void *user) {
 static const bk_title TITLE = { .test_env = "NF_SEATS", .credits = &CREDITS, .how_to_play = how_to_play, .menu_update = menu_update };
 
 static void debug_register(void) {
+  cw_debug_f32("bk.seat_cover", &seat_cover);
+  cw_debug_f32("bk.seat_scale", &seat_scale);
   cw_debug_i32("nf.ticks", &D.ticks);
   cw_debug_i32("nf.flow", &D.flow); /* 0 how-to-play, 1 play, 2 a season's scoring, 3 results */
   cw_debug_i32("nf.in_match", &D.in_match);
@@ -1274,7 +1301,7 @@ static void update(void *user, double dt) {
       int d = s->score[p] - V.score[p].target;
       bk_counter_set(&V.score[p], s->score[p]);
       t3_vec3 m = nf_mat_pos(s->players, p);
-      bk_deltas_add(&V.deltas, screen_of(v3(m.x, 0.1f, m.z - NF_MAT_D * 0.5f)), d, d >= 0 ? cw_rgba(0.6f, 1, 0.7f, 1) : cw_rgba(1, 0.55f, 0.45f, 1));
+      bk_deltas_add(&V.deltas, screen_of(v3(m.x, 0.1f, m.z - NF_MAT_D * 0.5f * nf_mat_scale(s->players, p))), d, d >= 0 ? cw_rgba(0.6f, 1, 0.7f, 1) : cw_rgba(1, 0.55f, 0.45f, 1));
     }
     bk_counter_update(&V.score[p], fdt);
   }

@@ -46,6 +46,11 @@ typedef struct nf_game {
 t3_vec3 nf_slot_pos(int i);              /* a stall on the row */
 t3_vec3 nf_light_pos(int i);             /* a light's place on the season's sky board */
 t3_vec3 nf_mat_pos(int players, int seat);
+/* a mat's scale: 1 at four seats; fewer seats' mats (and the stones, the Pass plaque and the ledger on them) grow into
+ * the room the missing mats used (bk_seat_areas), down to the screen's foot */
+float nf_mat_scale(int players, int seat);
+/* a piece's scale where it lies: its mat's on a mat, 1 elsewhere on the table, eased between */
+float nf_scale_at(int players, t3_vec3 p);
 t3_vec3 nf_stone_home(int players, int seat, int slot);
 t3_vec3 nf_bid_pos(int players, int seat);  /* where a seat's bid stone sits during a sale */
 t3_vec3 nf_pass_pos(int players, int seat);
