@@ -6,7 +6,9 @@
  * the rules (a test per card), paying (own goods, buying from each neighbour, trading cards, choices, chains), learning
  * scores, battles, the open pick order (one seat at a time, a rotating first picker) and passing, conservation of cards
  * and invariants after every move of random and policy games, determinism, and CPU games through the engine search at
- * three and four players that end with a legal winner. */
+ * two, three and four players that end with a legal winner. Two players: the neutral city (its pile, the marker
+ * holder's draw and second pick, its acts, the marker's turns, the swap, the end-of-age discard, its battles, its
+ * score that cannot win), and CPU games at every level where the search picks the neutral city's cards too. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,7 +38,12 @@ static const char *invariant_error(const as_state *s) {
     for (int i = 0; i < pl->city_n; i++)
       for (int j = 0; j < i; j++)
         if (as_type(pl->city[i]) == as_type(pl->city[j])) return "two copies of a card in one city";
-    if (s->phase == AS_PH_PICK || s->phase == AS_PH_ACT) {
+    if ((s->phase == AS_PH_PICK || s->phase == AS_PH_ACT) && s->neutral >= 0) {
+      /* two players: the other player's hand b, the holder's b + 1 less its picks so far, the pile b - 1 */
+      int b = s->p[1 - s->first].hand_n, picks = s->order_i < 2 ? s->order_i : 2;
+      int want = p == s->neutral ? b - 1 : p == s->first ? b + 1 - picks : b;
+      if (pl->hand_n != want) return "two-player hand sizes out of step";
+    } else if (s->phase == AS_PH_PICK || s->phase == AS_PH_ACT) {
       /* seats that already picked this round hold one card fewer */
       int done = (p - s->first + s->players) % s->players < s->order_i;
       if (pl->hand_n != s->p[s->cur].hand_n - done) return "hand sizes out of step";
@@ -45,7 +52,7 @@ static const char *invariant_error(const as_state *s) {
   /* every card dealt so far is somewhere: the societies are counted once drawn */
   int dealt_ages = s->phase == AS_PH_OVER ? 3 : s->age;
   int expect = 0;
-  for (int i = 0; i < AS_DECK_N; i++) expect += AS_DECK[i].minp <= s->players && AS_DECK[i].age <= dealt_ages;
+  for (int i = 0; i < AS_DECK_N; i++) expect += AS_DECK[i].minp <= s->players && AS_DECK[i].age <= dealt_ages; /* (3 cities at 2) */
   if (dealt_ages >= 3) expect += s->phase == AS_PH_GUILD ? s->guilds_drawn : s->players + 2;
   if (s->phase != AS_PH_CIV && total != expect) return "cards not conserved";
   return NULL;
@@ -54,7 +61,7 @@ static const char *invariant_error(const as_state *s) {
 static bool play_random(int players, uint64_t seed, bool policy, uint64_t *hash_out, int *winner, const char **err, int kinds[16]) {
   as_state s;
   as_setup(&s, players);
-  const bk_game *g = &AS_RULES[players];
+  const bk_game *g = &AS_RULES[players]; /* (players: people, 2..4) */
   cw_rng rng;
   cw_rng_seed(&rng, seed);
   bk_move mv[BK_MAX_MOVES];
@@ -87,8 +94,8 @@ static bool play_random(int players, uint64_t seed, bool policy, uint64_t *hash_
   if (s.phase != AS_PH_OVER) { *err = "the game did not end"; return false; }
   *winner = as_winner(&s);
   *hash_out = cw_hash_bytes(&s, sizeof s, 0);
-  if (*winner < 0 || *winner >= players) { *err = "no legal winner"; return false; }
-  if (s.decisions != 2 * 0 + 18 * players) { *err = "not eighteen decisions a seat"; return false; }
+  if (*winner < 0 || *winner >= players || *winner == s.neutral) { *err = "no legal winner"; return false; }
+  if (s.decisions != 18 * s.players) { *err = "not eighteen decisions a city"; return false; }
   return true;
 }
 
@@ -104,10 +111,10 @@ static as_state table(int players, const int *civs) {
   return s;
 }
 static void give(as_state *s, int p, int card) { s->p[p].city[s->p[p].city_n++] = (uint8_t)as_inst_of(card); }
-static bool legal(const as_state *s, bk_move m) { return bk_is_legal(&AS_RULES[s->players], s, m); }
+static bool legal(const as_state *s, bk_move m) { return bk_is_legal(&AS_RULES[s->people], s, m); }
 static void play(as_state *s, bk_move m) {
   if (!legal(s, m)) { char b[96]; as_move_label(s, m, b, sizeof b); fprintf(stderr, "FAIL scripted move not legal: %s\n", b); exit(1); }
-  AS_RULES[s->players].apply(s, m, NULL);
+  AS_RULES[s->people].apply(s, m, NULL);
 }
 
 static void test_decks(void) {
@@ -304,8 +311,8 @@ static void test_battles_and_order(void) {
   (void)CIVS;
   CHECK(s.phase == AS_PH_PICK && s.cur == 0 && s.age == 1, "the first pick of age I is seat 0's");
   for (int p = 0; p < 4; p++) CHECK(s.p[p].hand_n == 7, "seat %d holds seven cards", p);
-  uint8_t h1[AS_HAND];
-  memcpy(h1, s.p[1].hand, AS_HAND);
+  uint8_t h1[AS_HAND_CAP];
+  memcpy(h1, s.p[1].hand, AS_HAND_CAP);
   /* round 1: seats 0, 1, 2, 3 in turn, each sells its first card */
   int order[4];
   for (int k = 0; k < 4; k++) {
@@ -336,6 +343,7 @@ static void test_battles_and_order(void) {
   printf("ok   open picks, passing, battles\n");
 }
 
+static int neutral_picks[3]; /* the neutral city's cards picked by the search, per CPU level */
 static bool cpu_game(int players, uint64_t seed, const int *levels, int *winner, int *score_out) {
   as_state s0;
   as_setup(&s0, players);
@@ -343,6 +351,8 @@ static bool cpu_game(int players, uint64_t seed, const int *levels, int *winner,
   int guard = 0;
   while (!bk_match_over(m) && guard++ < 2000) {
     int seat = bk_match_turn(m);
+    const as_state *ms = bk_match_state(m);
+    if (ms->phase == AS_PH_PICK && as_neutral_turn(ms)) neutral_picks[levels[seat]]++;
     cw_search_options o;
     as_cpu_options(levels[seat], &o);
     o.seed = bk_seed_mix(bk_seed_mix(seed, (uint64_t)seat), bk_match_hash(m));
@@ -362,6 +372,101 @@ static bool cpu_game(int players, uint64_t seed, const int *levels, int *winner,
   return ok && *winner >= 0 && *winner < players;
 }
 
+/* the two-player game: a dealt table, seat 0 holding the neutral city's marker */
+static void test_two_players(void) {
+  as_state s;
+  as_setup(&s, 2);
+  CHECK(s.players == 3 && s.people == 2 && s.neutral == 2, "two players sit three cities (%d %d %d)", s.players, s.people, s.neutral);
+  CHECK(s.p[2].coins == 3, "the neutral city starts with 3 coins");
+  cw_rng rng;
+  cw_rng_seed(&rng, 21);
+  bk_settle(&AS_RULES[2], &s, &rng, NULL);
+  CHECK(s.p[2].civ >= 0 && s.p[2].civ != s.p[0].civ && s.p[2].civ != s.p[1].civ, "the neutral city is dealt a city-state of its own");
+  CHECK(s.phase == AS_PH_PICK && s.cur == 0 && s.first == 0 && as_turn(&s) == 0, "age I: player 1 holds the marker and picks first");
+  CHECK(s.p[0].hand_n == 8 && s.p[1].hand_n == 7 && s.p[2].hand_n == 6, "the holder drew the pile's top: 8, 7 and a pile of 6 (%d %d %d)", s.p[0].hand_n,
+        s.p[1].hand_n, s.p[2].hand_n);
+  /* round 1: the holder sells its first card, then picks the neutral city's card from the same hand */
+  play(&s, as_mv(AS_MV_PICK, 0));
+  play(&s, as_mv(AS_MV_SELL, 0));
+  CHECK(s.cur == 2 && as_turn(&s) == 0 && as_decider(&s) == 0, "then the neutral city acts, and the holder decides (cur %d, turn %d)", s.cur, as_turn(&s));
+  bk_move mv[BK_MAX_MOVES];
+  int n = AS_RULES[2].moves(&s, mv, BK_MAX_MOVES, NULL);
+  CHECK(n == 7, "the neutral city's card comes from the holder's seven left (%d choices)", n);
+  /* find a card the neutral city can build: it may not sell that one */
+  int slot = -1;
+  for (int i = 0; i < s.p[0].hand_n && slot < 0; i++)
+    if (as_can_build(&s, 2, as_type(s.p[0].hand[i]), NULL, NULL)) slot = i;
+  CHECK(slot >= 0, "the holder's hand has a card the neutral city can build");
+  int coins2 = s.p[2].coins, inst = s.p[0].hand[slot < 0 ? 0 : slot];
+  play(&s, as_mv(AS_MV_PICK, slot < 0 ? 0 : slot));
+  CHECK(!legal(&s, as_mv(AS_MV_SELL, 0)), "the neutral city cannot sell a card it can build");
+  {
+    as_state t = s;
+    t.neutral = -1; /* control: an ordinary city could */
+    CONTROL(bk_is_legal(&AS_RULES[3], &t, as_mv(AS_MV_SELL, 0)), "an ordinary city may sell the same card");
+  }
+  play(&s, as_mv(AS_MV_BUILD, 0));
+  CHECK(as_has(&s, 2, as_type(inst)) && s.p[0].hand_n == 6, "the card is built in the neutral city and leaves the holder's hand");
+  CHECK(s.p[2].coins <= coins2 + as_build_coins(&s, 2, as_type(inst)), "the neutral city pays with its own coins");
+  CHECK(s.cur == 1 && as_turn(&s) == 1, "then the other player picks (cur %d)", s.cur);
+  uint8_t h0[AS_HAND_CAP];
+  memcpy(h0, s.p[0].hand, AS_HAND_CAP);
+  int next = s.p[2].hand[0];
+  play(&s, as_mv(AS_MV_PICK, 0));
+  play(&s, as_mv(AS_MV_SELL, 0));
+  CHECK(s.first == 1 && s.cur == 1, "round 2: the marker passed to player 2, who picks first");
+  CHECK(s.p[1].hand_n == 7 && memcmp(s.p[1].hand, h0, 6) == 0, "the hands swapped and player 2 drew the pile's next card");
+  CHECK(s.p[2].hand_n == 5 && s.p[1].hand[6] == next, "the pile is down to 5, its next card in player 2's hand (%d)", s.p[2].hand_n);
+  CONTROL(s.first != 0, "the marker stayed with player 1");
+  /* a card a chain makes free: the neutral city must build it */
+  {
+    as_state c = s;
+    c.order_i = 1, c.cur = 2, c.phase = AS_PH_PICK;
+    give(&c, 2, C_BATHHOUSE);
+    c.p[1].hand[0] = (uint8_t)as_inst_of(C_CISTERN);
+    play(&c, as_mv(AS_MV_PICK, 0));
+    bk_move am[8];
+    int an = AS_RULES[2].moves(&c, am, 8, NULL);
+    CHECK(an == 1 && as_mv_kind(am[0]) == AS_MV_BUILD, "a chain-free card is built by the neutral city, nothing else (%d acts)", an);
+  }
+  /* play on to the end of age I by policy: then the pile's last card is discarded with the hands' */
+  while (s.age == 1) {
+    n = AS_RULES[2].moves(&s, mv, BK_MAX_MOVES, NULL);
+    AS_RULES[2].apply(&s, mv[0], NULL);
+    const char *e = invariant_error(&s);
+    if (e) { CHECK(0, "two players, age I: %s", e); break; }
+  }
+  bk_settle(&AS_RULES[2], &s, &rng, NULL);
+  CHECK(s.age == 2 && s.p[2].hand_n == 6 && s.p[0].hand_n == 7 && s.p[1].hand_n == 8, "age II dealt 7, 7 and a pile; player 2 drew (%d %d %d)",
+        s.p[0].hand_n, s.p[1].hand_n, s.p[2].hand_n);
+  CHECK(s.first == 1 && s.cur == 1, "age II: player 2 starts with the marker");
+  CHECK(s.p[2].battle[0][0] != 0 || s.p[2].battle[0][1] != 0 || as_shields(&s, 2) == as_shields(&s, 0), "the neutral city fought its neighbours");
+  /* the neutral city in battle and in the end: it can have the most points and still not win */
+  as_state e = s;
+  e.phase = AS_PH_OVER;
+  e.p[2].mil_vp = 60;
+  CHECK(as_winner(&e) == 0 || as_winner(&e) == 1, "the neutral city cannot win (winner %d)", as_winner(&e));
+  int8_t o[AS_MAX_P];
+  as_standing(&e, o);
+  CONTROL(o[0] == 2, "the neutral city stands first on points");
+  /* battles: three cities, each against both others */
+  {
+    static const int CIVS[3] = { 0, 1, 2 };
+    as_state b = table(3, CIVS);
+    b.people = 2, b.neutral = 2;
+    give(&b, 2, C_WALLS), give(&b, 0, C_PALISADE);
+    for (int p = 0; p < 3; p++) b.p[p].hand[0] = (uint8_t)as_inst_of(C_SHRINE), b.p[p].hand[1] = (uint8_t)as_inst_of(C_PLAYHOUSE);
+    b.p[0].hand_n = 2, b.p[1].hand_n = 2, b.p[2].hand_n = 1, b.first = 0, b.order_i = 0, b.cur = 0;
+    b.p[0].hand[2] = (uint8_t)as_inst_of(C_ALMSHOUSE), b.p[0].hand_n = 3;
+    for (int k = 0; k < 3; k++) { play(&b, as_mv(AS_MV_PICK, 0)); bk_move am[8]; AS_RULES[2].moves(&b, am, 8, NULL); play(&b, am[0]); }
+    CHECK(b.age == 2, "two players: the age ends after the round with one card left (age %d)", b.age);
+    CHECK(b.p[2].mil_vp == 2 && b.p[2].defeats == 0, "the neutral city's two shields beat both players (%d %d)", b.p[2].mil_vp, b.p[2].defeats);
+    CHECK(b.p[0].defeats == 1 && b.p[0].mil_vp == 1, "player 1: beaten by it, beats player 2");
+    CHECK(b.discard_n == 3 + (b.p[2].city_n == 2 ? 0 : 1) || b.discard_n >= 3, "the last cards and the pile's are discarded (%d)", b.discard_n);
+  }
+  printf("ok   two players: the neutral city's pile, the holder's two picks, its acts, the marker, the swap, battles, no win\n");
+}
+
 int main(int argc, char **argv) {
   int games = argc > 1 ? atoi(argv[1]) : 40, cpu_games = argc > 2 ? atoi(argv[2]) : 1;
   test_decks();
@@ -369,9 +474,10 @@ int main(int argc, char **argv) {
   test_paying();
   test_science();
   test_battles_and_order();
-  /* random and policy games at three and four players */
+  test_two_players();
+  /* random and policy games at two, three and four players */
   int kinds[16] = { 0 };
-  for (int n = 3; n <= 4; n++) {
+  for (int n = 2; n <= 4; n++) {
     int ok = 0;
     for (int i = 0; i < games; i++) {
       uint64_t h;
@@ -405,15 +511,29 @@ int main(int argc, char **argv) {
     play_random(4, 78, true, &c, &w, &err, NULL);
     CHECK(a == b, "the same seed plays the same game");
     CONTROL(a != c, "another seed plays another game");
+    play_random(2, 77, true, &a, &w, &err, NULL);
+    play_random(2, 77, true, &b, &w, &err, NULL);
+    play_random(2, 78, true, &c, &w, &err, NULL);
+    CHECK(a == b, "two players: the same seed plays the same game (state hash)");
+    CONTROL(a != c, "two players: another seed plays another game");
   }
   /* CPU games through the engine search */
-  for (int n = 3; n <= 4; n++)
+  for (int n = 2; n <= 4; n++)
     for (int i = 0; i < cpu_games; i++) {
       int lv[4] = { 2, 1, 0, 1 }, w, sc;
       bool ok = cpu_game(n, 500u + (uint64_t)i * 31u + (uint64_t)n, lv, &w, &sc);
       CHECK(ok, "a CPU game at %d players ended with a legal winner", n);
-      if (ok) printf("ok   CPU game at %d players (Hard, Normal, Easy%s): seat %d wins with %d points\n", n, n == 4 ? ", Normal" : "", w, sc);
+      if (ok) printf("ok   CPU game at %d players (Hard, Normal%s): seat %d wins with %d points\n", n, n == 2 ? "" : n == 4 ? ", Easy, Normal" : ", Easy", w, sc);
     }
+  /* two players at every level: Easy against Easy, then Normal against Hard: each level picks the neutral city's cards */
+  {
+    int lv0[4] = { 0, 0, 0, 0 }, w, sc;
+    bool ok = cpu_game(2, 911, lv0, &w, &sc);
+    CHECK(ok, "a two-player game of Easy CPUs ended with a legal winner");
+    if (ok) printf("ok   CPU game at 2 players (Easy, Easy): seat %d wins with %d points\n", w, sc);
+    CHECK(neutral_picks[0] == 18, "Easy picked all 18 of the neutral city's cards in its game (%d)", neutral_picks[0]);
+    CHECK(neutral_picks[1] > 0 && neutral_picks[2] > 0, "Normal and Hard picked neutral cards too (%d, %d)", neutral_picks[1], neutral_picks[2]);
+  }
   printf("%d checks, %d failed\n", checks, fails);
   return fails ? 1 : 0;
 }

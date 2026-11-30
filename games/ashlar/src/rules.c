@@ -10,8 +10,11 @@
 int as_battle_points(int age) { return age == 1 ? 1 : age == 2 ? 3 : 5; }
 
 void as_setup(as_state *s, int players) {
-  if (players < AS_MIN_P || players > AS_MAX_P) CW_FATAL("ashlar: %d players (3 or 4)", players);
+  if (players < AS_MIN_P || players > AS_MAX_P) CW_FATAL("ashlar: %d players (2 to 4)", players);
   memset(s, 0, sizeof *s);
+  s->people = (int8_t)players;
+  s->neutral = -1;
+  if (players == 2) players = 3, s->neutral = 2; /* the neutral city is the third */
   s->players = (int8_t)players;
   s->phase = AS_PH_CIV;
   s->age = 0;
@@ -26,9 +29,27 @@ int as_turn(const as_state *s) {
   case AS_PH_GUILD:
   case AS_PH_DEAL: return BK_CHANCE;
   case AS_PH_PICK:
-  case AS_PH_ACT: return s->cur;
+  case AS_PH_ACT: return as_decider(s);
   default: return -1;
   }
+}
+
+int as_decider(const as_state *s) { return as_neutral_turn(s) ? s->first : s->cur; }
+
+int as_round_seat(const as_state *s, int k) {
+  if (s->neutral < 0) return (s->first + k) % s->players;
+  return k == 0 ? s->first : k == 1 ? s->neutral : 1 - s->first; /* the holder, the holder's pick for the neutral city, the other */
+}
+
+unsigned as_acts(const as_state *s, int slot) {
+  int p = s->cur, card = as_type(s->p[as_decider(s)].hand[slot]);
+  bool fr;
+  unsigned a = 0;
+  if (as_can_build(s, p, card, NULL, &fr)) a |= 1u << AS_MV_BUILD;
+  if (as_neutral_turn(s) && fr) return a; /* the neutral city builds what a chain makes free */
+  if (as_can_stage(s, p, NULL)) a |= 1u << AS_MV_STAGE;
+  if (!as_neutral_turn(s) || !a) a |= 1u << AS_MV_SELL; /* it sells only what it can do nothing else with */
+  return a;
 }
 
 bool as_has(const as_state *s, int p, int card) {
@@ -295,7 +316,9 @@ int as_winner(const as_state *s) {
   if (s->phase != AS_PH_OVER) return -1;
   int8_t o[AS_MAX_P];
   as_standing(s, o);
-  return o[0];
+  for (int k = 0; k < s->players; k++)
+    if (o[k] != s->neutral) return o[k]; /* the neutral city cannot win */
+  return -1;
 }
 
 int as_build_coins(const as_state *s, int p, int card) {
@@ -314,6 +337,7 @@ static void start_age(as_state *s, int age) {
     }
   s->deal_i = 0;
   s->guilds_drawn = 0;
+  if (s->neutral >= 0) s->first = (int8_t)(age == 2 ? 1 : 0); /* the marker starts each age with the other player */
   s->phase = age == 3 ? AS_PH_GUILD : AS_PH_DEAL;
 }
 
@@ -338,15 +362,28 @@ static void to_discard(as_state *s, uint8_t card) {
   s->discard[s->discard_n++] = card;
 }
 
+/* a round begins: the neutral city's marker holder takes the top card of its pile */
+static void start_round(as_state *s) {
+  s->order_i = 0;
+  s->cur = (int8_t)as_round_seat(s, 0);
+  s->phase = AS_PH_PICK;
+  if (s->neutral < 0) return;
+  as_player *pile = &s->p[s->neutral], *h = &s->p[s->first];
+  if (pile->hand_n < 1 || h->hand_n >= AS_HAND_CAP) CW_FATAL("ashlar: the neutral city's pile is empty at a round's start");
+  h->hand[h->hand_n++] = pile->hand[0];
+  for (int i = 0; i + 1 < pile->hand_n; i++) pile->hand[i] = pile->hand[i + 1];
+  pile->hand[--pile->hand_n] = 0;
+}
+
 static void next_seat(as_state *s) {
   s->order_i++;
   s->slot = -1;
   if (s->order_i < s->players) {
-    s->cur = (int8_t)((s->first + s->order_i) % s->players);
+    s->cur = (int8_t)as_round_seat(s, s->order_i);
     s->phase = AS_PH_PICK;
     return;
   }
-  s->first = (int8_t)((s->first + 1) % s->players);
+  s->first = (int8_t)(s->neutral >= 0 ? 1 - s->first : (s->first + 1) % s->players);
   s->order_i = 0;
   s->pick++;
   if (s->p[0].hand_n <= 1) { /* the age ends: the last cards are discarded, then the battles */
@@ -360,17 +397,17 @@ static void next_seat(as_state *s) {
     start_age(s, s->age + 1);
     return;
   }
-  /* the hands pass: to the left in ages I and III, to the right in age II */
-  uint8_t h[AS_MAX_P][AS_HAND];
+  /* the hands pass: to the left in ages I and III, to the right in age II (two players swap; the pile stays) */
+  uint8_t h[AS_MAX_P][AS_HAND_CAP];
   int8_t hn[AS_MAX_P];
-  for (int p = 0; p < s->players; p++) memcpy(h[p], s->p[p].hand, AS_HAND), hn[p] = s->p[p].hand_n;
+  for (int p = 0; p < s->players; p++) memcpy(h[p], s->p[p].hand, AS_HAND_CAP), hn[p] = s->p[p].hand_n;
   for (int p = 0; p < s->players; p++) {
-    int to = s->age == 2 ? as_right(s, p) : as_left(s, p);
-    memcpy(s->p[to].hand, h[p], AS_HAND);
+    if (p == s->neutral) continue;
+    int to = s->neutral >= 0 ? 1 - p : s->age == 2 ? as_right(s, p) : as_left(s, p);
+    memcpy(s->p[to].hand, h[p], AS_HAND_CAP);
     s->p[to].hand_n = hn[p];
   }
-  s->cur = s->first;
-  s->phase = AS_PH_PICK;
+  start_round(s);
 }
 
 static void take_from_hand(as_player *pl, int slot) {
@@ -412,22 +449,19 @@ static void apply(void *st, bk_move m, void *u) {
     s->pool[s->pool_n] = 0;
     as_player *pl = &s->p[s->deal_i / AS_HAND];
     pl->hand[pl->hand_n++] = (uint8_t)a;
-    if (++s->deal_i >= AS_HAND * s->players) {
-      s->phase = AS_PH_PICK;
-      s->cur = s->first;
-      s->order_i = 0;
-    }
+    if (++s->deal_i >= AS_HAND * s->players) start_round(s);
     return;
   }
   case AS_PH_PICK:
-    if (k != AS_MV_PICK || a >= s->p[s->cur].hand_n) CW_FATAL("ashlar: a pick that is not a hand slot");
+    if (k != AS_MV_PICK || a >= s->p[as_decider(s)].hand_n) CW_FATAL("ashlar: a pick that is not a hand slot");
     s->slot = (int8_t)a;
     s->phase = AS_PH_ACT;
     return;
   case AS_PH_ACT: {
     int p = s->cur;
-    as_player *pl = &s->p[p];
-    int inst = pl->hand[s->slot], card = as_type(inst);
+    as_player *pl = &s->p[p], *hp = &s->p[as_decider(s)]; /* the city acting, the hand the card comes from */
+    int inst = hp->hand[s->slot], card = as_type(inst);
+    if (!(as_acts(s, s->slot) >> k & 1)) CW_FATAL("ashlar: act %d is not legal here", k);
     s->last_seat = (int8_t)p, s->last_kind = (int8_t)k, s->last_card = (int8_t)card, s->last_inst = (uint8_t)inst;
     s->last_free = 0, s->last_pay_l = s->last_pay_r = 0, s->last_gain = 0, s->last_stage = -1;
     if (k == AS_MV_BUILD) {
@@ -436,7 +470,7 @@ static void apply(void *st, bk_move m, void *u) {
       if (!as_can_build(s, p, card, &pay, &fr)) CW_FATAL("ashlar: building %s is not legal", AS_CARDS[card].name);
       if (!fr) pay_out(s, p, &pay);
       s->last_free = fr;
-      take_from_hand(pl, s->slot);
+      take_from_hand(hp, s->slot);
       pl->city[pl->city_n++] = (uint8_t)inst;
       int g = as_build_coins(s, p, card);
       pl->coins = (int16_t)(pl->coins + g);
@@ -445,7 +479,7 @@ static void apply(void *st, bk_move m, void *u) {
       as_pay pay;
       if (!as_can_stage(s, p, &pay)) CW_FATAL("ashlar: raising a stage is not legal");
       pay_out(s, p, &pay);
-      take_from_hand(pl, s->slot);
+      take_from_hand(hp, s->slot);
       pl->stage_card[pl->stages] = (uint8_t)inst;
       const as_stage *sg = &AS_CIV[pl->civ].stage[pl->stages];
       s->last_stage = pl->stages;
@@ -453,7 +487,7 @@ static void apply(void *st, bk_move m, void *u) {
       pl->coins = (int16_t)(pl->coins + sg->coins);
       s->last_gain = (int8_t)sg->coins;
     } else if (k == AS_MV_SELL) {
-      take_from_hand(pl, s->slot);
+      take_from_hand(hp, s->slot);
       to_discard(s, (uint8_t)inst);
       pl->coins = (int16_t)(pl->coins + 3);
       s->last_gain = 3;
@@ -474,12 +508,11 @@ static int moves(const void *st, bk_move *out, int cap, void *u) {
   const as_state *s = st;
   int n = 0;
   if (s->phase == AS_PH_PICK) {
-    for (int i = 0; i < s->p[s->cur].hand_n; i++) out[n++] = as_mv(AS_MV_PICK, i);
+    for (int i = 0; i < s->p[as_decider(s)].hand_n; i++) out[n++] = as_mv(AS_MV_PICK, i);
   } else if (s->phase == AS_PH_ACT) {
-    int card = as_type(s->p[s->cur].hand[s->slot]);
-    if (as_can_build(s, s->cur, card, NULL, NULL)) out[n++] = as_mv(AS_MV_BUILD, 0);
-    if (as_can_stage(s, s->cur, NULL)) out[n++] = as_mv(AS_MV_STAGE, 0);
-    out[n++] = as_mv(AS_MV_SELL, 0);
+    unsigned a = as_acts(s, s->slot);
+    for (int k = AS_MV_BUILD; k <= AS_MV_SELL; k++)
+      if (a >> k & 1) out[n++] = as_mv(k, 0);
   }
   return n;
 }
@@ -556,10 +589,10 @@ static void evaluate(const void *st, float *score, void *u) {
   const as_state *s = st;
   if (s->phase == AS_PH_OVER) {
     int w = as_winner(s);
-    for (int i = 0; i < s->players; i++) score[i] = (i == w ? BK_WIN : BK_LOSS) - (float)s->decisions + (float)as_score(s, i).total;
+    for (int i = 0; i < s->people; i++) score[i] = (i == w ? BK_WIN : BK_LOSS) - (float)s->decisions + (float)as_score(s, i).total;
     return;
   }
-  for (int i = 0; i < s->players; i++) score[i] = seat_value(s, i);
+  for (int i = 0; i < s->people; i++) score[i] = seat_value(s, i);
 }
 
 static bool chain_source(int card) {
@@ -650,17 +683,23 @@ static float act_value(const as_state *s, int p, int card, int kind) {
   return 0.9f;
 }
 
+static float best_act(const as_state *s, int p, int card) {
+  float v = act_value(s, p, card, AS_MV_SELL);
+  float b = act_value(s, p, card, AS_MV_BUILD), st = act_value(s, p, card, AS_MV_STAGE);
+  if (b > v) v = b;
+  if (st > v) v = st;
+  return v;
+}
+
 float as_move_value(const as_state *s, bk_move m) {
-  int k = as_mv_kind(m), a = as_mv_a(m), p = s->cur;
+  int k = as_mv_kind(m), a = as_mv_a(m), p = s->cur, d = as_decider(s);
   if (s->phase == AS_PH_PICK && k == AS_MV_PICK) {
-    int card = as_type(s->p[p].hand[a]);
-    float v = act_value(s, p, card, AS_MV_SELL);
-    float b = act_value(s, p, card, AS_MV_BUILD), st = act_value(s, p, card, AS_MV_STAGE);
-    if (b > v) v = b;
-    if (st > v) v = st;
-    return v;
+    int card = as_type(s->p[d].hand[a]);
+    /* for the neutral city: the card the other player would want most (what stays in this hand passes to them) */
+    if (as_neutral_turn(s)) return best_act(s, 1 - d, card) - 0.25f * best_act(s, p, card);
+    return best_act(s, p, card);
   }
-  if (s->phase == AS_PH_ACT) return act_value(s, p, as_type(s->p[p].hand[s->slot]), k);
+  if (s->phase == AS_PH_ACT) return act_value(s, p, as_type(s->p[d].hand[s->slot]), k);
   return 0;
 }
 
@@ -680,7 +719,7 @@ static bk_move playout(const void *st, const bk_move *mv, int n, cw_rng *rng, vo
 
 #define AS_GAME(n) { .players = n, .state_size = sizeof(as_state), .moves = moves, .apply = apply, .turn = turn_cb, \
                      .terminal = terminal, .evaluate = evaluate, .outcomes = outcomes, .priority = priority, .playout = playout }
-const bk_game AS_RULES[AS_MAX_P + 1] = { AS_GAME(3), AS_GAME(3), AS_GAME(3), AS_GAME(3), AS_GAME(4) };
+const bk_game AS_RULES[AS_MAX_P + 1] = { AS_GAME(2), AS_GAME(2), AS_GAME(2), AS_GAME(3), AS_GAME(4) };
 
 void as_cpu_options(int level, cw_search_options *o) {
   cw_search_level_options(level, CW_SEARCH_MCTS, o);
@@ -694,7 +733,7 @@ void as_cpu_options(int level, cw_search_options *o) {
 void as_move_label(const as_state *s, bk_move m, char *buf, size_t cap) {
   int k = as_mv_kind(m), a = as_mv_a(m);
   switch (k) {
-  case AS_MV_PICK: snprintf(buf, cap, "pick %s", AS_CARDS[as_type(s->p[s->cur].hand[a])].name); break;
+  case AS_MV_PICK: snprintf(buf, cap, "pick %s%s", AS_CARDS[as_type(s->p[as_decider(s)].hand[a])].name, as_neutral_turn(s) ? " for the neutral city" : ""); break;
   case AS_MV_BUILD: snprintf(buf, cap, "build"); break;
   case AS_MV_STAGE: snprintf(buf, cap, "raise a wonder stage"); break;
   case AS_MV_SELL: snprintf(buf, cap, "sell for 3 coins"); break;

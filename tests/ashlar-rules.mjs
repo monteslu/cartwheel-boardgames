@@ -1,8 +1,8 @@
 // Ashlar's rules headless (games/ashlar/tests/test_rules.c): the decks at three and four players, every card's effect
 // built through the rules, paying (own goods, neighbours, trading cards, choices, chains), learning, battles, the open
-// pick order and passing, card conservation and invariants after every move of random and policy games, determinism, and
-// CPU games through the engine search at three and four players with a legal winner; each family with a control that
-// must fail.
+// pick order and passing, the two-player game's neutral city, card conservation and invariants after every move of random
+// and policy games, determinism, and CPU games through the engine search at two, three and four players with a legal
+// winner (at two, every CPU level picks the neutral city's cards); each family with a control that must fail.
 //
 //   node tests/ashlar-rules.mjs [random-games-per-count] [cpu-games-per-count]
 import { spawnSync } from 'node:child_process';
@@ -21,5 +21,5 @@ const out = `${r.stdout || ''}${r.stderr || ''}`;
 const controls = (out.match(/^CONTROL .* caught$/gm) || []).length;
 process.stdout.write(out);
 if (r.status !== 0) fail(`ashlar rules (exit ${r.status ?? r.signal})`);
-if (controls < 8) fail(`ashlar rules: ${controls} controls caught, expected 8`);
+if (controls < 12) fail(`ashlar rules: ${controls} controls caught, expected 12`);
 console.log(`ok   ashlar rules (${controls} controls caught)`);
