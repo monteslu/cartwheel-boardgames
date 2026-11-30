@@ -28,7 +28,10 @@ static const uint32_t SEAT_RGBA[KC_MAX_P] = { 0xf4b04cffu, 0x6a9cf0ffu, 0xf07c98
 /* wood: warm brown cubes with a grain (its texture), oil: glossy black barrels with light steel hoops and rims (they must
  * read on the dark market, cards and maps), garbage: yellow bins, uranium: rods with a cyan glow (not green: green and
  * yellow look alike in the commonest colour blindness). Told apart by shape as well as colour. */
-static const uint32_t KIND_HEX[6] = { 0x7a4a26u, 0x2a2c32u, 0x9a8228u, 0x267068u, 0x4c4f58u, 0x4a90c8u };
+/* plant cards by kind: wood brown, oil black, garbage ochre, uranium red, a wood-or-oil plant split brown and black,
+ * wind and sun a pale leaf green with dark ink (apart from each other in the common colour blindnesses as well) */
+static const uint32_t KIND_HEX[6] = { 0x6a3e22u, 0x26282eu, 0xc8a030u, 0xc8284cu, 0x4c4f58u, 0xb8e2a0u };
+#define CLEAN_INK 0x1e3a22ffu /* the dark green of the sun on a wind-and-sun card (8.6:1 on its green) */
 static const uint32_t FUEL_HEX[KC_NFUEL] = { 0xffffffu, 0xffffffu, 0xd8b23cu, 0x40d0e0u }; /* wood and oil: their textures */
 static const uint32_t FUEL_UI[KC_NFUEL] = { 0xb87840ffu, 0x0c0c0effu, 0xe8c850ffu, 0x6ae8f0ffu }; /* icon fills */
 static const uint32_t FUEL_TEXT[KC_NFUEL] = { 0xd89a5cffu, 0xd4d8e0ffu, 0xe8c850ffu, 0x6ae8f0ffu }; /* market labels: oil in light steel */
@@ -291,7 +294,7 @@ static void fuel_icon(int fuel, float cx, float cy, float s) {
   }
 }
 static void sun_icon(float cx, float cy, float s) {
-  cw_color c = rgba(0xffe07aff);
+  cw_color c = rgba(CLEAN_INK);
   for (int i = 0; i < 8; i++) {
     float a = (float)i * 0.785f;
     cw_r2d_line(cw_v2(cx + cosf(a) * s * 0.45f, cy + sinf(a) * s * 0.45f), cw_v2(cx + cosf(a) * s * 0.72f, cy + sinf(a) * s * 0.72f), s * 0.1f, c);
@@ -340,7 +343,7 @@ static void paint(int face, cw_vec2 px, void *user) {
       float x = w * 0.5f + ((float)i - (float)(d->need - 1) * 0.5f) * s * 1.18f;
       /* a disc the icon stands on: dark, but light steel under oil (black on a light disc reads on any card) */
       bool light = d->kind == KC_K_OIL || d->kind == KC_K_HYBRID;
-      cw_r2d_circle(cw_v2(x, iy), s * 0.6f, 24, light ? cw_rgba(0.86f, 0.88f, 0.92f, 0.95f) : cw_rgba(0.04f, 0.03f, 0.02f, 0.55f));
+      cw_r2d_circle(cw_v2(x, iy), s * 0.6f, 24, light ? cw_rgba(0.86f, 0.88f, 0.92f, 0.95f) : cw_rgba(0.04f, 0.03f, 0.02f, 0.8f));
       if (fuel >= 0) fuel_icon(fuel, x, iy, s);
       else { fuel_icon(KC_WOOD, x - s * 0.22f, iy, s * 0.7f); fuel_icon(KC_OIL, x + s * 0.22f, iy, s * 0.7f); }
     }
@@ -1454,6 +1457,7 @@ static const char *const HELP[] = {
   "4. Power: your plants burn their fuel and light your cities. Each city lit pays more money.",
   "The company with the most cities buys plants first but buys fuel and builds last.",
   "The game ends when a company reaches the city goal: the most cities lit that round wins, then the most money.",
+  "Plant cards by fuel: brown wood, black oil, ochre garbage, red uranium, green for wind and sun (no fuel).",
 };
 
 static void phase_line(const kc_state *s, char *buf, size_t cap) {
@@ -1770,7 +1774,7 @@ void view_hud(const kg_game *g, float dt) {
 
 void view_help(cw_vec2 sz, bool close_prompt) {
   float u = sz.y / 720.0f;
-  float pw = 1140 * u, ph = 470 * u, px = sz.x * 0.5f - pw * 0.5f, py = sz.y * 0.5f - ph * 0.5f;
+  float pw = 1140 * u, ph = 506 * u, px = sz.x * 0.5f - pw * 0.5f, py = sz.y * 0.5f - ph * 0.5f;
   panel(px, py, pw, ph, 1);
   panel(px, py, pw, ph, 1);
   for (unsigned i = 0; i < sizeof HELP / sizeof HELP[0]; i++)

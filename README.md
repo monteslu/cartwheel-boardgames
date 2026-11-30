@@ -152,7 +152,8 @@ leftover favour score, and every empty pane costs a point; alone, you try to bea
 Bid for power plants at auction, buy wood, oil, garbage or uranium as prices climb, and wire houses into real cities
 across a night map, paying for every link from your network by its real distance. Each round your plants burn their
 fuel to light your cities and pay you for each one lit. When a company reaches the city goal, the most cities lit that
-round wins.
+round wins. Plant cards are coloured by fuel: brown wood, black oil, ochre garbage, red uranium, brown and black for a
+plant that burns either, and pale green for wind and sun, which need no fuel.
 
 - **Players:** 2-4, any mix of people and computer opponents (Easy, Normal or Hard); one person plays a Normal
   computer opponent; 2 players get three of a map's five regions, 3 get four, 4 get all five
