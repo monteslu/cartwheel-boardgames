@@ -48,6 +48,7 @@
 
 #include <stdbool.h>
 
+#include "bk_contrast.h"
 #include "bk_select.h"
 #include "cartwheel/input.h"
 #include "cartwheel/render2d.h"
@@ -123,8 +124,7 @@ void bk_tip_draw_card_face(int face, cw_rect r);
  * canvas corner farthest from the thing). Never overlaps thing when any side fits. *side: 0 right, 1 left, 2 above,
  * 3 below, 4 corner. */
 cw_rect bk_tip_place(cw_vec2 canvas, cw_rect thing, cw_vec2 box, const cw_rect *keep, int nkeep, float gap, int *side);
-/* WCAG 2 contrast ratio of two opaque colours (1..21) */
-float bk_contrast(cw_color a, cw_color b);
+/* (the WCAG 2 contrast ratio, bk_contrast, is the kit's bk_contrast.h) */
 /* the kit's box colours (tests check them against WCAG 4.5:1) */
 cw_color bk_tip_paper(void);
 cw_color bk_tip_ink(void);

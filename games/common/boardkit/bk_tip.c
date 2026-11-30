@@ -52,13 +52,6 @@ cw_color bk_tip_ink_soft(void) { return cw_hex(0xe4d9c6ff); }
 static cw_color brass(void) { return cw_hex(0xc9a45aff); }
 static cw_color with_a(cw_color c, float a) { return cw_rgba(c.r, c.g, c.b, c.a * a); }
 
-static float lin(float c) { return c <= 0.04045f ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f); }
-static float lum(cw_color c) { return 0.2126f * lin(c.r) + 0.7152f * lin(c.g) + 0.0722f * lin(c.b); }
-float bk_contrast(cw_color a, cw_color b) {
-  float la = lum(a), lb = lum(b);
-  if (la < lb) { float t = la; la = lb; lb = t; }
-  return (la + 0.05f) / (lb + 0.05f);
-}
 
 /* ── placement (pure) ── */
 static float overlap_area(cw_rect a, cw_rect b) {
