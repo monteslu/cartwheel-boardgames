@@ -412,6 +412,18 @@ rolls the most dice allowed, and a war still on after 100 rounds goes to the pla
 - **Folder:** `games/atlasmarch`
 - **Credits:** inspired by Risk
 
+### Vinewright
+
+![Four estates in their seventh summer: leafy vines in the fields, small buildings on the plots, workers on the board's summer actions and every hand of wine orders and visitors face up](docs/screenshots/vinewright.jpg)
+Grow a hillside vineyard over the years. Each spring pick a row of the dawn track (an early start or a better gift),
+then send your workers to the summer and winter actions: plant vine cards, build, harvest grapes, make wine and fill
+wine orders for points and steady income, with visitors from your hand to help. Every hand lies face up. The year
+someone reaches 20 points is the last; the most points wins.
+
+- **Players:** 2-4, any mix of people and computer opponents at Easy, Normal or Hard; one person plays a Normal computer
+- **Folder:** `games/vinewright`
+- **Credits:** inspired by Viticulture Essential Edition
+
 ## For developers
 
 ```sh
@@ -424,18 +436,6 @@ scripts/build.sh        # build/native and build/cart-wgpu/carts/<game>.wasc
   cards, cursors, lobby, credits).
 - `games/kitdemo`: a tiny two-player card game that uses every part of the kit. It is the template new games copy
   and is not part of the release.
-
-### Vinewright
-
-![Four estates in their seventh summer: leafy vines in the fields, small buildings on the plots, workers on the board's summer actions and every hand of wine orders and visitors face up](docs/screenshots/vinewright.jpg)
-Grow a hillside vineyard over the years. Each spring pick a row of the dawn track (an early start or a better gift),
-then send your workers to the summer and winter actions: plant vine cards, build, harvest grapes, make wine and fill
-wine orders for points and steady income, with visitors from your hand to help. Every hand lies face up. The year
-someone reaches 20 points is the last; the most points wins.
-
-- **Players:** 2-4, any mix of people and computer opponents at Easy, Normal or Hard; one person plays a Normal computer
-- **Folder:** `games/vinewright`
-- **Credits:** inspired by Viticulture Essential Edition
 
 ## Licence
 
