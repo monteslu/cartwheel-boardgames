@@ -53,7 +53,7 @@ async function play(gpu, OUT) {
       const target = want === 'paid' ? off.paid[0] : off[want][0];
       const before = s;
       if (!check(await d.choose('pad', target), `${gpu}: the pad reaches a lit ${want} target (${target})`)) break;
-      if (!(await finish(d, 'pad', (ok, m) => check(ok, `${gpu}: ${want}: ${m}`)))) break;
+      if (!(await finish(d, 'pad', (ok, m) => check(ok, `${gpu}: ${want}: ${m}`), before.decisions))) break;
       const after = await d.st();
       if (!check(after.decisions > before.decisions && effect(want, before, after, 0), `${gpu}: ${want}: the rules changed as expected (decisions ${before.decisions} to ${after.decisions})`)) break;
       used[want] = (used[want] || 0) + 1;

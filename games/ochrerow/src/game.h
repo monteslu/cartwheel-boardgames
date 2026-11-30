@@ -82,7 +82,8 @@ typedef struct or_game {
 /* ── table layout (world, y up, the table top at y = 0) ── */
 #define OR_CARD_W 1.42f
 #define OR_CARD_H 1.98f
-#define OR_MINI 0.5f /* a card on a mat: this scale */
+/* a card on a mat: this scale (bigger when fewer mats share the side) */
+static inline float or_mini(int players) { return players <= 2 ? 0.7f : players == 3 ? 0.58f : 0.5f; }
 t3_vec3 or_comm_pos(int slot);   /* slot OR_CROW: the deck */
 t3_vec3 or_row_pos(int slot);    /* slot OR_ROW: the deck */
 t3_vec3 or_coin_pos(int slot);

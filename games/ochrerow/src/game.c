@@ -41,9 +41,10 @@ t3_vec3 or_good_pos(int players, int seat, int g) {
 t3_vec3 or_mat_card_pos(int players, int seat, bool played, int n, int i) {
   t3_vec3 m = or_mat_pos(players, seat);
   float h = or_mat_h(players), ch = h - MAT_TOP - 0.1f, top = m.z - h * 0.5f + MAT_TOP;
-  float sp = n > 1 ? 2.55f / (float)(n - 1) : 0;
-  if (sp > 0.78f) sp = 0.78f;
-  return (t3_vec3){m.x - 0.1f + sp * (float)i, 0.003f * (float)i, top + ch * (played ? 0.76f : 0.26f)};
+  float half = OR_CARD_W * 0.5f * or_mini(players), x0 = m.x - 0.62f + half, x1 = m.x + 1.5f - half;
+  float sp = n > 1 ? (x1 - x0) / (float)(n - 1) : 0;
+  if (sp > half * 2.1f) sp = half * 2.1f;
+  return (t3_vec3){x0 + sp * (float)i, 0.003f * (float)i, top + ch * (played ? 0.76f : 0.26f)};
 }
 
 /* ── rules helpers ────────────────────────────────────────────────────────────────────────────── */

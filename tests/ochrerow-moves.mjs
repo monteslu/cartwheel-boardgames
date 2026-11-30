@@ -121,10 +121,10 @@ export function offered(s) {
 }
 
 /* finish a choice that needs more steps (refine, swap, a paid take) the way a person would, through the same input */
-export async function finish(d, via, check) {
+export async function finish(d, via, check, dec0) {
   for (let n = 0; n < 20; n++) {
     const s = await d.st();
-    if (s.ui_mode === 0) return true;
+    if (s.ui_mode === 0 || s.decisions > dec0) return true; /* done (the next seat's choices are not ours) */
     let t = null;
     if (s.ui_mode === 1) { /* refine: raise the first cube offered, then Refine */
       const comp = s.list.find((x) => x >= TG.GOOD && x < TG.GOOD + 3);
@@ -194,7 +194,7 @@ async function drive(gpu, OUT, { control = false, maxDecisions = 220 } = {}) {
       if (!targets) { check(false, `${gpu}: nothing of kind ${want} offered`); break; }
       const target = want === 'paid' ? targets[targets.length > 1 ? 1 : 0] : targets[0];
       if (!check(await d.choose(via, target), `${gpu}: ${via} chooses a ${want} target (${target})`)) break;
-      if (!(await finish(d, via, (ok, m) => check(ok, `${gpu}: ${want}: ${m}`)))) break;
+      if (!(await finish(d, via, (ok, m) => check(ok, `${gpu}: ${want}: ${m}`), before.decisions))) break;
       const after = await d.st();
       const fx = effect(want, before, after, seat);
       const ok = after.decisions === before.decisions + 1 && after.last_via === (via === 'pad' ? 0 : 1) && fx;

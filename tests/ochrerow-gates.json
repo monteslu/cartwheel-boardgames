@@ -46,7 +46,7 @@
     "webgpu": true,
     "fields": ["or.flow", "or.turns", "or.seat", "or.decisions", "or.cpu_kinds", "or.pad_kinds", "or.hash"],
     "expect": { "or.flow": 1, "or.turns": 1, "or.seat": 1, "or.decisions": 1 },
-    "note": "a Normal trader moves first and a person who never touches their pad sits second: once the how-to-play card is closed the computer plays its turn without waiting on anyone, then the table waits on the person (one decision in 900 frames). Control: the person's own pad accepts every 20 frames and plays, which must change the table"
+    "note": "a Normal trader moves first and a person sits second: once the person closes the how-to-play card and leaves the pad, the computer plays its turn without waiting on anyone, then the table waits on the person, while a second pad that belongs to no seat mashes accept and right and acts for nobody (one decision in 900 frames). Control: the person's own pad accepts every 20 frames instead and plays, which must change the table"
   },
   {
     "name": "ochrerow-newcomer-accept",

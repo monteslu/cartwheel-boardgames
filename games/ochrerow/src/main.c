@@ -558,7 +558,7 @@ static void card_home(const or_state *st, int c, bk_pose *pose, float *scale) {
     } else {
       *pose = (bk_pose){or_mat_card_pos(st->players, seat, played, n, i), FLAT};
       pose->pos.y += 0.03f;
-      *scale = OR_MINI;
+      *scale = or_mini(st->players);
     }
     return;
   }
@@ -578,8 +578,8 @@ static void comm_home(const or_state *st, int k, bk_pose *pose, float *scale) {
     int s = st->cowner[k];
     t3_vec3 m = or_mat_pos(st->players, s);
     float h = or_mat_h(st->players);
-    *pose = (bk_pose){(t3_vec3){m.x + 2.02f, 0.03f + 0.012f * (float)st->cseq[k], m.z - h * 0.5f + 0.5f + OR_CARD_H * OR_MINI * 0.5f + 0.09f * (float)st->cseq[k]}, FLAT};
-    *scale = OR_MINI;
+    *pose = (bk_pose){(t3_vec3){m.x + 2.0f, 0.03f + 0.012f * (float)st->cseq[k], m.z - h * 0.5f + 0.55f + OR_CARD_H * 0.5f * 0.5f + 0.1f * (float)st->cseq[k]}, FLAT};
+    *scale = 0.5f;
     return;
   }
   *pose = (bk_pose){or_comm_pos(OR_CROW), face_down()};
@@ -770,9 +770,9 @@ static void coins_sync(const or_state *st, float dt) {
     t3_vec3 m = or_mat_pos(st->players, s);
     float h = or_mat_h(st->players);
     for (int i = 0; i < st->s[s].gold; i++, gi++)
-      V.gold[gi].pos = lerp3(V.gold[gi].pos, (t3_vec3){m.x + 1.4f, 0.05f + 0.072f * (float)i, m.z + h * 0.5f - 0.36f}, k);
+      V.gold[gi].pos = lerp3(V.gold[gi].pos, (t3_vec3){m.x + 1.84f, 0.05f + 0.072f * (float)i, m.z + h * 0.5f - 0.32f}, k);
     for (int i = 0; i < st->s[s].silver; i++, si++)
-      V.silver[si].pos = lerp3(V.silver[si].pos, (t3_vec3){m.x + 1.95f, 0.05f + 0.072f * (float)i, m.z + h * 0.5f - 0.36f}, k);
+      V.silver[si].pos = lerp3(V.silver[si].pos, (t3_vec3){m.x + 2.3f, 0.05f + 0.072f * (float)i, m.z + h * 0.5f - 0.32f}, k);
   }
   for (int i = 0; i < NCOINS; i++) {
     set_visible(V.gold_n[i], i < gi);
@@ -1589,16 +1589,17 @@ static void fixed_update_inner(void) {
     return;
   }
   if (V.flow == FLOW_RESULTS) {
-    for (int p = 0; p < V.players; p++) {
+    const char *hold = cw_test_env("OCHREROW_ONE_MATCH"); /* a gate holds the results of its one match */
+    V.results_ticks++;
+    for (int p = 0; p < V.players && !(hold && *hold) && V.results_ticks > 60; p++) { /* a second to read them first */
       if (V.seats[p].kind == BK_SEAT_CPU) continue;
       if (cw_action_just_pressed(p, a_pick)) { V.flow = FLOW_PLAY; start_match(); return; }
       if (cw_action_just_pressed(p, a_back)) { on_quit(NULL); cw_shell_to_title(); return; }
     }
     bool self_playing = true;
     for (int s = 0; s < V.players; s++) self_playing &= V.seats[s].kind == BK_SEAT_CPU;
-    const char *one = cw_test_env("OCHREROW_ONE_MATCH");
-    if (one && *one) self_playing = false;
-    if (self_playing && ++V.results_ticks >= 300) { V.results_ticks = 0; V.flow = FLOW_PLAY; start_match(); }
+    if (hold && *hold) self_playing = false;
+    if (self_playing && V.results_ticks >= 300) { V.results_ticks = 0; V.flow = FLOW_PLAY; start_match(); }
     return;
   }
   cw_shell_set_turn(or_game_over(&V.g) ? -1 : st->seat);
