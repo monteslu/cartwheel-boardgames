@@ -16,13 +16,17 @@ set(BOARDKIT_VIEW_SOURCES
   ${BOARDKIT_DIR}/bk_card.c
   ${BOARDKIT_DIR}/bk_select.c
   ${BOARDKIT_DIR}/bk_tip.c
-  ${BOARDKIT_DIR}/bk_shell.c)
+  ${BOARDKIT_DIR}/bk_shell.c
+  ${BOARDKIT_DIR}/bk_contrast.c
+  ${BOARDKIT_DIR}/bk_audit.c)
 set(BOARDKIT_SOURCES ${BOARDKIT_RULES_SOURCES} ${BOARDKIT_VIEW_SOURCES})
 
 function(bk_add_app name)
   cw_add_app(${name} ${ARGN})
   target_sources(${name} PRIVATE ${BOARDKIT_SOURCES})
   target_include_directories(${name} PRIVATE ${BOARDKIT_DIR}/..)
+  # the text audit behind the contrast check (bk_audit.h): every source sees the kit's cw_r2d_text and cw_prompt_text
+  target_compile_options(${name} PRIVATE "SHELL:-include ${BOARDKIT_DIR}/bk_audit.h")
 endfunction()
 
 # the kit's own headless tests (native only): tests/boardkit.mjs runs them, each with its control
