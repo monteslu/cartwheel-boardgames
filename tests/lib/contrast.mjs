@@ -8,7 +8,7 @@
 // OUTLINE_MIN of its size, mostly opaque) is read against the outline over that ground. A text whose colour shows
 // nowhere in its box (covered by a later panel, or not drawn this frame) is "hidden" and not judged.
 export const TEXT_CONTRAST = 4.5, TEXT_CONTRAST_LARGE = 3.0, TEXT_LARGE_PX = 42, OUTLINE_MIN = 0.08;
-const FADED = 0.6; // text this transparent is fading in or out (a score popup, a banner): not judged (a dimmed log line, 0.75, is)
+const FADED = 0.3; // text this transparent is all but gone: not judged (a dimmed line at 0.5 is judged)
 
 const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 export const luminance = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
@@ -26,7 +26,7 @@ export function measureText(img, e) {
   const y0 = Math.max(0, Math.floor(e.box[1] * H)), y1 = Math.min(H, Math.ceil(e.box[3] * H));
   const row = { text: e.t, at: e.at, px: e.px, fill: hex(e.c), need: e.px >= TEXT_LARGE_PX ? TEXT_CONTRAST_LARGE : TEXT_CONTRAST };
   if (x1 - x0 < 3 || y1 - y0 < 3) return { ...row, skip: 'off screen' };
-  if (e.c[3] < FADED) return { ...row, skip: 'fading' };
+  if (e.c[3] < FADED || (e.transient && e.c[3] < 1)) return { ...row, skip: 'fading' }; // a designed fade (a score popup) is judged when whole
   if (e.covered) return { ...row, skip: 'covered' }; // a panel drawn over it in the same pass (a banner)
   const outlined = e.o[3] >= 0.6 && e.ow >= OUTLINE_MIN;
   const area = (x1 - x0) * (y1 - y0);

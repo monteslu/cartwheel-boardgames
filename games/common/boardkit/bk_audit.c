@@ -30,6 +30,7 @@ typedef struct audit_text {
   cw_color c, o;        /* fill; outline (o.a 0: none) */
   float ow;             /* outline width as a share of the size */
   bool prompt;
+  bool transient; /* a designed fade (bk__audit_transient) */
   bool covered;  /* a later fill of the same pass lies over its middle: a panel drawn over it (not judged) */
   long serial;   /* the fills submitted before it */
   float cx, cy;  /* its middle, in the pass's canvas */
@@ -37,6 +38,7 @@ typedef struct audit_text {
   char at[40];
 } audit_text;
 static long FILL_SERIAL; /* fills submitted in the open pass */
+bool bk__audit_transient;
 
 static struct {
   bool registered, on;
@@ -93,7 +95,7 @@ static void note(float x, float y, float w, float h, float em, cw_color c, cw_co
   audit_text *e = &A.list[A.n++];
   e->x0 = x0 / cv.x, e->x1 = x1 / cv.x, e->y0 = y0 / cv.y, e->y1 = y1 / cv.y;
   e->px = em * xf_scale() / cv.y * 1080.0f;
-  e->c = c, e->o = o, e->ow = ow, e->prompt = prompt, e->covered = false, e->serial = FILL_SERIAL;
+  e->c = c, e->o = o, e->ow = ow, e->prompt = prompt, e->covered = false, e->transient = bk__audit_transient, e->serial = FILL_SERIAL;
   e->cx = (x0 + x1) * 0.5f, e->cy = (y0 + y1) * 0.5f;
   int k = 0;
   for (; s[k] && k < 32; k++) e->t[k] = s[k];
@@ -121,10 +123,10 @@ static void publish(void) {
     const audit_text *e = &A.list[i];
     w += snprintf(w, (size_t)(end - w),
                   "%s{\"box\":[%.5f,%.5f,%.5f,%.5f],\"px\":%.2f,\"c\":[%.4f,%.4f,%.4f,%.4f],\"o\":[%.4f,%.4f,%.4f,%.4f],\"ow\":%.4f,"
-                  "\"prompt\":%s,\"covered\":%s,\"t\":\"",
+                  "\"prompt\":%s,\"covered\":%s,\"transient\":%s,\"t\":\"",
                   i ? "," : "", (double)e->x0, (double)e->y0, (double)e->x1, (double)e->y1, (double)e->px, (double)e->c.r,
                   (double)e->c.g, (double)e->c.b, (double)e->c.a, (double)e->o.r, (double)e->o.g, (double)e->o.b, (double)e->o.a,
-                  (double)e->ow, e->prompt ? "true" : "false", e->covered ? "true" : "false");
+                  (double)e->ow, e->prompt ? "true" : "false", e->covered ? "true" : "false", e->transient ? "true" : "false");
     esc(&w, end, e->t);
     w += snprintf(w, (size_t)(end - w), "\",\"at\":\"");
     esc(&w, end, e->at);

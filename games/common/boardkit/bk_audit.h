@@ -27,6 +27,8 @@ extern "C" {
 cw_text_metrics bk__audit_text(const char *file, int line, cw_font f, const char *s, cw_vec2 p, const cw_text_style *st);
 cw_vec2 bk__audit_prompt_text(const char *file, int line, cw_font f, const char *text, int player, cw_vec2 pos, float size,
                               cw_color color, cw_text_align align);
+/* set while the kit draws a text that fades in and out by design (a score popup): the check leaves it while it fades */
+extern bool bk__audit_transient;
 void bk__audit_begin(const cw_r2d_pass_desc *d);
 void bk__audit_end(void);
 void bk__audit_set_transform(const cw_xform2d *m);
