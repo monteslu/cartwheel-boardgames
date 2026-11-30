@@ -1,0 +1,32 @@
+[scene format=1]
+
+[node name="World" type="Node3D"]
+
+[node name="Env" parent="." type="WorldEnvironment"]
+background = color(0.03, 0.025, 0.025, 1)
+ambient_color = color(1, 0.9, 0.8, 1)
+ambient_energy = 0.3
+sky_color = color(0.55, 0.6, 0.8, 1)
+ground_color = color(0.25, 0.16, 0.12, 1)
+hemi_energy = 0.8
+
+[node name="Post" parent="." type="PostProcess"]
+tonemap = AGX
+msaa = 4
+bloom = true
+bloom_intensity = 0.05
+bloom_threshold = 1.1
+
+[node name="Sun" parent="." type="DirectionalLight3D"]
+rotation = vec3(-1.05, 0.45, 0)
+color = color(1, 0.88, 0.72, 1)
+energy = 2.5
+shadow = true
+shadow_extent = 30
+shadow_far = 120
+
+[node name="Camera" parent="." type="Camera3D"]
+position = vec3(0, 21, 15)
+fov = 40
+near = 0.5
+far = 220

@@ -1,0 +1,19 @@
+/* Hoardwake: the table in 3D (burglars walking the tunnels, treasures carried, chests opened, the noise tray, the
+ * dragon waking and its bag) and the HUD over it (the burglars with their wounds, gold, treasure and open hands, the
+ * dragon's anger and bag, the deep row and the reserve, the focus panel for the thing under the cursor, this turn's
+ * pools and the plates, the how-to-play card, the end). It reads the game; it never decides anything. */
+#ifndef HG_VIEW_H
+#define HG_VIEW_H
+
+#include "cartwheel/render2d.h"
+#include "cartwheel/scene.h"
+#include "game.h"
+
+void view_init(cw_tree *t, hg_game *g);
+void view_start(const hg_game *g);
+void view_update(const hg_game *g, float dt);
+void view_hud(const hg_game *g, float dt);
+void view_help(const hg_game *g, cw_vec2 sz, bool close_prompt);
+int view_moving(void);
+
+#endif

@@ -1,0 +1,38 @@
+[
+  {
+    "name": "hoardwake-cpu-game",
+    "app": "hoardwake_auto",
+    "frames": 16000,
+    "env": { "HOARDWAKE_SEED": "5" },
+    "controlEnv": { "HOARDWAKE_SEED": "6" },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "fields": ["hoardwake.done_once", "hoardwake.cpu_moves", "hoardwake.decisions", "hoardwake.winner", "hoardwake.turns", "hoardwake.hash"],
+    "expect": { "hoardwake.done_once": 1 },
+    "note": "the self-playing cart: four Normal CPUs, every card, room and plate entered by pressing the pad's actions toward it; a full game ends with a legal winner inside the frame budget (the cart then plays match after match: done_once says one ended) and both GPU hosts reach the same state hash. Control: another seed (6) deals another game, which must end differently. Frames within 1.2% of pixels: the bloom differs a little between GL and WebGPU",
+    "maxGt16": 0.012
+  },
+  {
+    "name": "hoardwake-idle-seat",
+    "app": "hoardwake",
+    "frames": 1500,
+    "env": { "HOARDWAKE_SEATS": "c1,p", "HOARDWAKE_SEED": "7" },
+    "controlEnv": { "HOARDWAKE_SEATS": "p,c1", "HOARDWAKE_SEED": "7" },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "fields": ["hoardwake.decisions", "hoardwake.cpu_moves", "hoardwake.turn", "hoardwake.turns"],
+    "expect": { "hoardwake.turn": 1, "hoardwake.turns": 2 },
+    "note": "a Normal CPU first and a person who never touches the pad (the how-to-play card still open): the CPU plays its whole turn under the card and the game waits for the person's burglar. Control: the person sits first instead, and nothing is played (0 decisions). Frames within 1.2% of pixels",
+    "maxGt16": 0.012
+  },
+  {
+    "name": "hoardwake-newcomer",
+    "script": "tests/hoardwake-newcomer.mjs",
+    "note": "a newcomer plays a whole game on a pad alone against an Easy CPU, from what the screen offers (romdev, GL and WebGPU), and plays every kind of move at least once, each changing the rules state as it should; both GPUs end in the same state. Control: a table that hides the shops from a person, where shopping is never played"
+  },
+  {
+    "name": "hoardwake-moves",
+    "script": "tests/hoardwake-moves.mjs",
+    "note": "every kind of move through the pad and through the pointer on two hot seats, each changing the rules state as it should; the title's pages; the match replays from its own recording to the same state and input hash. Controls: no seats switch starts no match; the pointer left out of the recording makes the replay differ"
+  }
+]

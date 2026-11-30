@@ -1,0 +1,12 @@
+Hoardwake (hoardwake)
+
+Inspired by Clank!: A Deck-Building Adventure.
+
+Game design, rules text, card names and effects, the warren map, code and art: Luis Montes. The rules are restated in
+our own words; the cards, the warren, its rooms, the caches and the dragon are our own. games/hoardwake/src/warren.c
+holds the map and the cards, games/hoardwake/tools/make-textures.mjs draws the board, the card icons and the table
+from it, and src/board.c builds the 3D pieces. The sounds are synthesised in code.
+
+Built with cartwheel-engine and three.c (MIT). The font is the engine's built-in sans (see the engine's NOTICE); the
+logo on the launcher art uses Fira Sans Bold (SIL Open Font License 1.1).
+Licence: MIT (the repository's LICENSE).

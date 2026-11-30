@@ -1,0 +1,21 @@
+# r187 program states hoardwake draws (cmake/programs.cmake, tools/programs.mjs)
+# surveyed (tools/programs.mjs): 13 state(s) the runs drew
+depth+instbig+xplain
+depth+xplain
+physical+instbig+l1001+xplain
+physical+l1001+xplain
+physical+instbig+shadow+l1001+xplain
+physical+map+rep+shadow+l1001+xplain
+physical+shadow+l1001+xplain
+basic+trans
+physical+instbig+l1001
+physical+l1001
+physical+instbig+shadow+l1001
+physical+map+rep+shadow+l1001
+physical+shadow+l1001
+# closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
+physical+map+rep+l1001
+physical+map+rep+l1001+xplain
+# surveyed (tools/programs.mjs): 2 state(s) the runs drew
+physical+trans+shadow+l1001
+physical+trans+shadow+l1001+xplain
