@@ -16,6 +16,7 @@
 #define LY_BOARD_H 11.8f
 #define LY_PLATE_H 1.5f       /* the name strip */
 #define LY_SIDE 6.6f          /* boards start this far from the middle */
+#define LY_SEAT_EDGE 24.1f    /* how far out from the middle a grown board may reach and stay on screen (its near corner too) */
 #define LY_TILE_R 0.9f        /* a tile's radius (a little inside its space) */
 
 typedef struct ly_point { float x, z; } ly_point;
@@ -23,6 +24,7 @@ typedef struct ly_point { float x, z; } ly_point;
 typedef struct ly_table {
   int players;
   ly_point board[BK_MAX_SEATS]; /* each board's top-left corner */
+  float scale[BK_MAX_SEATS];    /* each board's size (and what lies on it) against four seats': fewer seats, bigger estates */
   float min_x, max_x, min_z, max_z;
 } ly_table;
 

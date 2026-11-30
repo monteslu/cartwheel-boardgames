@@ -1,19 +1,36 @@
 /* Larchmere: where everything lies. See layout.h. */
 #include "layout.h"
 
+#include "boardkit/bk_view.h"
+
 void ly_table_make(ly_table *t, int players) {
   t->players = players;
-  float top = -12.2f, bottom = 0.4f, mid = -LY_BOARD_H * 0.5f;
+  float top = -12.2f, bottom = 0.4f;
   float left = -LY_SIDE - LY_BOARD_W, right = LY_SIDE;
-  /* clockwise from the top left: left top, right top, right bottom, left bottom */
-  if (players == 2) {
-    t->board[0] = (ly_point){ left, mid };
-    t->board[1] = (ly_point){ right, mid };
-  } else {
-    t->board[0] = (ly_point){ left, top };
-    t->board[1] = (ly_point){ right, top };
-    t->board[2] = (ly_point){ right, bottom };
-    t->board[3] = (ly_point){ left, bottom };
+  /* clockwise from the top left: left top, right top, right bottom, left bottom (three seats: the left column holds
+   * seat 0 alone; two: one a side). Each side's boards share their column (bk_seat_areas): two stacked fill it at
+   * four seats' size, a board alone grows into the room the missing one leaves, out toward the screen's edge and as
+   * tall as that width allows, kept against the middle column */
+  int side_of[BK_MAX_SEATS], nside[2] = { 0, 0 }, at[BK_MAX_SEATS];
+  for (int s = 0; s < players && s < BK_MAX_SEATS; s++) {
+    side_of[s] = (s == 0 || s == 3) ? 0 : 1;
+    t->scale[s] = 1;
+  }
+  for (int k = 0; k < 2; k++) /* each column top to bottom in seat order */
+    for (int s = 0; s < players && s < BK_MAX_SEATS; s++)
+      if (side_of[s] == k) at[s] = nside[k]++;
+  const float colh = bottom + LY_BOARD_H - top;
+  for (int k = 0; k < 2; k++) {
+    if (!nside[k]) continue;
+    bk_seat_layout L = { .space = { 0, top, LY_SEAT_EDGE - LY_SIDE - 0.2f, colh + 0.001f }, .w = LY_BOARD_W, .h = LY_BOARD_H,
+                         .gap = bottom - top - LY_BOARD_H, .arrange = BK_SEATS_COLUMN, .align_x = 0, .align_y = 0.5f };
+    bk_seat_area r[BK_MAX_SEATS];
+    bk_seat_areas(&L, nside[k], r);
+    for (int s = 0; s < players && s < BK_MAX_SEATS; s++) {
+      if (side_of[s] != k) continue;
+      t->scale[s] = r[at[s]].scale;
+      t->board[s] = (ly_point){ k == 0 ? -LY_SIDE - r[at[s]].r.x - r[at[s]].r.w : LY_SIDE + r[at[s]].r.x, r[at[s]].r.y };
+    }
   }
   t->min_x = left - 0.4f;
   t->max_x = right + LY_BOARD_W + 0.4f;
@@ -21,7 +38,9 @@ void ly_table_make(ly_table *t, int players) {
   t->max_z = bottom + LY_BOARD_H + 0.3f;
 }
 
-ly_point ly_on_board(const ly_table *t, int seat, float x, float z) { return (ly_point){ t->board[seat].x + x, t->board[seat].z + z }; }
+ly_point ly_on_board(const ly_table *t, int seat, float x, float z) {
+  return (ly_point){ t->board[seat].x + x * t->scale[seat], t->board[seat].z + z * t->scale[seat] };
+}
 
 ly_point ly_space(const ly_table *t, int seat, int space) {
   const lm_space *sp = &lm_map[space];
