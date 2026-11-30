@@ -75,5 +75,38 @@
     "hosts": ["native", "romdev"],
     "webgpu": { "hosts": ["native", "romdev"] },
     "note": "A shot by touch (the pad only closes the how-to card): one finger slides the disc along the shooting line, a second drags back from the disc and lets go. The pointer is the engine's recorded channel (cw_input_pointer), so the shot is recorded and hashed like a press. The control lands both fingers on the table beside the board: no shot."
+  },
+  {
+    "name": "crokinole-tips",
+    "app": "crokinole_auto",
+    "frames": 3000,
+    "env": {
+      "CRK_SEATS": "c2,c0",
+      "CRK_TARGET": "1",
+      "CRK_SEED": "7",
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "CRK_SEATS": "c2,c0",
+      "CRK_TARGET": "1",
+      "CRK_SEED": "7",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "disc"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "tooltips (bk_tip.h, the pointer alone: a shot is aimed, not chosen with a cursor): every disc on the board, ring number, side row, the round head and the power meter while a shot charges has words, the pointer can rest on each, and every kind is seen. Control: the discs lose their words, which must fail. No card or tile faces, so no close-up gate"
   }
 ]

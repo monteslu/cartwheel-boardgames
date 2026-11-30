@@ -33,6 +33,7 @@
 #include "cartwheel/ui.h"
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
+#include "boardkit/bk_tip.h"
 #include "game.h"
 #include "sound.h"
 #include "view.h"
@@ -68,6 +69,7 @@ static struct {
   int32_t d_spin, d_spin_on, d_cancels, d_slides, d_spins;
   int32_t score[4], round_pts[4], finished, last_winner, last_rounds, final_score[4];
   uint32_t hash;
+  bk_tip *tip; /* the tooltips */
   float d_disc_x, d_disc_y, d_dir_x, d_dir_y, d_disc_wx, d_disc_wy;
 } G;
 
@@ -216,6 +218,8 @@ static bool warmup(void *u) {
 /* behind the menus: the board itself (the 3D frame shows through; the shell dims it) */
 static void draw_background(cw_shell_screen screen, cw_vec2 canvas, void *u) { (void)screen, (void)canvas, (void)u; }
 
+static bool tip_describe(int thing, bk_tip_text *t, void *user);
+static const char *const TIP_KINDS[] = { "disc", "ring", "side", "round", "power", NULL };
 static void init(void *u) {
   (void)u;
   G.last_winner = -1;
@@ -300,6 +304,7 @@ static void init(void *u) {
   cw_debug_i32("crk.replay_match", &G.replay_match);
   cw_debug_i32("crk.replay_hash_match", &G.replay_hash_match);
   cw_debug_command("input_replay", "input_replay: replay the match from its start out of its own input recording, then compare (crk.replay_match)", cmd_input_replay);
+  G.tip = bk_tip_new(&(bk_tip_desc){ .describe = tip_describe, .kinds = TIP_KINDS });
 }
 
 /* ── the ghost: the aim line's first meeting, and where the charge would come to rest ── */
@@ -732,8 +737,112 @@ static void draw_howto(cw_vec2 cs, bool over_play) {
                    rgba(1, 0.95f, 0.85f, 1), CW_ALIGN_CENTER);
     text("With a finger or the mouse: drag back from the disc and let go.", cs.x * 0.5f, py + 84 * u, 25 * u, rgba(1, 0.95f, 0.85f, 1), CW_ALIGN_CENTER);
     text("The dashed line shows the first disc your shot meets; the ring shows where it would stop.", cs.x * 0.5f, py + 126 * u, 22 * u, rgba(1, 1, 1, 0.7f), CW_ALIGN_CENTER);
+    cw_prompt_text(G.font, "Rest the pointer on a disc, a ring or a score to read it.   {look} look closer", -1, cw_v2(cs.x * 0.5f, py + 164 * u), 22 * u,
+                   rgba(1, 1, 1, 0.7f), CW_ALIGN_CENTER);
     if (over_play) cw_prompt_text(G.font, "{flick}: start", -1, cw_v2(cs.x * 0.5f, y + h - 60 * u), 28 * u, rgba(1, 1, 1, 1), CW_ALIGN_CENTER);
   }
+}
+
+/* ── tooltips (boardkit/bk_tip.h): whatever the pointer rests on, in words ──
+ * Crokinole has no selection cursor (a shot is aimed, not chosen), so the tooltips follow the pointer alone.
+ * The inventory (kinds):
+ *   disc    a disc on the board: whose side, the ring it lies in and what it counts now
+ *   ring    a ring's number on the board (5, 10, 15, the 20 hole): what a disc resting there counts
+ *   side    a side's row in the score panel: its seats, its score, what it counts now, discs left to shoot
+ *   round   the score panel's head: the round and the points that win the match
+ *   power   the power meter while a shot charges: what it means
+ * No card or tile faces: no close-up. */
+enum { TIP_DISC0 = 0, TIP_RING0 = TIP_DISC0 + CRK_NDISC, TIP_SIDE0 = TIP_RING0 + 4, TIP_ROUND = TIP_SIDE0 + 4, TIP_POWER, TIP_COUNT };
+static const char *const RING_WHERE[4] = { "between the shooting line and the 10 ring", "between the 10 and 15 rings", "inside the 15 ring", "the centre hole" };
+
+static bool tip_describe(int thing, bk_tip_text *t, void *user) {
+  (void)user;
+  const game *g = &G.g;
+  if (!G.in_match || !g->m || thing < BK_TIP_REGION) { t->absent = true; return false; }
+  const crk_state *s = game_state(g), *vs = game_view_state(g);
+  int r = thing - BK_TIP_REGION;
+  if (r < TIP_RING0) {
+    const crk_disc *d = &vs->d[r - TIP_DISC0];
+    int pts = crk_disc_points(d);
+    t->kind = "disc";
+    t->accent = side_ui(d->side, 1);
+    bk_tip_title(t, "%s disc", SIDE_NAME[d->side]);
+    if (pts) bk_tip_line(t, "Counts %d if the round ended now", pts);
+    else bk_tip_line(t, "On or past the shooting line: counts nothing, and comes off after the shot");
+    bk_tip_line(t, "Knock it out with a disc of another side, or shelter behind it");
+    return true;
+  }
+  if (r < TIP_SIDE0) {
+    static const int V[4] = { 5, 10, 15, 20 };
+    int i = r - TIP_RING0;
+    t->kind = "ring";
+    bk_tip_title(t, "%d", V[i]);
+    if (i == 3) bk_tip_line(t, "Drop a disc into the hole: 20 at once, and it leaves the board");
+    else bk_tip_line(t, "A disc resting %s counts %d at the round's end", RING_WHERE[i], V[i]);
+    if (i < 3) bk_tip_line(t, "A disc touching a line counts the lower ring");
+    return true;
+  }
+  if (r < TIP_ROUND) {
+    int k = r - TIP_SIDE0, left = 0;
+    int16_t pts[4];
+    crk_count(vs, pts);
+    for (int i = 0; i < CRK_NDISC; i++) left += vs->d[i].side == k && vs->d[i].st == CRK_HAND;
+    t->kind = "side";
+    t->accent = side_ui(k, 1);
+    bk_tip_title(t, "%s: %d point%s", SIDE_NAME[k], s->score[k], s->score[k] == 1 ? "" : "s");
+    char names[64] = "", one[24];
+    for (int seat = 0; seat < g->players; seat++)
+      if (crk_side_of(s, seat) == k) {
+        if (names[0]) strncat(names, " and ", sizeof names - strlen(names) - 1);
+        strncat(names, seat_label(seat, one, sizeof one), sizeof names - strlen(names) - 1);
+      }
+    bk_tip_line(t, "Played by %s", names);
+    bk_tip_line(t, "Counts %d this round so far (board and twenties)", pts[k]);
+    bk_tip_line(t, "%d disc%s left to shoot this round", left, left == 1 ? "" : "s");
+    return true;
+  }
+  if (r == TIP_ROUND) {
+    t->kind = "round";
+    bk_tip_title(t, "Round %d", s->round);
+    if (s->target > 1) bk_tip_line(t, "The first side to %d points wins the match", s->target);
+    else bk_tip_line(t, "One round decides the match");
+    bk_tip_line(t, "After each round the higher side scores the difference");
+    return true;
+  }
+  t->kind = "power";
+  bk_tip_title(t, "Power: %d%%", g->meter * 100 / CRK_POW_N);
+  bk_tip_line(t, "How hard the disc leaves the line; the ring on the board shows where it would stop");
+  return true;
+}
+
+static void tips(cw_vec2 cs, float u, float dt) {
+  const game *g = &G.g;
+  if (!G.tip) return;
+  if (!G.in_match || !g->m || G.overlay == OV_HOWTO || g->phase == GP_ROUND || g->phase == GP_OVER) { bk_tip_hide(G.tip, dt); return; }
+  const crk_state *s = game_state(g), *vs = game_view_state(g);
+  /* the score panel (as hud_scores lays it out) */
+  float x = 24 * u, y = 24 * u, w = 400 * u, row = 100 * u;
+  bk_tip_region(G.tip, TIP_ROUND, cw_rect_make(x, y, w, 50 * u));
+  for (int k = 0; k < s->sides; k++) bk_tip_region(G.tip, TIP_SIDE0 + k, cw_rect_make(x, y + 48 * u + row * (float)k, w, row));
+  /* the ring numbers on the board (as hud_rings letters them) */
+  static const float R[4] = { (CRK_R_5 + CRK_R_10) * 0.5f, (CRK_R_10 + CRK_R_15) * 0.5f, (CRK_R_15 + CRK_R_HOLE) * 0.5f, 0 };
+  for (int i = 0; i < 4; i++) {
+    float cx, cy;
+    if (view_to_canvas(0, R[i], 0.0005f, &cx, &cy)) bk_tip_region(G.tip, TIP_RING0 + i, cw_rect_make(cx - 24 * u, cy - 20 * u, 48 * u, 40 * u));
+  }
+  for (int i = 0; i < CRK_NDISC; i++) {
+    const crk_disc *d = &vs->d[i];
+    float cx, cy, ex, ey;
+    if (d->st != CRK_BOARD || !view_to_canvas(d->x, d->y, DISC_H, &cx, &cy) || !view_to_canvas(d->x + CRK_R_DISC, d->y, DISC_H, &ex, &ey)) continue;
+    float rr = fmaxf(hypotf(ex - cx, ey - cy), 12 * u);
+    bk_tip_region(G.tip, TIP_DISC0 + i, cw_rect_make(cx - rr, cy - rr, 2 * rr, 2 * rr));
+  }
+  if (g->charging || g->ptr_dragging) {
+    float mw = 420 * u, mx = cs.x - mw - 70 * u, my = cs.y - 190 * u;
+    bk_tip_region(G.tip, TIP_POWER, cw_rect_make(mx - 12 * u, my - 40 * u, mw + 24 * u, 76 * u));
+  }
+  if (g->ptr_dragging) { bk_tip_hide(G.tip, dt); return; } /* aiming with the pointer: nothing over the shot */
+  bk_tip_draw(G.tip, NULL, -1, dt);
 }
 
 static void hud_overlay(cw_vec2 cs) {
@@ -749,6 +858,7 @@ static void hud(void) {
   hud_aim(cs, u);
   hud_result(cs, u);
   hud_round(cs, u);
+  tips(cs, u, 1.0f / 60.0f);
   hud_overlay(cs);
   cw_r2d_end();
 }
