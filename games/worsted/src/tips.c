@@ -104,6 +104,7 @@ static void slot_words(const wo_state *s, int k, int target, bk_tip_text *t) {
     if (wo_mv_kind(m) == WO_MV_BUILD) {
       int b = wo_mv_b(m), lv = wo_lowest_level(s, turn, b);
       bk_tip_line(t, "%s may build a %s, level %d, here for %d", who_of(turn), IND_LOW[b], lv + 1, wo_move_cost(s, m));
+      if (s->slot_owner[k] < 0) bk_tip_card(t, WO_FACE_TILE0 + b * 8 + lv); /* the tile it would get, big */
     } else if (wo_mv_kind(m) == WO_MV_SELL) bk_tip_line(t, "%s may sell it now", who_of(turn));
   }
 }
