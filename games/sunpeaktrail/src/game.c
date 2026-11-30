@@ -16,6 +16,8 @@ const char *tg_level_name(int l) { return l >= 0 && l < 3 ? LEVEL_NAMES[l] : "?"
 static void setup_done(tg_game *g);
 static bool test_kit, test_hide_keep;
 void tg_test_switches(bool kit, bool hide_keep) { test_kit = kit, test_hide_keep = hide_keep; }
+static bool test_no_help;
+void tg_test_no_help(bool no_help) { test_no_help = no_help; }
 static int beat_ticks(const tg_game *g, int t) { return g->fast ? (t + 2) / 3 : t; }
 
 void tg_actions_init(tg_game *g) {
@@ -389,7 +391,7 @@ static void start_match(tg_game *g) {
   g->started = true;
   g->wait = beat_ticks(g, 40);
   for (int i = 0; i < g->seats; i++)
-    if (g->seat_level[i] < 0) g->help = true;
+    if (g->seat_level[i] < 0) g->help = !test_no_help;
   for (int i = 0; i < SP_MAX_P; i++) bk_select_place(g->sel, i, -1);
 }
 

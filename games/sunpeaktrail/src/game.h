@@ -108,6 +108,7 @@ void tg_set_canvas(tg_game *g, cw_vec2 canvas);
 const char *tg_level_name(int level);
 /* test switches: the test kit (sp_test_kit) and a table that never offers keeping the hand (a play test's control) */
 void tg_test_switches(bool kit, bool hide_keep);
+void tg_test_no_help(bool no_help); /* the how-to-play card starts closed */
 /* a person may choose now (nothing animating, the card closed) */
 bool tg_ready(const tg_game *g);
 

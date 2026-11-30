@@ -162,5 +162,56 @@
       "game.person_wardens": 15,
       "game.over_frame": 3837
     }
+  },
+  {
+    "name": "wealdmark-tips",
+    "app": "wealdmark_auto",
+    "frames": 2400,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "tile"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "tooltips (bk_tip.h): through a four-seat CPU game every lit square, turn mark, warden ring, no-warden and take-back chip, laid tile, standing warden, seat plate, the next tile and the tiles left has words every frame, tiles show their painted tops close up, the pointer can rest on each, and every kind of the inventory is seen. Control: the laid tiles lose their words, which must fail"
+  },
+  {
+    "name": "wealdmark-tips-zoom",
+    "app": "wealdmark_auto",
+    "frames": 600,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": "tile"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every laid tile and the next tile show their painted tops close up. Control: the laid tiles lose their close-up, which must fail"
   }
 ]

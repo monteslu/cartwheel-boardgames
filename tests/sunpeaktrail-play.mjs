@@ -19,7 +19,9 @@
 // moves:    two hot seats on Highland Pass with the test kit; each kind of move is played at least once through the pad
 //           and once through the pointer (tap a target: the cursor goes there; tap it again: it plays), each with the
 //           same state checks; then `replay` must reach the same state and input hash; CONTROLS: the replay with the
-//           pointer left out of the recording (CW_TEST_POINTER_UNRECORDED=1) must differ.
+//           pointer left out of the recording (CW_TEST_POINTER_UNRECORDED=1) must differ. Before the first move the
+//           pointer rests on a market card (no click): its tooltip shows at once, picked by the pointer (bk.tip_focus,
+//           bk.tip_pointer, bk.tip_shown rising); CONTROL: resting on the market's heading, on no thing, shows none.
 // GL and WebGPU must agree: the newcomer game ends in the same state hash on both.
 // Pictures: <out>/<gpu>-<name>.png. Each run takes the GPU lock (tools/with-gpu-suite.mjs) unless already inside one.
 import { mkdirSync } from 'node:fs';
@@ -154,6 +156,21 @@ async function drive(gpu, { tag, env, inputs, maxDecisions = 900, shots = true, 
     if (s.help) { await press('south', 20); s = await settle(); }
     check(s.help === 0 && s.mode === UI.HAND, `${gpu} ${tag}: the match is open, the card closed (mode ${s.mode})`);
     await shot('1-hand');
+    if (tag === 'moves' && !control) { /* the tooltip under a resting pointer (bk_tip.h), and its control */
+      const tip = async () => { const q = await h.state(); return { shown: q['bk.tip_shown'], focus: q['bk.tip_focus'], ptr: q['bk.tip_pointer'] }; };
+      const mk = targets(s).find((t) => t.kind === TG.MARKET);
+      const a = await tip();
+      await call('input', { op: 'pointer', x: Math.round(s.target_px[2 * mk.i] * k), y: Math.round(s.target_px[2 * mk.i + 1] * k) }, h.session);
+      await h.step(4);
+      const b = await tip();
+      check(b.focus >= 0 && b.ptr === 1 && b.shown > a.shown, `${gpu} ${tag}: the pointer resting on a market card shows its tooltip at once (focus ${b.focus}, by the pointer ${b.ptr}, frames shown ${a.shown} to ${b.shown})`);
+      await shot('1-hover');
+      await call('input', { op: 'pointer', x: Math.round(1032 * k), y: Math.round(66 * k) }, h.session);
+      await h.step(4);
+      const c = await tip();
+      check(c.focus === -1 && c.ptr === 0, `CONTROL ${gpu} ${tag}: resting on the market's heading, on no thing, shows no tooltip (focus ${c.focus}): caught`);
+      s = await st();
+    }
     let shotDest = false;
     for (let d = 0; d < maxDecisions && !s.over; d++) {
       s = await settle();

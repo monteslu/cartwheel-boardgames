@@ -15,4 +15,17 @@ void view_hud(const tg_game *g, float dt);
 void view_help(const tg_game *g, cw_vec2 sz, bool close_prompt);
 int view_moving(void);
 
+/* for the tooltips (tips.c) */
+const char *view_who_name(const tg_game *g, int p, char *buf, size_t cap); /* an explorer's name */
+const char *view_who_tag(const tg_game *g, int p, char *buf, size_t cap);  /* who plays it: a CPU level, you, a player */
+const char *view_terrain_word(int kind);
+bool view_under_panel(cw_vec2 stage_point);  /* a stage point (1280 x 720 units) under a HUD panel */
+void view_target_words(const tg_game *g, const tg_target *t, char *line, size_t cap); /* what a confirm on t does */
+void view_card_close(int type, cw_rect canvas_rect, int price, int left); /* a card's face drawn big (canvas px) */
+cw_rect view_line_rect(void);                 /* the line over the hand, as last drawn (stage units) */
+
+/* tips.c: the tooltips (boardkit/bk_tip.h) */
+void tips_init(tg_game *g);                   /* in init, after the game's actions */
+void tips_draw(tg_game *g, float dt);         /* in render, after the HUD, with the identity transform */
+
 #endif

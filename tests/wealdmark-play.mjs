@@ -15,6 +15,8 @@
 //     the one before the tile was laid;
 //   - a warden stood on the tile; and "no warden";
 //   - the how-to card opens and closes without changing the state; the computer plays through the pad's actions;
+//   - the pointer resting (no click) on the second seat's plate shows its tooltip at once (bk.tip_focus is that
+//     plate's region, bk.tip_pointer 1, bk.tip_shown rising); CONTROL: resting on bare table shows none;
 //   - `replay`: the match so far replayed from its input recording must reach the same state and input hash.
 // Both GPUs must end in the same state hash at the same frame. CONTROLS that must fail: the same replay with
 // CW_TEST_SET_UNRECORDED=1 (the computer's presses left out of the recording) or CW_TEST_POINTER_UNRECORDED=1 (the
@@ -228,6 +230,19 @@ async function play(gpu, { control = '' } = {}) {
     /* a tap on bare table picks nothing */
     s = await click(8, 700);
     check(still(a, s) && s.pointer_picks === a.pointer_picks, `${gpu}: a tap off every choice picks nothing (picks ${s.pointer_picks})`);
+    /* the tooltip under a resting pointer (bk_tip.h): the second seat's plate is HUD region 72 + 28 + 1 (tips.c) */
+    const tip = async () => { const q = await h.state(); return { shown: q['bk.tip_shown'], focus: q['bk.tip_focus'], ptr: q['bk.tip_pointer'] }; };
+    const t0 = await tip();
+    await call('input', { op: 'pointer', x: Math.round(398 * k), y: Math.round(49 * k) }, h.session);
+    await h.step(4);
+    const t1 = await tip();
+    check(t1.focus === 1024 + 101 && t1.ptr === 1 && t1.shown > t0.shown, `${gpu}: the pointer resting on the second seat's plate shows its tooltip at once (focus ${t1.focus}, by the pointer ${t1.ptr}, frames shown ${t0.shown} to ${t1.shown})`);
+    await shot('2-hover');
+    await call('input', { op: 'pointer', x: Math.round(8 * k), y: Math.round(700 * k) }, h.session);
+    await h.step(4);
+    const t2 = await tip();
+    check(t2.focus === -1 && t2.ptr === 0, `CONTROL ${gpu}: resting on bare table shows no tooltip (focus ${t2.focus}): caught`);
+    s = await st();
     /* each seat's to-do list: lays both ways, take back, warden, no warden */
     const todo = { 0: ['once', 'turned'], 1: ['once', 'turned'] };
     const wtodo = { 0: ['back', 'warden', 'home'], 1: ['back', 'warden', 'home'] };

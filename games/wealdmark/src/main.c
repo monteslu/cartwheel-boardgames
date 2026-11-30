@@ -218,6 +218,7 @@ static void init(void *user) {
   cw_shell_init(&d);
   mg_actions_init(&M.g);
   view_init(cw_scene_app_tree());
+  tips_init();
   cw_debug_i32("game.turn", &M.turn);
   cw_debug_i32("game.phase", &M.phase);
   cw_debug_i32("game.over", &M.over);

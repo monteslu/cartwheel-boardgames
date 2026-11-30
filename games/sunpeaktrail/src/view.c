@@ -54,6 +54,7 @@ static struct {
   bk_deltas deltas;
   cw_sound snd_step, snd_buy, snd_chime, snd_thud;
   bool sound_ok;
+  cw_rect line_r; /* the line over the hand, as last drawn (stage units) */
 } V;
 
 #define LOOK_F 6
@@ -116,7 +117,7 @@ static uint32_t kind_rgba(int t) {
   default: return 0x3aa090ff;
   }
 }
-static const char *terrain_word(int kind) {
+const char *view_terrain_word(int kind) {
   static const char *const W[] = { "jungle", "water", "village", "rubble", "camp", "mountain", "cave", "terrace" };
   return kind >= 0 && kind <= SP_GOAL ? W[kind] : "?";
 }
@@ -347,12 +348,12 @@ static void banner(const char *msg, uint32_t col) {
 
 /* each seat's explorer has a name; who plays it is a small tag beside the name */
 static const char *const EXPLORERS[SP_MAX_P] = { "Mara", "Tobin", "Inez", "Kofi" };
-static const char *who_name(const tg_game *g, int p, char *buf, size_t cap) {
+const char *view_who_name(const tg_game *g, int p, char *buf, size_t cap) {
   (void)g;
   snprintf(buf, cap, "%s", EXPLORERS[p & 3]);
   return buf;
 }
-static const char *who_tag(const tg_game *g, int p, char *buf, size_t cap) {
+const char *view_who_tag(const tg_game *g, int p, char *buf, size_t cap) {
   if (tg_cpu(g, p)) snprintf(buf, cap, "CPU %s", tg_level_name(g->level[p]));
   else if (g->seats == 1) snprintf(buf, cap, "you");
   else snprintf(buf, cap, "Player %d", g->ctl[p] + 1);
@@ -386,7 +387,7 @@ static void on_beat(const tg_game *g) {
   switch (kind) {
   case M_CLEAR:
     if (z->block_owner[x]) {
-      snprintf(msg, sizeof msg, "%s opened a barrier and keeps it", who_name(g, p, nm, sizeof nm));
+      snprintf(msg, sizeof msg, "%s opened a barrier and keeps it", view_who_name(g, p, nm, sizeof nm));
       banner(msg, 0xf0d080ff);
       sfx(V.snd_thud, 0.8f, 1.0f);
       cw_input_rumble(g->ctl[p], 0.4f, 0.2f, 220);
@@ -394,29 +395,29 @@ static void on_beat(const tg_game *g) {
     break;
   case M_PAY:
     if (z->phase != PH_PAY && a->owe_block >= 0) {
-      snprintf(msg, sizeof msg, "%s cleared the rockfall and keeps it", who_name(g, p, nm, sizeof nm));
+      snprintf(msg, sizeof msg, "%s cleared the rockfall and keeps it", view_who_name(g, p, nm, sizeof nm));
       banner(msg, 0xf0d080ff);
       sfx(V.snd_thud, 0.8f, 0.9f);
     }
     break;
   case M_BUY:
-    snprintf(msg, sizeof msg, "%s bought %s", who_name(g, p, nm, sizeof nm), SP_CARDS[x].name);
+    snprintf(msg, sizeof msg, "%s bought %s", view_who_name(g, p, nm, sizeof nm), SP_CARDS[x].name);
     banner(msg, kind_rgba(x));
     sfx(V.snd_buy, 0.6f, 1.0f);
     break;
   case M_ACTION:
-    snprintf(msg, sizeof msg, "%s played %s: %s", who_name(g, p, nm, sizeof nm), SP_CARDS[x].name, SP_CARDS[x].text);
+    snprintf(msg, sizeof msg, "%s played %s: %s", view_who_name(g, p, nm, sizeof nm), SP_CARDS[x].name, SP_CARDS[x].text);
     banner(msg, kind_rgba(x));
     break;
   default: break;
   }
   if (z->ev[0] == EV_FIND && (kind == M_MOVE || kind == M_GUIDE || kind == M_PAY)) {
-    snprintf(msg, sizeof msg, "%s found %s in the cave", who_name(g, p, nm, sizeof nm), SP_CARDS[z->ev[2]].name);
+    snprintf(msg, sizeof msg, "%s found %s in the cave", view_who_name(g, p, nm, sizeof nm), SP_CARDS[z->ev[2]].name);
     banner(msg, 0x7ae8ffff);
     sfx(V.snd_chime, 0.5f, 1.5f);
   }
   if (z->ev[0] == EV_GOAL || (z->done[p] && !a->done[p])) {
-    snprintf(msg, sizeof msg, "%s reached the sun terrace! The round is played out.", who_name(g, p, nm, sizeof nm));
+    snprintf(msg, sizeof msg, "%s reached the sun terrace! The round is played out.", view_who_name(g, p, nm, sizeof nm));
     banner(msg, 0xffd870ff);
     sfx(V.snd_chime, 0.9f, 1.0f);
   }
@@ -601,6 +602,17 @@ static void card_face(int t, float x, float y, float w, float h, float a, bool h
   }
 }
 
+/* a card's face big in r (canvas px): the hand card's own layout drawn scaled up, so it stays crisp */
+void view_card_close(int t, cw_rect r, int price, int left) {
+  float k = r.w / LY_CARD_W;
+  cw_xform2d st = { k, 0, 0, k, r.x, r.y };
+  cw_r2d_set_transform(&st);
+  card_face(t, 0, 0, LY_CARD_W, LY_CARD_H, 1, false, price, left);
+  cw_xform2d id = cw_xform2d_identity();
+  cw_r2d_set_transform(&id);
+}
+cw_rect view_line_rect(void) { return V.line_r; }
+
 static bool target_on(const tg_game *g, int kind, int value, int extra, int *index) {
   for (int i = 0; i < g->ntargets; i++) {
     const tg_target *t = &g->target[i];
@@ -770,9 +782,9 @@ static void hud_player_tall(const tg_game *g, int p, const bk_seat_area *A) {
   cw_r2d_circle(cw_v2(x + 24 * k, ry + 18 * k), 13 * k, 24, pc);
   icon(ART_EXPLORER, x + 24 * k, ry + 18 * k, 24 * k, 1);
   char nm[32], tg[24], line[48];
-  who_name(g, p, nm, sizeof nm);
+  view_who_name(g, p, nm, sizeof nm);
   text(nm, x + 44 * k, ry + 1 * k, 19 * k, turn ? cw_hex(0xffe8a0ff) : cw_hex(0xf0ece4ff), CW_ALIGN_LEFT);
-  tag_pill_k(who_tag(g, p, tg, sizeof tg), x + 52 * k + text_w(nm, 19 * k), ry + 2 * k, k);
+  tag_pill_k(view_who_tag(g, p, tg, sizeof tg), x + 52 * k + text_w(nm, 19 * k), ry + 2 * k, k);
   if (s->done[p]) snprintf(line, sizeof line, "at the terrace");
   else snprintf(line, sizeof line, "%d to go", sp_goal_distance(s, p));
   text(line, x + 44 * k, ry + 26 * k, 16 * k, cw_hex(0xd8d0c0ff), CW_ALIGN_LEFT);
@@ -811,10 +823,10 @@ static void hud_players(const tg_game *g) {
     cw_r2d_circle(cw_v2(x + 24, ry + 18), 13, 24, pc);
     icon(ART_EXPLORER, x + 24, ry + 18, 24, 1);
     char nm[32];
-    who_name(g, p, nm, sizeof nm);
+    view_who_name(g, p, nm, sizeof nm);
     text(nm, x + 44, ry + 1, 19, turn ? cw_hex(0xffe8a0ff) : cw_hex(0xf0ece4ff), CW_ALIGN_LEFT);
     char tg[24];
-    tag_pill(who_tag(g, p, tg, sizeof tg), x + 52 + text_w(nm, 19), ry + 2);
+    tag_pill(view_who_tag(g, p, tg, sizeof tg), x + 52 + text_w(nm, 19), ry + 2);
     if (s->done[p]) snprintf(line, sizeof line, "at the terrace");
     else snprintf(line, sizeof line, "%d to go", sp_goal_distance(s, p));
     text(line, x + w - 12, ry + 2, 16, cw_hex(0xd8d0c0ff), CW_ALIGN_RIGHT);
@@ -842,10 +854,10 @@ static void hud_players(const tg_game *g) {
 static cw_rect PLACED[96];
 static int NPLACED;
 /* a map mark would sit under a panel (the explorers and the route on the left, the market, the hand) */
-static bool under_panel(cw_vec2 p) { return (p.x < 348 && p.y < 492) || p.x > 944 || p.y > 548; }
+bool view_under_panel(cw_vec2 p) { return (p.x < 348 && p.y < 492) || p.x > 944 || p.y > 548; }
 static bool place(cw_rect r) {
   cw_rect q = { r.x - 3, r.y - 3, r.w + 6, r.h + 6 };
-  if (under_panel(cw_v2(q.x, q.y)) || under_panel(cw_v2(q.x + q.w, q.y + q.h)) || q.y < 0) return false;
+  if (view_under_panel(cw_v2(q.x, q.y)) || view_under_panel(cw_v2(q.x + q.w, q.y + q.h)) || q.y < 0) return false;
   for (int i = 0; i < NPLACED; i++) {
     cw_rect o = PLACED[i];
     if (q.x < o.x + o.w && o.x < q.x + q.w && q.y < o.y + o.h && o.y < q.y + q.h) return false;
@@ -896,10 +908,10 @@ static void hud_map_marks(const tg_game *g) {
     t3_vec3 a = V.pawn_at[s->cur];
     cw_vec2 p = tg_unstage(g, tg_project(g, v3(a.x, a.y + 1.45f, a.z)));
     char nm[32];
-    who_name(g, s->cur, nm, sizeof nm);
+    view_who_name(g, s->cur, nm, sizeof nm);
     float w = text_w(nm, 19) + 26;
     cw_rect r = { p.x - w * 0.5f, p.y - 34, w, 30 };
-    if (!under_panel(p)) {
+    if (!view_under_panel(p)) {
       if (NPLACED < 96) PLACED[NPLACED++] = (cw_rect){ r.x - 2, r.y - 2, r.w + 4, r.h + 6 };
       cw_color pc = bk_seat_color(s->cur);
       cw_r2d_round_rect(r, 15, 6, cw_hex(0xfff6e0ff));
@@ -980,49 +992,55 @@ static void hud_map_marks(const tg_game *g) {
   }
 }
 
-/* what the highlighted thing does, and the buttons */
-static void hud_line(const tg_game *g) {
+/* what a confirm on target t does, in words: the line over the hand says it for the cursor's target, and the tooltip
+ * repeats it under the thing's meaning (the same words, from here) */
+void view_target_words(const tg_game *g, const tg_target *t, char *line, size_t cap) {
   const sp_state *s = &g->shown;
   const sp_map *m = sp_map_get(s->map);
-  const tg_target *t = tg_cursor_target(g);
-  char line[200] = "";
-  if (t) {
-    int k = bk_move_field(t->move, 0);
-    switch (t->kind) {
-    case TG_CARD:
-      if (g->mode == UI_PAY) snprintf(line, sizeof line, s->owe_trash ? "Remove %s from your deck for good (%d to go)" : "Discard %s (%d to go)", SP_CARDS[t->value].name, s->owe);
-      else if (g->mode == UI_TRASH) snprintf(line, sizeof line, "Remove %s from your deck for good", SP_CARDS[t->value].name);
-      else if (!t->on) snprintf(line, sizeof line, "%s: %s. Nowhere to use it here; it can still pay for a card.", SP_CARDS[t->value].name, SP_CARDS[t->value].text);
-      else if (t->move != BK_MOVE_NONE) snprintf(line, sizeof line, "Play %s: %s", SP_CARDS[t->value].name, SP_CARDS[t->value].text);
-      else snprintf(line, sizeof line, "%s: %s. Pick it to choose where it takes you.", SP_CARDS[t->value].name, SP_CARDS[t->value].text);
-      break;
-    case TG_MARKET: case TG_RESERVE:
-      if (t->on) snprintf(line, sizeof line, "Buy %s for %d coins: %s. The marked cards pay.", SP_CARDS[t->value].name, SP_CARDS[t->value].cost, SP_CARDS[t->value].text);
-      else snprintf(line, sizeof line, "%s costs %d coins: %s", SP_CARDS[t->value].name, SP_CARDS[t->value].cost, SP_CARDS[t->value].text);
-      break;
-    case TG_HEX: {
-      const sp_hex *e = &m->hex[t->value];
-      if (k == M_ENTER) snprintf(line, sizeof line, e->kind == SP_CAMP ? "Step into the camp: remove %d card%s from your deck for good" : "Climb the rubble: discard %d card%s", e->need, e->need > 1 ? "s" : "");
-      else if (k == M_GUIDE) snprintf(line, sizeof line, "The guide takes you onto this %s hex, whatever it needs", terrain_word(e->kind));
-      else if (e->kind == SP_GOAL) snprintf(line, sizeof line, "Reach the sun terrace: the round is played out, then the game ends");
-      else snprintf(line, sizeof line, "Go to this %s hex (strength %d), with %s", terrain_word(e->kind), e->need, SP_CARDS[g->chosen].name);
-      break;
-    }
-    case TG_BARRIER:
-      if (bk_move_field(t->move, 2) == SP_NO) snprintf(line, sizeof line, "Clear the rockfall: discard %d card%s, and keep the barrier", m->block[t->value].need, m->block[t->value].need > 1 ? "s" : "");
-      else snprintf(line, sizeof line, "Open the %s barrier (strength %d) with %s, and keep it", terrain_word(m->block[t->value].kind), m->block[t->value].need, SP_CARDS[g->chosen].name);
-      break;
-    case TG_PLATE:
-      if (t->value == PL_END) snprintf(line, sizeof line, "End your turn: the rest of your hand is discarded, then draw up to 4");
-      else if (t->value == PL_KEEP) snprintf(line, sizeof line, "End your turn but keep your unplayed cards for next turn");
-      else if (t->value == PL_BACK) snprintf(line, sizeof line, "Back to your hand");
-      else snprintf(line, sizeof line, "Remove no more cards");
-      break;
-    default: break;
-    }
+  line[0] = 0;
+  if (!t) return;
+  int k = bk_move_field(t->move, 0);
+  switch (t->kind) {
+  case TG_CARD:
+    if (g->mode == UI_PAY) snprintf(line, cap, s->owe_trash ? "Remove %s from your deck for good (%d to go)" : "Discard %s (%d to go)", SP_CARDS[t->value].name, s->owe);
+    else if (g->mode == UI_TRASH) snprintf(line, cap, "Remove %s from your deck for good", SP_CARDS[t->value].name);
+    else if (!t->on) snprintf(line, cap, "%s: nowhere to use it here; it can still pay for a card", SP_CARDS[t->value].name);
+    else if (t->move != BK_MOVE_NONE) snprintf(line, cap, "Play %s now", SP_CARDS[t->value].name);
+    else snprintf(line, cap, "Pick %s to choose where it takes you", SP_CARDS[t->value].name);
+    break;
+  case TG_MARKET: case TG_RESERVE:
+    if (t->on) snprintf(line, cap, "Buy %s for %d coins: the marked cards pay", SP_CARDS[t->value].name, SP_CARDS[t->value].cost);
+    else snprintf(line, cap, "%s costs %d coins: not yours to buy now", SP_CARDS[t->value].name, SP_CARDS[t->value].cost);
+    break;
+  case TG_HEX: {
+    const sp_hex *e = &m->hex[t->value];
+    if (k == M_ENTER) snprintf(line, cap, e->kind == SP_CAMP ? "Step into the camp: remove %d card%s from your deck for good" : "Climb the rubble: discard %d card%s", e->need, e->need > 1 ? "s" : "");
+    else if (k == M_GUIDE) snprintf(line, cap, "The guide takes you onto this %s hex, whatever it needs", view_terrain_word(e->kind));
+    else if (e->kind == SP_GOAL) snprintf(line, cap, "Reach the sun terrace: the round is played out, then the game ends");
+    else snprintf(line, cap, "Go to this %s hex (strength %d), with %s", view_terrain_word(e->kind), e->need, SP_CARDS[g->chosen].name);
+    break;
   }
+  case TG_BARRIER:
+    if (bk_move_field(t->move, 2) == SP_NO) snprintf(line, cap, "Clear the rockfall: discard %d card%s, and keep the barrier", m->block[t->value].need, m->block[t->value].need > 1 ? "s" : "");
+    else snprintf(line, cap, "Open the %s barrier (strength %d) with %s, and keep it", view_terrain_word(m->block[t->value].kind), m->block[t->value].need, SP_CARDS[g->chosen].name);
+    break;
+  case TG_PLATE:
+    if (t->value == PL_END) snprintf(line, cap, "End your turn: the rest of your hand is discarded, then draw up to 4");
+    else if (t->value == PL_KEEP) snprintf(line, cap, "End your turn but keep your unplayed cards for next turn");
+    else if (t->value == PL_BACK) snprintf(line, cap, "Back to your hand");
+    else snprintf(line, cap, "Remove no more cards");
+    break;
+  default: break;
+  }
+}
+
+/* what the highlighted thing does, and the buttons (the thing's full meaning is its tooltip) */
+static void hud_line(const tg_game *g) {
+  char line[200];
+  view_target_words(g, tg_cursor_target(g), line, sizeof line);
   float y = LY_HAND_Y - 62;
   float w = fmaxf(text_w(line, 19) + 40, 560);
+  V.line_r = (cw_rect){ 2 * roundf((LY_HAND_CX - w * 0.5f) * 0.5f), y - 4, 2 * roundf(w * 0.5f), 56 };
   cw_r2d_round_rect((cw_rect){ 2 * roundf((LY_HAND_CX - w * 0.5f) * 0.5f), y - 4, 2 * roundf(w * 0.5f), 56 }, 10, 6, cw_rgba(0.05f, 0.04f, 0.02f, 0.8f));
   if (line[0]) text(line, LY_HAND_CX, y, 19, cw_hex(0xfaf4e6ff), CW_ALIGN_CENTER);
   const char *pr = g->mode == UI_DEST ? "{left|right} {up|down} pick a hex    {choose} go there    {back} back"
@@ -1082,6 +1100,8 @@ void view_help(const tg_game *g, cw_vec2 sz, bool close_prompt) {
   panel(px, py, pw, ph, 1);
   for (unsigned i = 0; i < sizeof HELP / sizeof HELP[0]; i++)
     text(HELP[i], px + 28 * u, py + (18 + (float)i * 40) * u, (i ? 18 : 28) * u, i ? cw_hex(0xf0ead8ff) : cw_hex(0xffd870ff), CW_ALIGN_LEFT);
+  cw_prompt_text(font(), "Point at anything, or move the cursor onto it, to read what it is.    {look} look closer", -1, cw_v2(px + 28 * u, py + 378 * u), 18 * u,
+                 cw_hex(0xffe8a0ff), CW_ALIGN_LEFT);
   /* the terrains at a glance */
   static const int ICN[6] = { ART_JUNGLE, ART_WATER, ART_COIN, ART_RUBBLE, ART_CAMP, ART_SUN };
   static const char *const LAB[6] = { "jungle", "water", "village", "rubble", "camp", "terrace" };
@@ -1171,7 +1191,7 @@ void view_hud(const tg_game *g, float dt) {
       if (!person || tg_busy(g)) {
         char who[96], nm[32];
         const char *what = s->phase == PH_PAY ? "pays for the way" : "is on the move";
-        snprintf(who, sizeof who, "%s %s", who_name(g, s->cur, nm, sizeof nm), what);
+        snprintf(who, sizeof who, "%s %s", view_who_name(g, s->cur, nm, sizeof nm), what);
         float tw = text_w(who, 20) + 40, ty = LY_HAND_Y - 50;
         cw_r2d_round_rect((cw_rect){ 2 * roundf((LY_HAND_CX - tw * 0.5f) * 0.5f), ty - 4, 2 * roundf(tw * 0.5f), 32 }, 10, 6, cw_rgba(0.05f, 0.04f, 0.02f, 0.8f));
         text(who, LY_HAND_CX, ty, 20, bk_seat_color(s->cur), CW_ALIGN_CENTER);
@@ -1191,7 +1211,7 @@ void view_hud(const tg_game *g, float dt) {
       panel(px, py, pw, ph, a);
       char nm[32], line[160];
       int w = s->winner;
-      snprintf(line, sizeof line, "%s wins the race!", who_name(g, w, nm, sizeof nm));
+      snprintf(line, sizeof line, "%s wins the race!", view_who_name(g, w, nm, sizeof nm));
       text(line, 640, py + 20, 34, with_a(bk_seat_color(w), a), CW_ALIGN_CENTER);
       text(s->reason ? "Nobody reached the terrace in time: the nearest explorer wins." : "Of the explorers at the terrace, the one with the most barriers wins.", 640, py + 72, 18,
            cw_rgba(0.95f, 0.92f, 0.85f, a), CW_ALIGN_CENTER);
@@ -1199,7 +1219,7 @@ void view_hud(const tg_game *g, float dt) {
         float ry = py + 112 + 34 * (float)p;
         cw_r2d_circle(cw_v2(px + 60, ry + 12), 11, 20, with_a(bk_seat_color(p), a));
         char tg[24];
-        snprintf(line, sizeof line, "%s (%s): %s, %d barrier%s", who_name(g, p, nm, sizeof nm), who_tag(g, p, tg, sizeof tg), s->done[p] ? "at the terrace" : "on the way", s->blocks_won[p], s->blocks_won[p] == 1 ? "" : "s");
+        snprintf(line, sizeof line, "%s (%s): %s, %d barrier%s", view_who_name(g, p, nm, sizeof nm), view_who_tag(g, p, tg, sizeof tg), s->done[p] ? "at the terrace" : "on the way", s->blocks_won[p], s->blocks_won[p] == 1 ? "" : "s");
         text(line, px + 84, ry, 20, cw_rgba(0.95f, 0.92f, 0.85f, a), CW_ALIGN_LEFT);
       }
       cw_prompt_text(font(), "{choose} back to the title", -1, cw_v2(640, py + ph - 40), 20, cw_rgba(1, 1, 1, a), CW_ALIGN_CENTER);

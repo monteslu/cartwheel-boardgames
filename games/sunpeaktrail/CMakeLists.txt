@@ -6,7 +6,7 @@
 #   sunpeaktrail_test_meshes  the map meshes from the models, headless: triangles, scenery, nothing floats (native only)
 #   sunpeaktrail_cpu_bench    CPU levels against each other over seeded games: wins per level (native only)
 set(SP_RULES src/rules.c src/maps.c)
-set(SP_SRC src/main.c src/game.c src/view.c src/meshes.c ${SP_RULES})
+set(SP_SRC src/main.c src/game.c src/view.c src/meshes.c src/tips.c ${SP_RULES})
 set(SP_META TITLE "Sunpeak Trail" DESCRIPTION "Race rival expeditions through jungle, rivers and villages to the terrace under the sun. Play cards to cut, paddle and pay your way, buy better ones, open barriers and raid caves, on four routes, alone against the computer or with friends." AUTHOR "Luis Montes")
 set(SP_ASSETS ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets)
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/art/art.json)

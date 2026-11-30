@@ -9,6 +9,7 @@
  *   SUNPEAKTRAIL_FAST=1          short beats (a self-playing run)
  *   SUNPEAKTRAIL_TEST_KIT=1      every deck also holds a guide, a botanist and a field diary (the play tests)
  *   SUNPEAKTRAIL_TEST_HIDE_KEEP=1  the table never offers keeping the hand (a play test's control)
+ *   SUNPEAKTRAIL_NO_HELP=1       the how-to-play card starts closed (the tooltip pictures, tests/tips-shots.mjs)
  *   BK_NO_HUD=1                  the table alone (the launcher art's key frames, tools/make-art.sh)
  * The sunpeaktrail_auto cart starts four Normal CPUs on Riverbend with short beats, match after match.
  *
@@ -92,6 +93,7 @@ static void start(int players, void *user) {
   memcpy(M.start_lv, lv, sizeof lv);
   M.replaying = M.replay_done = 0;
   tg_test_switches(cw_test_env("SUNPEAKTRAIL_TEST_KIT") != NULL, cw_test_env("SUNPEAKTRAIL_TEST_HIDE_KEEP") != NULL);
+  tg_test_no_help(cw_test_env("SUNPEAKTRAIL_NO_HELP") != NULL);
   tg_begin(&M.g, k, lv, route, rivals, level, seed, fast, skip);
   M.counted = false;
   view_start(&M.g);
@@ -174,6 +176,7 @@ static void init(void *user) {
   cw_shell_init(&d);
   tg_actions_init(&M.g);
   view_init(cw_scene_app_tree(), &M.g);
+  tips_init(&M.g);
   tg_set_canvas(&M.g, cw_v2(LY_CANVAS_W, LY_CANVAS_H));
   cw_debug_i32("sunpeaktrail.ticks", &M.ticks);
   cw_debug_i32("sunpeaktrail.games_done", &M.games_done);
@@ -300,6 +303,7 @@ static void render(void *user, double alpha) {
     cw_xform2d id = cw_xform2d_identity();
     cw_r2d_set_transform(&id);
   }
+  if (M.started) tips_draw(&M.g, 1.0f / 60.0f); /* the tooltips in canvas pixels, over the HUD */
   cw_r2d_end();
   cw_shell_draw();
 }

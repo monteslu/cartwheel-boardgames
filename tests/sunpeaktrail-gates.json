@@ -81,5 +81,56 @@
     "name": "sunpeaktrail-look",
     "script": "tests/sunpeaktrail-look.mjs",
     "note": "the map at the table camera on GL and WebGPU, native-scale 4K frames: every uncovered hex named by its look (nearest kind, left out of its own kind) at least 90% right overall and 75% for each kind; no scenery piece stands above the ground under its foot. Controls: villages dressed as jungle are no longer told apart; scenery lifted a little floats"
+  },
+  {
+    "name": "sunpeaktrail-tips",
+    "app": "sunpeaktrail_auto",
+    "frames": 2400,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "hex"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "tooltips (bk_tip.h): through a four-explorer CPU game on Riverbend every hand card, find, market and reserve card, hex, barrier, plate, explorer row, open hand, the round and the route panel has words every frame, the cards show their faces close up, the pointer can rest on each, and every kind of the inventory is seen. Control: the hexes lose their words, which must fail"
+  },
+  {
+    "name": "sunpeaktrail-tips-zoom",
+    "app": "sunpeaktrail_auto",
+    "frames": 600,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": "market"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every hand card, find, market and reserve card tooltip shows the card face close up. Control: the market cards lose their close-up, which must fail"
   }
 ]

@@ -35,4 +35,15 @@ void view_help_page(cw_vec2 canvas);
 /* the logic camera (game.c sets its pose each tick; the shown camera eases toward it) */
 cw_node view_logic_camera(void);
 
+/* for the tooltips (tips.c) */
+const char *view_seg_name(int type);                       /* "Lane", "Town", "Meadow", "Chapel" */
+void view_feature_words(const wm_feature *f, char *a, int na, char *b, int nb); /* what a feature is and is worth */
+cw_rect view_plate_rect(int seat);                         /* a seat's plate across the top (canvas px) */
+cw_rect view_next_rect(bool tile);                         /* the next-tile card, top right (with the tile or not) */
+void view_tile_face(int kind, int rot, cw_rect r);          /* a tile's top drawn big (the close-up) */
+
+/* tips.c: the tooltips (boardkit/bk_tip.h) */
+void tips_init(void);                                       /* in init, after the game's actions */
+void tips_draw(const mg_game *g, float dt);                 /* last in the HUD pass */
+
 #endif

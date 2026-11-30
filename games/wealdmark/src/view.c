@@ -93,6 +93,7 @@ static struct {
   wm_state attract_state;
   int players;
   int last_draw_cur;
+  cw_texture big2d[WM_KINDS]; /* tile tops painted large for the tooltip's close-up (made when first shown) */
 } V;
 
 /* ── helpers ─────────────────────────────────────────────────────────── */
@@ -783,7 +784,7 @@ static void cell_corners(int x, int y, float h, cw_vec2 out[4]) {
   out[3] = view_project(mg_table((float)x, (float)y + 1, h));
 }
 
-static const char *seg_name(int type) {
+const char *view_seg_name(int type) {
   switch (type) {
   case WM_SEG_LANE: return "Lane";
   case WM_SEG_TOWN: return "Town";
@@ -792,8 +793,8 @@ static const char *seg_name(int type) {
   }
 }
 
-/* what a feature is worth, in words for the focus panel */
-static void feature_words(const wm_feature *f, char *a, int na, char *b, int nb) {
+/* what a feature is worth, in words for the tooltips (tips.c) */
+void view_feature_words(const wm_feature *f, char *a, int na, char *b, int nb) {
   switch (f->type) {
   case WM_SEG_LANE:
     snprintf(a, (size_t)na, "Lane of %d tile%s", f->tiles, f->tiles == 1 ? "" : "s");
@@ -837,6 +838,8 @@ static void draw_help(cw_vec2 sz, bool prompt) {
     put_text(LINES[i], (cw_vec2){ r.x + 40 * u, y }, (cw_text_style){ .size = 22 * u, .color = ink, .wrap_width = r.w - 80 * u, .line_spacing = 1.1f });
     y += 112 * u;
   }
+  cw_prompt_text(cw_ui_font_sans(), "Point at anything, or move the cursor onto it, to read what it is.    {look} look closer", -1,
+                 (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - (prompt ? 84 : 50) * u }, 22 * u, green, CW_ALIGN_CENTER);
   if (prompt)
     cw_prompt_text(cw_ui_font_sans(), "{choose} play    {how_to_play} this card", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 44 * u }, 22 * u, ink,
                    CW_ALIGN_CENTER);
@@ -888,6 +891,8 @@ static void draw_results(const mg_game *g, cw_vec2 sz) {
  * had; fewer seats grow into the strip's height (bk_seat_areas), and the caption under them moves down with them. */
 float view_seat_scale, view_seat_cover;
 static float plates_bottom;
+static cw_rect plate_r[BK_MAX_SEATS]; /* each plate as last drawn (the tooltips' regions) */
+cw_rect view_plate_rect(int p) { return p >= 0 && p < BK_MAX_SEATS ? plate_r[p] : (cw_rect){ 0, 0, 0, 0 }; }
 static void draw_plates(const mg_game *g, const wm_state *s, float u0) {
   cw_vec2 sz = cw_r2d_canvas_size();
   bk_seat_layout L = { .space = { 16 * u0, 12 * u0, 4 * 248 * u0 + 3 * 10 * u0, 100 * u0 }, .w = 248 * u0, .h = 74 * u0, .gap = 10 * u0,
@@ -903,6 +908,7 @@ static void draw_plates(const mg_game *g, const wm_state *s, float u0) {
     bool turn = !g->over && p == g->turn;
     cw_color sc = wm_seat_color(p);
     cw_rect r = whole((cw_rect){ A[p].r.x, A[p].r.y, A[p].r.w, A[p].r.h });
+    plate_r[p] = r;
     cw_r2d_round_rect(r, 14 * u, 8, cw_rgba(0.07f, 0.06f, 0.04f, turn ? 0.92f : 0.78f));
     if (turn) cw_r2d_round_rect_lines(r, 14 * u, 3 * u, 8, sc);
     cw_r2d_circle((cw_vec2){ r.x + 22 * u, r.y + 24 * u }, 9 * u, 18, sc);
@@ -920,9 +926,29 @@ static void draw_plates(const mg_game *g, const wm_state *s, float u0) {
 }
 
 /* the drawn tile, top right: its picture turned as the ghost is, and how many are left */
+cw_rect view_next_rect(bool tile) {
+  cw_vec2 sz = cw_r2d_canvas_size();
+  float u = sz.y / 720.0f;
+  return whole(tile ? (cw_rect){ sz.x - 196 * u, 12 * u, 180 * u, 214 * u } : (cw_rect){ sz.x - 196 * u, 12 * u, 180 * u, 74 * u });
+}
+/* a tile kind's top, turned rot quarters, drawn big in r (canvas px): painted once at 512 px for the close-up */
+void view_tile_face(int k, int rot, cw_rect r) {
+  if (k < 0 || k >= WM_KINDS) return;
+  if (!V.big2d[k].id) {
+    uint8_t *px = malloc(512 * 512 * 4);
+    if (!px) CW_FATAL("wealdmark: no memory for a tile's close-up");
+    art_tile_top(k, 512, px);
+    V.big2d[k] = cw_texture_from_pixels(512, 512, px, &(cw_texture_desc){ .mipmaps = true });
+    free(px);
+  }
+  float side = fminf(r.w, r.h);
+  cw_r2d_sprite(&(cw_sprite){ .texture = V.big2d[k], .pos = { r.x + r.w * 0.5f, r.y + r.h * 0.5f }, .size = { side, side }, .pivot = { 0.5f, 0.5f },
+                              .rotation = 1.5707963f * (float)rot });
+}
 static void draw_next(const mg_game *g, const wm_state *s, float u, cw_vec2 sz) {
+  (void)sz;
   bool tile = s->phase == WM_PHASE_PLACE && s->cur < WM_KINDS;
-  cw_rect r = whole(tile ? (cw_rect){ sz.x - 196 * u, 12 * u, 180 * u, 214 * u } : (cw_rect){ sz.x - 196 * u, 12 * u, 180 * u, 74 * u });
+  cw_rect r = view_next_rect(tile);
   cw_r2d_round_rect(r, 14 * u, 8, cw_rgba(0.07f, 0.06f, 0.04f, 0.8f));
   char line[48];
   if (tile) {
@@ -971,8 +997,8 @@ static void draw_finish_preview(const wm_state *after, float u) {
     char line[48];
     int nl = 0;
     for (int s = 0; s < BK_MAX_SEATS; s++) nl += (f[i].leaders >> s) & 1;
-    if (nl) snprintf(line, sizeof line, "%s +%d", seg_name(f[i].type), f[i].value);
-    else snprintf(line, sizeof line, "%s closes", seg_name(f[i].type));
+    if (nl) snprintf(line, sizeof line, "%s +%d", view_seg_name(f[i].type), f[i].value);
+    else snprintf(line, sizeof line, "%s closes", view_seg_name(f[i].type));
     float w = text_w(line, 24 * u) + 26 * u;
     cw_rect r = { q.x - w * 0.5f, q.y - 40 * u, w, 36 * u };
     dark_chip(r, u);
@@ -1075,17 +1101,7 @@ void view_hud(const mg_game *g, float dt) {
         text(word, (cw_vec2){ q.x, r.y + 5 * u }, 24 * u, cw_rgba(1, 0.96f, 0.88f, 1), CW_ALIGN_CENTER);
       }
     }
-    /* what the warden under the cursor would stand on, large; or what this tile finishes with nobody on it */
-    if (cur >= 0 && tg_kind(cur) == TG_SEG && person) {
-      wm_feature f;
-      wm_feature_of(s, s->last, tg_index(cur), &f);
-      char a[96], b[120];
-      feature_words(&f, a, sizeof a, b, sizeof b);
-      cw_rect pn = { sz.x * 0.5f - 330 * u, sz.y - 160 * u, 660 * u, 98 * u };
-      card(pn);
-      put_text(a, (cw_vec2){ pn.x + 24 * u, pn.y + 14 * u }, (cw_text_style){ .size = 28 * u, .color = cw_rgba(0.22f, 0.36f, 0.12f, 1) });
-      put_text(b, (cw_vec2){ pn.x + 24 * u, pn.y + 54 * u }, (cw_text_style){ .size = 23 * u, .color = cw_rgba(0.12f, 0.09f, 0.06f, 1), .wrap_width = pn.w - 48 * u });
-    }
+    /* what the warden under the cursor would stand on: its tooltip (tips.c) */
     /* what this tile finishes (the turn ends with the warden choice), with the warden under the cursor on it */
     static wm_state with;
     with = *s;
@@ -1127,6 +1143,7 @@ void view_hud(const mg_game *g, float dt) {
       cw_prompt_text(cw_ui_font_sans(), line, g->turn, (cw_vec2){ sz.x * 0.5f, sz.y - 44 * u }, 22 * u, ink, CW_ALIGN_CENTER);
     }
   }
+  tips_draw(g, dt);
   if (g->help) draw_help(sz, true);
   if (g->over) draw_results(g, sz);
 }
