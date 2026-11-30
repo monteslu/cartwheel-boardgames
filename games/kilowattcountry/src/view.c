@@ -268,11 +268,11 @@ static void fuel_icon(int fuel, float cx, float cy, float s) {
     break;
   }
   case KC_OIL: { /* a black drop with a light steel edge, so it reads on a dark card or disc */
-    float r = s * 0.3f, ccy = cy + s * 0.16f, e = s * 0.07f;
+    float r = s * 0.36f, ccy = cy + s * 0.14f, e = s * 0.06f;
     for (int pass = 0; pass < 2; pass++) {
       float g = pass ? 0 : e;
       cw_color col = pass ? c : rgba(0xd4d8e0ffu);
-      cw_vec2 tip[3] = { { cx, cy - s * 0.52f - g * 1.6f }, { cx + (r + g) * 0.866f, ccy - (r + g) * 0.5f }, { cx - (r + g) * 0.866f, ccy - (r + g) * 0.5f } };
+      cw_vec2 tip[3] = { { cx, cy - s * 0.6f - g * 1.6f }, { cx + (r + g) * 0.866f, ccy - (r + g) * 0.5f }, { cx - (r + g) * 0.866f, ccy - (r + g) * 0.5f } };
       cw_r2d_polygon(tip, 3, col);
       cw_r2d_circle(cw_v2(cx, ccy), r + g, 28, col);
     }
@@ -338,7 +338,9 @@ static void paint(int face, cw_vec2 px, void *user) {
     int fuel = d->kind == KC_K_HYBRID ? -1 : d->kind;
     for (int i = 0; i < d->need; i++) {
       float x = w * 0.5f + ((float)i - (float)(d->need - 1) * 0.5f) * s * 1.18f;
-      cw_r2d_circle(cw_v2(x, iy), s * 0.6f, 24, cw_rgba(0.04f, 0.03f, 0.02f, 0.55f)); /* a dark disc: the icon stands off the card */
+      /* a disc the icon stands on: dark, but light steel under oil (black on a light disc reads on any card) */
+      bool light = d->kind == KC_K_OIL || d->kind == KC_K_HYBRID;
+      cw_r2d_circle(cw_v2(x, iy), s * 0.6f, 24, light ? cw_rgba(0.86f, 0.88f, 0.92f, 0.95f) : cw_rgba(0.04f, 0.03f, 0.02f, 0.55f));
       if (fuel >= 0) fuel_icon(fuel, x, iy, s);
       else { fuel_icon(KC_WOOD, x - s * 0.22f, iy, s * 0.7f); fuel_icon(KC_OIL, x + s * 0.22f, iy, s * 0.7f); }
     }

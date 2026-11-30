@@ -239,8 +239,10 @@ function fuelOilSide() {
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const v = (y + 0.5) / H;
-      const k = Math.max(band(v, 0.0, 0.06), band(v, 1.0, 0.06), band(v, 0.33, 0.03), band(v, 0.67, 0.03));
-      const c = mix(OIL, STEEL, k);
+      const u = (x + 0.5) / W;
+      const k = Math.max(band(v, 0.0, 0.035), band(v, 1.0, 0.035), band(v, 0.3, 0.018), band(v, 0.7, 0.018));
+      const gloss = Math.exp(-(((u - 0.18) / 0.035) ** 2)) * 0.22; /* a soft highlight down the side: the shine */
+      const c = mix(mix(OIL, STEEL, gloss), STEEL, k);
       const i = (y * W + x) * 4;
       px[i] = c[0], px[i + 1] = c[1], px[i + 2] = c[2], px[i + 3] = 1;
     }
@@ -252,7 +254,7 @@ function fuelOilCap() {
     for (let x = 0; x < S; x++) {
       const r = Math.hypot(x + 0.5 - S / 2, y + 0.5 - S / 2) / (S / 2);
       const b = Math.hypot(x + 0.5 - S * 0.68, y + 0.5 - S * 0.4) / (S / 2); /* the bung */
-      const k = Math.max(smooth(0.8, 0.86, r), 1 - smooth(0.1, 0.14, b) - (1 - smooth(0.05, 0.08, b)) * 0.6);
+      const k = Math.max(smooth(0.86, 0.9, r), 1 - smooth(0.1, 0.14, b) - (1 - smooth(0.05, 0.08, b)) * 0.6);
       const c = mix(OIL, STEEL, k);
       const i = (y * S + x) * 4;
       px[i] = c[0], px[i + 1] = c[1], px[i + 2] = c[2], px[i + 3] = 1;
