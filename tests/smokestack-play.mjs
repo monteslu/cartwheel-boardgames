@@ -18,6 +18,7 @@ import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { tipHover } from './lib/tiphover.mjs';
 
 const argv = process.argv.slice(2);
 if (!process.env.CW_GPU_SUITE_INNER) {
@@ -83,6 +84,7 @@ async function play(gpu, { control = '' } = {}) {
     s = await rl();
     check(s.help === 0 && s.decisions === 0, `${gpu}: confirm closes the card without playing a move (help ${s.help}, decisions ${s.decisions})`);
     await shot('2-auction');
+    if (!control) await tipHover(h, check, `${gpu}: the second seat's money`, 0.26, 0.085);
     /* the pointer: tap the highlighted plaque twice (look, then play) */
     const k = (h.loaded.fbWidth || 1280) / 1280;
     const tap = async () => {

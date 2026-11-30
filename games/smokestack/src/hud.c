@@ -147,6 +147,7 @@ static cw_rect panel_rect(int seat) {
   (void)n;
   return cw_rect_make(x0 + (float)seat * (w + gap), sz.y * 0.015f, w, sz.y * 0.135f);
 }
+cw_rect rl_hud_panel_rect(int seat) { return panel_rect(seat); }
 cw_vec2 rl_hud_panel_point(int seat, int which) {
   cw_rect r = panel_rect(seat);
   return cw_v2(r.x + r.w * (which ? 0.68f : 0.24f), r.y + r.h * 1.42f);
@@ -219,7 +220,7 @@ static void draw_panels(const char *const *names) {
 }
 
 /* what the cursor's choice does, in words */
-static void choice_words(const rl_state *s, int turn, bk_move m, char *buf, size_t cap) {
+void rl_choice_words(const rl_state *s, int turn, bk_move m, char *buf, size_t cap) {
   const rl_map_def *mp = rl_map(s->map);
   int k = rl_mv_kind(m), a = rl_mv_a(m), b = rl_mv_b(m);
   buf[0] = 0;
@@ -277,7 +278,7 @@ static const char *prompt_for(const rl_state *s) {
 
 /* the how-to-play card: over play (with its close prompt) and as the title page (the shell draws the way back) */
 static void draw_help(cw_vec2 sz, float a, bool prompt) {
-  cw_rect r = cw_rect_make(sz.x * 0.2f, sz.y * 0.16f, sz.x * 0.6f, sz.y * 0.7f);
+  cw_rect r = cw_rect_make(sz.x * 0.2f, sz.y * 0.12f, sz.x * 0.6f, sz.y * 0.76f);
   if (prompt) cw_r2d_rect(cw_rect_make(0, 0, sz.x, sz.y), cw_rgba(0, 0, 0, 0.35f * a));
   cw_r2d_round_rect(r, sz.y * 0.02f, 8, cw_rgba(0.94f, 0.89f, 0.77f, a));
   cw_r2d_round_rect_lines(r, sz.y * 0.02f, sz.y * 0.005f, 8, cw_rgba(0.35f, 0.22f, 0.12f, a));
@@ -292,6 +293,7 @@ static void draw_help(cw_vec2 sz, float a, bool prompt) {
     "At the end each finished link adds 2 points, every $4 left adds 1 and each share takes 1 away. Most points wins.",
   };
   for (int i = 0; i < 6; i++) wrap(r.x + sz.x * 0.04f, r.y + sz.y * (0.12f + 0.085f * (float)i), r.w - sz.x * 0.08f, sz.y * 0.027f, ink, LINES[i]);
+  cw_prompt_text(cw_ui_font_sans(), "Point at anything, or move the cursor to it, for its meaning;  hold {look} to look closer", -1, cw_v2(sz.x * 0.5f, r.y + sz.y * 0.62f), sz.y * 0.025f, ink, CW_ALIGN_CENTER);
   if (prompt) cw_prompt_text(cw_ui_font_sans(), "{ok} start playing", -1, cw_v2(sz.x * 0.5f, r.y + r.h - sz.y * 0.07f), sz.y * 0.032f, ink, CW_ALIGN_CENTER);
 }
 
@@ -329,7 +331,6 @@ static void draw_results(const char *const *names) {
 }
 
 void rl_view_hud(float dt, bool help, const char *const *names) {
-  (void)dt;
   if (!RV.g->match) return;
   const rl_state *s = rl_game_state(RV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
@@ -359,7 +360,7 @@ void rl_view_hud(float dt, bool help, const char *const *names) {
       text(sz.x * 0.5f, sz.y * 0.868f, sz.y * 0.026f, cw_hex(0xf2d27aff), line, 1, 2);
     }
     if (m != BK_MOVE_NONE) {
-      choice_words(s, turn, m, line, sizeof line);
+      rl_choice_words(s, turn, m, line, sizeof line);
       text(sz.x * 0.5f, sz.y * 0.903f, sz.y * 0.028f, cw_hex(0xf4e7c8ff), line, 1, 0);
     }
     if (cpu) {
@@ -374,6 +375,7 @@ void rl_view_hud(float dt, bool help, const char *const *names) {
     snprintf(line, sizeof line, "%s hauls a good to %s", names[RV.train_seat], mp->set_name[RV.train_dest]);
     text(sz.x * 0.5f, sz.y * 0.868f, sz.y * 0.026f, rgb(RL_SEAT_RGB[RV.train_seat], 1), line, 1, 2.5f);
   }
+  rl_tips_draw(dt, help, names);
   if (help) draw_help(sz, 1, true);
 }
 

@@ -84,5 +84,9 @@ t3_geometry *rl_track_geometry(int e, int d, bool bridge);
 void rl_paint_face(int face, cw_vec2 px);                 /* hud.c */
 int rl_option_face(const rl_state *s, bk_move m);         /* hud.c */
 cw_vec2 rl_hud_panel_point(int seat, int which);          /* hud.c: 0 money, 1 points */
+cw_rect rl_hud_panel_rect(int seat);                      /* hud.c: a seat's panel on the canvas */
+void rl_choice_words(const rl_state *s, int turn, bk_move m, char *buf, size_t cap); /* hud.c: a choice in words */
+void rl_tips_init(void);                                  /* tips.c: the tooltips (after the game's actions) */
+void rl_tips_draw(float dt, bool covered, const char *const *names); /* tips.c: in the HUD pass, last */
 
 #endif

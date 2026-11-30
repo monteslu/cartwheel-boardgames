@@ -404,6 +404,7 @@ void rl_view_init(cw_tree *tree, cw_node world, cw_node cam, rl_game *g) {
   build_train();
   build_ghost();
   build_cards();
+  rl_tips_init();
   bk_deltas_init(&RV.deltas);
   RV.deltas.rise = 0.03f; /* a short rise: it stays under its panel */
   rl_sound_init();

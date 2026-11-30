@@ -135,5 +135,56 @@
       "rl.games_done": 1
     },
     "note": "a newcomer on one pad against CPU Easy, using only what the screen offers: the confirm the how-to-play card and every prompt name, every 26 frames, which closes the card and then takes whatever the highlighted plaque, card or board site offers; a full game ends inside the budget (every move legal by construction: only legal choices are lit). Control: the same presses on the back action, which the prompts offer only to take a tile back, so no game is played"
+  },
+  {
+    "name": "smokestack-tips",
+    "app": "smokestack_auto",
+    "frames": 1200,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "good"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "tooltips (bk_tip.h): through a full three-seat CPU game every hex, lit edge, city, town, good, job card, option plaque and seat panel part, the round and the turn order have words every frame, the job cards and plaques show their faces close up, the pointer can rest on each, and every kind of the inventory is seen. Control: the goods lose their words, which must fail"
+  },
+  {
+    "name": "smokestack-tips-zoom",
+    "app": "smokestack_auto",
+    "frames": 300,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": "job"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every job card and option plaque tooltip shows its face close up. Control: the job cards lose their close-up, which must fail"
   }
 ]
