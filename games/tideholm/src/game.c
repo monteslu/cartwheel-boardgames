@@ -224,6 +224,9 @@ static bool enter_move(const void *state, bk_move move, int seat, bk_press *out,
   if (k == TH_MV_OFFER || k == TH_MV_BANK) want = g->trade_open ? next_step(g, s, move) : th_mv(TH_UI_TRADE, 0, 0);
   else want = g->trade_open ? th_mv(TH_UI_CLOSE, 0, 0) : move;
   int target = th_game_target_of(g, want);
+  /* a replay plays the recording's presses, not the CPU's: once a control run drops some of them the table goes its own
+   * way and the CPU's plan may stand on nothing lit; it waits (in play this is a bug and stops the game) */
+  if ((target < 0 || !g->ton[target]) && cw_input_replay_active()) return false;
   if (target < 0 || !g->ton[target]) {
     char b[64];
     th_move_label(s, want, b, sizeof b);
