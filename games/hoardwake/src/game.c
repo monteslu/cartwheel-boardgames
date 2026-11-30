@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "cartwheel/debug.h"
 #include "cartwheel/render3d.h"
 #include "cartwheel/shell.h"
 #include "layout.h"
@@ -265,8 +266,9 @@ static void start_match(hg_game *g) {
   g->dirty = true;
   g->started = true;
   g->wait = beat_ticks(g, 40);
+  const char *hl = cw_test_env("HOARDWAKE_HELP"); /* 0: no how-to card at the start (pictures) */
   for (int i = 0; i < g->seats; i++)
-    if (g->seat_level[i] < 0) g->help = true;
+    if (g->seat_level[i] < 0 && !(hl && hl[0] == '0')) g->help = true;
   for (int i = 0; i < HW_MAX_P; i++) bk_select_place(g->sel, i, -1);
 }
 

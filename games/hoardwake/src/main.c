@@ -6,6 +6,7 @@
  *   HOARDWAKE_LEVEL=0..2      their level (the setup card's default Normal)
  *   HOARDWAKE_SEED=<n>        the match's seed (default from the frame the match began)
  *   HOARDWAKE_FAST=1          short beats (a self-playing run)
+ *   HOARDWAKE_HELP=0          no how-to card when a match begins (pictures)
  *   HOARDWAKE_TEST_KIT=1      every deck also holds a Smoke Pouch, a Cleanser and a Rope Ladder, and every burglar 7 gold
  *   HOARDWAKE_TEST_HIDE_SHOP=1  the table never offers a person the shops (a play test's control)
  *   BK_NO_HUD=1               the table alone (the launcher art's key frames, tools/make-art.sh)
