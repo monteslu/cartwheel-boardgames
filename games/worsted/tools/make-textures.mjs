@@ -8,9 +8,9 @@
 // board.png   the map from the land's real height, shaded from the north-west: heather moor on the Pennine tops,
 //             walled pasture in the dales, hedged fields in the vale, woods on the steep valley sides, the towns' streets
 //             of stone terraces round their blocks, a compass rose and a cartouche; the real rivers, the canals (water
-//             between towpaths) and railways (rails on sleepers) between the places, each on a pale verge, each town's block of build spaces with the
-//             industries each takes, the brewing villages, the outside markets with their bonus (world x -8.2..8.2,
-//             z -6.2..6.2 on 2048 x 1549 pixels; src/layout.h uses the same numbers)
+//             between towpaths) and railways (rails on sleepers) between the places, each on a pale verge, each town's
+//             block of build spaces with the industries each takes, the brewing villages, the outside markets with their
+//             bonus (world x -8.2..8.2, z -6.2..6.2 on 2048 x 1549 pixels; src/layout.h uses the same numbers)
 // price.png   the price board: coal 1..7 and iron 1..5, two spaces a price
 // table.png   the oak of the table
 // icons.png   the 2D art: the six industries, coal, iron, beer, money, income, points, a link, a card (256 px cells; src/view_internal.h names them)
