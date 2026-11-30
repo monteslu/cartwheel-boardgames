@@ -101,7 +101,7 @@
   {
     "name": "ashlar-newcomer",
     "app": "ashlar",
-    "frames": 1600,
+    "frames": 1150,
     "input": "ashlar-newcomer.json",
     "controlInput": "ashlar-newcomer-control.json",
     "env": {
@@ -129,7 +129,7 @@
       "as.games_done": 1,
       "as.kinds_missing": 0
     },
-    "note": "a newcomer on one pad against two Easy CPUs, pressing only the confirm that the how-to-play card and every prompt name, every 20 frames: it closes the card and then takes whatever the cursor starts on (only lit, legal choices; the newcomer switch starts it on a kind of move not made yet); a whole game ends inside the budget, and by then the newcomer has picked, built with its own goods, built free by a chain, built buying from a neighbour, raised a stage and sold (as.kinds_missing 0). Control: the same presses on the back action, which only closes the card and puts a pick back, so no game is played"
+    "note": "a newcomer on one pad against two Easy CPUs, pressing only the confirm that the how-to-play card and every prompt name, every 20 frames: it closes the card and then takes whatever the cursor starts on (only lit, legal choices; the newcomer switch starts it on a kind of move not made yet); a whole game ends inside the budget (frame 875; the budget stops before a second game could start), and by then the newcomer has picked, built with its own goods, built free by a chain, built buying from a neighbour, raised a stage and sold (as.kinds_missing 0). Control: the same presses on the back action, which only closes the card and puts a pick back, so no game is played"
   },
   {
     "name": "ashlar-sound",

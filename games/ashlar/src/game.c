@@ -186,8 +186,7 @@ void as_game_start(as_game *g, uint64_t seed, bool fast) {
     }
   for (int t = 0; t < LY_TARGETS; t++) g->tmove[t] = BK_MOVE_NONE;
   for (int p = 0; p < AS_MAX_P; p++) bk_select_place(g->sel, p, -1);
-  memset(g->pad_kinds, 0, sizeof g->pad_kinds);
-  memset(g->pointer_kinds, 0, sizeof g->pointer_kinds);
+  /* (the kinds of move people made count across matches: the newcomer check reads them after the first game) */
   g->over_ticks = 0;
   g->targets_for = -1;
   const char *hp = cw_test_env("ASHLAR_HELP"); /* 0: the how-to-play card stays shut (the launcher art) */
