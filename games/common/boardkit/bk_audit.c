@@ -398,6 +398,7 @@ cw_text_metrics bk__audit_text(const char *file, int line, cw_font f, const char
   cw_text_style fixed;
   if (st && s && *s && st->color.a > 0) {
     fixed = *st;
+    float alpha = fixed.color.a; /* a fade keeps its alpha: only the colour changes (a dimmed text is the game's to fix) */
     cw_color o = fixed.outline_color;
     if (fixed.outline_width > 0 && o.r == 0 && o.g == 0 && o.b == 0 && o.a == 0) o = (cw_color){ 0, 0, 0, 1 }; /* the default: black */
     if (fixed.outline_width >= fixed.size * BK_OUTLINE_MIN && o.a >= 0.6f) {
@@ -414,6 +415,7 @@ cw_text_metrics bk__audit_text(const char *file, int line, cw_font f, const char
         if (bk_contrast(fixed.color, g) < BK_TEXT_CONTRAST + 0.3f) bk_text_outline(&fixed);
       }
     }
+    fixed.color.a = alpha;
     st = &fixed;
   }
   cw_text_metrics m = cw_r2d_text(f, s, p, st);
@@ -454,7 +456,11 @@ cw_text_metrics bk__audit_text(const char *file, int line, cw_font f, const char
 cw_vec2 bk__audit_prompt_text(const char *file, int line, cw_font f, const char *text, int player, cw_vec2 pos, float size,
                               cw_color color, cw_text_align align) {
   /* prompt words have the engine's dark outline: readable on it */
-  if (color.a > 0) color = bk_ink_on(color, (cw_color){ 0.03f, 0.03f, 0.03f, 1 }, HUD.n ? HUD.pal : NULL, HUD.n);
+  if (color.a > 0) {
+    float alpha = color.a;
+    color = bk_ink_on(color, (cw_color){ 0.03f, 0.03f, 0.03f, 1 }, HUD.n ? HUD.pal : NULL, HUD.n);
+    color.a = alpha;
+  }
   cw_vec2 b = cw_prompt_text(f, text, player, pos, size, color, align);
   if (A.window && A.on) {
     float x = align == CW_ALIGN_CENTER ? pos.x - b.x * 0.5f : align == CW_ALIGN_RIGHT ? pos.x - b.x : pos.x;

@@ -26,7 +26,7 @@ export function measureText(img, e) {
   const y0 = Math.max(0, Math.floor(e.box[1] * H)), y1 = Math.min(H, Math.ceil(e.box[3] * H));
   const row = { text: e.t, at: e.at, px: e.px, fill: hex(e.c), need: e.px >= TEXT_LARGE_PX ? TEXT_CONTRAST_LARGE : TEXT_CONTRAST };
   if (x1 - x0 < 3 || y1 - y0 < 3) return { ...row, skip: 'off screen' };
-  if (e.c[3] < FADED || (e.transient && e.c[3] < 1)) return { ...row, skip: 'fading' }; // a designed fade (a score popup) is judged when whole
+  if (e.c[3] < FADED) return { ...row, skip: 'fading' };
   if (e.covered) return { ...row, skip: 'covered' }; // a panel drawn over it in the same pass (a banner)
   const outlined = e.o[3] >= 0.6 && e.ow >= OUTLINE_MIN;
   const area = (x1 - x0) * (y1 - y0);
@@ -59,7 +59,9 @@ export function measureText(img, e) {
     if (dist255([d[i], d[i + 1], d[i + 2]], ink) < 40) lit++;
   }
   if (lit < Math.max(4, area * 0.004)) return { ...row, skip: 'hidden', ground: hex(ground) };
-  const r = ratio(e.c, ground);
+  // a text fading in or out, or dimmed as inactive (WCAG 1.4.3 leaves inactive parts out), is judged at its full
+  // strength: the colour it settles at must read
+  const r = ratio(e.c[3] < 0.9 ? [e.c[0], e.c[1], e.c[2], 1] : e.c, ground);
   return { ...row, ground: hex(ground), outlined, groundShare: best[3] / n, ratio: r, ok: r >= row.need };
 }
 
