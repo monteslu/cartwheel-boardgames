@@ -32,6 +32,7 @@ so the engine's input recording, a replay and the input hash carry every move wh
 | `bk_view.h` | counters that count to their new value, "+3" score deltas that rise and fade, ghost previews (the mesh nodes' opacity), a die that tumbles onto the rolled face | `bk_counter_*`, `bk_deltas_*`, `bk_ghost_set`, `bk_die_throw_make`, `bk_die_pose`, `bk_die_node` |
 | `bk_card.h` | cards: faces drawn once by the game's painter into 2D render targets worn in 3D (`cw_target_texture3d`), rounded slabs as procedural meshes, flip and fan poses | `bk_cards_init`, `bk_card_new`, `bk_card_set_front`, `bk_card_flip_pose`, `bk_card_fan`, `bk_pose_approach` |
 | `bk_tip.h` | tooltips: whatever the pad cursor is on or the pointer rests on shows its words (title, lines) in a box beside it, a large close-up of a card's or tile's face above them, and a held look closer that enlarges it in the middle of the screen; the per-game sweep check | `bk_tip_new`, `bk_tip_region`, `bk_tip_keepout`, `bk_tip_draw`, `bk_tip_title` / `_line` / `_card`, `bk_card_paint_big` |
+| `bk_contrast.h` | readable text: the contrast rule (4.5:1 on what the text sits on, 3:1 from 42 px at 1080 lines), a colour made readable on a ground keeping its hue, the seats' colours made readable together and kept apart for colour blindness | `bk_ink_on`, `bk_seat_ink`, `bk_palette_ink`, `bk_readable`, `bk_contrast` |
 | `bk_shell.h` | the lobby (seats as a pad, a hot seat, or a CPU at three levels, on the shell's join screen), the title's How to play and Credits pages, the test start in the menu tick | `bk_lobby_desc`, `bk_title_desc`, `bk_lobby_seats`, `bk_lobby_test_start`, `bk_seat_color`, `bk_credits_page` |
 
 ## Rules: a bk_game
@@ -184,6 +185,26 @@ start). The menu tick runs on every screen the menus own, also in a scene app, w
 `fixed_update`) is paused outside play. The credits card is the one place a real game is named:
 `inspired_by = "inspired by <game> (<designer>)"`. A game may still open it over play from a pause item
 (`bk_credits_open`, `bk_credits_tick`, `bk_credits_draw`).
+
+## Readable text
+
+Every text a HUD draws, in a seat's colour above all, reaches 4.5:1 contrast (WCAG 2) against the panel, band or table
+it sits on, 3:1 for large text: 42 px and up at 1080 lines, which is the WCAG large size (24 CSS px) seen from the
+couch. Text with its own outline (at least 8% of its size, mostly opaque) is read against the outline. A game's text
+helper passes each colour through `bk_ink_on(colour, ground, seat_colours, n)` with the colour of what the text sits
+on: a seat colour becomes that seat's ink (the same hue, lightened on a dark ground or darkened on a light one just far
+enough, and moved further where two seats would look alike with protanopia, deuteranopia or tritanopia), any other
+colour `bk_readable`; a colour that already reads is unchanged. Card faces painted into render targets keep their own
+colours.
+
+`node tests/contrast.mjs [game ...] [--gpu gl|webgpu]` checks it on rendered frames: each game's self-playing cart runs
+with four CPU seats through romdev, and at each sampled frame the kit's audit (`bk_audit.h`: `bk_add_app` includes it
+in every source, so each `cw_r2d_text` and `cw_prompt_text` notes its box, colour, outline and size in the debug
+field `bk.contrast` while the test switch `BK_CONTRAST_AUDIT=1` is set) says where each text was drawn; the frame says
+what it sits on. It fails on any text under the rule, naming the file and line that drew it. Its self-test and
+`node tests/boardkit.mjs contrast` hold the controls that must fail (the blue seat's old ink on a dark band; a red
+and a green one colour for deuteranopia); `--expect-fail` with `BG_CART_DIR` set to carts built before a fix is the
+control on real frames.
 
 ## Verifying a game through romdev
 

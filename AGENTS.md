@@ -18,6 +18,9 @@ second, the keyboard only a fallback; playable solo against CPU seats; little or
 - Rules read actions only, for every seat: a CPU presses the same actions a pad does (`cw_input_set_actions`, via
   the kit's `bk_cpu`), so recordings, replays and the input hash carry CPU moves.
 - Fail fast: never swallow an error. Every check has a control that must fail.
+- Readable text: every HUD text, a seat's colour above all, reaches 4.5:1 against what it sits on (3:1 from 42 px at
+  1080 lines); draw coloured text through `bk_ink_on` with its ground (docs/boardkit.md "Readable text") and check it
+  with `node tests/contrast.mjs <game>`.
 
 ## Adding a game
 
@@ -52,6 +55,7 @@ second, the keyboard only a fallback; playable solo against CPU seats; little or
 | `node tests/boardkit.mjs` | the kit's headless tests, each with a control that must fail |
 | `node tests/gate.mjs --gates-file <game>-gates.json [gate ...]` | a game's gates (the engine's gate runner) |
 | `node tests/cart-smoke.mjs [game ...]` | a short headless run of each game's cart (what CI runs) |
+| `node tests/contrast.mjs [game ...] [--gpu gl\|webgpu]` | every HUD text of each game measured on its own frames through romdev against the kit's contrast rule (docs/boardkit.md "Readable text"), with its controls |
 | `node tests/kitdemo-play.mjs [--gpu gl,webgpu]` | kitdemo through romdev on GL and WebGPU: pad, CPU, pointer, undo, the die, a replay of the match (and its control), pictures in out/kitdemo |
 | `node tests/cart-version.mjs [game ...]` | every cart's manifest carries this build's version, with a control |
 | `node deps/cartwheel-engine/tools/check-prompts.mjs games/<game>` | the prompt check below (CI runs it for every game) |
