@@ -21,7 +21,7 @@
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openCart, gpusArg, ROOT } from './lib/romdev.mjs';
+import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
 import { TG, KIND, FLOW, PHASE, fields, lit, press, padTo, tap, pointTo, kindOfTarget, waitPerson } from './lib/northlightfair.mjs';
 
 const argv = process.argv.slice(2);
@@ -74,6 +74,8 @@ function landed(kind, a, b, seat) {
   return false;
 }
 
+const CORNER = [1279, 719]; /* a corner of the screen with nothing on it (canvas px, 1280 wide) */
+
 async function play(gpu, { control = '' } = {}) {
   const h = await openCart('northlightfair', { gpu, seed: 1, tag: `${gpu}${control ? `-${control}` : ''}` });
   const chk = (ok, msg) => (control ? ok : check(ok, msg));
@@ -90,6 +92,21 @@ async function play(gpu, { control = '' } = {}) {
     await shot('1-how-to-play');
     f = await press(h, 'south', 30);
     if (!control) chk(f.flow === FLOW.PLAY && f.moves === 0, `${gpu}: confirm closes the card without a move (flow ${f.flow}, moves ${f.moves})`);
+    if (!control) {
+      /* the tooltip follows the pointer at rest: on an empty corner nothing (the control: the pad cursor's box would show if
+       * the pointer were ignored), on the target the cursor is not on (the bag or the bell) its words, at once */
+      const k = (h.loaded.fbWidth || 1280) / 1280;
+      const rest = async (x, y) => { await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: false }, h.session); await h.step(6); };
+      await rest(CORNER[0], CORNER[1]);
+      let g = await fields(h);
+      chk(g.tip_focus === -1, `CONTROL ${gpu}: the pointer resting on an empty corner shows no tooltip (focus ${g.tip_focus}): caught`);
+      const t = g.cursor === TG.BAG ? TG.BELL : TG.BAG, shown0 = (await h.state())['bk.tip_shown'];
+      await rest(g.target_px[2 * t], g.target_px[2 * t + 1]);
+      g = await fields(h);
+      const shown1 = (await h.state())['bk.tip_shown'];
+      chk(g.tip_focus >= 0 && shown1 > shown0, `${gpu}: the pointer resting on target ${t} shows its tooltip (focus ${g.tip_focus}, shown frames ${shown0} to ${shown1})`);
+      await rest(CORNER[0], CORNER[1]);
+    }
     const need = () => KIND.flatMap((_, k) => ['pad', 'pointer'].filter((i) => done[i][k] === 0).map((i) => [k, i]));
     let shotsTaken = 0;
     for (let guard = 0; guard < 240 && need().length; guard++) {

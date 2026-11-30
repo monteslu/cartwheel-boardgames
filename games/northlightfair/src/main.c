@@ -19,6 +19,7 @@
 #include "art.h"
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_shell.h"
+#include "boardkit/bk_tip.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/audio.h"
 #include "cartwheel/debug.h"
@@ -77,7 +78,7 @@ static struct {
   int32_t by_pad[NF_KIND_N], by_pointer[NF_KIND_N], by_cpu[NF_KIND_N];
   int32_t enabled[TG_COUNT], target_px[2 * TG_COUNT];
   int32_t ledger_rules[NF_MAX_SEATS * NF_KINDS], ledger_shown[NF_MAX_SEATS * NF_KINDS], ledger_mismatch, worth_mismatch;
-  int32_t ghost_shown, lot_panel, season_cards, settled;
+  int32_t ghost_shown, lot_panel, season_cards, settled, tip_focus;
   uint32_t hash_lo, hash_hi;
   int32_t replaying, replay_done, replay_match, replay_hash_match;
 } D;
@@ -788,6 +789,9 @@ static const char *short_words(int k) {
   return "";
 }
 
+static cw_rect tip_lot; /* the lot panel as drawn this frame (w 0: none): the tooltip keeps off it */
+#include "tips.inc" /* the tooltips */
+
 /* the lot panel: the row's goods and what each does, for the trader deciding (on the bell, or bidding) */
 static void hud_lot(const nf_state *s, float u, int seat, const int *worth) {
   if (s->track_n == 0) return;
@@ -795,7 +799,8 @@ static void hud_lot(const nf_state *s, float u, int seat, const int *worth) {
   for (int i = 0; i < s->track_n; i++)
     if (!count[s->track[i]]++) kinds[nk++] = s->track[i];
   float x = V.canvas.x - 560 * u, y = 170 * u, w = 536 * u, rowh = 46 * u, h = 76 * u + rowh * (float)nk;
-  panel(cw_rect_make(x, y, w, h), 1);
+  tip_lot = cw_rect_make(x, y, w, h);
+  panel(tip_lot, 1);
   char b[96];
   snprintf(b, sizeof b, "The row: worth %+d to %s", worth[seat], seat_name(seat));
   nf_text(V.text, b, x + 20 * u, y + 12 * u, 28 * u, cw_rgba(1, 0.86f, 0.5f, 1), CW_ALIGN_LEFT);
@@ -817,15 +822,7 @@ static void hud_caption(const nf_state *s, float u) {
   int tgt = bk_select_target(V.g.sel, turn);
   bk_move m = nf_target_move(&V.g, tgt);
   if (m == BK_MOVE_NONE) return;
-  char b[64];
-  move_words(m, s, b, sizeof b);
-  t3_vec3 p = nf_target_pos(s, tgt);
-  cw_vec2 c = screen_of(v3(p.x, tgt == TG_BAG || tgt == TG_BELL ? 2.3f : 0.3f, p.z + (tgt >= TG_STONE0 || tgt == TG_PASS ? 1.05f : 0)));
-  cw_text_style st = { .size = 26 * u, .own_backdrop = true };
-  cw_text_metrics tm = cw_font_measure(V.text, b, &st);
-  cw_rect r = cw_rect_make(c.x - tm.width * 0.5f - 14 * u, c.y - 46 * u, tm.width + 28 * u, 40 * u);
-  panel(r, 1);
-  nf_text(V.text, b, c.x, c.y - 42 * u, 26 * u, cw_rgba(1, 0.9f, 0.6f, 1), CW_ALIGN_CENTER);
+  /* what the choice does is in the tooltip beside it (tips.inc); the lot's list stays at the side */
   if (tgt == TG_BELL || s->phase == NF_BID) {
     int worth[NF_MAX_SEATS];
     nf_lot_worth(s, worth);
@@ -864,7 +861,7 @@ static void hud_howto(float u, cw_vec2 cs, bool page) {
   }
   nf_text(V.text, "At the end: the highest total of stone numbers +5, the lowest -5. Everyone starts on 10. Most points wins.", cs.x * 0.5f,
           y + h - 150 * u, 23 * u, INK, CW_ALIGN_CENTER);
-  cw_prompt_text(V.text, "{ui_left|ui_right} move between the bag, the bell, your stones and Pass   {ui_accept} do it", -1,
+  cw_prompt_text(V.text, "{ui_left|ui_right} move between the bag, the bell, your stones and Pass   {ui_accept} do it   {look} look closer", -1,
                  cw_v2(cs.x * 0.5f, y + h - 105 * u), 24 * u, INK, CW_ALIGN_CENTER);
   if (!page) cw_prompt_text(V.text, "{ui_accept} start", -1, cw_v2(cs.x * 0.5f, y + h - 62 * u), 28 * u, cw_rgba(0.2f, 0.35f, 0.45f, 1), CW_ALIGN_CENTER);
 }
@@ -936,8 +933,8 @@ static void hud_results(const nf_state *s, float u, cw_vec2 cs) {
 }
 
 static void hud(float dt) {
-  (void)dt;
   const nf_state *s = st_now();
+  tip_lot = (cw_rect){ 0 };
   int worth[NF_MAX_SEATS];
   nf_lot_worth(s, worth);
   cw_r2d_begin(&(cw_r2d_pass_desc){ 0 });
@@ -948,6 +945,7 @@ static void hud(float dt) {
   hud_top(s, u);
   if (V.flow == FLOW_PLAY) hud_caption(s, u);
   bk_deltas_draw(&V.deltas, V.display, 44 * u);
+  tips_draw(s, dt, V.flow != FLOW_PLAY || bk_match_over(V.g.match)); /* the tooltip (tips.inc) */
   if (V.flow == FLOW_HOWTO) hud_howto(u, cs, false);
   else if (V.flow == FLOW_SEASON) hud_season(u, cs);
   else if (V.flow == FLOW_RESULTS) hud_results(s, u, cs);
@@ -1098,6 +1096,7 @@ static void debug_register(void) {
   cw_debug_i32("nf.winners", &D.winners);
   cw_debug_i32("nf.cpu_seat", &D.cpu_seat);
   cw_debug_i32("nf.cursor", &D.cursor);
+  cw_debug_i32("nf.tip_focus", &D.tip_focus); /* the thing the tooltip shows (a target, or 1024 + a HUD region), -1 none */
   cw_debug_i32("nf.ignored", &D.ignored);
   cw_debug_i32("nf.match_no", &D.match_no);
   cw_debug_i32("nf.bag", &D.bag);
@@ -1191,6 +1190,7 @@ static void init(void *user) {
   V.art_cam = 1;
   bk_cards_init(V.tree, nf_paint, NULL);
   nf_game_init(&V.g);
+  tips_init();
   build_table();
   for (int k = 0; k < 5; k++) V.snd[k] = synth(k);
   V.sound_ok = true;
