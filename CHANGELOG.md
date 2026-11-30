@@ -21,6 +21,11 @@
   turn, each paid with a card; coal, iron and beer move along your lines, goods sell to the outside markets, and links
   and flipped tiles score at each era's end. Every hand lies face up. Computer opponents at Easy, Normal and Hard that
   plan across the era.
+- **Lampline**, a new game for two to four: lay rail between real cities on six maps (Europe, North America, The Alps,
+  The Danube, Anatolia, The Ganges Plain). Draw coloured cards, claim routes with them (tunnels, ferries and doubles
+  included), keep tickets and join their cities, and build stations that borrow a rival's route at a city. Every hand
+  and ticket is shown face up, and ticket picks are made one player at a time. Computer opponents at Easy, Normal and
+  Hard.
 
 ## 0.4.3
 
