@@ -340,7 +340,7 @@ players) the round is played out, and the most points wins.
 
 ### Worsted
 
-![Worsted in the railway era with four players: a map of the West Riding from Skipton to Sheffield, red-brick mills, kilns and pit heads in four colours on the towns' spaces with smoke rising from the sold ones, trains on coloured railways between them, the price board and the player's tiles to the right and a hand of town and industry cards along the front](docs/screenshots/worsted.jpg)
+![Worsted in the railway era with four players: a map of the West Riding from Skipton to Sheffield with mills, works, kilns and pit heads in four colours on the towns' spaces and railways in their owners' colours between them, every hand face up in the panels on the left, the price board and the player's tiles on the right, and Indigo choosing which market a sale goes to](docs/screenshots/worsted.jpg)
 Build mills, works, potteries, collieries, ironworks and breweries in the real towns of the West Riding, join them by
 canal and then by railway, and sell cloth, metal goods and pots to the outside markets, paying for each action with a
 card (every hand is face up). Sold and used-up tiles raise your income; at the end of each era your links score the
