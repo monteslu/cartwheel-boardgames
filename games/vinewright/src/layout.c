@@ -61,10 +61,16 @@ ly_point ly_struct(const ly_table *t, int seat, int st) { return ly_on_est(t, se
 ly_point ly_worker(const ly_table *t, int seat, int i) { return ly_on_est(t, seat, i < 5 ? 0.8f + 1.0f * (float)i : 5.9f, 8.55f); }
 ly_point ly_coins(const ly_table *t, int seat) { return ly_on_est(t, seat, 7.55f, 8.55f); }
 
+float ly_card_scale(int n) { return n > 8 ? 0.7f : 1.0f; }
+
 ly_point ly_card(const ly_table *t, int seat, int i, int n) {
-  float span = LY_EST_W - 1.2f, step = LY_CARD_W + 0.12f;
-  if (n > 1 && step * (float)(n - 1) > span - LY_CARD_W) step = (span - LY_CARD_W) / (float)(n - 1);
-  return ly_on_est(t, seat, 0.6f + LY_CARD_W * 0.5f + step * (float)i, 11.75f);
+  /* up to eight cards in a row; more in two rows of smaller cards */
+  float sc = ly_card_scale(n), w = LY_CARD_W * sc;
+  int per = n > 8 ? (n + 1) / 2 : n, row = n > 8 ? i / per : 0, col = n > 8 ? i % per : i;
+  float span = LY_EST_W - 1.2f, step = w + 0.12f;
+  if (per > 1 && step * (float)(per - 1) > span - w) step = (span - w) / (float)(per - 1);
+  float z = n > 8 ? 10.6f + (float)row * (LY_CARD_H * sc + 0.15f) : 11.75f;
+  return ly_on_est(t, seat, 0.6f + w * 0.5f + step * (float)col, z);
 }
 
 ly_point ly_plate(const ly_table *t, int seat) { return ly_on_est(t, seat, 9.0f, 8.0f); }

@@ -51,6 +51,7 @@ ly_point ly_struct(const ly_table *t, int seat, int st);
 ly_point ly_worker(const ly_table *t, int seat, int i);                 /* home places, the foreman's is 5 */
 ly_point ly_coins(const ly_table *t, int seat);
 ly_point ly_card(const ly_table *t, int seat, int i, int n);            /* card i of n in the hand */
+float ly_card_scale(int n);                                             /* a hand of more than eight: smaller cards in two rows */
 ly_point ly_plate(const ly_table *t, int seat);                         /* the name plate's top-left */
 
 #endif

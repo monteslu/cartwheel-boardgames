@@ -1225,7 +1225,11 @@ void view_frame(const mg_game *g, float alpha) {
     for (int c = 0; c < 2; c++) for (int k = 0; k < 9; k++) draw_piece(&e->grape[c][k], alpha, 1.0f);
     for (int c = 0; c < VW_WINES; c++) for (int k = 0; k < 9; k++) draw_piece(&e->wine[c][k], alpha, 1.0f);
     for (int k = 0; k < 7; k++) draw_piece(&e->worker[k], alpha, 1.0f);
-    for (int k = 0; k < HAND_SHOWN; k++) draw_piece(&e->card[k], alpha, 1.0f);
+    {
+      int hn = vw_hand(pl);
+      float hs = ly_card_scale(hn < HAND_SHOWN ? hn : HAND_SHOWN);
+      for (int k = 0; k < HAND_SHOWN; k++) draw_piece(&e->card[k], alpha, hs);
+    }
     draw_piece(&e->dawn, alpha, 1.0f);
     for (int st = 0; st < VW_STRUCTS; st++) {
       float b = e->built[st];
@@ -1589,7 +1593,7 @@ void view_hud(const mg_game *g) {
       case M_WAKE: rx = 1.45f, rz = 1.6f; break;
       case M_HARVEST: case M_FIELD: rx = LY_FIELD_W * 0.5f, rz = LY_FIELD_H * 0.5f; break;
       case M_BUILD: rx = LY_STRUCT_W * 0.55f, rz = 0.95f; break;
-      case M_FILL: case M_VISIT: case M_DISCARD: rx = LY_CARD_W * 0.6f, rz = LY_CARD_H * 0.6f; break;
+      case M_FILL: case M_VISIT: case M_DISCARD: { float hs = ly_card_scale(vw_hand(&s->p[s->actor])); rx = LY_CARD_W * 0.6f * hs, rz = LY_CARD_H * 0.6f * hs; break; }
       case M_OPTION: case M_MAKE: rx = 1.9f, rz = 1.35f; break;
       case M_DECK: rx = 1.3f, rz = 1.7f; break;
       case M_PASS: case M_DONE: rx = rz = 1.35f; break;

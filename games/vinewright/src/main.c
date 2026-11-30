@@ -55,7 +55,7 @@ static struct {
   int32_t turn, round, over, score[BK_MAX_SEATS], cpu_moves, moves, help, mode, walks, busy, ticks, players_dbg;
   uint32_t state_hash, shown_hash;
   int32_t phase, lit, year, cursor;
-  int32_t over_tick, matches_done;
+  int32_t over_tick, matches_done, first_over_frame;
   int32_t ntargets, target_px[2 * MG_MAX_TARGETS], target_code[MG_MAX_TARGETS]; /* the cursor's targets: canvas points (tests tap there) and what each is */
 } M;
 
@@ -228,6 +228,7 @@ static void init(void *user) {
   cw_debug_field("game.target_px", M.target_px, CW_DBG_I32, 2 * MG_MAX_TARGETS);
   cw_debug_field("game.target_code", M.target_code, CW_DBG_I32, MG_MAX_TARGETS);
   cw_debug_i32("game.matches_done", &M.matches_done);
+  cw_debug_i32("game.first_over_frame", &M.first_over_frame);
   cw_debug_i32("game.cursor", &M.cursor);
   /* a person's moves by type (rules.h M_WAKE..M_DECK), entered on the pad and by the pointer */
   cw_debug_field("game.pad_types", M.g.ui_types[0], CW_DBG_I32, VW_MOVE_TYPES);
@@ -250,7 +251,7 @@ static void debug_fields(void) {
   M.lit = s->season;
   M.year = s->year;
   M.over = M.g.over;
-  if (M.g.over && !M.over_tick) M.over_tick = M.g.ticks, M.matches_done++;
+  if (M.g.over && !M.over_tick) { M.over_tick = M.g.ticks; if (!M.matches_done) M.first_over_frame = (int32_t)cw_frame_index(); M.matches_done++; }
   if (!M.g.over) M.over_tick = 0;
   for (int i = 0; i < BK_MAX_SEATS; i++) M.score[i] = i < s->players ? s->p[i].vp : 0;
   M.cpu_moves = M.g.cpu_moves;
