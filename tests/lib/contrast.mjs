@@ -8,7 +8,7 @@
 // OUTLINE_MIN of its size, mostly opaque) is read against the outline over that ground. A text whose colour shows
 // nowhere in its box (covered by a later panel, or not drawn this frame) is "hidden" and not judged.
 export const TEXT_CONTRAST = 4.5, TEXT_CONTRAST_LARGE = 3.0, TEXT_LARGE_PX = 42, OUTLINE_MIN = 0.08;
-const FADED = 0.3; // text this transparent is fading in or out: not judged
+const FADED = 0.6; // text this transparent is fading in or out (a score popup, a banner): not judged (a dimmed log line, 0.75, is)
 
 const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 export const luminance = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);

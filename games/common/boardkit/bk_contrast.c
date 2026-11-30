@@ -91,6 +91,23 @@ cw_color bk_seat_ink(int seat, cw_color bg) {
   return bk_palette_ink(pal, 4, ((seat % 4) + 4) % 4, bg);
 }
 
+cw_color bk_ink_on(cw_color c, cw_color ground, const cw_color *palette, int n) {
+  cw_color kit[4];
+  if (!palette) {
+    for (int s = 0; s < 4; s++) kit[s] = bk_seat_color(s);
+    palette = kit, n = 4;
+  }
+  for (int i = 0; i < n && i < 8; i++)
+    if (fabsf(palette[i].r - c.r) < 1e-3f && fabsf(palette[i].g - c.g) < 1e-3f && fabsf(palette[i].b - c.b) < 1e-3f) {
+      cw_color pal[8];
+      for (int j = 0; j < n && j < 8; j++) pal[j] = palette[j], pal[j].a = 1;
+      cw_color k = bk_palette_ink(pal, n < 8 ? n : 8, i, ground);
+      if (c.a < 1) k = bk_readable((cw_color){ k.r, k.g, k.b, c.a }, ground); /* a dimmed seat line still reads */
+      return k;
+    }
+  return bk_readable(c, ground);
+}
+
 /* Machado, Oliveira and Fernandes (2009), severity 1, on linear RGB */
 static const float CVD[3][9] = {
   { 0.152286f, 1.052583f, -0.204868f, 0.114503f, 0.786281f, 0.099216f, -0.003882f, -0.048116f, 1.051998f },

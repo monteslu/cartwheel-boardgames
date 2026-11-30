@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "bk_contrast.h"
 #include "bk_game.h"
 #include "cartwheel/render3d.h"
 
@@ -67,8 +68,9 @@ void bk_deltas_draw(const bk_deltas *ds, cw_font font, float size) {
     float a = t < 0.15f ? t / 0.15f : t > 0.6f ? (1 - t) / 0.4f : 1;
     char txt[16];
     snprintf(txt, sizeof txt, d->value > 0 ? "+%d" : "%d", d->value);
-    cw_text_style st = { .size = size, .color = d->color, .outline_width = size * 0.08f,
-                         .outline_color = cw_rgba(0, 0, 0, 0.75f * a) };
+    /* a dark outline the letters sit on, and the seat colour made readable on it (bk_contrast.h) */
+    cw_text_style st = { .size = size, .color = bk_readable(d->color, cw_rgba(0.03f, 0.03f, 0.03f, 1)), .outline_width = size * 0.12f,
+                         .outline_color = cw_rgba(0, 0, 0, 0.9f * a) };
     st.color.a *= a;
     cw_text_metrics m = cw_font_measure(font, txt, &st);
     cw_vec2 p = { d->at.x - m.width * 0.5f, d->at.y - m.height * 0.5f - canvas.y * ds->rise * ease_out(t) };

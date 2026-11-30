@@ -57,6 +57,11 @@ cw_color bk_palette_ink(const cw_color *palette, int n, int i, cw_color bg);
 /* The kit's seat colour (bk_seat_color) readable on bg, apart from the other three seats' (bk_readable_set). */
 cw_color bk_seat_ink(int seat, cw_color bg);
 
+/* Any text colour readable on ground: a colour of the palette (the seats' colours, n of them; NULL: the kit's four)
+ * becomes that seat's ink (bk_palette_ink, kept apart from the other seats), any other colour bk_readable. Alpha kept.
+ * A HUD helper that draws all its text can pass every colour through it: a colour that already reads is unchanged. */
+cw_color bk_ink_on(cw_color c, cw_color ground, const cw_color *palette, int n);
+
 /* Colour vision: `c` as seen with protanopia (kind 0), deuteranopia (1) or tritanopia (2), full severity
  * (Machado, Oliveira and Fernandes 2009). kind -1 returns c. */
 cw_color bk_cvd(cw_color c, int kind);

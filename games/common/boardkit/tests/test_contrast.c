@@ -64,6 +64,11 @@ int main(void) {
   cw_color half = bk_readable((cw_color){ 0.23f, 0.42f, 0.85f, 0.5f }, wood);
   CHECK(half.a == 0.5f, "bk_readable keeps the alpha");
 
+  cw_color blue = bk_seat_color(1), via = bk_ink_on(blue, wood, NULL, 0), direct = bk_seat_ink(1, wood);
+  CHECK(via.r == direct.r && via.g == direct.g && via.b == direct.b, "bk_ink_on gives a seat colour its seat ink");
+  blue.a = 0.75f;
+  float dim = bk_contrast(bk_ink_on(blue, wood, NULL, 0), wood);
+  CHECK(dim >= BK_TEXT_CONTRAST, "a dimmed seat line (alpha 0.75) still reads: %.2f:1", (double)dim);
   /* CONTROL: the blue seat's name as it was drawn on the bottom band */
   float old = bk_contrast(cw_hex(0x3a6ad8ff), cw_hex(0x1e1711ff));
   CONTROL(old < BK_TEXT_CONTRAST, "the old blue ink on the dark band is %.2f:1, under %.1f", (double)old, (double)BK_TEXT_CONTRAST);
