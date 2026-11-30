@@ -11,6 +11,11 @@
   wonder or sell it, buy goods you lack from your neighbours, then pass the hand on. Every hand lies face up and seats
   pick one at a time, the first picker moving on each round. Battles with your neighbours after each age, and points
   for wonders, civic works, trade, societies and learning. Computer opponents at Easy, Normal and Hard.
+- **Ochre Row**, a new game for two to four: pigment traders on a street of colourmen. Gather ochre, refine it up
+  through cinnabar and malachite to lapis, swap pigments by your trade cards, take new cards from the open row and rest
+  to get your played cards back; pay pigments to claim commissions, the first ones with gold and silver coins. Every
+  hand lies face up, and holding the hands button shows them all at reading size. Computer opponents at Easy, Normal
+  and Hard.
 
 ## 0.4.3
 
