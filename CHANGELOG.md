@@ -16,6 +16,11 @@
   to get your played cards back; pay pigments to claim commissions, the first ones with gold and silver coins. Every
   hand lies face up, and holding the hands button shows them all at reading size. Computer opponents at Easy, Normal
   and Hard.
+- **Worsted**, a new game for two to four: build mills, works, potteries, collieries, ironworks and breweries across
+  the West Riding wool towns, from Skipton to Sheffield, joined by canals and then railways. Two eras, two actions a
+  turn, each paid with a card; coal, iron and beer move along your lines, goods sell to the outside markets, and links
+  and flipped tiles score at each era's end. Every hand lies face up. Computer opponents at Easy, Normal and Hard that
+  plan across the era.
 
 ## 0.4.3
 
