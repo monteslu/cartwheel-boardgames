@@ -194,6 +194,7 @@ if (!argv.includes('--routes-only')) {
       for (const f of FRAMES) {
         const now = await h.now();
         if (f > now) await h.step(f - now);
+        const st = await h.state(), era = st['wo.era'] !== undefined ? ` (${st['wo.era'] ? 'railway' : 'canal'} era, round ${st['wo.round']})` : st['sm.round'] !== undefined ? ` (round ${st['sm.round']})` : '';
         const fa = join(OUT, `${gpu}-f${f}-hud.png`), fb = join(OUT, `${gpu}-f${f}-nohud.png`);
         await h.shot(fa);
         await h.command('env BK_NO_HUD=1', 1);
@@ -204,7 +205,7 @@ if (!argv.includes('--routes-only')) {
         report.words.push(...rows);
         boxPicture(A, rows, join(OUT, `${gpu}-f${f}-words.png`));
         const bad = rows.filter((r) => !r.ok), worst = rows.length ? rows.reduce((a, b) => (b.p10 < a.p10 ? b : a)) : null;
-        check(rows.length >= 10 && !bad.length, `${gpu} frame ${f}: ${rows.length} words on the table, the weakest ${worst ? worst.p10.toFixed(2) : '-'}:1 ink to map (nine in ten pixels under it), outline ${worst ? worst.outlineRatio.toFixed(2) : '-'}:1${bad.length ? `; under 4.5:1 at ${bad.map((r) => r.box.slice(0, 2).join(',')).join(' ')}` : ''}`);
+        check(rows.length >= 10 && !bad.length, `${gpu} frame ${f}${era}: ${rows.length} words on the table, the weakest ${worst ? worst.p10.toFixed(2) : '-'}:1 ink to map (nine in ten pixels under it), outline ${worst ? worst.outlineRatio.toFixed(2) : '-'}:1${bad.length ? `; under 4.5:1 at ${bad.map((r) => r.box.slice(0, 2).join(',')).join(' ')}` : ''}`);
         if (words.length) {
           const wd = words.reduce((a, b) => (b.px.length > a.px.length ? b : a));
           const C = faintCopy(A, B, wd), m = measureWord(C, B, wd);
