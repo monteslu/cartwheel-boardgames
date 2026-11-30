@@ -759,19 +759,31 @@ static float player_value(const am_state *s, int p, int level) {
       if (s->owner[t] != p || (s->phase == AM_PH_OCCUPY && t == s->occ_to)) continue;
       bool cap = s->goal == AM_GOAL_CAPITALS && s->capital[p] == t;
       if (level < 2 && !cap) continue; /* (Normal minds its capital only) */
+      if (cap) { /* the capital: its loss ends a capital game, so it is kept well over the biggest stack next door plus all
+                  * the troops that rival could set down there on its turn */
+        int worst = 0;
+        for (int u = 0; u < AM_NTERR; u++) {
+          int o = s->owner[u];
+          if (!am_adjacent(t, u) || o == p || o < 0 || o >= AM_MAX_P) continue;
+          int threat = s->troops[u] - 1 + am_income(s, o);
+          if (threat > worst) worst = threat;
+        }
+        float g2 = (float)(worst - s->troops[t]) + 3;
+        v -= 2.5f * (g2 < 0 ? 0 : g2 > 16 ? 16 : g2);
+        continue;
+      }
       int press = 0;
       for (int u = 0; u < AM_NTERR; u++)
         if (am_adjacent(t, u) && s->owner[u] != p && s->owner[u] != AM_NEUTRAL && s->owner[u] >= 0 && s->troops[u] - 1 > press) press = s->troops[u] - 1;
       if (!press) continue;
       float w = (am_holds_continent(s, p, AM_TERRS[t].cont) ? 1.0f : 0.4f);
-      if (cap) w = 3.0f;
       float gap = (float)(press - s->troops[t]);
       if (gap > 0) v -= w * (gap * 0.3f < 3.0f ? gap * 0.3f : 3.0f);
       else v += w * 0.1f * (-gap < 5.0f ? -gap : 5.0f);
     }
     /* where the next attack can come from (the player to move, setting troops down): the best odds against a weak
      * rival region next door, more for one in a continent being taken */
-    if (level >= 2 && p == s->cur && (s->phase == AM_PH_PLACE || s->phase == AM_PH_TRADE)) {
+    if (level >= 2 && s->goal == AM_GOAL_WORLD && p == s->cur && (s->phase == AM_PH_PLACE || s->phase == AM_PH_TRADE)) {
       float best = 0;
       for (int t = 0; t < AM_NTERR; t++) {
         if (s->owner[t] != p) continue;

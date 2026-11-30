@@ -41,7 +41,7 @@ int main(int argc, char **argv) {
       if (getenv("AM_ROOT")) {
         const am_state *t = bk_match_state(m);
         static int shown = 0;
-        if (t->phase == AM_PH_ATTACK && t->round >= atoi(getenv("AM_ROOT")) && shown < 6) {
+        if ((t->phase == AM_PH_CAPITAL || (t->phase == AM_PH_ATTACK && t->round >= atoi(getenv("AM_ROOT")))) && shown < 8) {
           shown++;
           cw_search_root_move rm[16];
           int nr = cw_search_root_moves(se, rm, 16);
@@ -62,6 +62,15 @@ int main(int argc, char **argv) {
       if (getenv("AM_TRACE")) {
         static int last_round = -1;
         const am_state *t = bk_match_state(m);
+        if (getenv("AM_CAPS") && t->phase == AM_PH_PLACE && t->round < 3) {
+          static int last_turn = -1;
+          if (t->turns != last_turn) {
+            last_turn = t->turns;
+            fprintf(stderr, "  turn %d seat %d:", t->turns, t->cur);
+            for (int q = 0; q < players; q++) fprintf(stderr, " cap%d %s %d", q, t->capital[q] >= 0 ? AM_TERRS[t->capital[q]].name : "-", t->capital[q] >= 0 ? t->troops[t->capital[q]] : 0);
+            fprintf(stderr, "\n");
+          }
+        }
         if (t->round % 10 == 0 && t->round != last_round && t->phase == AM_PH_PLACE) {
           last_round = t->round;
           fprintf(stderr, "  round %d sets %d:", t->round, t->sets_traded);
