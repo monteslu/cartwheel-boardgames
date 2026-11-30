@@ -72,7 +72,8 @@ static void say_group(bk_tip_text *t, int src, int c) {
     bk_tip_line(t, "Choose this group again to put it back");
     return;
   }
-  bk_tip_line(t, "Take all %d onto one staging row of yours", n);
+  if (n == 1) bk_tip_line(t, "Take it onto one staging row of yours");
+  else bk_tip_line(t, "Take all %d onto one staging row of yours", n);
   if (src == MS_CENTRE) {
     if (s->centre_marker) bk_tip_line(t, "First from the centre this round: also the roundel, -1 point");
   } else {
@@ -350,6 +351,16 @@ void tips_frame(const mg_game *g, float dt) {
   cw_vec2 sz = cw_r2d_canvas_size();
   float u = sz.y / 720.0f;
   bk_tip_region(T.tip, R_ROUND, (cw_rect){ sz.x * 0.5f - 60 * u, 4 * u, 120 * u, 30 * u });
+  /* keep the box off the prompt line, and off the trays and the centre while a colour is being picked (the other choices) */
+  bk_tip_keepout(T.tip, (cw_rect){ 0, sz.y - 60 * u, sz.x, 60 * u });
+  if (g->mode == UI_PICK) {
+    ly_point c[MS_MAX_TRAYS + 2];
+    int n = 0;
+    for (int k = 0; k < ly->trays; k++) c[n++] = ly->tray[k];
+    c[n++] = (ly_point){ ly->pool.x - ly->pool_w * 0.5f + LY_TRAY_R, ly->pool.z + ly->pool_h * 0.5f - LY_TRAY_R };
+    c[n++] = (ly_point){ ly->pool.x + ly->pool_w * 0.5f - LY_TRAY_R, ly->pool.z - ly->pool_h * 0.5f + LY_TRAY_R };
+    bk_tip_keepout(T.tip, project_box(c, n, LY_TRAY_R, VIEW_TRAY_TOP));
+  }
   bool person = !mg_seat_is_cpu(g, g->turn) && !mg_busy(g);
   if (person) bk_tip_keepout(T.tip, view_plate(g->turn));
   bk_tip_draw(T.tip, g->sel, person ? g->turn : -1, dt);

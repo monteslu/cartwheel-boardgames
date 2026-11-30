@@ -16,7 +16,7 @@ typedef struct bh_tips_view {
   t3_vec3 token[BK_MAX_SEATS];      /* the haulers on the route strip */
   bool plaque_on[3], opt_on[BH_MAX_OPTS];
   t3_vec3 plaque[3], opt[BH_MAX_OPTS];
-  cw_rect panel[BK_MAX_SEATS], credits[BK_MAX_SEATS], fig[BK_MAX_SEATS][5], key[5], round, focus;
+  cw_rect panel[BK_MAX_SEATS], credits[BK_MAX_SEATS], fig[BK_MAX_SEATS][5], key[5], round, focus, prompt; /* prompt: the prompt line, kept clear */
   bool key_on, round_on;
   cw_vec2 (*to_screen)(t3_vec3 p);
 } bh_tips_view;

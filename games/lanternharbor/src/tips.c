@@ -417,6 +417,17 @@ void tips_frame(const mg_game *g, float dt) {
   }
   cw_rect top_line = view_top_line();
   if (top_line.w > 0) bk_tip_region(T.tip, R_ROUND, top_line);
+  /* keep the box off the prompt line, and off the job row while a job is being chosen (the other choices) */
+  {
+    cw_vec2 sz = cw_r2d_canvas_size();
+    float u = sz.y / 720.0f;
+    bk_tip_keepout(T.tip, (cw_rect){ 0, sz.y - 50 * u, sz.x, 50 * u });
+  }
+  if (s->phase == PH_PICK && s->roles_in_play > 0) {
+    ly_point a = ly_role(0), b = ly_role(s->roles_in_play - 1);
+    cw_vec2 p = view_project((t3_vec3){ a.x - VIEW_ROLE_W * 0.5f, 0.1f, a.z - VIEW_ROLE_H * 0.5f }), q = view_project((t3_vec3){ b.x + VIEW_ROLE_W * 0.5f, 0.1f, b.z + VIEW_ROLE_H * 0.5f });
+    bk_tip_keepout(T.tip, (cw_rect){ fminf(p.x, q.x), fminf(p.y, q.y), fabsf(q.x - p.x), fabsf(q.y - p.y) });
+  }
   bool person = !mg_seat_is_cpu(g, g->turn) && !mg_busy(g);
   if (person) bk_tip_keepout(T.tip, view_plate(g->turn));
   bk_tip_draw(T.tip, g->sel, person ? g->turn : -1, dt);

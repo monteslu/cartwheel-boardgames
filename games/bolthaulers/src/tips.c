@@ -90,7 +90,8 @@ static void tile_face(bk_tip_text *t) {
 static void say_design(bk_tip_text *t, int design) {
   char help[112];
   bh_tile_help(design, help, sizeof help);
-  bk_tip_line(t, "%s", help);
+  const char *say = strstr(help, ": "); /* the help starts with the kind's name, already the title */
+  bk_tip_line(t, "%s", say ? say + 2 : help);
 }
 
 static bool flying_phase(const bh_state *st) { return st->phase == BH_P_DRAW || st->phase == BH_P_DECIDE || st->phase == BH_P_ROLL; }
@@ -365,5 +366,11 @@ void tips_frame(const bh_tips_view *v, float dt) {
   bool person = turn >= 0 && !v->busy && !bh_game_is_cpu(g, turn);
   if (person) bk_tip_keepout(T.tip, v->panel[turn]);
   if (v->focus.w > 0) bk_tip_keepout(T.tip, v->focus);
+  if (v->prompt.w > 0) bk_tip_keepout(T.tip, v->prompt);
+  if (st->phase == BH_P_PICK) { /* the yard while a tile is being chosen (the other choices) */
+    cw_rect a = around(bh_yard_pos(0), BH_TILE * bh_yard_scale() * 0.5f, BH_TILE * bh_yard_scale() * 0.5f);
+    cw_rect b = around(bh_yard_pos(BH_YARD - 1), BH_TILE * bh_yard_scale() * 0.5f, BH_TILE * bh_yard_scale() * 0.5f);
+    bk_tip_keepout(T.tip, (cw_rect){ a.x, fminf(a.y, b.y), b.x + b.w - a.x, fmaxf(a.y + a.h, b.y + b.h) - fminf(a.y, b.y) });
+  }
   bk_tip_draw(T.tip, g->sel, person ? turn : -1, dt);
 }

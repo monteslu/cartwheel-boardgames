@@ -1328,7 +1328,7 @@ static void hud(void) {
   cw_font f = cw_ui_font_sans();
   float ts = sz.y * 0.034f;
   const bh_state *st = bh_game_state(&V.g);
-  TV.key_on = TV.round_on = false, TV.focus = (cw_rect){ 0, 0, 0, 0 };
+  TV.key_on = TV.round_on = false, TV.focus = TV.prompt = (cw_rect){ 0, 0, 0, 0 };
   for (int s = 0; s < V.players; s++) seat_hud(s, ts);
   seat_cover_measure(sz);
   labels(ts);
@@ -1361,6 +1361,7 @@ static void hud(void) {
   focus_panel(ts);
   cw_color ink = cw_rgba(1, 1, 1, 0.95f);
   cw_vec2 at = cw_v2(sz.x * 0.5f, ts * 3.25f);
+  TV.prompt = cw_rect_make(sz.x * 0.25f, at.y - ts * 0.6f, sz.x * 0.5f, ts * 1.3f);
   int turn = bh_game_turn(&V.g);
   if (bh_game_over(&V.g) && !view_busy()) {
     int w = bh_winners(st);

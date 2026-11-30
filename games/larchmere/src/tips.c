@@ -406,6 +406,14 @@ void tips_frame(const mg_game *g, float dt) {
   if (sign && !mg_busy(g)) bk_tip_region(T.tip, R_SIGN, box(ly_sign(), 1.1f, 0.5f));
   ly_point tr = ly_track();
   bk_tip_region(T.tip, R_SEASON, box(tr, 6.2f, 1.3f));
+  /* keep the box off the prompt line, and off the dice while one is being chosen (the other choices) */
+  cw_vec2 sz = cw_r2d_canvas_size();
+  float u = sz.y / 720.0f;
+  bk_tip_keepout(T.tip, (cw_rect){ sz.x * 0.5f - 470 * u, sz.y - 46 * u, 940 * u, 38 * u });
+  if (g->mode == UI_DIE) {
+    ly_point a = ly_die(0), b = ly_die(2);
+    bk_tip_keepout(T.tip, box((ly_point){ (a.x + b.x) * 0.5f, a.z }, (b.x - a.x) * 0.5f + 0.8f, 0.9f));
+  }
   bool person = !mg_seat_is_cpu(g, g->turn) && !mg_busy(g);
   if (person && strip_of_turn.w > 0) bk_tip_keepout(T.tip, strip_of_turn);
   bk_tip_draw(T.tip, g->sel, person ? g->turn : -1, dt);
