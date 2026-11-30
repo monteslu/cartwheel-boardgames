@@ -2,7 +2,8 @@
 // Country). Node only, no dependencies.
 //
 // Data, fetched once into out/ (never committed; each file is checked by sha256 so every run reads the same bytes):
-//   Natural Earth 5.1.2 (public domain, naturalearthdata.com): land, countries, lakes, rivers, state lines
+//   Natural Earth 5.1.2 (public domain, naturalearthdata.com): land, countries, lakes, rivers, state lines, and the
+//   physical regions (mountain ranges, plateaus, deserts: featurecla 'Range/mtn' and the like)
 //   GeoNames cities15000 (CC BY 4.0, geonames.org): towns and cities of 15000 people or more
 // A game keeps the places it uses in its own committed data/places.tsv, so its maps are made the same way every time.
 //
@@ -25,6 +26,7 @@ const NE_DATA = {
   lakes50: ['ne_50m_lakes.geojson', 'd350b75978b26fe839b797c2c529b2fb8f47fb3983c03f4964e36d5df9378a52'],
   rivers50: ['ne_50m_rivers_lake_centerlines.geojson', 'f286e0ce978fde999ca2d7a78c764be08542e19b63cded52b05c12d5173ccc51'],
   states50: ['ne_50m_admin_1_states_provinces_lines.geojson', '72cca93c850d412628a5da4bc5ebfe21ba4d376eb34611bde6b623ee73f0fdcf'],
+  regions50: ['ne_50m_geography_regions_polys.geojson', '33396643d8f0eed408e80bf5ca43dcdb7993f790fdc4eadae311660f8b91fe76'],
 };
 function fetchChecked(dir, file, url, sha) {
   const path = join(dir, file);

@@ -1,0 +1,18 @@
+Lampline (lampline)
+
+Inspired by Ticket to Ride and Ticket to Ride: Europe.
+
+Game design, rules text, cards, code and art: Luis Montes. The rules are restated in our own words; the open hands and
+open tickets, the maps, routes, tickets and cards are our own. The maps are real places:
+games/lampline/tools/gen-maps.mjs picks each map's cities and lays its routes by its own rules (population, spacing,
+a Delaunay triangulation cut to its Gabriel edges, lengths from distance, ferries over water, tunnels through
+mountain ranges, tickets scored by the shortest way), and games/lampline/tools/make-textures.mjs paints the boards and
+the table. The sounds are made in code.
+
+Map data:
+- City names, places and populations: GeoNames (geonames.org), licensed under Creative Commons Attribution 4.0
+  (https://creativecommons.org/licenses/by/4.0/). Extract in games/lampline/data/places.tsv (towns and cities only).
+- Land, countries, lakes, rivers and mountain ranges: Natural Earth (naturalearthdata.com), public domain.
+
+Built with cartwheel-engine and three.c (MIT). The font is the engine's built-in sans (see the engine's NOTICE).
+Licence: MIT (the repository's LICENSE).

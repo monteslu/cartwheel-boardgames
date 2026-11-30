@@ -1,0 +1,156 @@
+[
+  {
+    "name": "lampline-cpu-game",
+    "app": "lampline_auto",
+    "frames": 12000,
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "lampline.done_once",
+      "lampline.cpu_moves",
+      "lampline.decisions",
+      "lampline.winner",
+      "lampline.score",
+      "lampline.turns",
+      "lampline.hash"
+    ],
+    "expect": {
+      "lampline.done_once": 1
+    },
+    "note": "the self-playing cart: four Normal CPUs on Europe, every choice entered by pressing the pad's actions toward the lit route, card, pile, plate or ticket; a full game ends with a winner inside the frame budget, and both GPU hosts reach the same state hash and scores. Control: the same run stopped at frame 4000, mid-game, where no game has ended",
+    "controlFrames": 4000
+  },
+  {
+    "name": "lampline-cpu-game-2p",
+    "app": "lampline",
+    "frames": 5500,
+    "env": {
+      "LAMPLINE_SEATS": "c2,c0",
+      "LAMPLINE_MAP": "3",
+      "LAMPLINE_SEED": "5",
+      "LAMPLINE_FAST": "1"
+    },
+    "controlEnv": {
+      "LAMPLINE_SEATS": "c2,c0",
+      "LAMPLINE_MAP": "3",
+      "LAMPLINE_SEED": "6",
+      "LAMPLINE_FAST": "1"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "lampline.done_once",
+      "lampline.cpu_moves",
+      "lampline.decisions",
+      "lampline.winner",
+      "lampline.score",
+      "lampline.hash"
+    ],
+    "expect": {
+      "lampline.done_once": 1
+    },
+    "note": "two CPUs (Hard, Easy) on The Danube: a full two-player game ends with a winner and both GPU hosts agree. Control: another seed plays another game, which must end differently"
+  },
+  {
+    "name": "lampline-cpu-game-3p",
+    "app": "lampline",
+    "frames": 7000,
+    "env": {
+      "LAMPLINE_SEATS": "c1,c2,c0",
+      "LAMPLINE_MAP": "5",
+      "LAMPLINE_SEED": "5",
+      "LAMPLINE_FAST": "1"
+    },
+    "controlEnv": {
+      "LAMPLINE_SEATS": "c1,c2,c0",
+      "LAMPLINE_MAP": "5",
+      "LAMPLINE_SEED": "6",
+      "LAMPLINE_FAST": "1"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "lampline.done_once",
+      "lampline.cpu_moves",
+      "lampline.decisions",
+      "lampline.winner",
+      "lampline.score",
+      "lampline.hash"
+    ],
+    "expect": {
+      "lampline.done_once": 1
+    },
+    "note": "three CPUs (Normal, Hard, Easy) on The Ganges Plain: a full three-player game ends with a winner and both GPU hosts agree. Control: another seed plays another game, which must end differently"
+  },
+  {
+    "name": "lampline-idle-seat",
+    "app": "lampline",
+    "frames": 900,
+    "env": {
+      "LAMPLINE_SEATS": "p,c1",
+      "LAMPLINE_MAP": "0",
+      "LAMPLINE_SEED": "7"
+    },
+    "controlEnv": {
+      "LAMPLINE_SEATS": "c1,p",
+      "LAMPLINE_MAP": "0",
+      "LAMPLINE_SEED": "7"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "lampline.decisions",
+      "lampline.cpu_moves",
+      "lampline.seat",
+      "lampline.help"
+    ],
+    "expect": {
+      "lampline.decisions": 4,
+      "lampline.cpu_moves": 4,
+      "lampline.seat": 0,
+      "lampline.help": 1
+    },
+    "note": "the seed opens with the second seat, a Normal CPU, and the first is a person who never touches the pad (the how-to-play card still up): the CPU decides its four opening tickets under the card and the game waits for the person. Control: the seats swapped, the idle person opens, and nothing is played (0 decisions)"
+  },
+  {
+    "name": "lampline-newcomer",
+    "app": "lampline",
+    "frames": 30000,
+    "input": "lampline-newcomer.json",
+    "controlInput": "lampline-newcomer-control.json",
+    "env": {
+      "LAMPLINE_SEATS": "p",
+      "LAMPLINE_RIVALS": "1",
+      "LAMPLINE_SEED": "11",
+      "LAMPLINE_FAST": "1"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "lampline.games_done",
+      "lampline.decisions",
+      "lampline.cpu_moves",
+      "lampline.winner",
+      "lampline.hash"
+    ],
+    "expect": {
+      "lampline.games_done": 1
+    },
+    "note": "a newcomer alone on one pad, pressing only the confirm the setup card, the how-to-play card and every prompt name, every 20 frames: Begin on the setup card (Europe, one Normal rival), the card closed, then whatever the cursor starts on each time (the table's suggestion among the lit, legal choices); a full game ends inside the budget. The pad-only bot that plays every kind of move is tests/lampline-newcomer.mjs. Control: the same presses on the back action, which no prompt offers on the setup card, so the game never begins"
+  }
+]

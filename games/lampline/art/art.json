@@ -1,0 +1,13 @@
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "background.jpg",
+  "logo": "logo.png",
+  "title": "title.jpg",
+  "screenshots": [
+    { "path": "shot-1.jpg", "label": "Your turn on North America: the cursor on the route the table suggests, and the line that says what it costs and scores" },
+    { "path": "shot-2.jpg", "label": "The Alps mid-game: three companies' trains on routes through the mountains, tunnels marked with a dashed edge" },
+    { "path": "shot-3.jpg", "label": "Four companies on Europe, every hand and ticket open along the bottom and the market's five cards on the right" },
+    { "path": "shot-4.jpg", "label": "Late on The Ganges Plain: long lines of trains across northern India and the tickets each company still has to join" }
+  ]
+}

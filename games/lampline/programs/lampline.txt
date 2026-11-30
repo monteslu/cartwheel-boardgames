@@ -1,0 +1,44 @@
+# r187 program states lampline draws (cmake/programs.cmake, tools/programs.mjs)
+# surveyed (tools/programs.mjs): the states lampline and lampline_auto drew
+# surveyed (tools/programs.mjs): 12 state(s) the runs drew
+depth+xplain
+physical+map+rep+shadow+l2001+s100+xplain
+standard+l2001+xplain
+physical+shadow+l2001+s100+xplain
+standard+map+shadow+l2001+s100+xplain
+standard+shadow+l2001+s100+xplain
+physical+map+rep+shadow+l2001+s100
+standard+l2001
+physical+shadow+l2001+s100
+standard+map+shadow+l2001+s100
+standard+shadow+l2001+s100
+basic+trans
+# closure (tools/programs.mjs): 6 state(s), the surveyed materials in the environments surveyed for their class
+physical+l2001
+physical+l2001+xplain
+physical+map+rep+l2001
+physical+map+rep+l2001+xplain
+standard+map+l2001
+standard+map+l2001+xplain
+# surveyed (tools/programs.mjs): 10 state(s) the runs drew
+standard+map+instbig+shadow+l2001+s100+xplain
+physical+trans+shadow+l2001+s100+xplain
+standard+trans+l2001+xplain
+physical+instbig+shadow+l2001+s100+xplain
+standard+instbig+l2001+xplain
+standard+map+instbig+shadow+l2001+s100
+physical+trans+shadow+l2001+s100
+standard+trans+l2001
+physical+instbig+shadow+l2001+s100
+standard+instbig+l2001
+# closure (tools/programs.mjs): 10 state(s), the surveyed materials in the environments surveyed for their class
+physical+instbig+l2001
+physical+instbig+l2001+xplain
+physical+trans+l2001
+physical+trans+l2001+xplain
+standard+instbig+shadow+l2001+s100
+standard+instbig+shadow+l2001+s100+xplain
+standard+map+instbig+l2001
+standard+map+instbig+l2001+xplain
+standard+trans+shadow+l2001+s100
+standard+trans+shadow+l2001+s100+xplain

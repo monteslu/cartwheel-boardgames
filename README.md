@@ -2,7 +2,8 @@
 
 [![CI](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml/badge.svg)](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml)
 
-Twenty-four tabletop games for one shared screen, built with
+Twenty-five tabletop games for one shared screen, built with
+Twenty-three tabletop games for one shared screen, built with
 [cartwheel-engine](https://github.com/monteslu/cartwheel-engine). Every game:
 
 - plays on one screen with up to four people, even when they share a single gamepad;
@@ -46,6 +47,7 @@ and open one in any wasmcart player.
 | [Ashlar](#ashlar) | 1-4 | draft cards from open hands over three ages, build a city-state and raise its wonder | playable |
 | [Ochre Row](#ochre-row) | 1-4 | refine and swap pigments with your trade cards and paint commissions for points | playable |
 | [Worsted](#worsted) | 1-4 | build mills, works and pits across the West Riding, join them by canal then railway, and sell to the markets | playable |
+| [Lampline](#lampline) | 1-4 | lay rail between real cities on six maps, every hand and ticket face up | playable |
 
 <!-- One section per game, in the table's order. Template:
 ### <Title>
@@ -351,6 +353,21 @@ towns they join and your flipped tiles score their points. Most points after the
 - **Map:** 20 real towns, 2 brewing villages and 5 outside markets with the real canals and early railways between them
 - **Folder:** `games/worsted`
 - **Credits:** inspired by Brass: Birmingham
+
+### Lampline
+
+![Four rail companies mid-game on the Europe map: red, blue, green and gold trains on cream bases along routes between real cities, the market's five cards, the deck and the ticket pile on the right, and every company's open hand and tickets along the bottom](docs/screenshots/lampline.jpg)
+Draw coloured cards, then spend a set of one colour to lay your trains on a route between two real cities. Tickets
+name two cities: join them with your own trains by the end to score them, or lose their points. Every hand and every
+ticket lies face up, so you can see who is racing for which route; a station lets you borrow one rival route at its
+city. Most points wins once a company runs down to its last two trains.
+
+- **Players:** 2-4 companies, any mix of people and computer opponents at Easy, Normal or Hard; one person picks one
+  to three computer rivals
+- **Maps:** Europe, North America, The Alps, The Danube, Anatolia, The Ganges Plain (city data from GeoNames, CC BY
+  4.0; land, rivers and mountain ranges from Natural Earth)
+- **Folder:** `games/lampline`
+- **Credits:** inspired by Ticket to Ride and Ticket to Ride: Europe
 
 ## For developers
 
