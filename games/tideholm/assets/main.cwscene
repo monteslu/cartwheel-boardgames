@@ -78,3 +78,4 @@ ripple_strength = 1
 foam_fade = 0.5
 caustics = 0.15
 resolution_scale = 0.5
+refraction_mode = SCREEN

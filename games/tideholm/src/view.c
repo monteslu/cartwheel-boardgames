@@ -274,7 +274,7 @@ static void build_static(void) {
   cw_node_set(TV.pointer, "layers", cw_val_int(2));
   for (int i = 0; i < 2; i++) {
     TV.die[i] = bk_die_node(TV.world, "Die", 0.36f, cw_hex(0xf2ead8ff), cw_hex(0x2a1d14ff));
-    cw_node3d_set_position(TV.die[i], (t3_vec3){ 8.0f + 0.6f * (float)i, TH_DOCK_TOP + 0.18f, 5.0f });
+    cw_node3d_set_position(TV.die[i], (t3_vec3){ 8.0f + 0.6f * (float)i, TH_DOCK_TOP + 0.18f, 4.55f });
   }
   bk_cards_init(TV.tree, paint, NULL);
   for (int i = 0; i < TH_OPTS; i++) {
@@ -582,7 +582,7 @@ static void sync_log(float dt) {
       int lo = a - 6 < 1 ? 1 : a - 6, hi = a - 1 > 6 ? 6 : a - 1;
       int d1 = lo + (int)(e->hash % (uint64_t)(hi - lo + 1)), d2 = a - d1;
       for (int dd = 0; dd < 2; dd++) {
-        t3_vec3 from = { 10.4f, 1.5f, 6.4f }, to = { 7.95f + 0.62f * (float)dd, TH_DOCK_TOP + 0.18f, 4.95f + 0.1f * (float)dd };
+        t3_vec3 from = { 10.4f, 1.5f, 6.4f }, to = { 7.95f + 0.62f * (float)dd, TH_DOCK_TOP + 0.18f, 4.5f + 0.1f * (float)dd };
         TV.throw_[dd] = bk_die_throw_make(from, to, dd ? d2 : d1, e->hash ^ (uint64_t)(dd * 77 + 1));
       }
       TV.throw_t = 0;
