@@ -3,13 +3,24 @@
 [node name="World" type="Node3D"]
 
 [node name="Env" parent="." type="WorldEnvironment"]
-background = color(0.09, 0.1, 0.12, 1)
-ambient_energy = 0.6
-hemi_energy = 0.7
+background = color(0.1, 0.2, 0.26, 1)
+ambient_energy = 0.55
+hemi_energy = 0.65
+
+[node name="Sky" parent="." type="ProceduralSky"]
+sun = "../Sun"
+time_of_day = 15.2
+latitude = 40
+declination = 10
+north = 200
+background = false
+sun_energy = 2.0
+sky_energy = 1.2
+ground_color = color(0.1, 0.2, 0.24, 1)
 
 [node name="Sun" parent="." type="DirectionalLight3D"]
 rotation = vec3(-0.95, 0.45, 0)
-energy = 3.3
+energy = 3.0
 shadow = true
 
 [node name="Camera" parent="." type="Camera3D"]
@@ -17,3 +28,52 @@ position = vec3(0, 15, 8)
 fov = 42
 near = 0.1
 far = 90
+
+[node name="Seabed" parent="." type="MeshInstance3D"]
+position = vec3(0, -1.45, 0)
+size = vec3(120, 0.2, 90)
+color = color(0.36, 0.33, 0.24, 1)
+roughness = 0.95
+receive_shadow = true
+
+[node name="Water" parent="." type="Water3D"]
+position = vec3(0.5, 0, 0.8)
+size = vec2(40, 30)
+subdivisions = 400
+wave_count = 4
+wave0 = vec4(205, 3.4, 0.035, 0.5)
+wave1 = vec4(232, 2.1, 0.02, 0.45)
+wave2 = vec4(160, 1.15, 0.009, 0.4)
+wave3 = vec4(95, 0.6, 0.004, 0.3)
+wave_speed = 0.4
+wave_shelter = vec4(1, 1, 0.85, 0.6)
+floor_map_size = 512
+floor_range = 3
+clarity = 1.1
+murk = 0.55
+shallow_color = color(0.05, 0.42, 0.4, 1)
+deep_color = color(0.008, 0.05, 0.12, 1)
+color = color(0.9, 0.97, 0.95, 1)
+normal_scale = 1.6
+roughness = 0.05
+reflectivity = 0.02
+distortion = 0.012
+shore_foam = 0.12
+crest_foam = 0.14
+foam_scale = 4
+foam_lace = 0.8
+foam_soft = 0.7
+foam_spread = 0.05
+crest_light = 0.1
+scatter = 0.6
+glint = 0.3
+see_through = 0.25
+ripple_cells = 192
+ripple_size = vec2(24, 18)
+ripple_center = vec2(0.5, 0.8)
+ripple_speed = 0.9
+ripple_damping = 0.8
+ripple_strength = 1
+foam_fade = 0.5
+caustics = 0.15
+resolution_scale = 0.5

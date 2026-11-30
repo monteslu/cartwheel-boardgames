@@ -5,7 +5,7 @@
 #   tideholm_cpu_bench    CPU levels against each other over seeded games (native only)
 set(TIDEHOLM_RULES src/rules.c)
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/main.c)
-  set(TIDEHOLM_SRC src/main.c src/game.c src/view.c src/hud.c src/geom.c src/sound.c ${TIDEHOLM_RULES})
+  set(TIDEHOLM_SRC src/main.c src/game.c src/view.c src/hud.c src/geom.c src/shore.c src/sound.c ${TIDEHOLM_RULES})
   set(TIDEHOLM_META TITLE "Tideholm" DESCRIPTION "Settle a windswept island that is new every game: build paths, hamlets and towns, trade timber, clay, kelp, salt and basalt with open hands, and race to ten points against friends or the computer." AUTHOR "Luis Montes")
   set(TIDEHOLM_PROGRAMS)
   if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/programs/tideholm.txt)

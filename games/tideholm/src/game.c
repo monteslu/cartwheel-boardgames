@@ -24,9 +24,9 @@ int th_game_target_of(const th_game *g, bk_move m) {
 t3_vec3 th_opt_at(int i, int n, int cols) {
   int rows = (n + cols - 1) / cols, row = i / cols, col = i % cols;
   float gap = rows > 7 ? 0.84f : 0.98f;
-  float x = 7.75f + (cols == 2 ? ((float)col - 0.5f) * 1.72f : 0.0f);
+  float x = 8.3f + (cols == 2 ? ((float)col - 0.5f) * 1.58f : 0.0f); /* on the dock (shore.h) */
   float z = -((float)rows - 1) * 0.5f * gap + (float)row * gap + 0.35f;
-  return (t3_vec3){ x, 0.08f, z };
+  return (t3_vec3){ x, 0.21f, z };
 }
 
 static bool is_plaque(bk_move m) {

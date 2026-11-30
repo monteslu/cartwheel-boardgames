@@ -11,6 +11,7 @@
 #include "boardkit/bk_view.h"
 #include "cartwheel/render3d.h"
 #include "geom.h"
+#include "shore.h"
 #include "sound.h"
 #include "view_internal.h"
 
@@ -195,41 +196,13 @@ static cw_node building_node(cw_node parent, t3_geometry *geo, int seat) {
   return th_mesh_node(parent, "Building", geo, mats, 3, true);
 }
 
-/* ── the table: wood, the round sea board and its rim ── */
-static void build_table(void) {
-  th_gb *b = th_gb_new();
-  th_gb_box(b, (t3_vec3){ 0, -0.5f, 0 }, (t3_vec3){ 16.0f, 0.22f, 11.0f }, 0, 0x4a2e1a);
-  for (int i = 0; i < 36; i++)
-    th_gb_box(b, (t3_vec3){ 0, -0.275f, -10.8f + 0.62f * (float)i }, (t3_vec3){ 15.9f, 0.004f, 0.3f }, 0, th_shade(0x5c3a22, 0.88f + 0.22f * rnd((uint32_t)i)));
-  /* the sea: concentric bands, pale near the island, deep at the rim */
-  const float R = 7.1f;
-  for (int i = 0; i < 14; i++) {
-    float r0 = R * (float)i / 14.0f, r1 = R * (float)(i + 1) / 14.0f, t = (float)i / 13.0f;
-    th_gb_ring(b, (t3_vec3){ 0, 0, 0 }, r0, r1, 48, 0, -0.03f, th_mix(0x3a8fa6, 0x1d4f6b, t * t));
-  }
-  th_gb_prism(b, (t3_vec3){ 0, 0, 0 }, R, 48, 0, -0.28f, -0.035f, 0x1d4f6b, 0x2a1a10);
-  /* the rim: a raised wooden ring */
-  for (int i = 0; i < 48; i++) {
-    float a0 = 2 * (float)M_PI * (float)i / 48, a1 = 2 * (float)M_PI * (float)(i + 1) / 48;
-    t3_vec3 p0 = { R * cosf(a0), 0.04f, R * sinf(a0) }, p1 = { R * cosf(a1), 0.04f, R * sinf(a1) };
-    t3_vec3 q0 = { (R + 0.32f) * cosf(a0), 0.04f, (R + 0.32f) * sinf(a0) }, q1 = { (R + 0.32f) * cosf(a1), 0.04f, (R + 0.32f) * sinf(a1) };
-    th_gb_quad(b, p0, p1, q1, q0, th_shade(0x7a5230, 0.92f + 0.12f * rnd((uint32_t)i * 3)));
-    th_gb_quad(b, (t3_vec3){ p0.x, -0.28f, p0.z }, (t3_vec3){ p1.x, -0.28f, p1.z }, p1, p0, 0x5a3a20);
-    th_gb_quad(b, (t3_vec3){ q0.x, -0.28f, q0.z }, (t3_vec3){ q1.x, -0.28f, q1.z }, q1, q0, 0x5a3a20);
-  }
-  t3_material *tm = th_vc_material(0.8f);
-  th_mesh_node(TV.world, "Table", th_gb_geometry(b), &tm, 1, false);
-  t3_release(tm);
-  th_gb_free(b);
-}
-
 static void paint(int face, cw_vec2 px, void *user) {
   (void)user;
   th_paint_face(face, px);
 }
 
 static void build_static(void) {
-  build_table();
+  th_shore_init(TV.world, cw_node_get(TV.world, "Water"));
   for (int t = 1; t <= 6; t++) {
     TV.hex_geo[t] = hex_geometry(t);
     TV.land_mat[t] = t3_mesh_standard_material_new(LAND_RGB[t]);
@@ -301,7 +274,7 @@ static void build_static(void) {
   cw_node_set(TV.pointer, "layers", cw_val_int(2));
   for (int i = 0; i < 2; i++) {
     TV.die[i] = bk_die_node(TV.world, "Die", 0.36f, cw_hex(0xf2ead8ff), cw_hex(0x2a1d14ff));
-    cw_node3d_set_position(TV.die[i], (t3_vec3){ 7.5f + 0.6f * (float)i, 0.18f - 0.26f, 4.6f });
+    cw_node3d_set_position(TV.die[i], (t3_vec3){ 8.0f + 0.6f * (float)i, TH_DOCK_TOP + 0.18f, 5.0f });
   }
   bk_cards_init(TV.tree, paint, NULL);
   for (int i = 0; i < TH_OPTS; i++) {
@@ -332,6 +305,7 @@ static void build_island(const th_state *s) {
   if (cw_node_valid(TV.island)) cw_node_free(TV.island);
   TV.island = cw_node_new("Node3D", "Island");
   cw_node_add_child(TV.world, TV.island);
+  th_shore_build(s, TV.island);
   t3_material *dm = th_vc_material(0.9f);
   for (int c = 0; c < TH_CELLS; c++) {
     TV.hex[c] = TV.token[c] = TV.ring[c] = (cw_node){ 0 };
@@ -356,24 +330,7 @@ static void build_island(const th_state *s) {
       cw_node3d_set_position(TV.token[c], (t3_vec3){ x, LAND_TOP[t] + 0.016f, z });
     }
   }
-  /* surf along the coast and the harbours' piers and tokens */
-  th_gb *b = th_gb_new();
-  for (int e = 0; e < G->ne; e++) {
-    int c0 = G->e_cell[e][0], c1 = G->e_cell[e][1];
-    bool l0 = th_land(s, c0), l1 = th_land(s, c1);
-    if (l0 == l1) continue;
-    int land = l0 ? c0 : c1;
-    float cx, cz, ax, az, bx, bz;
-    th_cell_xz(land, &cx, &cz);
-    th_vert_xz(G->e_v[e][0], &ax, &az);
-    th_vert_xz(G->e_v[e][1], &bx, &bz);
-    float mx = (ax + bx) * 0.5f - cx, mz = (az + bz) * 0.5f - cz, ml = sqrtf(mx * mx + mz * mz);
-    float ox = mx / ml * 0.16f, oz = mz / ml * 0.16f;
-    th_gb_quad(b, (t3_vec3){ ax, -0.012f, az }, (t3_vec3){ bx, -0.012f, bz }, (t3_vec3){ bx + ox * 1.4f, -0.012f, bz + oz * 1.4f },
-               (t3_vec3){ ax + ox * 1.4f, -0.012f, az + oz * 1.4f }, 0x8fc6cf);
-    th_gb_quad(b, (t3_vec3){ ax + ox * 1.4f, -0.013f, az + oz * 1.4f }, (t3_vec3){ bx + ox * 1.4f, -0.013f, bz + oz * 1.4f },
-               (t3_vec3){ bx + ox * 2.6f, -0.013f, bz + oz * 2.6f }, (t3_vec3){ ax + ox * 2.6f, -0.013f, az + oz * 2.6f }, 0x5aa6b8);
-  }
+  /* the harbours' tokens, on their landings (shore.c builds the piers, piles and boats) */
   for (int h = 0; h < TH_HARBOURS; h++) {
     int e = s->harbour_edge[h], c0 = G->e_cell[e][0], land = th_land(s, c0) ? c0 : G->e_cell[e][1];
     float cx, cz, mx, mz, yaw;
@@ -381,23 +338,11 @@ static void build_island(const th_state *s) {
     th_edge_xz(e, &mx, &mz, &yaw);
     float dx = mx - cx, dz = mz - cz, l = sqrtf(dx * dx + dz * dz);
     dx /= l, dz /= l;
-    /* two piers from the coast's corners toward the token, planks across */
-    for (int k = 0; k < 2; k++) {
-      float vx, vz;
-      th_vert_xz(G->e_v[e][k], &vx, &vz);
-      float tx = mx + dx * 0.62f, tz = mz + dz * 0.62f;
-      float px = vx + (tx - vx) * 0.5f, pz = vz + (tz - vz) * 0.5f, ang = atan2f(tz - vz, tx - vx);
-      th_gb_box(b, (t3_vec3){ px, 0.02f, pz }, (t3_vec3){ 0.5f * sqrtf((tx - vx) * (tx - vx) + (tz - vz) * (tz - vz)), 0.018f, 0.045f }, -ang, 0x8a6040);
-    }
     cw_node tok = bk_card_new(TV.island, "Harbour", &(bk_card_desc){ .width = 0.74f, .height = 0.74f, .thickness = 0.035f, .corner = 0.37f,
                                                                     .front = TH_FACE_HARBOUR0 + s->harbour_kind[h], .back = -1, .face_px = 180,
                                                                     .edge = { 0.42f, 0.3f, 0.2f, 1 } });
-    cw_node3d_set_position(tok, (t3_vec3){ mx + dx * 0.7f, 0.05f, mz + dz * 0.7f });
+    cw_node3d_set_position(tok, (t3_vec3){ mx + dx * 0.72f, 0.153f, mz + dz * 0.72f });
   }
-  t3_material *vm = th_vc_material(0.7f);
-  th_mesh_node(TV.island, "Coast", th_gb_geometry(b), &vm, 1, false);
-  t3_release(vm);
-  th_gb_free(b);
   t3_release(dm);
 }
 
@@ -519,7 +464,7 @@ static void sync_plaques(void) {
     float glow = turn >= 0 ? bk_select_glow(TV.g->sel, turn, t) : 0;
     t3_vec3 at = TV.g->tpos[t];
     at.y += 0.1f * glow * (person ? 1.0f : 0.7f);
-    float sc = (TV.g->opt_cols == 2 ? 1.0f : 1.15f) * (1 + 0.07f * glow);
+    float sc = (TV.g->opt_cols == 2 ? 0.94f : 1.15f) * (1 + 0.07f * glow);
     cw_node3d_set_position(TV.opt[i], at);
     cw_node3d_set_scale(TV.opt[i], (t3_vec3){ sc, sc, sc });
     cw_node3d_set_rotation(TV.opt[i], (t3_vec3){ 0.5f, 0, 0 });
@@ -637,7 +582,7 @@ static void sync_log(float dt) {
       int lo = a - 6 < 1 ? 1 : a - 6, hi = a - 1 > 6 ? 6 : a - 1;
       int d1 = lo + (int)(e->hash % (uint64_t)(hi - lo + 1)), d2 = a - d1;
       for (int dd = 0; dd < 2; dd++) {
-        t3_vec3 from = { 10.2f, 1.4f, 6.0f }, to = { 7.4f + 0.62f * (float)dd, 0.18f - 0.26f, 4.55f + 0.1f * (float)dd };
+        t3_vec3 from = { 10.4f, 1.5f, 6.4f }, to = { 7.95f + 0.62f * (float)dd, TH_DOCK_TOP + 0.18f, 4.95f + 0.1f * (float)dd };
         TV.throw_[dd] = bk_die_throw_make(from, to, dd ? d2 : d1, e->hash ^ (uint64_t)(dd * 77 + 1));
       }
       TV.throw_t = 0;

@@ -1,0 +1,371 @@
+/* Tideholm's sea and shore (shore.h). */
+#include "shore.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "cartwheel/physics.h"
+#include "cartwheel/physics_nodes.h"
+#include "cartwheel/render3d.h"
+#include "cartwheel/scene_file.h"
+#include "cartwheel/water.h"
+#include "cartwheel/waterline.h"
+#include "geom.h"
+
+/* the terrain's extent (the island and its shallows; the open sea floor beyond is the scene's Seabed) */
+#define TX0 (-10.0f)
+#define TZ0 (-8.6f)
+#define TW 20.0f
+#define TD 18.6f
+#define FSTEP 0.1f  /* the physics height field's spacing (the water's floor map reads it) */
+#define VSTEP 0.15f /* the drawn terrain's spacing */
+#define FNX ((int)(TW / FSTEP) + 1)
+#define FNZ ((int)(TD / FSTEP) + 1)
+/* the dock under the plaques and dice */
+#define DOCK_X0 6.75f
+#define DOCK_X1 9.85f
+#define DOCK_Z0 (-3.55f)
+#define DOCK_Z1 5.75f
+
+typedef struct wl_obj { cw_waterline *wl; t3_vec3 at; float radius; } wl_obj;
+
+static struct {
+  cw_node world, water;
+  const th_state *s;            /* the island being built (only during th_shore_build) */
+  float land_x[TH_LAND], land_z[TH_LAND];
+  int nland;
+  float *dist;                  /* signed distance to the land, on the physics grid */
+  cw_heightfield3d field;
+  cw_body3d body;
+  wl_obj dock, pier[TH_HARBOURS];
+  cw_node boat[TH_HARBOURS];
+  wl_obj boat_wl[TH_HARBOURS];
+  float boat_x[TH_HARBOURS], boat_z[TH_HARBOURS], boat_yaw[TH_HARBOURS];
+  int nboats, ticks;
+  bool built;
+} SH;
+
+static uint32_t hash32(uint32_t x) {
+  x ^= x >> 16, x *= 0x7feb352d, x ^= x >> 15, x *= 0x846ca68b, x ^= x >> 16;
+  return x;
+}
+static float rnd(uint32_t seed) { return (float)(hash32(seed) & 0xffff) / 65535.0f; }
+static float smooth01(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
+
+/* a pointy hex of circumradius 0.985 (the tiles): the slab distance, exact inside and along the flats */
+static float hex_sd(float px, float pz) {
+  const float r = 0.985f * 0.8660254f;
+  float a = fabsf(px), b = fabsf(0.5f * px + 0.8660254f * pz), c = fabsf(-0.5f * px + 0.8660254f * pz);
+  float m = a > b ? a : b;
+  return (m > c ? m : c) - r;
+}
+/* the signed distance to the island's land (negative inside), with a slow wobble so the shore is not ruled straight */
+static float land_dist(float x, float z) {
+  float d = 1e9f;
+  for (int i = 0; i < SH.nland; i++) {
+    float h = hex_sd(x - SH.land_x[i], z - SH.land_z[i]);
+    if (h < d) d = h;
+  }
+  if (d > 0) d += 0.06f * sinf(x * 2.3f + z * 0.7f) + 0.04f * cosf(z * 3.1f - x * 1.3f);
+  return d;
+}
+/* the shore's profile: a gentle sand beach out from the land (the waterline about 0.3 m out), then the shallows
+ * falling smoothly to the sea floor; one smooth curve, so the water's floor map has no steps */
+static float profile(float d) {
+  if (d <= 0) return 0.05f;
+  return 0.05f - 1.3f * smooth01(d / 2.9f) - 0.02f * smooth01(d / 0.6f);
+}
+float th_shore_height(float x, float z) {
+  if (SH.dist && x >= TX0 && z >= TZ0 && x <= TX0 + TW && z <= TZ0 + TD) {
+    float fx = (x - TX0) / FSTEP, fz = (z - TZ0) / FSTEP;
+    int ix = (int)fx, iz = (int)fz;
+    if (ix >= FNX - 1) ix = FNX - 2;
+    if (iz >= FNZ - 1) iz = FNZ - 2;
+    float u = fx - (float)ix, v = fz - (float)iz;
+    float d = SH.dist[iz * FNX + ix] * (1 - u) * (1 - v) + SH.dist[iz * FNX + ix + 1] * u * (1 - v) + SH.dist[(iz + 1) * FNX + ix] * (1 - u) * v +
+              SH.dist[(iz + 1) * FNX + ix + 1] * u * v;
+    return profile(d);
+  }
+  return profile(land_dist(x, z));
+}
+
+/* sand: dry above the water, darker where the swash wets it, then the floor greening and darkening with depth */
+static uint32_t sand_rgb(float h, float x, float z) {
+  float n = 0.94f + 0.12f * rnd((uint32_t)(int)(x * 37.0f) * 7919u + (uint32_t)(int)(z * 41.0f));
+  uint32_t c;
+  if (h > 0.035f) c = 0x6b5a3f;                                  /* under the tiles */
+  else if (h > 0.012f) c = 0xe7d5a4;
+  else if (h > -0.03f) c = th_mix(0xbca474, 0xe7d5a4, (h + 0.03f) / 0.042f);
+  else if (h > -0.45f) c = th_mix(0x9c9068, 0xbca474, (h + 0.45f) / 0.42f);
+  else c = th_mix(0x52604f, 0x9c9068, (h + 1.3f) / 0.85f);
+  return th_shade(c, n);
+}
+
+static void build_terrain(cw_node parent) {
+  /* the distance field on the physics grid, the field and its static body */
+  free(SH.dist);
+  SH.dist = malloc(sizeof(float) * FNX * FNZ);
+  uint16_t *q = malloc(sizeof(uint16_t) * FNX * FNZ);
+  if (!SH.dist || !q) CW_FATAL("tideholm: no memory for the shore");
+  for (int iz = 0; iz < FNZ; iz++)
+    for (int ix = 0; ix < FNX; ix++) {
+      float x = TX0 + (float)ix * FSTEP, z = TZ0 + (float)iz * FSTEP, d = land_dist(x, z);
+      SH.dist[iz * FNX + ix] = d;
+      float h = profile(d) + 2.0f;
+      q[iz * FNX + ix] = (uint16_t)(h < 0 ? 0 : h * 2048.0f > 65535 ? 65535 : h * 2048.0f);
+    }
+  if (cw_body3d_valid(SH.body)) cw_body3d_destroy(SH.body);
+  cw_heightfield3d_destroy(SH.field);
+  SH.field = cw_heightfield3d_create(q, FNX, FNZ, (t3_vec3){ FSTEP, 1.0f / 2048.0f, FSTEP }, NULL);
+  free(q);
+  cw_body3d_def bd = cw_body3d_default_def();
+  bd.type = CW_BODY_STATIC;
+  bd.position = (t3_vec3){ TX0, -2.0f, TZ0 };
+  SH.body = cw_body3d_create(cw_physics3d_world(cw_scene_app_tree()), &bd);
+  cw_shape3d_heightfield(SH.body, NULL, SH.field);
+  /* the drawn terrain: the same heights on a coarser grid, coloured by height */
+  int nx = (int)(TW / VSTEP) + 1, nz = (int)(TD / VSTEP) + 1;
+  th_gb *b = th_gb_new();
+  for (int iz = 0; iz + 1 < nz; iz++)
+    for (int ix = 0; ix + 1 < nx; ix++) {
+      float x0 = TX0 + (float)ix * VSTEP, z0 = TZ0 + (float)iz * VSTEP, x1 = x0 + VSTEP, z1 = z0 + VSTEP;
+      float h00 = th_shore_height(x0, z0), h10 = th_shore_height(x1, z0), h01 = th_shore_height(x0, z1), h11 = th_shore_height(x1, z1);
+      if (h00 > 0.04f && h10 > 0.04f && h01 > 0.04f && h11 > 0.04f) continue; /* wholly under the tiles: never seen */
+      float hm = (h00 + h10 + h01 + h11) * 0.25f;
+      uint32_t c = sand_rgb(hm, x0, z0);
+      th_gb_tri(b, (t3_vec3){ x0, h00, z0 }, (t3_vec3){ x0, h01, z1 }, (t3_vec3){ x1, h10, z0 }, c);
+      th_gb_tri(b, (t3_vec3){ x1, h10, z0 }, (t3_vec3){ x0, h01, z1 }, (t3_vec3){ x1, h11, z1 }, c);
+    }
+  t3_material *m = th_vc_material(0.95f);
+  th_mesh_node(parent, "Shore", th_gb_geometry(b), &m, 1, false);
+  t3_release(m);
+  th_gb_free(b);
+}
+
+/* a low, lumpy stone: an octahedron's faces split once, each corner pushed out or in by its own hash */
+static t3_geometry *rock_geometry(uint32_t seed) {
+  th_gb *b = th_gb_new();
+  static const float V[6][3] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
+  static const int F[8][3] = { { 0, 2, 4 }, { 4, 2, 1 }, { 1, 2, 5 }, { 5, 2, 0 }, { 4, 3, 0 }, { 1, 3, 4 }, { 5, 3, 1 }, { 0, 3, 5 } };
+  for (int f = 0; f < 8; f++) {
+    t3_vec3 p[6];
+    for (int k = 0; k < 3; k++) p[k] = (t3_vec3){ V[F[f][k]][0], V[F[f][k]][1], V[F[f][k]][2] };
+    for (int k = 0; k < 3; k++) { /* edge midpoints */
+      t3_vec3 a = p[k], c = p[(k + 1) % 3];
+      p[3 + k] = (t3_vec3){ (a.x + c.x) * 0.5f, (a.y + c.y) * 0.5f, (a.z + c.z) * 0.5f };
+    }
+    for (int k = 0; k < 6; k++) {
+      float l = sqrtf(p[k].x * p[k].x + p[k].y * p[k].y + p[k].z * p[k].z);
+      uint32_t h = hash32(seed ^ (uint32_t)(int)(p[k].x * 97 + p[k].y * 193 + p[k].z * 389 + 500));
+      float s = (0.82f + 0.3f * (float)(h & 0xff) / 255.0f) / l;
+      p[k] = (t3_vec3){ p[k].x * s * 1.15f, p[k].y * s * 0.62f, p[k].z * s };
+    }
+    uint32_t col = th_shade(0x6d6a63, 0.85f + 0.3f * rnd(seed + (uint32_t)f));
+    th_gb_tri(b, p[0], p[3], p[5], col);
+    th_gb_tri(b, p[3], p[1], p[4], col);
+    th_gb_tri(b, p[5], p[4], p[2], col);
+    th_gb_tri(b, p[3], p[4], p[5], th_shade(col, 0.95f));
+  }
+  t3_geometry *g = th_gb_geometry(b);
+  th_gb_free(b);
+  return g;
+}
+
+/* shore rocks along the coast (never on a harbour's side), each leaned with the beach and sunk into the sand */
+static void build_rocks(const th_state *s, cw_node parent) {
+  const th_geo *G = th_geometry();
+  t3_geometry *geo[3] = { rock_geometry(11), rock_geometry(23), rock_geometry(37) };
+  t3_material *m = th_vc_material(0.88f);
+  for (int e = 0; e < G->ne; e++) {
+    int c0 = G->e_cell[e][0], c1 = G->e_cell[e][1];
+    if (th_land(s, c0) == th_land(s, c1)) continue;
+    bool harbour = false;
+    for (int h = 0; h < TH_HARBOURS; h++) harbour |= s->harbour_edge[h] == e;
+    uint32_t sd = hash32((uint32_t)e * 131u + (uint32_t)s->terrain[th_land(s, c0) ? c0 : c1]);
+    if (harbour || sd % 5 > 1) continue; /* about two coastal sides in five */
+    int land = th_land(s, c0) ? c0 : c1;
+    float cx, cz, mx, mz, yaw;
+    th_cell_xz(land, &cx, &cz);
+    th_edge_xz(e, &mx, &mz, &yaw);
+    float dx = mx - cx, dz = mz - cz, l = sqrtf(dx * dx + dz * dz);
+    dx /= l, dz /= l;
+    int n = 1 + (int)(sd >> 8) % 2;
+    for (int k = 0; k < n; k++) {
+      float side = (rnd(sd + (uint32_t)k * 3) - 0.5f) * 0.8f, out = 0.18f + 0.3f * rnd(sd + 7 + (uint32_t)k);
+      float x = mx + dx * out - dz * side, z = mz + dz * out + dx * side;
+      float size = 0.08f + 0.07f * rnd(sd + 11 + (uint32_t)k);
+      /* lean with the slope (up to 15 degrees), turned by the hash */
+      const float r = 0.2f;
+      float gx = (th_shore_height(x + r, z) - th_shore_height(x - r, z)) / (2 * r), gz = (th_shore_height(x, z + r) - th_shore_height(x, z - r)) / (2 * r);
+      t3_vec3 up = { -gx, 1, -gz };
+      float len = sqrtf(up.x * up.x + 1 + up.z * up.z);
+      up.x /= len, up.y /= len, up.z /= len;
+      float angle = fminf(acosf(fminf(up.y, 1)), 15 * (float)M_PI / 180), axl = sqrtf(up.x * up.x + up.z * up.z);
+      float ry = rnd(sd + 19 + (uint32_t)k) * 6.28f;
+      t3_quat spin = { 0, sinf(ry / 2), 0, cosf(ry / 2) }, lean = { 0, 0, 0, 1 };
+      if (axl > 1e-5f) lean = (t3_quat){ up.z / axl * sinf(angle / 2), 0, -up.x / axl * sinf(angle / 2), cosf(angle / 2) };
+      cw_node rock = th_mesh_node(parent, "ShoreRock", geo[(sd >> 4) % 3], &m, 1, true);
+      /* the lowest point of a stone of half height 0.62 x size sits 40% of it under the sand at its centre; the lean
+       * keeps the downhill rim under the sand too (it is sunk by the drop across its own width) */
+      float drop = fabsf(gx) * size * 1.15f + fabsf(gz) * size;
+      cw_node3d_set_position(rock, (t3_vec3){ x, th_shore_height(x, z) - 0.25f * size - drop, z });
+      cw_node3d_set_quaternion(rock, t3_quat_multiply(lean, spin));
+      cw_node3d_set_scale(rock, (t3_vec3){ size, size, size });
+    }
+  }
+  t3_release(m);
+  for (int i = 0; i < 3; i++) t3_release(geo[i]);
+}
+
+/* wooden piles from the floor up to a deck (a pier's or the dock's), into the builder */
+static void piles(th_gb *b, float x, float z, float top) {
+  float floor = th_shore_height(x, z) - 0.05f;
+  th_gb_cyl(b, (t3_vec3){ x, floor, z }, (t3_vec3){ x, top + 0.02f, z }, 0.045f, 7, 0x4f3a26);
+}
+static t3_material *own_material(float rough) { return th_vc_material(rough); }
+
+static void waterline_for(wl_obj *o, cw_node node, t3_vec3 at, float radius, float porosity) {
+  if (!o->wl) o->wl = cw_waterline_new(NULL);
+  o->at = at, o->radius = radius;
+  cw_waterline_apply_tree(o->wl, cw_node3d_object(node), &(cw_waterline_look){ .porosity = porosity, .shine = 0.1f });
+}
+
+/* a harbour: two piers from the coast's corners out to a landing with the harbour's token, piles under them, a rowboat */
+static void build_harbour(const th_state *s, cw_node parent, int h) {
+  const th_geo *G = th_geometry();
+  int e = s->harbour_edge[h], c0 = G->e_cell[e][0], land = th_land(s, c0) ? c0 : G->e_cell[e][1];
+  float cx, cz, mx, mz, yaw;
+  th_cell_xz(land, &cx, &cz);
+  th_edge_xz(e, &mx, &mz, &yaw);
+  float dx = mx - cx, dz = mz - cz, l = sqrtf(dx * dx + dz * dz);
+  dx /= l, dz /= l;
+  const float top = 0.12f;
+  th_gb *b = th_gb_new();
+  float tx = mx + dx * 0.72f, tz = mz + dz * 0.72f;
+  for (int k = 0; k < 2; k++) {
+    float vx, vz;
+    th_vert_xz(G->e_v[e][k], &vx, &vz);
+    float ex = tx + (vx - mx) * 0.35f, ez = tz + (vz - mz) * 0.35f;
+    float px = (vx + ex) * 0.5f, pz = (vz + ez) * 0.5f, len = sqrtf((ex - vx) * (ex - vx) + (ez - vz) * (ez - vz));
+    float ang = atan2f(ez - vz, ex - vx);
+    th_gb_box(b, (t3_vec3){ px, top, pz }, (t3_vec3){ 0.5f * len, 0.02f, 0.06f }, -ang, 0x9a6c44);
+    for (int i = 1; i <= 2; i++) {
+      float t = (float)i / 2.0f;
+      piles(b, vx + (ex - vx) * t, vz + (ez - vz) * t, top);
+    }
+  }
+  /* the landing the token lies on */
+  th_gb_prism(b, (t3_vec3){ tx, 0, tz }, 0.46f, 10, 0, top - 0.02f, top + 0.015f, 0xa87a50, 0x6a4a2c);
+  for (int i = 0; i < 4; i++) {
+    float a = (float)i * 1.5708f + 0.785f;
+    piles(b, tx + 0.36f * cosf(a), tz + 0.36f * sinf(a), top);
+  }
+  t3_material *m = own_material(0.85f);
+  cw_node pier = th_mesh_node(parent, "Pier", th_gb_geometry(b), &m, 1, true);
+  t3_release(m);
+  th_gb_free(b);
+  waterline_for(&SH.pier[h], pier, (t3_vec3){ tx, 0, tz }, 0.5f, 0.75f);
+  /* the rowboat, beside the landing, bow to the sea */
+  float side = (h & 1) ? 1.0f : -1.0f;
+  SH.boat_x[h] = tx + dx * 0.25f - dz * side * 0.62f, SH.boat_z[h] = tz + dz * 0.25f + dx * side * 0.62f;
+  SH.boat_yaw[h] = -atan2f(dz, dx) + 0.3f * side;
+  th_gb *bb = th_gb_new();
+  th_gb_box(bb, (t3_vec3){ 0, 0.025f, 0 }, (t3_vec3){ 0.2f, 0.03f, 0.075f }, 0, h % 3 == 0 ? 0x2f5f7a : h % 3 == 1 ? 0x7a3a2a : 0x3f6a3a);
+  th_gb_quad(bb, (t3_vec3){ 0.2f, 0.055f, -0.075f }, (t3_vec3){ 0.3f, 0.065f, 0 }, (t3_vec3){ 0.2f, 0.055f, 0.075f }, (t3_vec3){ 0.2f, -0.005f, 0 }, 0x5a3a22);
+  th_gb_box(bb, (t3_vec3){ 0, 0.057f, 0 }, (t3_vec3){ 0.19f, 0.003f, 0.068f }, 0, 0xb08a5c);
+  th_gb_box(bb, (t3_vec3){ 0.02f, 0.07f, 0 }, (t3_vec3){ 0.03f, 0.012f, 0.07f }, 0, 0x7a5636);
+  th_gb_cyl(bb, (t3_vec3){ -0.05f, 0.07f, -0.06f }, (t3_vec3){ 0.15f, 0.06f, -0.13f }, 0.006f, 5, 0xc8a070);
+  m = own_material(0.7f);
+  SH.boat[h] = th_mesh_node(parent, "Boat", th_gb_geometry(bb), &m, 1, true);
+  t3_release(m);
+  th_gb_free(bb);
+  waterline_for(&SH.boat_wl[h], SH.boat[h], (t3_vec3){ SH.boat_x[h], 0, SH.boat_z[h] }, 0.15f, 0.3f);
+}
+
+void th_shore_init(cw_node world, cw_node water) {
+  memset(&SH, 0, sizeof SH);
+  SH.world = world, SH.water = water;
+  if (!cw_node_valid(water)) CW_FATAL("tideholm: the scene has no Water");
+  /* the dock: planks across joists on piles, the plaques and dice stand on it */
+  th_gb *b = th_gb_new();
+  int planks = (int)((DOCK_Z1 - DOCK_Z0) / 0.26f);
+  for (int i = 0; i < planks; i++) {
+    float z = DOCK_Z0 + 0.13f + (float)i * 0.26f;
+    th_gb_box(b, (t3_vec3){ (DOCK_X0 + DOCK_X1) * 0.5f, TH_DOCK_TOP - 0.025f, z }, (t3_vec3){ (DOCK_X1 - DOCK_X0) * 0.5f, 0.025f, 0.12f }, 0,
+              th_shade(0x9c7048, 0.86f + 0.24f * rnd((uint32_t)i * 13u)));
+  }
+  for (int k = 0; k < 3; k++) {
+    float x = DOCK_X0 + 0.15f + (float)k * (DOCK_X1 - DOCK_X0 - 0.3f) * 0.5f;
+    th_gb_box(b, (t3_vec3){ x, TH_DOCK_TOP - 0.08f, (DOCK_Z0 + DOCK_Z1) * 0.5f }, (t3_vec3){ 0.05f, 0.04f, (DOCK_Z1 - DOCK_Z0) * 0.5f }, 0, 0x5a3e26);
+    for (float z = DOCK_Z0 + 0.2f; z < DOCK_Z1; z += 1.5f) {
+      float floor = -1.3f;
+      th_gb_cyl(b, (t3_vec3){ x, floor, z }, (t3_vec3){ x, TH_DOCK_TOP - 0.08f, z }, 0.07f, 8, 0x4a3522);
+    }
+  }
+  t3_material *m = own_material(0.85f);
+  cw_node dock = th_mesh_node(world, "Dock", th_gb_geometry(b), &m, 1, true);
+  t3_release(m);
+  th_gb_free(b);
+  waterline_for(&SH.dock, dock, (t3_vec3){ (DOCK_X0 + DOCK_X1) * 0.5f, 0, (DOCK_Z0 + DOCK_Z1) * 0.5f }, 1.4f, 0.75f);
+}
+
+void th_shore_build(const th_state *s, cw_node parent) {
+  SH.s = s;
+  SH.nland = 0;
+  for (int c = 0; c < TH_CELLS; c++)
+    if (th_land(s, c)) th_cell_xz(c, &SH.land_x[SH.nland], &SH.land_z[SH.nland]), SH.nland++;
+  for (int h = 0; h < TH_HARBOURS; h++) {
+    if (SH.pier[h].wl) cw_waterline_free(SH.pier[h].wl), SH.pier[h].wl = NULL;
+    if (SH.boat_wl[h].wl) cw_waterline_free(SH.boat_wl[h].wl), SH.boat_wl[h].wl = NULL;
+  }
+  build_terrain(parent);
+  build_rocks(s, parent);
+  for (int h = 0; h < TH_HARBOURS; h++) build_harbour(s, parent, h);
+  SH.nboats = TH_HARBOURS;
+  /* the waves: full on the open sea, easing down over the shallows; calm in the lee of the land and at the dock */
+  cw_value sv;
+  if (!cw_node_get_prop(SH.water, "size", &sv)) CW_FATAL("tideholm: the water has no size");
+  cw_vec2 size = cw_v2(sv.v[0], sv.v[1]);
+  t3_vec3 wp = cw_node3d_position(SH.water);
+  int mx = 161, mz = 121;
+  float *mask = malloc(sizeof(float) * (size_t)(mx * mz));
+  if (!mask) CW_FATAL("tideholm: no memory for the wave mask");
+  for (int iz = 0; iz < mz; iz++)
+    for (int ix = 0; ix < mx; ix++) {
+      float x = wp.x - size.x * 0.5f + size.x * (float)ix / (float)(mx - 1), z = wp.z - size.y * 0.5f + size.y * (float)iz / (float)(mz - 1);
+      float d = land_dist(x, z);
+      float dock = fmaxf(fmaxf(DOCK_X0 - x, x - DOCK_X1), fmaxf(DOCK_Z0 - z, z - DOCK_Z1));
+      float open = smooth01((d - 0.1f) / 3.0f) * smooth01((dock + 0.2f) / 1.5f);
+      float patches = 0.65f + 0.35f * (0.5f + 0.5f * sinf(x * 0.45f + 1.3f) * cosf(z * 0.52f - 0.4f));
+      mask[iz * mx + ix] = open * patches;
+    }
+  cw_water_set_wave_mask(SH.water, mask, mx, mz);
+  free(mask);
+  cw_water_rebake_floor(SH.water);
+  SH.built = true;
+  SH.s = NULL;
+}
+
+void th_shore_tick(float dt) {
+  if (!SH.built) return;
+  SH.ticks++;
+  double t = cw_water_time(SH.water);
+  cw_waterline_update(SH.dock.wl, SH.water, SH.dock.at, SH.dock.radius, dt);
+  for (int h = 0; h < SH.nboats; h++) {
+    if (SH.pier[h].wl) cw_waterline_update(SH.pier[h].wl, SH.water, SH.pier[h].at, SH.pier[h].radius, dt);
+    if (!cw_node_valid(SH.boat[h])) continue;
+    /* the boat rides the waves: its height, a little pitch and roll from the surface's tilt, a slow swing on its rope */
+    cw_water_sample w;
+    float x = SH.boat_x[h], z = SH.boat_z[h];
+    cw_water_sample_at(SH.water, x, z, t, &w);
+    float swing = 0.12f * sinf((float)SH.ticks * 0.013f + (float)h * 1.7f);
+    cw_node3d_set_position(SH.boat[h], (t3_vec3){ x, w.height - 0.03f, z });
+    cw_node3d_set_rotation(SH.boat[h], (t3_vec3){ w.normal.z * 0.9f, SH.boat_yaw[h] + swing, -w.normal.x * 0.9f });
+    cw_node3d_set_scale(SH.boat[h], (t3_vec3){ 1.6f, 1.6f, 1.6f });
+    SH.boat_wl[h].at = (t3_vec3){ x, w.height, z };
+    cw_waterline_update(SH.boat_wl[h].wl, SH.water, SH.boat_wl[h].at, 0.2f, dt);
+    /* now and then a drip off an oar beside it: a small ring, a little foam */
+    if ((SH.ticks + h * 97) % 260 == 0) cw_water_splash(SH.water, x + 0.12f * cosf((float)h), z + 0.12f * sinf((float)h), 0.12f, 0.004f, 0.18f);
+  }
+}
