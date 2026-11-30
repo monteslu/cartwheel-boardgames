@@ -30,9 +30,13 @@ typedef struct audit_text {
   cw_color c, o;        /* fill; outline (o.a 0: none) */
   float ow;             /* outline width as a share of the size */
   bool prompt;
+  bool covered;  /* a later fill of the same pass lies over its middle: a panel drawn over it (not judged) */
+  long serial;   /* the fills submitted before it */
+  float cx, cy;  /* its middle, in the pass's canvas */
   char t[33];
   char at[40];
 } audit_text;
+static long FILL_SERIAL; /* fills submitted in the open pass */
 
 static struct {
   bool registered, on;
@@ -89,7 +93,8 @@ static void note(float x, float y, float w, float h, float em, cw_color c, cw_co
   audit_text *e = &A.list[A.n++];
   e->x0 = x0 / cv.x, e->x1 = x1 / cv.x, e->y0 = y0 / cv.y, e->y1 = y1 / cv.y;
   e->px = em * xf_scale() / cv.y * 1080.0f;
-  e->c = c, e->o = o, e->ow = ow, e->prompt = prompt;
+  e->c = c, e->o = o, e->ow = ow, e->prompt = prompt, e->covered = false, e->serial = FILL_SERIAL;
+  e->cx = (x0 + x1) * 0.5f, e->cy = (y0 + y1) * 0.5f;
   int k = 0;
   for (; s[k] && k < 32; k++) e->t[k] = s[k];
   while (k > 0 && ((unsigned char)e->t[k - 1] & 0xc0) == 0x80) k--; /* never cut a UTF-8 character */
@@ -116,10 +121,10 @@ static void publish(void) {
     const audit_text *e = &A.list[i];
     w += snprintf(w, (size_t)(end - w),
                   "%s{\"box\":[%.5f,%.5f,%.5f,%.5f],\"px\":%.2f,\"c\":[%.4f,%.4f,%.4f,%.4f],\"o\":[%.4f,%.4f,%.4f,%.4f],\"ow\":%.4f,"
-                  "\"prompt\":%s,\"t\":\"",
+                  "\"prompt\":%s,\"covered\":%s,\"t\":\"",
                   i ? "," : "", (double)e->x0, (double)e->y0, (double)e->x1, (double)e->y1, (double)e->px, (double)e->c.r,
                   (double)e->c.g, (double)e->c.b, (double)e->c.a, (double)e->o.r, (double)e->o.g, (double)e->o.b, (double)e->o.a,
-                  (double)e->ow, e->prompt ? "true" : "false");
+                  (double)e->ow, e->prompt ? "true" : "false", e->covered ? "true" : "false");
     esc(&w, end, e->t);
     w += snprintf(w, (size_t)(end - w), "\",\"at\":\"");
     esc(&w, end, e->at);
@@ -136,6 +141,7 @@ static void publish(void) {
 typedef struct fill {
   int kind; /* 0 rect, 1 circle, 2 polygon, 3 unknown (a textured draw: its bbox) */
   float x0, y0, x1, y1, cx, cy, r;
+  long serial;
   int np;
   cw_vec2 p[POLY_MAX];
   cw_color c;
@@ -200,6 +206,7 @@ static void add_fill(fill f) {
     f.cx = cc.x, f.cy = cc.y, f.r *= xf_scale();
     for (int i = 0; i < f.np; i++) f.p[i] = xf_pt(f.p[i].x, f.p[i].y);
   }
+  f.serial = FILL_SERIAL++;
   F.fills[F.nf++] = f;
 }
 
@@ -213,6 +220,13 @@ static bool inside(const fill *f, float x, float y) {
     return in;
   }
   return true;
+}
+
+/* the HUD's declared table colour and seat colours (bk_hud_ground) */
+static struct { bool scene_set; cw_color scene; cw_color pal[8]; int n; bool window; } HUD;
+void bk_hud_ground(cw_color scene, const cw_color *seats, int n) {
+  HUD.scene_set = true, HUD.scene = scene, HUD.scene.a = 1, HUD.n = seats ? (n < 8 ? n : 8) : 0;
+  for (int i = 0; i < HUD.n; i++) HUD.pal[i] = seats[i];
 }
 
 /* the ground under a point: the fills there, composited over the clear colour; false when a textured draw or nothing
@@ -229,9 +243,13 @@ static bool ground_at(float x, float y, cw_color *out) {
     acc.r += f->c.r * a, acc.g += f->c.g * a, acc.b += f->c.b * a, cover += a;
   }
   if (cover < 0.995f) {
-    if (!F.cleared) return false;
+    cw_color under;
+    if (F.cleared) under = F.clear;
+    else if (HUD.window && HUD.scene_set) under = HUD.scene; /* a HUD panel over the table */
+    else if (HUD.window && cover >= 0.6f) under = (cw_color){ 0.48f, 0.42f, 0.35f, 1 }; /* undeclared: a lit table, on the light side */
+    else return false;
     float a = 1 - cover;
-    acc.r += F.clear.r * a, acc.g += F.clear.g * a, acc.b += F.clear.b * a;
+    acc.r += under.r * a, acc.g += under.g * a, acc.b += under.b * a;
   }
   *out = (cw_color){ acc.r, acc.g, acc.b, 1 };
   return true;
@@ -242,7 +260,7 @@ cw_color bk_ink_here(cw_color c, cw_vec2 at) {
   if (!F.track) return c;
   cw_vec2 p = xf_pt(at.x, at.y);
   if (!ground_at(p.x, p.y, &g)) return c;
-  return bk_readable(c, g);
+  return bk_ink_on(c, g, HUD.n ? HUD.pal : NULL, HUD.n ? HUD.n : 0);
 }
 
 static void face_text(float x, float y, float w, float h, float em, cw_color c, cw_color o, float ow, const char *s, const char *file,
@@ -335,13 +353,27 @@ void bk__audit_begin(const cw_r2d_pass_desc *d) {
   A.window = !d || CW_HANDLE_IS_NULL(d->target);
   A.has_xf = false;
   F.open = false;
+  HUD.window = A.window;
+  FILL_SERIAL = 0;
   F.track = true, F.nf = 0, F.cleared = d && d->clear, F.clear = d ? d->clear_color : (cw_color){ 0, 0, 0, 0 };
   if (!A.window) face_begin(d);
   if (A.window && on() && cw_frame_index() != A.frame) A.frame = cw_frame_index(), A.n = 0, A.dropped = 0;
   cw_r2d_begin(d);
 }
 
+/* texts of this pass with a fill (alpha 0.5 and up) submitted after them over their middle: covered */
+static void mark_covered(void) {
+  for (int i = 0; i < A.n; i++) {
+    audit_text *e = &A.list[i];
+    if (e->covered || e->serial < 0) continue;
+    for (int k = 0; k < F.nf; k++)
+      if (F.fills[k].serial >= e->serial && F.fills[k].c.a >= 0.5f && inside(&F.fills[k], e->cx, e->cy)) { e->covered = true; break; }
+    e->serial = -1; /* judged against this pass's fills only */
+  }
+}
+
 void bk__audit_end(void) {
+  if (A.window && A.on) mark_covered();
   cw_r2d_end();
   if (A.window && A.on) publish();
   if (F.open) face_publish(), F.open = false;
@@ -359,6 +391,29 @@ cw_text_metrics bk__audit_text(const char *file, int line, cw_font f, const char
 #if !defined(NDEBUG) && !defined(CW_TEXT_NO_CALLER)
   cw__text_caller(file, line);
 #endif
+  /* the rule, kept for every text (bk_contrast.h): its colour made readable on its own outline, or on what this pass
+   * painted under it (and the table the HUD declared under see-through panels); a colour that reads is unchanged */
+  cw_text_style fixed;
+  if (st && s && *s && st->color.a > 0) {
+    fixed = *st;
+    cw_color o = fixed.outline_color;
+    if (fixed.outline_width > 0 && o.r == 0 && o.g == 0 && o.b == 0 && o.a == 0) o = (cw_color){ 0, 0, 0, 1 }; /* the default: black */
+    if (fixed.outline_width >= fixed.size * BK_OUTLINE_MIN && o.a >= 0.6f) {
+      o.a = 1;
+      fixed.color = bk_ink_on(fixed.color, o, HUD.n ? HUD.pal : NULL, HUD.n);
+    } else if (F.track) {
+      cw_text_metrics mm = cw_font_measure(f, s, st);
+      float w = fixed.wrap_width > 0 && fixed.align != CW_ALIGN_LEFT ? fixed.wrap_width : mm.width;
+      cw_vec2 mid = xf_pt(p.x + w * 0.5f, p.y + mm.height * 0.5f);
+      cw_color g;
+      if (ground_at(mid.x, mid.y, &g)) {
+        fixed.color = bk_ink_on(fixed.color, g, HUD.n ? HUD.pal : NULL, HUD.n);
+        /* a mid-tone ground (a red chip) that neither dark nor light letters clear: give them an outline */
+        if (bk_contrast(fixed.color, g) < BK_TEXT_CONTRAST + 0.3f) bk_text_outline(&fixed);
+      }
+    }
+    st = &fixed;
+  }
   cw_text_metrics m = cw_r2d_text(f, s, p, st);
   if (A.window && A.on) {
     cw_text_style z = { 0 };
@@ -396,6 +451,8 @@ cw_text_metrics bk__audit_text(const char *file, int line, cw_font f, const char
 
 cw_vec2 bk__audit_prompt_text(const char *file, int line, cw_font f, const char *text, int player, cw_vec2 pos, float size,
                               cw_color color, cw_text_align align) {
+  /* prompt words have the engine's dark outline: readable on it */
+  if (color.a > 0) color = bk_ink_on(color, (cw_color){ 0.03f, 0.03f, 0.03f, 1 }, HUD.n ? HUD.pal : NULL, HUD.n);
   cw_vec2 b = cw_prompt_text(f, text, player, pos, size, color, align);
   if (A.window && A.on) {
     float x = align == CW_ALIGN_CENTER ? pos.x - b.x * 0.5f : align == CW_ALIGN_RIGHT ? pos.x - b.x : pos.x;

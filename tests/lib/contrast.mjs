@@ -27,6 +27,7 @@ export function measureText(img, e) {
   const row = { text: e.t, at: e.at, px: e.px, fill: hex(e.c), need: e.px >= TEXT_LARGE_PX ? TEXT_CONTRAST_LARGE : TEXT_CONTRAST };
   if (x1 - x0 < 3 || y1 - y0 < 3) return { ...row, skip: 'off screen' };
   if (e.c[3] < FADED) return { ...row, skip: 'fading' };
+  if (e.covered) return { ...row, skip: 'covered' }; // a panel drawn over it in the same pass (a banner)
   const outlined = e.o[3] >= 0.6 && e.ow >= OUTLINE_MIN;
   const area = (x1 - x0) * (y1 - y0);
   let bins, n;

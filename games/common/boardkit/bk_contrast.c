@@ -91,6 +91,19 @@ cw_color bk_seat_ink(int seat, cw_color bg) {
   return bk_palette_ink(pal, 4, ((seat % 4) + 4) % 4, bg);
 }
 
+void bk_text_outline(cw_text_style *st) {
+  cw_color c = st->color;
+  if (c.r == 0 && c.g == 0 && c.b == 0 && c.a == 0) c = CW_WHITE;
+  if (st->outline_width <= 0 || st->outline_color.a <= 0) {
+    bool light = bk_luminance(c) >= 0.18f;
+    st->outline_width = st->size * BK_OUTLINE_TABLE;
+    st->outline_color = light ? (cw_color){ 0.04f, 0.035f, 0.03f, 0.9f } : (cw_color){ 0.97f, 0.95f, 0.9f, 0.9f };
+  }
+  cw_color o = st->outline_color;
+  o.a = 1;
+  st->color = bk_readable(c, o);
+}
+
 cw_color bk_ink_on(cw_color c, cw_color ground, const cw_color *palette, int n) {
   cw_color kit[4];
   if (!palette) {

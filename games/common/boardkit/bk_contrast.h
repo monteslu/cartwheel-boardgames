@@ -62,12 +62,24 @@ cw_color bk_seat_ink(int seat, cw_color bg);
  * A HUD helper that draws all its text can pass every colour through it: a colour that already reads is unchanged. */
 cw_color bk_ink_on(cw_color c, cw_color ground, const cw_color *palette, int n);
 
+/* Text over the 3D table (no panel of its own): gives the style an outline of BK_OUTLINE_TABLE of its size, dark
+ * round light text and light round dark text, and the colour readable on that outline, so it reads over any board
+ * or wood. A style that already has an outline keeps it, its colour made readable on it. */
+#define BK_OUTLINE_TABLE 0.12f
+void bk_text_outline(cw_text_style *st);
+
 /* In a 2D pass (a card face being painted, or the HUD): `c` made readable on what this pass has painted under the
  * point `at` so far (the kit sees the fills: rects, rounded rects, circles, polygons, plain sprites), as the contrast
- * check judges it. Unchanged where nothing opaque is painted under it (the 3D table shows there: use bk_ink_on with
- * the ground you know) or over painted art (a texture). A painter passes each text's colour and centre through it:
- * a white number on a gold chip becomes a dark one. */
+ * check judges it. Unchanged where nothing opaque is painted under it (the 3D table shows there: declare it with
+ * bk_hud_ground, or use bk_ink_on with the ground you know) or over painted art (a texture). A painter passes each
+ * text's colour and centre through it: a white number on a gold chip becomes a dark one. A seat colour becomes that
+ * seat's ink (bk_hud_ground names the seats). */
 cw_color bk_ink_here(cw_color c, cw_vec2 at);
+/* What the HUD's see-through panels lie on: the table's usual colour where the panels sit (scene), and the game's
+ * seat colours (NULL: the kit's). With it, bk_ink_here knows the ground of text on a translucent panel too (the panel
+ * over the table), and makes a seat colour that seat's ink there. Call it once, or each frame before the HUD. Undeclared,
+ * a panel at least 60% opaque is taken to lie on a lit table (#7a6b59: light text comes out lighter for it). */
+void bk_hud_ground(cw_color scene, const cw_color *seats, int n);
 
 /* Colour vision: `c` as seen with protanopia (kind 0), deuteranopia (1) or tritanopia (2), full severity
  * (Machado, Oliveira and Fernandes 2009). kind -1 returns c. */

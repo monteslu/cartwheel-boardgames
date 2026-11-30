@@ -2,7 +2,7 @@
 // (games/common/boardkit/bk_contrast.h): 4.5:1 against what it sits on, 3:1 for large text (42 px and up at 1080
 // lines: 24 CSS px at the couch).
 //
-//   node tests/contrast.mjs [game ...] [--gpu gl|webgpu] [--frames 600,1800] [--out out/contrast] [--expect-fail]
+//   node tests/contrast.mjs [game ...] [--gpu gl|webgpu] [--frames 600,1800] [--out out/contrast] [--carts DIR] [--expect-fail]
 //   node tests/contrast.mjs --selftest      (the self-test alone: no GPU)
 //
 // Each game's self-playing cart (<game>_auto, else the game's cart) runs with four CPU seats where the game takes
@@ -14,7 +14,7 @@
 // Pictures: <out>/<gpu>-<game>-f<frame>.png; findings: <out>/<gpu>-<game>.json.
 //
 // Self-test (always, no GPU): a drawn frame with the blue seat's old ink on a dark band must fail, the same text in
-// the kit's readable ink (bk_seat_ink) must pass. CONTROL on real frames: --expect-fail with BG_CART_DIR set to carts
+// the kit's readable ink (bk_seat_ink) must pass. CONTROL on real frames: --expect-fail with --carts set to carts
 // built before the fix (the blue seat's name on Kitamae's band) exits 0 only when the check fails them.
 import { mkdirSync, readFileSync, existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -24,12 +24,14 @@ import { hex, measureFrame, measureText, measureScene, sceneControls, TEXT_CONTR
 import { readImage } from '../deps/cartwheel-engine/tools/lib/png.mjs';
 
 const argv = process.argv.slice(2);
-const VALUED = new Set(['--gpu', '--frames', '--out']);
+const VALUED = new Set(['--gpu', '--frames', '--out', '--carts']);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const GPU = opt('--gpu', 'gl');
 const FRAMES = opt('--frames', '600,1800').split(',').map(Number);
 const OUT = resolve(ROOT, opt('--out', 'out/contrast'));
 const EXPECT_FAIL = argv.includes('--expect-fail');
+// --carts DIR: another build's carts (the old carts of the control): the same as BG_CART_DIR, which a remote job may not carry
+if (argv.includes('--carts')) process.env.BG_CART_DIR = opt('--carts');
 const ALL = readFileSync(join(ROOT, 'games.txt'), 'utf8').split('\n').map((l) => l.trim().split(/\s+/)[0]).filter((l) => l && !l.startsWith('#'));
 // scenes being reworked by another hand right now: measured and reported, not judged
 const SCENE_SKIP = new Set((process.env.CONTRAST_SCENE_SKIP || 'lanternharbor').split(',').filter(Boolean));
@@ -135,7 +137,8 @@ for (const game of games.length ? games : ALL) {
       scenes.push({ frame: f, meanL: +sc.meanL.toFixed(1), spread: +sc.spread.toFixed(1), standout: +(sc.standout * 100).toFixed(1), fails: sc.fails });
       if (ctl.dark.ok || ctl.flat.ok) sceneBroken.push(`frame ${f}: the ${ctl.dark.ok ? 'darkened' : 'flattened'} control passed`);
     }
-    const faceAudit = decodeField(await h.read('bk.faces'));
+    // (a cart built before the face audit has no such field: its faces are not judged)
+    const faceAudit = await h.read('bk.faces').then(decodeField, (e) => { if (/not found/.test(e.message)) return null; throw e; });
     if (faceAudit) faces = faceAudit;
   } catch (e) {
     console.log(`FAIL ${game}: ${e.message}`);
