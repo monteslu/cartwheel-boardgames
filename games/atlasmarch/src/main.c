@@ -36,7 +36,7 @@ static struct {
       target, target_kind, target_px[2], players, ntargets, cursor, last_kind, kinds_used, pending, sets, took, sug;
   int32_t tkind[LY_TARGETS], tpx[LY_TARGETS * 2], targ[LY_TARGETS];
   int32_t pad_kinds[AM_KINDS], pointer_kinds[AM_KINDS], regions[AM_MAX_P], troops[AM_MAX_P], cards[AM_MAX_P], out[AM_MAX_P];
-  int32_t owner[AM_NTERR], tr[AM_NTERR], pick[LY_HAND];
+  int32_t owner[AM_NTERR], tr[AM_NTERR], pick[LY_HAND], overlap_pair[2];
   int32_t troops_landed, dice_thrown, takes_shown, ghost_shown, marches_shown, label_overlaps, sounds, sound_kinds, plaques, hand;
   float foot[AM_FOOT_FIELDS];
   uint32_t hash;
@@ -155,7 +155,7 @@ static void init(void *user) {
   DBG_A("tkind", tkind, LY_TARGETS), DBG_A("targ", targ, LY_TARGETS), DBG_A("tpx", tpx, LY_TARGETS * 2);
   DBG_A("pad_kinds", pad_kinds, AM_KINDS), DBG_A("pointer_kinds", pointer_kinds, AM_KINDS);
   DBG_A("regions", regions, AM_MAX_P), DBG_A("troops", troops, AM_MAX_P), DBG_A("cards", cards, AM_MAX_P), DBG_A("out", out, AM_MAX_P);
-  DBG_A("owner", owner, AM_NTERR), DBG_A("tr", tr, AM_NTERR), DBG_A("pick", pick, LY_HAND);
+  DBG_A("owner", owner, AM_NTERR), DBG_A("tr", tr, AM_NTERR), DBG_A("pick", pick, LY_HAND), DBG_A("overlap_pair", overlap_pair, 2);
   DBG_I("troops_landed", troops_landed), DBG_I("dice_thrown", dice_thrown), DBG_I("takes_shown", takes_shown), DBG_I("ghost_shown", ghost_shown);
   DBG_I("marches_shown", marches_shown), DBG_I("label_overlaps", label_overlaps), DBG_I("sounds", sounds), DBG_I("sound_kinds", sound_kinds);
   DBG_I("plaques", plaques), DBG_I("hand", hand);
@@ -244,6 +244,7 @@ static void update(void *user, double dt) {
   const am_view_stats *st = am_view_stats_get();
   V.troops_landed = st->troops_landed, V.dice_thrown = st->dice_thrown, V.takes_shown = st->takes_shown;
   V.ghost_shown = st->ghost_shown, V.marches_shown = st->marches_shown, V.label_overlaps = st->label_overlaps;
+  V.overlap_pair[0] = st->overlap_pair[0], V.overlap_pair[1] = st->overlap_pair[1];
   V.sounds = am_sound_count(), V.sound_kinds = am_sound_kinds();
   memcpy(V.foot, AV.foot, sizeof V.foot);
 }

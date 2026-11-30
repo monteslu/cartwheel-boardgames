@@ -7,6 +7,7 @@
 
 typedef struct am_view_stats {
   int32_t troops_landed, dice_thrown, takes_shown, ghost_shown, marches_shown, labels_drawn, label_overlaps;
+  int32_t overlap_pair[2]; /* the first two regions whose name plates run into each other (-1) */
 } am_view_stats;
 
 void am_view_init(cw_tree *tree, cw_node world, cw_node cam, am_game *g);

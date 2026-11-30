@@ -174,6 +174,7 @@ static void draw_labels(void) {
   cw_rect box[AM_NTERR];
   int over = 0;
   bool counts = s->phase > AM_PH_DEAL;
+  AV.stats.overlap_pair[0] = AV.stats.overlap_pair[1] = -1;
   for (int t = 0; t < AM_NTERR; t++) {
     cw_vec2 c = am_view_screen((t3_vec3){ AM_TERRS[t].lx, LY_BOARD_Y, AM_TERRS[t].lz });
     float w = measure(size, AM_TERRS[t].name), r = sz.y * 0.0165f, ns = sz.y * 0.023f;
@@ -183,7 +184,10 @@ static void draw_labels(void) {
     float x0 = c.x - (w + dw + gap) * 0.5f;
     box[t] = cw_rect_make(x0, c.y - size * 0.62f, w + dw + gap, size * 1.24f);
     for (int q = 0; q < t; q++)
-      if (box[t].x < box[q].x + box[q].w && box[q].x < box[t].x + box[t].w && box[t].y < box[q].y + box[q].h && box[q].y < box[t].y + box[t].h) over++;
+      if (box[t].x < box[q].x + box[q].w && box[q].x < box[t].x + box[t].w && box[t].y < box[q].y + box[q].h && box[q].y < box[t].y + box[t].h) {
+        if (!over) AV.stats.overlap_pair[0] = q, AV.stats.overlap_pair[1] = t;
+        over++;
+      }
     if (counts && s->owner[t] >= 0) {
       cw_rect d = cw_rect_make(x0, c.y - r, dw, r * 2);
       cw_r2d_round_rect(d, r, 10, seat_col(s->owner[t]));

@@ -101,8 +101,8 @@ export async function playKind(d, want, via, { goal = 'world' } = {}) {
   case K.setup:
   case K.capital: { const t = lit(s, want); return t.length > 0 && go(t[t.length - 1]); }
   case K.keep: { const p = plaque(s, BR.keep); return p >= 0 && go(p); }
-  case K.stop: { if (s.stage) await go(plaque(s, BR.back)); const p = plaque(s, BR.stop); return p >= 0 && go(p); }
-  case K.end: { while (s.stage && plaque(s, BR.back) >= 0) await go(plaque(s, BR.back)); const p = plaque(s, BR.end); return p >= 0 && go(p); }
+  case K.stop: { for (let n = 0; n < 3 && s.stage && plaque(s, BR.back) >= 0; n++) await go(plaque(s, BR.back)); const p = plaque(s, BR.stop); return p >= 0 && go(p); }
+  case K.end: { for (let n = 0; n < 3 && s.stage && plaque(s, BR.back) >= 0; n++) await go(plaque(s, BR.back)); const p = plaque(s, BR.end); return p >= 0 && go(p); }
   case K.trade: {
     for (let n = 0; n < 4 && plaque(s, BR.trade) < 0; n++) {
       const c = lit(s, STEP.card).find((i) => !s.pick[i - CARD0]);
@@ -128,6 +128,7 @@ export async function playKind(d, want, via, { goal = 'world' } = {}) {
   }
   case K.occupy: { const p = plaque(s, via === 'pad' ? BR.all : BR.count); return p >= 0 && go(p); }
   case K.fortify: {
+    if (s.phase !== PH.fortify) return false;
     if (s.stage === 0) { const f = lit(s, STEP.from); if (!f.length) return false; await go(f.sort((a, b) => s.tr[b] - s.tr[a])[0]); }
     if (s.stage === 1) { const t = lit(s, STEP.to); if (!t.length) return false; await go(t[0]); }
     const p = plaque(s, via === 'pad' ? BR.count : BR.all) >= 0 ? plaque(s, via === 'pad' ? BR.count : BR.all) : plaque(s, BR.count);
@@ -181,6 +182,7 @@ async function drive(gpu, { control = false, maxMoves = 900 } = {}) {
     if (s.help) { await d.press('south', 20); s = await d.st(); }
     check(s.help === 0 && s.phase === PH.mode, `${gpu}: the match is open, the card closed (phase ${s.phase})`);
     const PREFER = [K.keep, K.trade, K.occupy, K.blitz, K.fortify, K.mode, K.attack, K.stop, K.end, K.place, K.setup];
+    const failedAt = {};
     for (let iter = 0; iter < maxMoves; iter++) {
       s = await d.st();
       if (s.winner >= 0 || s.turn < 0) break;
@@ -188,7 +190,7 @@ async function drive(gpu, { control = false, maxMoves = 900 } = {}) {
       const off = offered(s);
       if (plaque(s, BR.blitz) >= 0) blitzOffered++;
       /* a kind still missing an input, else what keeps the game moving */
-      let want = PREFER.find((kd) => off.has(kd) && (!used.pad[kd] || !used.pointer[kd]) && !(kd === K.stop && s.took === 0 && s.round < 1));
+      let want = PREFER.find((kd) => off.has(kd) && failedAt[kd] !== s.decisions && (!used.pad[kd] || !used.pointer[kd]) && !(kd === K.stop && s.took === 0 && s.round < 1));
       if (want === K.keep && !(used.pad[K.trade] && used.pointer[K.trade]) && off.has(K.trade) && (used.pad[K.keep] || used.pointer[K.keep])) want = K.trade;
       if (!want || (want === K.end && off.has(K.fortify))) want = s.phase === PH.attack ? (s.took > 1 || s.round > 30 ? K.stop : K.blitz) : [...off][0];
       if (s.phase === PH.attack && want === K.attack && s.stage === 0 && !lit(s, STEP.from).length) want = K.stop;
@@ -199,7 +201,8 @@ async function drive(gpu, { control = false, maxMoves = 900 } = {}) {
       const after = await d.st();
       if (!okWay) {
         /* no way to that kind from here: take the table's suggestion with the pad to move on */
-        await d.press('south', 8);
+        failedAt[want] = after.decisions;
+        if (after.decisions === before.decisions) await d.press('south', 8);
         continue;
       }
       const cnt = after[`${via}_kinds`][want];
@@ -210,6 +213,9 @@ async function drive(gpu, { control = false, maxMoves = 900 } = {}) {
         `${gpu}: ${KIND[want]} by ${via} for seat ${before.turn} (round ${before.round}): last ${KIND[after.last_kind]}, rules ${fx ? 'changed as expected' : 'NOT changed as expected'}`)) break;
       if (fresh && !control && shots < 26) { shots++; await h.shot(join(OUT, `${gpu}-${String(shots).padStart(2, '0')}-${KIND[want]}-${via}.png`)); }
     }
+    /* the truth: the cart's own counts of moves by the pad and by the pointer */
+    s = await d.st();
+    for (let kd = 1; kd <= 12; kd++) used.pad[kd] = Math.max(used.pad[kd], s.pad_kinds[kd] || 0), used.pointer[kd] = Math.max(used.pointer[kd], s.pointer_kinds[kd] || 0);
   } finally {
     await h.close();
   }

@@ -98,7 +98,7 @@ async function play(gpu, { control = '' } = {}) {
     s = await st();
     check(s.help === 0, `${gpu}: confirm closes the card (help ${s.help})`);
     s = await untilMine();
-    if (!control) check(s.label_overlaps === 0, `${gpu}: no region name runs into another (${s.label_overlaps})`);
+    if (!control) check(s.label_overlaps === 0, `${gpu}: no region name runs into another (${s.label_overlaps}; first pair ${s.overlap_pair})`);
     const c0 = s.cursor, b0 = sum(s.tr);
     check(s.tkind[c0] > 0, `${gpu}: the cursor starts on a lit choice (target ${c0}, kind ${s.tkind[c0]})`);
     at = await h.now();

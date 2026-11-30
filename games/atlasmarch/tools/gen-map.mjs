@@ -32,7 +32,7 @@ const GAME = join(HERE, '..');
 export const BOARD_W = 24;
 export const LON0 = -169, LAT_S = -57, LAT_N = 84;
 const RW = 1440; // the rules raster: 4 pixels a degree across
-const LABEL_H = 0.4, CHAR_W = 0.18, DISC_W = 0.6, ARMY_R = 0.36; // a name's box and an army's footprint at the table camera (world units)
+const LABEL_H = 0.47, CHAR_W = 0.18, DISC_W = 0.6, ARMY_R = 0.36; // a name's box and an army's footprint at the table camera (world units)
 
 export const CONTINENTS = [
   { name: 'North America', rgb: 0xc9a25a, label: [-136, 24] },
@@ -228,7 +228,7 @@ export function build({ control = false } = {}) {
   const smallFirst = regions.map((_, r) => r).sort((p, q) => area[p] - area[q]);
   const PLATE_DZ = ARMY_R + 0.2;
   const pairBoxes = (r, x, z, dz) => {
-    const far = 1 + 0.04 * Math.max(0, -z); // (the far side of the board looks smaller: a name there covers more of it)
+    const far = 1 + 0.06 * Math.max(0, -z); // (the far side of the board looks smaller: a name there covers more of it)
     const w = (regions[r].name.length * CHAR_W + DISC_W) * far, h = LABEL_H * far;
     return [[x - ARMY_R, z - ARMY_R, x + ARMY_R, z + ARMY_R], [x - w / 2, z + dz - h / 2, x + w / 2, z + dz + h / 2]];
   };
