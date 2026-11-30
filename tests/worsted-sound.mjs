@@ -31,9 +31,9 @@ async function run(mute) {
   const mp4 = join(OUT, `sound${mute ? '-mute' : ''}.mp4`);
   try {
     // a confirm closes the card, right steps the cursor, confirms take the table's suggestions; the rest of the frames the
-    // computer plays and the person confirms whatever the table suggests
+    // computer plays and the person steps the cursor on and confirms what it lands on
     const input = [[20, 'south'], [60, 'right'], [90, 'south'], [130, 'south']];
-    for (let f = 400; f < 2600; f += 40) input.push([f, 'south']);
+    for (let f = 400; f < 2600; f += 40) input.push([f, 'right'], [f + 12, 'south']);
     const r = await call('frame', { op: 'video', frames: 2700, seed: 1,
       commands: [`env WORSTED_SEATS=p,c1 WORSTED_SEED=9 WORSTED_FAST=1${mute ? ' WORSTED_TEST_MUTE=1' : ''}`],
       input: input.map(([frame, b]) => ({ frame, buttons: b, hold: 3 })), path: mp4, video: { crf: 40, preset: 'veryfast' } },
