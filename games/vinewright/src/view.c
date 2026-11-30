@@ -1629,7 +1629,7 @@ void view_hud(const mg_game *g) {
     cw_color ink = cw_rgba(1, 0.96f, 0.88f, 1);
     float y = sz.y - 40 * u;
     const char *what = phase_prompt(s, g->mode);
-    if (mg_seat_is_cpu(g, seat)) snprintf(line, sizeof line, "%s is thinking: %s", mg_seat_name(seat), what);
+    if (mg_seat_is_cpu(g, seat)) snprintf(line, sizeof line, "%s (computer, %s) is thinking: %s", mg_seat_name(seat), cw_shell_cpu_level_label((cw_shell_cpu_level)g->cpu_level[seat]), what);
     else if (g->mode == UI_PLACE) snprintf(line, sizeof line, "%s: %s    {left|right} {up|down} move    {choose} plant    {back} another vine", mg_seat_name(seat), what);
     else snprintf(line, sizeof line, "%s: %s    {left|right} {up|down} move    {choose} choose    {how_to_play} how to play", mg_seat_name(seat), what);
     float w = text_w(line, 21 * u) + 40 * u;

@@ -302,21 +302,32 @@ static int newcomer_want(const mg_target *t) {
   if (t->kind != TG_MOVE) return 0;
   int type = vw_mt(t->move), a = vw_ma(t->move);
   bool want_wine = !used[M_WINE], want_uproot = !used[M_UPROOT];
+  bool wine_visitor = holds(me, VIS_TASTER) || holds(me, VIS_AUCTIONEER);
+  /* it keeps about half its workers for winter, where the wine is made and the orders filled */
+  bool keep_for_winter = st->phase == PH_PLACE && st->season == SEASON_SUMMER && me->used + me->foreman_used >= (me->workers + me->temp + 1 + 1) / 2;
+  if (keep_for_winter) return type == M_PASS ? 3 : 0;
   switch (type) {
   case M_PLACE: {
-    static const int8_t GIVES[VW_ACTIONS] = { [A_VINE] = M_DISCARD, [A_TOUR] = -1, [A_BUILD] = M_BUILD, [A_SVISIT] = M_VISIT, [A_SELL] = M_SELLGRAPE,
-                                              [A_PLANT] = M_PLANT, [A_ORDER] = M_DISCARD, [A_HARVEST] = M_HARVEST, [A_TRAIN] = -1, [A_WVISIT] = M_VISIT,
-                                              [A_MAKE] = M_MAKE, [A_FILL] = M_FILL, [A_JOBS] = -1, [A_PLOUGH] = M_UPROOT };
-    if (a == A_SELL && !used[M_FIELD]) return 2;
-    if (a == A_WVISIT && want_wine && (holds(me, VIS_TASTER) || holds(me, VIS_AUCTIONEER))) return 3;
-    if (a == A_SVISIT && want_uproot && holds(me, VIS_UPROOTER)) return 3;
-    if (a == A_SVISIT || a == A_WVISIT) return used[M_OPTION] ? 1 : 2;
-    int g = GIVES[a];
-    if (g >= 0 && !used[g]) return 2;
-    return a == A_JOBS || a == A_TOUR ? 0 : 1;
+    /* the pipeline the help card names: plant, harvest, make wine, fill orders; and the kinds still to try */
+    int vines = 0, orders = 0;
+    for (int k = 0; k < VW_VINES; k++) vines += me->vines[k];
+    for (int k = 0; k < VW_ORDERS; k++) orders += me->orders[k];
+    if (a == A_WVISIT && want_wine && wine_visitor) return 5;
+    if (a == A_SVISIT && want_uproot && holds(me, VIS_UPROOTER)) return 5;
+    if (a == A_PLOUGH) return want_uproot ? 4 : 1;
+    switch (a) {
+    case A_FILL: case A_MAKE: return 4;
+    case A_HARVEST: case A_PLANT: return 3;
+    case A_ORDER: return orders == 0 ? 3 : 1;
+    case A_VINE: return vines == 0 ? 3 : 1;
+    case A_SELL: return !used[M_FIELD] || !used[M_SELLGRAPE] ? 3 : 0;
+    case A_BUILD: case A_SVISIT: case A_WVISIT: return 2;
+    case A_TRAIN: return me->workers + me->trained < 4 ? 2 : 0;
+    default: return 1;
+    }
   }
-  case M_DECK: return want_wine && a == D_WINTER ? 2 : 1;
-  case M_WAKE: return want_wine && a == 4 ? 2 : 1;
+  case M_DECK: return want_wine && !wine_visitor && a == D_WINTER ? 2 : 1;
+  case M_WAKE: return want_wine && !wine_visitor && a == 4 ? 2 : 1;
   case M_BUILD:
     if (want_uproot && a == S_PLOUGH) return 3;
     if (want_wine && a == S_STONE_CELLAR) return 3;

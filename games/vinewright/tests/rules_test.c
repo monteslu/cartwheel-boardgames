@@ -188,13 +188,13 @@ static void visitor_case(int v, int opt) {
   case 19 * 2: CHECK(p->temp == 1 && vw_workers_free(p) == vw_workers_free(q), "%s A: an extra worker this year (the one placed is back in hand)", nm); break;
   case 19 * 2 + 1: CHECK(dc == 2, "%s B: +2 coins (%d)", nm, dc); break;
   case 20 * 2: CHECK(p->red == 0 && p->wine[W_RED] == ((1u << 2) | (1u << 3)) && dc == 1, "%s: red 2 and red 5 made (5 kept at the small cellar's 3), +1 coin (%x, %d)", nm, p->wine[W_RED], dc); break;
-  case 21 * 2: CHECK(p->orders[0] == 0 && p->wine[W_RED] == 0 && dv == 1 && di == 2 && dc == 2, "%s: order filled (+1 point %d, income +2 %d), +2 coins (%d)", nm, dv, di, dc); break;
+  case 21 * 2: CHECK(p->orders[0] == 0 && p->wine[W_RED] == 0 && dv == vw_order[0].vp && di == 2 && dc == 2, "%s: order filled (its points %d, income +2 %d), +2 coins (%d)", nm, dv, di, dc); break;
   case 22 * 2: CHECK(p->red == 1u << 1 && p->white == 1u << 1 && p->harvested == 3, "%s: both fields harvested", nm); break;
   case 23 * 2: CHECK(p->trained == 1 && dc == -1, "%s: trained for 1 (%d)", nm, dc); break;
   case 24 * 2: CHECK(p->red == 1u << 4, "%s A: red 3 aged to 4 (%x)", nm, p->red); break;
   case 24 * 2 + 1: CHECK(dord == 2, "%s B: +2 orders (%d)", nm, dord); break;
   case 25 * 2: CHECK(dord == 1 && dc == 2, "%s: +1 order (%d), +2 coins (%d)", nm, dord, dc); break;
-  case 26 * 2: CHECK(p->orders[4] == 0 && p->wine[W_RED] == 0 && dv == 3 && di == 1, "%s: red 5 fills the red 4 order: 2 + 1 points (%d), income +1 (%d)", nm, dv, di); break;
+  case 26 * 2: CHECK(p->orders[4] == 0 && p->wine[W_RED] == 0 && dv == vw_order[4].vp + 1 && di == 1, "%s: red 5 fills the red 4 order: its points + 1 (%d), income +1 (%d)", nm, dv, di); break;
   case 27 * 2: CHECK(p->white == 0 && p->wine[W_WHITE] == ((1u << 1) | (1u << 2) | (1u << 3)), "%s: three white wines (%x)", nm, p->wine[W_WHITE]); break;
   case 28 * 2: CHECK(p->wine[W_RED] == 0 && dv == 3, "%s: red 4 poured out, +3 points (%d)", nm, dv); break;
   case 29 * 2: CHECK(p->red == 1u << 1 && p->white == 1u << 1, "%s A: red 1 and white 1 on the crush pad", nm); break;
@@ -288,7 +288,7 @@ static void test_units(void) {
   t.task[0] = (vw_task){ O_FILL, 1, 1, 0 };
   int vp = t.p[0].vp;
   vw_apply(&t, vw_move(M_FILL, 2, 0, 0, 0));
-  CHECK(t.p[0].wine[W_RED] == 1u << 6 && t.p[0].wine[W_WHITE] == 1u << 5 && t.p[0].vp == vp + 2 && t.p[0].income == 2, "the order took red 3 and white 2, +2 points, income 2");
+  CHECK(t.p[0].wine[W_RED] == 1u << 6 && t.p[0].wine[W_WHITE] == 1u << 5 && t.p[0].vp == vp + vw_order[2].vp && t.p[0].income == 2, "the order took red 3 and white 2, its points, income 2");
   /* grape prices */
   CHECK(vw_grape_price(3) == 1 && vw_grape_price(4) == 2 && vw_grape_price(9) == 3, "grape prices 1 / 2 / 3");
   /* places: one per action at two seats, the foreman beside a full one */
@@ -495,13 +495,13 @@ void vw_trace(int players, uint64_t seed) {
   }
 }
 
-/* vsrandom N: a Normal CPU on seat 1 against a seat that picks at random (tuning) */
+/* vsrandom N: a CPU on seat 1 (VW_LV level, default Normal) against a seat that picks at random (tuning) */
 void vw_vsrandom(int n);
 void vw_vsrandom(int n) {
   for (int g = 0; g < n; g++) {
     vw_state s;
     vw_init(&s, 2);
-    vw_cpu *c = vw_cpu_new(2, 1, 77 + (uint64_t)g);
+    vw_cpu *c = vw_cpu_new(2, getenv("VW_LV") ? atoi(getenv("VW_LV")) : 1, 77 + (uint64_t)g);
     cw_rng r;
     cw_rng_seed(&r, 500 + (uint64_t)g);
     int cpu_moves = 0;
@@ -509,11 +509,11 @@ void vw_vsrandom(int n) {
       int t = vw_turn(&s);
       if (t == BK_CHANCE) { vw_chance(&s, &r); continue; }
       bk_move m;
-      if (t == 1) { m = vw_cpu_choose(c, &s); cpu_moves++; }
+      if (t == 1) { m = vw_cpu_choose(c, &s); cpu_moves++; if (getenv("VW_SHOW") && g == 2) { char lab[64]; vw_move_label(&s, m, lab, sizeof lab); printf("y%d s%d [vp %d c %d w %d o %d wines %x/%x grapes %x/%x] %s\n", s.year, s.season, s.p[1].vp, s.p[1].coins, s.p[1].workers, orders_held(&s.p[1]), s.p[1].wine[0], s.p[1].wine[1], s.p[1].red, s.p[1].white, lab); } }
       else { bk_move mv[BK_MAX_MOVES]; int k = vw_moves(&s, mv, BK_MAX_MOVES); m = mv[cw_rng_int(&r, 0, k - 1)]; }
       vw_apply(&s, m);
     }
-    printf("vsrandom %d: random %d, Normal %d, years %d, cpu moves %d\n", g, s.p[0].vp, s.p[1].vp, s.year, cpu_moves);
+    printf("vsrandom %d: random %d, CPU %d, years %d, cpu moves %d\n", g, s.p[0].vp, s.p[1].vp, s.year, cpu_moves);
     vw_cpu_free(c);
   }
 }

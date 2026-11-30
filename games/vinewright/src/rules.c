@@ -23,15 +23,15 @@ const vw_vine_info vw_vine[VW_VINES] = {
 #define B W_BLUSH
 #define S W_SPARKLING
 const vw_order_info vw_order[VW_ORDERS] = {
-  { 1, { R }, { 2 }, 1, 2 },          { 1, { Wh }, { 2 }, 1, 2 },
-  { 2, { R, Wh }, { 3, 2 }, 2, 2 },   { 2, { Wh, R }, { 3, 2 }, 2, 2 },
-  { 1, { R }, { 4 }, 2, 1 },          { 1, { Wh }, { 4 }, 2, 1 },
-  { 2, { R, Wh }, { 5, 3 }, 3, 1 },   { 2, { Wh, R }, { 5, 3 }, 3, 1 },
-  { 2, { R, Wh }, { 6, 6 }, 5, 1 },   { 1, { R }, { 7 }, 4, 1 },
-  { 1, { Wh }, { 7 }, 4, 1 },         { 1, { B }, { 4 }, 2, 2 },
-  { 1, { B }, { 6 }, 3, 1 },          { 2, { B, R }, { 5, 3 }, 4, 1 },
-  { 2, { B, Wh }, { 7, 4 }, 5, 1 },   { 1, { S }, { 7 }, 5, 1 },
-  { 2, { S, R }, { 8, 4 }, 7, 0 },    { 2, { R, Wh }, { 8, 8 }, 6, 0 },
+  { 1, { R }, { 2 }, 2, 2 },          { 1, { Wh }, { 2 }, 2, 2 },
+  { 2, { R, Wh }, { 3, 2 }, 3, 2 },   { 2, { Wh, R }, { 3, 2 }, 3, 2 },
+  { 1, { R }, { 4 }, 3, 1 },          { 1, { Wh }, { 4 }, 3, 1 },
+  { 2, { R, Wh }, { 5, 3 }, 4, 1 },   { 2, { Wh, R }, { 5, 3 }, 4, 1 },
+  { 2, { R, Wh }, { 6, 6 }, 6, 1 },   { 1, { R }, { 7 }, 5, 1 },
+  { 1, { Wh }, { 7 }, 5, 1 },         { 1, { B }, { 4 }, 3, 2 },
+  { 1, { B }, { 6 }, 4, 1 },          { 2, { B, R }, { 5, 3 }, 5, 1 },
+  { 2, { B, Wh }, { 7, 4 }, 6, 1 },   { 1, { S }, { 7 }, 6, 1 },
+  { 2, { S, R }, { 8, 4 }, 8, 0 },    { 2, { R, Wh }, { 8, 8 }, 7, 0 },
 };
 #undef R
 #undef Wh
@@ -1069,16 +1069,16 @@ static float worth(const vw_state *s, int seat) {
     v += 0.3f * (float)vw_field_used(pl, f) * E3;
     if (!((pl->sold >> f) & 1u)) v += 0.11f * (float)vw_field_value[f] * E3; /* room to plant: worth more than its price early */
   }
-  v += 0.25f * (float)vw_grape_total(pl);
+  v += 0.18f * (float)vw_grape_total(pl);
   /* wines: a share of their value; an order in hand is worth part of its points, more for each wine it wants that the
    * cellar holds, most when it can be filled */
-  v += 0.3f * (float)vw_wine_total(pl);
+  v += 0.4f * (float)vw_wine_total(pl);
   for (int k = 0; k < VW_ORDERS; k++) {
     if (!pl->orders[k]) continue;
     const vw_order_info *od = &vw_order[k];
     float o = 0.25f * od->vp;
     if (vw_can_fill(pl, k)) o += 0.65f * (float)od->vp + 0.2f * od->income * E;
-    else o += (0.6f * (float)od->vp + 0.15f * od->income * E) * order_progress(pl, k);
+    else o += (0.75f * (float)od->vp + 0.15f * od->income * E) * order_progress(pl, k);
     v += o * (pl->orders[k] > 1 ? 1.3f : 1.0f);
   }
   for (int k = 0; k < VW_VINES; k++) v += pl->vines[k] * 0.15f * (float)(vw_vine[k].red + vw_vine[k].white + 1) * (E3 / 3);
