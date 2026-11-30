@@ -24,6 +24,8 @@ typedef struct sp_terrain {
   cw_node ground, water, props, glow;
   cw_node barrier[SP_MAX_BLOCKS];
   cw_node cave_find[SP_MAX_CAVES]; /* the glow of a cave that still holds finds */
+  int tris, draws;                  /* what the map costs to draw: triangles and meshes */
+  int nprops, floating;              /* scenery pieces placed, and those whose foot is above the ground under it */
 } sp_terrain;
 
 /* build route `map` under parent (freeing what an earlier call built) */

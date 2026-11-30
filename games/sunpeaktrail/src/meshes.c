@@ -371,8 +371,10 @@ void sp_terrain_free(sp_terrain *t) {
   memset(t, 0, sizeof *t);
 }
 
+static sp_terrain *g_stats;
 static void attach(cw_node parent, cw_node *out, const char *name, mb *b, t3_material *mat, bool cast) {
   if (!b->n) return;
+  g_stats->tris += b->n / 3, g_stats->draws++;
   t3_geometry *g = mb_geometry(b);
   *out = sp_mesh_node(parent, name, g, mat, cast, true);
   t3_release(g);
@@ -381,6 +383,7 @@ static void attach(cw_node parent, cw_node *out, const char *name, mb *b, t3_mat
 void sp_terrain_build(sp_terrain *t, cw_node parent, int map) {
   make_prims();
   sp_terrain_free(t);
+  g_stats = t;
   const sp_map *m = sp_map_get(map);
   mb ground = { 0 }, water = { 0 }, props = { 0 }, glow = { 0 };
   for (int h = 0; h < m->nhex; h++) {

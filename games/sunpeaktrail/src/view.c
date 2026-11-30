@@ -55,6 +55,10 @@ static struct {
   bool sound_ok;
 } V;
 
+#define LOOK_F 6
+static float look_hex[SP_MAX_HEX * LOOK_F];
+static int32_t look_map_tris, look_map_draws, look_pawn_tris, look_props, look_floating;
+
 /* ── helpers ─────────────────────────────────────────────────────────── */
 
 static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
@@ -258,6 +262,12 @@ void view_init(cw_tree *t, tg_game *g) {
   }
   t3_release(dg);
   V.map_shown = -1;
+  cw_debug_f32_array("sunpeaktrail.hex_px", look_hex, SP_MAX_HEX * LOOK_F);
+  cw_debug_i32("sunpeaktrail.map_tris", &look_map_tris);
+  cw_debug_i32("sunpeaktrail.map_draws", &look_map_draws);
+  cw_debug_i32("sunpeaktrail.pawn_tris", &look_pawn_tris);
+  cw_debug_i32("sunpeaktrail.props", &look_props);
+  cw_debug_i32("sunpeaktrail.floating", &look_floating);
   V.snd_step = synth(0), V.snd_buy = synth(1), V.snd_chime = synth(2), V.snd_thud = synth(3);
   V.sound_ok = true;
 }
@@ -293,6 +303,40 @@ static void ensure_pawns(const tg_game *g) {
   if (!bk_ghost_set(V.ghost, 0.55f)) CW_FATAL("sunpeaktrail: the ghost explorer has no mesh");
   show(V.ghost, false);
   V.players = g->players;
+}
+
+/* ── what tests/sunpeaktrail-look.mjs measures ─────────────────────────
+ * sunpeaktrail.hex_px: per hex of the map (LOOK_F floats each) its kind, its strength, its centre on the canvas
+ * (1280 x 720 units), the canvas radius of its inner circle, and 1 when something covers it this frame (an explorer, a
+ * reach or hover ring); kind -1 past the map's last hex. sunpeaktrail.map_tris / .map_draws: the map's triangles and
+ * meshes; .pawn_tris: one explorer's; .props / .floating: scenery pieces placed and those standing above the ground. */
+
+static int geo_tris(const t3_geometry *g) {
+  const t3_attribute *p = g->attributes[T3_ATTR_POSITION];
+  return (g->index ? g->index->count : p ? p->count : 0) / 3;
+}
+static int node_tris(cw_node n) {
+  int t = 0;
+  t3_object *o = cw_node3d_object(n);
+  if (o && o->type == T3_MESH && ((t3_mesh *)o)->geometry) t += geo_tris(((t3_mesh *)o)->geometry);
+  for (int i = 0; i < cw_node_child_count(n); i++) t += node_tris(cw_node_child(n, i));
+  return t;
+}
+
+static void look_fill(const tg_game *g, const sp_map *m, const bool *reach, const bool *look, int hover) {
+  const sp_state *s = &g->shown;
+  for (int i = 0; i < SP_MAX_HEX; i++) {
+    float *o = &look_hex[i * LOOK_F];
+    if (i >= m->nhex) { o[0] = -1, o[1] = o[2] = o[3] = o[4] = o[5] = 0; continue; }
+    const sp_hex *e = &m->hex[i];
+    t3_vec3 c = ly_hex(m, i);
+    cw_vec2 a = tg_unstage(g, tg_project(g, c)), b = tg_unstage(g, tg_project(g, v3(c.x + 0.836f, c.y, c.z)));
+    bool covered = reach[i] || look[i] || i == hover;
+    for (int p = 0; p < g->players; p++) covered |= s->pos[p] == i;
+    o[0] = (float)e->kind, o[1] = (float)e->need, o[2] = a.x, o[3] = a.y, o[4] = fabsf(b.x - a.x), o[5] = covered ? 1.0f : 0.0f;
+  }
+  look_map_tris = V.terrain.tris, look_map_draws = V.terrain.draws, look_props = V.terrain.nprops, look_floating = V.terrain.floating;
+  if (cw_node_valid(V.pawn[0])) look_pawn_tris = node_tris(V.pawn[0]);
 }
 
 /* ── following the table ─────────────────────────────────────────────── */
@@ -470,6 +514,7 @@ void view_update(const tg_game *g, float dt) {
     t3_vec3 p = ly_hex(m, i);
     cw_node3d_set_position(r ? V.ring[i] : V.look[i], v3(p.x, p.y + 0.02f, p.z));
   }
+  look_fill(g, m, reach, look, hh);
   show(V.hover, hh >= 0);
   if (hh >= 0) {
     t3_vec3 p = ly_hex(m, hh);
