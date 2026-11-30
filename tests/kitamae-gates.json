@@ -2,7 +2,7 @@
   {
     "name": "kitamae-cpu-game",
     "app": "kitamae_auto",
-    "frames": 2700,
+    "frames": 1500,
     "env": {
       "KITAMAE_SEED": "5"
     },
@@ -32,7 +32,7 @@
   {
     "name": "kitamae-cpu-game-4p",
     "app": "kitamae_auto",
-    "frames": 3200,
+    "frames": 1700,
     "env": {
       "KITAMAE_SEATS": "c1,c2,c0,c1",
       "KITAMAE_SEED": "5"
@@ -64,7 +64,7 @@
   {
     "name": "kitamae-cpu-game-2p",
     "app": "kitamae_auto",
-    "frames": 2400,
+    "frames": 1100,
     "env": {
       "KITAMAE_SEATS": "c2,c0",
       "KITAMAE_SEED": "5"
@@ -127,7 +127,7 @@
   {
     "name": "kitamae-newcomer",
     "app": "kitamae",
-    "frames": 12000,
+    "frames": 3200,
     "input": "kitamae-newcomer.json",
     "controlInput": "kitamae-newcomer-control.json",
     "env": {

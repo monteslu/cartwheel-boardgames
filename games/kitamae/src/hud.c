@@ -50,19 +50,19 @@ const char *ki_card_effect(int card) {
   static char buf[256];
   int type = KI_CARD[card].type;
   switch (type) {
-  case KI_C_BUILDER: return "Move your porters and boats, one step for each traveller you have on the map. Then build houses in towns at either end of a road or lane you stand on.";
-  case KI_C_STEWARD: return "Pick a province whose seal is up: every house there makes its town's good, and you take its best good. Or take coins for every seal that is down.";
+  case KI_C_BUILDER: return "Move your travellers: a step for each one on the map. Then build in towns next to them.";
+  case KI_C_STEWARD: return "A province with its seal up makes goods: one per house there, and its best good for you. Or take coins for seals down.";
   case KI_C_MERCHANT:
-    snprintf(buf, sizeof buf, "Take %d coins. Then buy and sell up to two kinds of goods at the market's prices.", ki_merchant_coins(card));
+    snprintf(buf, sizeof buf, "Take %d coins, then buy and sell up to two kinds of goods.", ki_merchant_coins(card));
     return buf;
   case KI_C_ENVOY: return "Do what the top card of another player's discard pile does.";
-  case KI_C_BROKER: return "Buy up to two cards from the market: each costs its goods plus the extra good of its slot.";
-  case KI_C_AGENT: return "Buy one card from the market for its own goods, with no extra for its slot.";
-  case KI_C_MAGISTRATE: return "Take your discard pile back into your hand, and a coin for each card past three. Then you may hire one traveller.";
-  case KI_C_SETTLER: return "Hire travellers for a rice and an iron each, into Osaka or a town with your house. Or take 5 coins and one per traveller on the map.";
+  case KI_C_BROKER: return "Buy up to two market cards: each its goods plus its slot's extra good.";
+  case KI_C_AGENT: return "Buy one market card for its goods alone, no slot extra.";
+  case KI_C_MAGISTRATE: return "Take your discard pile back, a coin a card past three. You may hire a traveller.";
+  case KI_C_SETTLER: return "Hire travellers (a rice and an iron each) in Osaka or your towns, or take 5 coins and 1 per traveller out.";
   default: {
     const char *g = CRAFT_GOOD_WORDS[type - KI_C_FORESTER];
-    snprintf(buf, sizeof buf, "Each house of yours in a %s town makes one more %s.", g, g);
+    snprintf(buf, sizeof buf, "Each of your houses in a %s town makes one %s.", g, g);
     return buf;
   }
   }
@@ -70,14 +70,14 @@ const char *ki_card_effect(int card) {
 static const char *patron_rule(int card) {
   static char buf[96];
   switch (KI_CARD[card].patron) {
-  case KI_P_COIN: return "1 point for every 10 coins (goods count at their price)";
-  case KI_P_TOWN: return "1 point for each house outside timber towns";
-  case KI_P_PROVINCE: return "1 point for each province with a house of yours";
-  case KI_P_TRADE: return "2 points for each kind of good your houses make";
-  case KI_P_ROAD: return "2 points for each traveller on the map";
+  case KI_P_COIN: return "1 point per 10 coins (goods at their price)";
+  case KI_P_TOWN: return "1 point per house outside timber towns";
+  case KI_P_PROVINCE: return "1 point per province with your house";
+  case KI_P_TRADE: return "2 points per kind of good you make";
+  case KI_P_ROAD: return "2 points per traveller on the map";
   default: {
     int g = KI_CARD[card].type - KI_C_FORESTER;
-    snprintf(buf, sizeof buf, "%d points for each %s town with a house of yours", g <= KI_RICE ? 3 : 2, CRAFT_GOOD_WORDS[g]);
+    snprintf(buf, sizeof buf, "%d points per %s town with your house", g <= KI_RICE ? 3 : 2, CRAFT_GOOD_WORDS[g]);
     return buf;
   }
   }
@@ -193,7 +193,7 @@ void ki_paint_face(int face, cw_vec2 px) {
 /* the seats down the two sides of the table: 0 and 2 on the left, 1 and 3 on the right */
 #define COL_X 0.006f
 #define COL_W 0.122f
-#define PANEL_H 0.262f
+#define PANEL_H 0.236f
 static cw_rect panel_rect(int seat) {
   cw_vec2 sz = cw_r2d_canvas_size();
   float x = (seat % 2) ? sz.x * (1 - COL_X - COL_W) : sz.x * COL_X;
@@ -364,7 +364,7 @@ void ki_event_words(const ki_state *s, char *buf, size_t cap) {
   case KI_MV_BUILDNOW: snprintf(buf, cap, "%s starts building", who); break;
   case KI_MV_BUILD: snprintf(buf, cap, "%s builds a house in %s for %d coins", who, KI_TOWNS[a].name, v); break;
   case KI_MV_DONE: snprintf(buf, cap, "%s ends the turn", who); break;
-  case KI_MV_PROD: snprintf(buf, cap, "%s's houses work: %s makes goods, %d %s bonus", KI_PROVS[a].name, KI_PROVS[a].name, v, KI_GOOD_NAMES[s->prov_bonus[a]]); break;
+  case KI_MV_PROD: snprintf(buf, cap, "%s: the houses of %s make goods, and %d %s more for %s", who, KI_PROVS[a].name, v, KI_GOOD_NAMES[s->prov_bonus[a]], who); break;
   case KI_MV_COINS: snprintf(buf, cap, "%s takes %d coins", who, v); break;
   case KI_MV_BUY: snprintf(buf, cap, "%s buys %s for %d", who, KI_GOOD_NAMES[a], KI_PRICE[a]); break;
   case KI_MV_SELL: snprintf(buf, cap, "%s sells %s for %d", who, KI_GOOD_NAMES[a], KI_PRICE[a]); break;
@@ -373,7 +373,6 @@ void ki_event_words(const ki_state *s, char *buf, size_t cap) {
   case KI_MV_HIRE: snprintf(buf, cap, "%s hires a %s in %s", who, b ? "boat" : "porter", KI_TOWNS[a].name); break;
   default: buf[0] = 0; break;
   }
-  if (s->last_kind == KI_MV_PROD) snprintf(buf, cap, "%s's province %s makes goods (+%d %s for %s)", who, KI_PROVS[a].name, v, KI_GOOD_NAMES[s->prov_bonus[a]], who);
 }
 
 /* what the cursor's choice does, in words */
@@ -513,14 +512,15 @@ static void draw_focus(const ki_state *s, int turn) {
     text(r.x + pad, y, sz.y * 0.032f, ink, KI_TOWNS[town].name, 0, 0);
     int g = s->good[town];
     ki_hud_icon(KI_ICON_GOOD0 + g, cw_v2(r.x + r.w - pad - fs, y + fs * 0.8f), fs * 2, rgb(KI_GOOD_RGB[g], 1));
-    snprintf(line, sizeof line, "Makes %s. Province: %s. Houses here: %d.", KI_GOOD_NAMES[g], KI_PROVS[KI_TOWNS[town].prov].name, ki_houses_in(s, town));
+    int hn = ki_houses_in(s, town);
+    snprintf(line, sizeof line, "Makes %s, in %s. %d house%s here.", KI_GOOD_NAMES[g], KI_PROVS[KI_TOWNS[town].prov].name, hn, hn == 1 ? "" : "s");
     y += sz.y * 0.05f;
     y += wrap(r.x + pad, y, r.w - 2 * pad, fs, ink, line) + pad * 0.5f;
     int goods[KI_GOODS];
     char gw[64];
     int coins = ki_build_cost(s, town, goods);
     goods_words(goods, gw, sizeof gw);
-    snprintf(line, sizeof line, "A house costs %d coins (its good's %d, times one more than the houses already here) and %s.", coins, KI_BASE[g], gw);
+    snprintf(line, sizeof line, "Your house here: %d coins (%d for each house, yours counted), %s.", coins, KI_BASE[g], gw);
     y += wrap(r.x + pad, y, r.w - 2 * pad, fs, ink, line);
   } else {
     text(r.x + pad, y, sz.y * 0.032f, ink, KI_PROVS[prov].name, 0, 0);
@@ -532,7 +532,7 @@ static void draw_focus(const ki_state *s, int turn) {
         snprintf(line + l, sizeof line - l, "%s%s (%s)", l ? ", " : "Towns: ", KI_TOWNS[t].name, KI_GOOD_NAMES[s->good[t]]);
       }
     y += wrap(r.x + pad, y, r.w - 2 * pad, fs, ink, line) + pad * 0.5f;
-    snprintf(line, sizeof line, "Each house here makes its town's good; you also take %s %s.", s->chief == turn ? "two" : "one",
+    snprintf(line, sizeof line, "Each house makes its town's good; you take %s %s more.", s->chief == turn ? "two" : "one",
              KI_GOOD_NAMES[s->prov_bonus[prov]]);
     y += wrap(r.x + pad, y, r.w - 2 * pad, fs, ink, line);
   }
