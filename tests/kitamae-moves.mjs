@@ -104,7 +104,7 @@ export function effect(want, b, a, seat) {
 }
 
 /* the kind to play now: the rarest still missing on `need` (a Set), else the table's suggestion */
-const RARE = [K.copy, K.hire, K.card, K.sell, K.buy, K.coins, K.prod, K.build, K.drop, K.lift, K.buildnow, K.done, K.play];
+const RARE = [K.copy, K.build, K.hire, K.card, K.sell, K.buy, K.coins, K.prod, K.drop, K.lift, K.buildnow, K.done, K.play];
 export function choose(s, need) {
   const kinds = s.tkind;
   if (s.phase === PH.play) {
@@ -116,6 +116,8 @@ export function choose(s, need) {
     }
     return { want: K.play, target: kinds[s.cursor] === K.play ? s.cursor : pick(s, K.play) };
   }
+  /* still to build: use every step first, so the travellers stand next to as many towns as they can */
+  if (need.has(K.build) && s.phase === PH.move && kinds.includes(K.lift)) return { want: K.lift, target: pick(s, K.lift) };
   for (const kd of RARE) if (kinds.includes(kd) && need.has(kd) && !(kd === K.done && kinds.some((x) => x && x !== K.done && need.has(x)))) return { want: kd, target: pick(s, kd) };
   return { want: kinds[s.cursor], target: s.cursor };
 }

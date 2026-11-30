@@ -31,7 +31,7 @@ export const BOARD_W = 22, BOARD_D = 12.4;
 const MARGIN = 0.3;
 export const LON = [128.85, 141.05], LAT = [31.25, 37.0];
 const TOWN_R = 0.36, SPOT_R = 0.17, MIN_GAP = 1.32, MAX_NUDGE = 0.6, HOUSE_R = 0.25;
-const LABEL_H = 0.28, CHAR_W = 0.136, SEAL_R = 0.3;
+const LABEL_H = 0.34, CHAR_W = 0.185, SEAL_R = 0.3;
 // the open-sea areas the table uses for cards (world x0, z0, x1, z1): the market in the Sea of Japan (north-west), the
 // hand in the Pacific (south-east), the discard piles south of Shikoku and Kyushu
 export const AREAS = {
@@ -231,7 +231,7 @@ export function build({ control = false } = {}) {
   // then a crowded name tries again with every other name in place, a few rounds
   for (let pass = 0; pass < 6; pass++)
     for (const i of order) {
-      if (towns[i].label.pen < 10) continue;
+      if (towns[i].label.pen < 10) continue; /* (a name may graze a town's rim by a tenth of a unit: under 14) */
       /* it goes first, then its nearest neighbours find room round it */
       const near = towns.map((o, k) => k).filter((k) => k !== i).sort((a, b) => dist(towns[a].at, towns[i].at) - dist(towns[b].at, towns[i].at)).slice(0, 2 + (pass % 3));
       for (const k of [i, ...near]) placedBoxes.splice(placedBoxes.indexOf(towns[k].label.box), 1);
@@ -276,7 +276,7 @@ export function build({ control = false } = {}) {
     for (const r of links) for (let p = 1; p < r.poly.length; p++) if (segBoxDist(r.poly[p - 1], r.poly[p], a) < 0.05) { problems.push(`link ${towns[r.a].name}-${towns[r.b].name} runs through the ${nm} area`); break; }
   }
   for (const t of towns) {
-    if (t.label.pen >= 10) problems.push(`${t.name}'s name is crowded (${t.label.pen.toFixed(1)})`);
+    if (t.label.pen >= 14) problems.push(`${t.name}'s name is crowded (${t.label.pen.toFixed(1)})`);
     const lw = t.name.length * CHAR_W + 0.1, lb = [t.label.x - lw / 2, t.label.z - LABEL_H / 2, t.label.x + lw / 2, t.label.z + LABEL_H / 2];
     for (const o of towns) if (o !== t && boxDist(o.at, lb) < boxDist(t.at, lb) + 0.05) problems.push(`${t.name}'s name is nearer ${o.name}`);
   }

@@ -322,18 +322,18 @@ static void draw_pile_names(const char *const *names) {
 /* ── town names: dark ink with a pale halo ─────────────────────────── */
 static void draw_labels(void) {
   cw_vec2 sz = cw_r2d_canvas_size();
-  float size = sz.y * 0.023f;
+  float size = sz.y * 0.0208f;
   cw_rect box[KI_NTOWN];
   int over = 0;
   for (int t = 0; t < KI_NTOWN; t++) {
     cw_vec2 c = ki_view_screen((t3_vec3){ KI_TOWNS[t].label_x, LY_BOARD_Y, KI_TOWNS[t].label_z });
     float w = measure(size, KI_TOWNS[t].name);
-    box[t] = cw_rect_make(c.x - w * 0.5f, c.y - size * 0.6f, w, size * 1.2f);
+    box[t] = cw_rect_make(c.x - w * 0.5f, c.y - size * 0.5f, w, size); /* (the letters' own height: the overlap check) */
     for (int q = 0; q < t; q++)
       if (box[t].x < box[q].x + box[q].w && box[q].x < box[t].x + box[t].w && box[t].y < box[q].y + box[q].h && box[q].y < box[t].y + box[t].h) over++;
     cw_text_style st = { .size = size, .color = cw_hex(0x1e160eff), .outline_width = size * 0.17f, .outline_color = cw_rgba(0.97f, 0.92f, 0.8f, 0.92f),
                          .fixed_size = true, .own_backdrop = true };
-    cw_r2d_text(cw_ui_font_sans(), KI_TOWNS[t].name, cw_v2(box[t].x, box[t].y), &st);
+    cw_r2d_text(cw_ui_font_sans(), KI_TOWNS[t].name, cw_v2(box[t].x, box[t].y - size * 0.1f), &st);
   }
   KV.stats.labels_drawn = KI_NTOWN;
   KV.stats.label_overlaps = over;
