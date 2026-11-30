@@ -40,6 +40,7 @@ static struct {
   int32_t target_code[TH_TARGETS], tpx[TH_TARGETS * 2];
   int32_t kinds_missing, first_over, buildings_landed, ghost_shown, dice_thrown, cards_flown, cost_shown, offer_shown, turns;
   uint32_t hash;
+  int32_t pieces[7], roofs, roof_px[48];
   int32_t replaying, replay_done, replay_match, replay_hash_match;
   uint32_t want_hash, want_input;
   uint8_t *recording;
@@ -138,6 +139,14 @@ static void cmd_replay(int argc, const char **argv, cw_reply *r) {
   cw_reply_printf(r, "{\"bytes\":%zu,\"state\":%u,\"input\":%u}", len, V.want_hash, V.want_input);
 }
 
+/* `piececheck [nudge]`: the pieces against the rules' geometry (th_view_piece_check) into th.pieces */
+static void cmd_piececheck(int argc, const char **argv, cw_reply *r) {
+  float nudge = argc > 1 ? (float)atof(argv[1]) : 0;
+  th_view_piece_check(nudge, V.pieces);
+  cw_reply_printf(r, "{\"paths\":%d,\"buildings\":%d,\"pos_mm\":%d,\"yaw_cdeg\":%d,\"tilt_cdeg\":%d,\"token_gap_mm\":%d,\"path_gap_mm\":%d}", V.pieces[0],
+                  V.pieces[1], V.pieces[2], V.pieces[3], V.pieces[4], V.pieces[5], V.pieces[6]);
+}
+
 static void init(void *user) {
   (void)user;
   cw_shell_desc d = { .title = "Tideholm", .subtitle = "settle the island, trade with open hands", .start = start,
@@ -195,6 +204,10 @@ static void init(void *user) {
   cw_debug_i32("th.replay_done", &V.replay_done);
   cw_debug_i32("th.replay_match", &V.replay_match);
   cw_debug_i32("th.replay_hash_match", &V.replay_hash_match);
+  cw_debug_field("th.pieces", V.pieces, CW_DBG_I32, 7);
+  cw_debug_i32("th.roofs", &V.roofs);
+  cw_debug_field("th.roof_px", V.roof_px, CW_DBG_I32, 48);
+  cw_debug_command("piececheck", "piececheck [nudge]: paths on their sides, buildings clear of tokens and paths (th.pieces; nudge moves the first path, the control)", cmd_piececheck);
   cw_debug_command("replay", "replay: replay the match from its start out of its own recording, then compare (th.replay_match)", cmd_replay);
 }
 
@@ -286,6 +299,7 @@ static void update(void *user, double dt) {
   const th_view_stats *st = th_view_stats_get();
   V.buildings_landed = st->buildings_landed, V.ghost_shown = st->ghost_shown, V.dice_thrown = st->dice_thrown;
   V.cards_flown = st->cards_flown, V.cost_shown = st->cost_shown, V.offer_shown = st->offer_shown;
+  V.roofs = th_view_roof_points(V.roof_px, 16);
 }
 
 static void render(void *user, double alpha) {

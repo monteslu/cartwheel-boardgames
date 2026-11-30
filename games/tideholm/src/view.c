@@ -9,6 +9,7 @@
 
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_view.h"
+#include "cartwheel/debug.h"
 #include "cartwheel/render3d.h"
 #include "geom.h"
 #include "shore.h"
@@ -17,7 +18,8 @@
 
 th_view_state TV;
 
-const uint32_t TH_SEAT_RGB[TH_MAX_PLAYERS] = { 0xd5523f, 0x3f7fd6, 0x4fa65a, 0xe2b13c };
+/* told apart under the three common colour blindnesses (smallest CIELAB difference 27 between any two, simulated) */
+const uint32_t TH_SEAT_RGB[TH_MAX_PLAYERS] = { 0xc43a2c, 0x3a74d0, 0x74c97a, 0xeab53a };
 const uint32_t TH_RES_RGB[TH_RES] = { 0x3f7a3c, 0xb8633a, 0x2f8f86, 0xe9e4d6, 0x4a4d57 };
 /* land colours by terrain (sea, pinewood, clay pits, kelp shallows, salt flats, basalt cliffs, dunes) */
 static const uint32_t LAND_RGB[7] = { 0x2b6f8f, 0x55803f, 0xbd7448, 0x3e9e8e, 0xf6f1e4, 0x575b66, 0xdcc08a };
@@ -52,6 +54,13 @@ static cw_node prim(cw_node parent, const char *name, const char *kind, t3_vec3 
   return q;
 }
 
+/* the pieces' sizes: a hamlet's footprint (half 0.12 m before scale), a town's (0.17 m: its tower), a path's half length */
+#define HAMLET_SCALE 1.6f
+#define TOWN_SCALE 1.5f
+#define HAMLET_HALF 0.12f
+#define TOWN_HALF 0.17f
+#define PATH_HALF 0.24f
+#define TOKEN_R 0.29f
 static float cell_top(const th_state *s, int c) { return c >= 0 ? LAND_TOP[s->terrain[c]] : 0; }
 static float vert_top(const th_state *s, int v) {
   const th_geo *G = th_geometry();
@@ -168,9 +177,9 @@ static t3_geometry *town_geometry(void) {
 static t3_geometry *path_geometry(void) {
   th_gb *b = th_gb_new();
   th_gb_group(b, 0);
-  th_gb_box(b, (t3_vec3){ 0, 0.045f, 0 }, (t3_vec3){ 0.31f, 0.045f, 0.075f }, 0, 0xffffff);
+  th_gb_box(b, (t3_vec3){ 0, 0.045f, 0 }, (t3_vec3){ 0.24f, 0.045f, 0.075f }, 0, 0xffffff);
   th_gb_group(b, 1);
-  th_gb_box(b, (t3_vec3){ 0, 0.092f, 0 }, (t3_vec3){ 0.29f, 0.003f, 0.02f }, 0, 0xffffff);
+  th_gb_box(b, (t3_vec3){ 0, 0.092f, 0 }, (t3_vec3){ 0.22f, 0.003f, 0.02f }, 0, 0xffffff);
   t3_geometry *g = th_gb_geometry(b);
   th_gb_free(b);
   return g;
@@ -224,8 +233,11 @@ static void build_static(void) {
   TV.path_geo = path_geometry();
   TV.ship_geo = ship_geometry();
   for (int p = 0; p < TH_MAX_PLAYERS; p++) {
-    TV.wall[p] = th_flat_material(TH_SEAT_RGB[p], 0.82f, 0);
-    TV.roof[p] = th_flat_material(th_mix(th_shade(TH_SEAT_RGB[p], 0.45f), 0x3a2418, 0.35f), 0.85f, 0);
+    /* the roof in the seat's own colour, bright (whose house it is, at a glance on any land); walls a light tint of it.
+     * TIDEHOLM_DARK_ROOFS=1 brings back the old dark roofs (the roof check's control) */
+    TV.wall[p] = th_flat_material(th_mix(TH_SEAT_RGB[p], 0xf4efe2, 0.55f), 0.85f, 0);
+    TV.roof[p] = th_flat_material(TH_SEAT_RGB[p], 0.7f, 0);
+    TV.roof[p]->emissive = th_lin(TH_SEAT_RGB[p]), TV.roof[p]->emissive_intensity = 0.22f;
   }
   TV.trim = th_flat_material(0x2f251d, 0.8f, 0);
   t3_material *sm = th_vc_material(0.7f);
@@ -348,6 +360,14 @@ static void build_island(const th_state *s) {
 
 void th_view_start(void) {
   const th_state *s = th_game_state(TV.g);
+  /* the test switch TIDEHOLM_DARK_ROOFS=1 brings back the old dark roofs and full-colour walls (the roof check's control) */
+  const char *dr = cw_test_env("TIDEHOLM_DARK_ROOFS");
+  bool dark = dr && dr[0] == '1';
+  for (int p = 0; p < TH_MAX_PLAYERS; p++) {
+    TV.wall[p]->color = th_lin(dark ? TH_SEAT_RGB[p] : th_mix(TH_SEAT_RGB[p], 0xf4efe2, 0.55f));
+    TV.roof[p]->color = th_lin(dark ? th_mix(th_shade(TH_SEAT_RGB[p], 0.45f), 0x3a2418, 0.35f) : TH_SEAT_RGB[p]);
+    TV.roof[p]->emissive_intensity = dark ? 0 : 0.22f;
+  }
   build_island(s);
   for (int i = 0; i < 132; i++) {
     if (cw_node_valid(TV.path[i])) cw_node_free(TV.path[i]);
@@ -426,7 +446,7 @@ static void sync_pieces(float dt) {
     th_vert_xz(v, &x, &z);
     if (t0 < 0.55f && TV.bld_t[v] >= 0.55f) TV.stats.buildings_landed++, th_sound_play(TH_SND_LAND, x / 9.0f, b == TH_B_TOWN ? 0.85f : 1.0f);
     float squash = u >= 1 ? 1 : 1 + 0.12f * sinf(u * (float)M_PI);
-    float sc = b == TH_B_TOWN ? 1.85f : 2.1f;
+    float sc = b == TH_B_TOWN ? TOWN_SCALE : HAMLET_SCALE; /* footprints clear of the paths' ends and the number tokens (th_view_piece_check) */
     cw_node3d_set_position(TV.bld[v], (t3_vec3){ x, vert_top(s, v) + 0.9f * (1 - ease_out_back(u)), z });
     cw_node3d_set_scale(TV.bld[v], (t3_vec3){ sc / sqrtf(squash), sc * squash, sc / sqrtf(squash) });
     cw_node3d_set_rotation(TV.bld[v], (t3_vec3){ 0, 0.3f * (float)((v % 3) - 1), 0 });
@@ -523,13 +543,13 @@ static void sync_cursor(void) {
       float x, z;
       th_vert_xz(a, &x, &z);
       cw_node3d_set_position(TV.ghost_hamlet[turn], (t3_vec3){ x, vert_top(s, a), z });
-      cw_node3d_set_scale(TV.ghost_hamlet[turn], (t3_vec3){ 2.15f, 2.15f, 2.15f });
+      cw_node3d_set_scale(TV.ghost_hamlet[turn], (t3_vec3){ HAMLET_SCALE * 1.03f, HAMLET_SCALE * 1.03f, HAMLET_SCALE * 1.03f });
     } else if (k == TH_MV_TOWN) {
       ghost = 2;
       float x, z;
       th_vert_xz(a, &x, &z);
       cw_node3d_set_position(TV.ghost_town[turn], (t3_vec3){ x, vert_top(s, a) + 0.01f, z });
-      cw_node3d_set_scale(TV.ghost_town[turn], (t3_vec3){ 1.9f, 1.9f, 1.9f });
+      cw_node3d_set_scale(TV.ghost_town[turn], (t3_vec3){ TOWN_SCALE * 1.03f, TOWN_SCALE * 1.03f, TOWN_SCALE * 1.03f });
     } else if (k == TH_MV_PATH) {
       ghost = 3;
       float x, z, yaw;
@@ -677,6 +697,90 @@ static void sync_numbers(void) {
     th_flier *f = &TV.fly[i];
     (void)f;
   }
+}
+
+/* the pieces against the rules' geometry, measured from the nodes' world transforms: every built path centred on its
+ * side's midpoint (worst miss, mm), turned along it (worst yaw, hundredths of a degree) and flat (worst tilt); every
+ * building's footprint clear of the number tokens and of the paths' ends at its corner (smallest gap, mm; negative is an
+ * overlap). nudge > 0 moves the first path by that many metres first (the check's control). out: paths, buildings,
+ * pos_mm, yaw_cdeg, tilt_cdeg, token_gap_mm, path_gap_mm */
+void th_view_piece_check(float nudge, int32_t out[7]) {
+  const th_state *s = th_game_state(TV.g);
+  const th_geo *G = th_geometry();
+  float wpos = 0, wyaw = 0, wtilt = 0, tgap = 1e9f, pgap = 1e9f;
+  int np = 0, nb = 0;
+  for (int e = 0; e < G->ne; e++) {
+    if (!cw_node_valid(TV.path[e])) continue;
+    if (nudge > 0 && np == 0) {
+      t3_vec3 p = cw_node3d_position(TV.path[e]);
+      cw_node3d_set_position(TV.path[e], (t3_vec3){ p.x + nudge, p.y, p.z });
+    }
+    t3_object *o = cw_node3d_object(TV.path[e]);
+    t3_object_set_matrix_world(o, cw_node3d_global_transform(TV.path[e]));
+    const float *m = (const float *)&o->matrix_world;
+    float ax, az, bx, bz;
+    th_vert_xz(G->e_v[e][0], &ax, &az);
+    th_vert_xz(G->e_v[e][1], &bx, &bz);
+    float mx = (ax + bx) * 0.5f, mz = (az + bz) * 0.5f, dx = bx - ax, dz = bz - az, dl = sqrtf(dx * dx + dz * dz);
+    float pos = sqrtf((m[12] - mx) * (m[12] - mx) + (m[14] - mz) * (m[14] - mz)) + fabsf(m[13] - edge_top(s, e));
+    float xl = sqrtf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]);
+    float c = fabsf((m[0] * dx + m[2] * dz) / (dl * sqrtf(m[0] * m[0] + m[2] * m[2]))), yaw = acosf(c > 1 ? 1 : c) * 57.29578f;
+    float tilt = asinf(fminf(1, fabsf(m[1]) / xl)) * 57.29578f;
+    if (pos > wpos) wpos = pos;
+    if (yaw > wyaw) wyaw = yaw;
+    if (tilt > wtilt) wtilt = tilt;
+    np++;
+  }
+  for (int v = 0; v < G->nv; v++) {
+    if (!cw_node_valid(TV.bld[v]) || !s->vbuild[v]) continue;
+    t3_vec3 sc = { 0 };
+    t3_object *o = cw_node3d_object(TV.bld[v]);
+    t3_object_set_matrix_world(o, cw_node3d_global_transform(TV.bld[v]));
+    const float *m = (const float *)&o->matrix_world;
+    sc.x = sqrtf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]);
+    float half = (s->vbuild[v] == TH_B_TOWN ? TOWN_HALF : HAMLET_HALF) * sc.x * 1.4142f; /* the footprint's corner, any turn */
+    float vx, vz;
+    th_vert_xz(v, &vx, &vz);
+    for (int i = 0; i < 3; i++) {
+      int cc = G->v_cell[v][i];
+      if (cc < 0 || !s->number[cc]) continue;
+      float cx, cz;
+      th_cell_xz(cc, &cx, &cz);
+      float g = sqrtf((cx - m[12]) * (cx - m[12]) + (cz - m[14]) * (cz - m[14])) - TOKEN_R - half;
+      if (g < tgap) tgap = g;
+    }
+    for (int i = 0; i < 3; i++) {
+      int e = G->v_edge[v][i];
+      if (e < 0 || s->eowner[e] < 0) continue;
+      float g = 0.5f - PATH_HALF - half; /* the path ends PATH_HALF from its side's middle, half a side from the corner */
+      if (g < pgap) pgap = g;
+    }
+    (void)vx, (void)vz;
+    nb++;
+  }
+  out[0] = np, out[1] = nb, out[2] = (int32_t)lroundf(wpos * 1000), out[3] = (int32_t)lroundf(wyaw * 100), out[4] = (int32_t)lroundf(wtilt * 100);
+  out[5] = nb ? (int32_t)lroundf(tgap * 1000) : 0, out[6] = nb ? (int32_t)lroundf(pgap * 1000) : 0;
+}
+
+/* where each building's roof is on the canvas, and its seat: x, y, seat for up to 16 (the roof colour check) */
+int th_view_roof_points(int32_t *out, int cap) {
+  const th_state *s = th_game_state(TV.g);
+  const th_geo *G = th_geometry();
+  int n = 0;
+  for (int v = 0; v < G->nv && n < cap; v++) {
+    if (!s->vbuild[v] || !cw_node_valid(TV.bld[v]) || TV.bld_t[v] < 1) continue;
+    float x, z;
+    th_vert_xz(v, &x, &z);
+    bool town = s->vbuild[v] == TH_B_TOWN;
+    /* the roof's near slope: the gable's front half (local +z), a little below the ridge */
+    float scl = town ? TOWN_SCALE : HAMLET_SCALE, yaw = 0.3f * (float)((v % 3) - 1);
+    float lx = town ? -0.05f : 0, lz = town ? 0.07f : 0.055f, ly = town ? 0.24f : 0.2f;
+    t3_vec3 p = { x + scl * (lx * cosf(yaw) + lz * sinf(yaw)), vert_top(s, v) + scl * ly, z + scl * (-lx * sinf(yaw) + lz * cosf(yaw)) };
+    cw_vec2 q = world_px(p);
+    out[3 * n] = (int32_t)lroundf(q.x), out[3 * n + 1] = (int32_t)lroundf(q.y), out[3 * n + 2] = s->vowner[v];
+    n++;
+  }
+  return n;
 }
 
 void th_view_update(float dt) {

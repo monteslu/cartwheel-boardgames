@@ -122,7 +122,7 @@ void th_edge_xz(int e, float *x, float *z, float *yaw) {
   *x = (ax + bx) * 0.5f, *z = (az + bz) * 0.5f;
   /* a yaw that turns +X onto the edge's line (atan2 on the view side only: the rules never call this) */
   float dx = bx - ax, dz = bz - az;
-  *yaw = dz == 0 ? 0 : (dx == 0 ? -1.5707963f : (dx * dz > 0 ? -1.0471976f : 1.0471976f));
+  *yaw = dz == 0 ? 0 : (dx == 0 ? -1.5707963f : (dx * dz > 0 ? -0.5235988f : 0.5235988f)); /* the turn about +Y that lays +X along the edge: sides run at 90 and +-30 degrees */
 }
 
 /* ── small rules helpers ── */
