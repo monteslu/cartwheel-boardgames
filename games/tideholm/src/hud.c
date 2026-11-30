@@ -846,7 +846,27 @@ void th_view_hud(float dt, bool help) {
   cw_vec2 sz = cw_r2d_canvas_size();
   cw_font f = cw_ui_font_sans();
   draw_panels();
-  bk_deltas_draw(&TV.deltas, f, sz.y * 0.034f);
+  /* changes to the hands: pills beside each panel (right of it, in the panel's own rows), newest outermost; they swell in
+   * and fade, and never sit on the panel's words or numbers */
+  for (int q = 0; q < s->players; q++) {
+    cw_rect pr = panel_rect(q);
+    float ph = pr.h * 0.2f, x = pr.x + pr.w + sz.x * 0.004f;
+    for (int i = 0; i < TH_PILLS; i++) {
+      const th_pill *pl = &TV.pill[i];
+      if (!pl->live || pl->seat != q || !pl->value) continue;
+      float t = pl->age / TH_PILL_LIFE, a = t < 0.12f ? t / 0.12f : t > 0.7f ? (1 - t) / 0.3f : 1;
+      char num[8];
+      snprintf(num, sizeof num, "%+d", pl->value);
+      float pw = ph * 1.05f + text_w(ph * 0.7f, num) + ph * 0.25f;
+      float y = pl->res < 0 ? pr.y + pr.h * 0.04f : pr.y + pr.h * 0.5f - ph * 0.5f;
+      cw_r2d_round_rect(cw_rect_make(x, y, pw, ph), ph * 0.3f, 8, cw_rgba(0.07f, 0.06f, 0.05f, 0.9f * a));
+      cw_r2d_round_rect_lines(cw_rect_make(x, y, pw, ph), ph * 0.3f, ph * 0.06f, 8, pl->value > 0 ? cw_rgba(0.6f, 0.9f, 0.5f, a) : cw_rgba(1.0f, 0.55f, 0.45f, a));
+      if (pl->res < 0) icon_star(x + ph * 0.55f, y + ph * 0.5f, ph * 0.33f, cw_rgba(0.95f, 0.78f, 0.29f, a));
+      else th_icon_res(pl->res, x + ph * 0.55f, y + ph * 0.5f, ph * 0.33f);
+      text(x + ph * 1.0f, y + ph * 0.08f, ph * 0.7f, pl->value > 0 ? cw_rgba(0.75f, 0.97f, 0.65f, a) : cw_rgba(1.0f, 0.7f, 0.62f, a), num, 0, 0);
+      x += pw + sz.x * 0.003f;
+    }
+  }
   int turn = bk_match_turn(TV.g->match);
   char line[128];
   /* the turn banner, top middle over the sea: whose turn, what is happening, the last roll */

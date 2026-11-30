@@ -24,6 +24,11 @@ enum {
 };
 
 /* a card flying from a land to a seat's hand (the canvas, eased) */
+/* a change to a hand (or the points) shown as a pill beside that seat's panel, never over its text */
+#define TH_PILLS 32
+#define TH_PILL_LIFE 1.8f
+typedef struct th_pill { int seat, res, value; float age; bool live; } th_pill; /* res -1: points */
+
 typedef struct th_flier { int seat, res; cw_vec2 from; float t, delay; bool live; } th_flier;
 
 typedef struct th_view_state {
@@ -62,6 +67,7 @@ typedef struct th_view_state {
   bk_counter vp[TH_MAX_PLAYERS], res[TH_MAX_PLAYERS][TH_RES];
   int known_res[TH_MAX_PLAYERS][TH_RES];
   bk_deltas deltas;
+  th_pill pill[TH_PILLS];
   th_flier fly[TH_FLIERS];
   int log_seen;                            /* the match log shown so far */
   char event[160];                         /* the last thing that happened, in words */

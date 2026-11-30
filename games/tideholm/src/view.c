@@ -513,8 +513,9 @@ static void sync_cursor(void) {
     float base = tg >= TH_T_VERT0 && tg < TH_T_EDGE0 ? vert_top(s, tg - TH_T_VERT0) : tg >= TH_T_EDGE0 && tg < TH_T_OPT0 ? edge_top(s, tg - TH_T_EDGE0)
                                                                                      : tg < TH_T_VERT0 ? cell_top(s, tg) : at.y;
     cw_node3d_set_position(TV.marker, (t3_vec3){ at.x, base + 0.008f, at.z });
-    float up = tg < TH_T_OPT0 ? 0.75f : 0.45f;
-    cw_node3d_set_position(TV.pointer, (t3_vec3){ at.x, base + up + bob, at.z });
+    /* over a place on the island the bead floats above it; for a plaque it waits at the plaque's left, clear of its words */
+    if (tg < TH_T_OPT0) cw_node3d_set_position(TV.pointer, (t3_vec3){ at.x, base + 0.75f + bob, at.z });
+    else cw_node3d_set_position(TV.pointer, (t3_vec3){ at.x - (TV.g->opt_cols == 2 ? 0.86f : 0.98f) - 0.04f * bob, base + 0.12f, at.z });
     bk_move m = TV.g->tmove[tg];
     int k = th_mv_kind(m), a = th_mv_a(m);
     if (k == TH_MV_HAMLET && !s->vbuild[a]) {
@@ -628,6 +629,19 @@ static void sync_log(float dt) {
   }
 }
 
+static void pill_add(int seat, int res, int value) {
+  for (int i = 0; i < TH_PILLS; i++) /* the same change a moment ago: one pill with the sum */
+    if (TV.pill[i].live && TV.pill[i].seat == seat && TV.pill[i].res == res && TV.pill[i].age < 0.4f) {
+      TV.pill[i].value += value;
+      return;
+    }
+  int oldest = 0;
+  for (int i = 0; i < TH_PILLS; i++) {
+    if (!TV.pill[i].live) { oldest = i; break; }
+    if (TV.pill[i].age > TV.pill[oldest].age) oldest = i;
+  }
+  TV.pill[oldest] = (th_pill){ seat, res, value, 0, true };
+}
 static void sync_numbers(void) {
   const th_state *s = th_game_state(TV.g);
   bool rang = false;
@@ -635,7 +649,7 @@ static void sync_numbers(void) {
     int pts = th_points(s, p);
     if (pts != TV.vp[p].target) {
       int d = pts - TV.vp[p].target;
-      bk_deltas_add(&TV.deltas, th_hud_vp_point(p), d, cw_hex(0xf2d27aff));
+      pill_add(p, -1, d);
       if (d > 0 && !rang && !bk_match_over(TV.g->match)) th_sound_play(TH_SND_POINTS, 0, 1), rang = true;
       bk_counter_set(&TV.vp[p], pts);
     }
@@ -649,10 +663,10 @@ static void sync_numbers(void) {
       if (d > 0 && flying) {
         int show = d - flying;
         if (show <= 0) continue;
-        bk_deltas_add(&TV.deltas, th_hud_res_point(p, r), show, cw_hex(0xb8f0a0ff));
+        pill_add(p, r, show);
         TV.known_res[p][r] += show;
       } else {
-        bk_deltas_add(&TV.deltas, th_hud_res_point(p, r), d, d > 0 ? cw_hex(0xb8f0a0ff) : cw_hex(0xffa08cff));
+        pill_add(p, r, d);
         TV.known_res[p][r] = now;
       }
       bk_counter_set(&TV.res[p][r], TV.known_res[p][r]);
@@ -677,5 +691,7 @@ void th_view_update(float dt) {
     for (int r = 0; r < TH_RES; r++) bk_counter_update(&TV.res[p][r], dt);
   }
   bk_deltas_update(&TV.deltas, dt);
+  for (int i = 0; i < TH_PILLS; i++)
+    if (TV.pill[i].live && (TV.pill[i].age += dt) > TH_PILL_LIFE) TV.pill[i].live = false;
   bk_select_update(TV.g->sel, dt);
 }
