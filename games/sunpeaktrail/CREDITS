@@ -5,7 +5,11 @@ Inspired by The Quest for El Dorado.
 Game design, rules text, card names, map pieces, routes, code and art: Luis Montes. The rules are restated in our own
 words; the cards, pieces, routes, barriers and caves are our own. games/sunpeaktrail/src/maps.c lays the routes out
 from the game's own map pieces, src/meshes.c builds the 3D terrain from them, and
-games/sunpeaktrail/tools/make-textures.mjs draws the card icons and the table. The sounds are synthesised in code.
+games/sunpeaktrail/tools/make-textures.mjs draws the card icons and the table. The explorers and the scenery (jungle
+trees, palms, ferns and vines, reeds and lily pads, huts, ruins and boulders, the mountains in their rock bands, the
+cave, the camp, the terrace shrine, the sun peak and the four barriers) are our own models, made in Blender:
+games/sunpeaktrail/models/sunpeaktrail.blend is their source and assets/models/sunpeaktrail.glb its export (both MIT,
+the repository's licence). No third-party models or textures. The sounds are synthesised in code.
 
 Built with cartwheel-engine and three.c (MIT). The font is the engine's built-in sans (see the engine's NOTICE); the
 logo on the launcher art uses Fira Sans Bold (SIL Open Font License 1.1).

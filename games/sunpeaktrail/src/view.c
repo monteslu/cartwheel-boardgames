@@ -34,7 +34,7 @@ static struct {
   cw_tree *tree;
   cw_node world, camera, root;
   sp_terrain terrain;
-  int map_shown;
+  int map_shown, test_key;
   cw_node ring[SP_MAX_HEX], look[SP_MAX_HEX], hover;
   t3_material *ring_reach, *ring_hover, *ring_look;
   cw_node pawn[SP_MAX_P], ghost, active; /* active: the glowing ring under the explorer to move */
@@ -155,34 +155,16 @@ static cw_node group(cw_node parent, const char *name) {
   return n;
 }
 
-static cw_node make_pawn(cw_node parent, const char *name, uint32_t rgb) {
-  static t3_geometry *body, *head, *brim, *crown, *pack;
-  if (!body) {
-    t3_vec2 prof[] = { { 0.0f, 0.0f }, { 0.2f, 0.0f }, { 0.21f, 0.05f }, { 0.13f, 0.1f }, { 0.1f, 0.34f }, { 0.13f, 0.44f }, { 0.08f, 0.5f }, { 0.0f, 0.51f } };
-    body = t3_lathe_geometry_new(prof, 8, 24, 0, 6.2832f);
-    head = t3_sphere_geometry_new(0.1f, 18, 12);
-    brim = t3_cylinder_geometry_new(0.17f, 0.17f, 0.02f, 24, 1, false);
-    crown = t3_cylinder_geometry_new(0.08f, 0.1f, 0.09f, 18, 1, false);
-    pack = t3_box_geometry_new(0.16f, 0.18f, 0.08f, 1, 1, 1);
-  }
-  t3_material *m = t3_mesh_physical_material_new(rgb);
-  m->roughness = 0.55f, m->metalness = 0;
-  t3_material *hat = t3_mesh_physical_material_new(0xd8c8a0);
-  hat->roughness = 0.9f;
-  t3_material *skin = t3_mesh_physical_material_new(0xe0b090);
-  skin->roughness = 0.6f;
+/* an explorer: a figure on a round base, hat, shirt, pack and base in the seat's colour, a walking pole (models/sunpeaktrail.glb) */
+/* (the ghost, one pale colour, keeps the plain material the program table already holds for it) */
+static cw_node make_pawn(cw_node parent, const char *name, uint32_t rgb, bool ghost) {
+  t3_geometry *geo = sp_explorer_geometry(rgb);
+  t3_material *m = t3_mesh_physical_material_new(ghost ? rgb : 0xffffff);
+  m->vertex_colors = !ghost, m->roughness = 0.6f, m->metalness = 0, m->flat_shading = !ghost;
   cw_node g = group(parent, name);
-  cw_node3d_set_scale(g, v3(1.25f, 1.25f, 1.25f));
-  sp_mesh_node(g, "Body", body, m, true, true);
-  cw_node h = sp_mesh_node(g, "Head", head, skin, true, true);
-  cw_node3d_set_position(h, v3(0, 0.6f, 0));
-  cw_node b = sp_mesh_node(g, "Brim", brim, hat, true, true);
-  cw_node3d_set_position(b, v3(0, 0.66f, 0));
-  cw_node c = sp_mesh_node(g, "Crown", crown, hat, true, true);
-  cw_node3d_set_position(c, v3(0, 0.71f, 0));
-  cw_node p = sp_mesh_node(g, "Pack", pack, m, true, true);
-  cw_node3d_set_position(p, v3(0, 0.32f, -0.13f));
-  t3_release(m), t3_release(hat), t3_release(skin);
+  cw_node3d_set_scale(g, v3(1.4f, 1.4f, 1.4f));
+  sp_mesh_node(g, "Figure", geo, m, true, true);
+  t3_release(geo), t3_release(m);
   return g;
 }
 
@@ -296,10 +278,10 @@ static void ensure_pawns(const tg_game *g) {
   for (int p = 0; p < g->players; p++) {
     char nm[16];
     snprintf(nm, sizeof nm, "Explorer%d", p);
-    V.pawn[p] = make_pawn(V.root, nm, colour_hex(bk_seat_color(p)));
+    V.pawn[p] = make_pawn(V.root, nm, colour_hex(bk_seat_color(p)), false);
     V.pawn_at[p] = ly_hex(m, g->shown.pos[p]);
   }
-  V.ghost = make_pawn(V.root, "Ghost", 0xf4ecd8);
+  V.ghost = make_pawn(V.root, "Ghost", 0xf4ecd8, true);
   if (!bk_ghost_set(V.ghost, 0.55f)) CW_FATAL("sunpeaktrail: the ghost explorer has no mesh");
   show(V.ghost, false);
   V.players = g->players;
@@ -434,7 +416,8 @@ void view_update(const tg_game *g, float dt) {
   V.moving = 0;
   V.time += dt;
   int want = g->match ? g->shown.map : g->setup_route;
-  if (want != V.map_shown) apply_map(want);
+  int key = sp_terrain_test_key();
+  if (want != V.map_shown || key != V.test_key) V.test_key = key, apply_map(want);
   bk_deltas_update(&V.deltas, dt);
   if (!g->match) {
     for (int i = 0; i < SP_MAX_HEX; i++) show(V.ring[i], false), show(V.look[i], false);

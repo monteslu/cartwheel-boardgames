@@ -1,5 +1,7 @@
-/* Sunpeak Trail: the map built as a few merged meshes (one draw per material): hex columns, trees, huts, rocks,
- * water, glowing bits; the barriers one mesh each (hidden once opened). Vertex colours carry the terrain colours. */
+/* Sunpeak Trail: the map built as a few merged meshes (one draw per material): hex columns and the wild ground round
+ * the route, the scenery (trees, huts, rocks, ruins, the sun peak: models made in Blender, games/sunpeaktrail/models,
+ * merged per map), water, glowing bits; the barriers one mesh each (hidden once opened). Vertex colours carry the
+ * colours. */
 #ifndef SP_MESHES_H
 #define SP_MESHES_H
 
@@ -27,6 +29,11 @@ typedef struct sp_terrain {
   int tris, draws;                  /* what the map costs to draw: triangles and meshes */
   int nprops, floating;              /* scenery pieces placed, and those whose foot is above the ground under it */
 } sp_terrain;
+
+/* one explorer as one mesh in vertex colours: its clothes, hat and pack in rgb (models/sunpeaktrail.glb) */
+t3_geometry *sp_explorer_geometry(uint32_t rgb);
+/* the test switches the map is built with (SUNPEAKTRAIL_TEST_LIFT, SUNPEAKTRAIL_TEST_LOOK): a rebuild when they change */
+int sp_terrain_test_key(void);
 
 /* build route `map` under parent (freeing what an earlier call built) */
 void sp_terrain_build(sp_terrain *t, cw_node parent, int map);

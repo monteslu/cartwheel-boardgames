@@ -3,12 +3,30 @@
     "name": "sunpeaktrail-cpu-game",
     "app": "sunpeaktrail_auto",
     "frames": 9000,
-    "env": { "SUNPEAKTRAIL_ROUTE": "3", "SUNPEAKTRAIL_SEED": "5" },
-    "controlEnv": { "SUNPEAKTRAIL_ROUTE": "3", "SUNPEAKTRAIL_SEED": "6" },
-    "hosts": ["native", "romdev"],
+    "env": {
+      "SUNPEAKTRAIL_ROUTE": "3",
+      "SUNPEAKTRAIL_SEED": "5"
+    },
+    "controlEnv": {
+      "SUNPEAKTRAIL_ROUTE": "3",
+      "SUNPEAKTRAIL_SEED": "6"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
     "webgpu": true,
-    "fields": ["sunpeaktrail.done_once", "sunpeaktrail.cpu_moves", "sunpeaktrail.decisions", "sunpeaktrail.winner", "sunpeaktrail.round", "sunpeaktrail.hash"],
-    "expect": { "sunpeaktrail.done_once": 1 },
+    "fields": [
+      "sunpeaktrail.done_once",
+      "sunpeaktrail.cpu_moves",
+      "sunpeaktrail.decisions",
+      "sunpeaktrail.winner",
+      "sunpeaktrail.round",
+      "sunpeaktrail.hash"
+    ],
+    "expect": {
+      "sunpeaktrail.done_once": 1
+    },
     "note": "the self-playing cart on the Short Trail: four Normal CPUs, every card, hex, market card and plate entered by pressing the pad's actions toward it; a full game ends with a legal winner inside the frame budget (the cart then plays match after match: done_once says one ended) and both GPU hosts reach the same state hash. Control: another seed (6) deals another game, which must end differently. Frames within 1.2% of pixels: the bloom differs a little between GL and WebGPU",
     "maxGt16": 0.012
   },
@@ -16,12 +34,31 @@
     "name": "sunpeaktrail-idle-seat",
     "app": "sunpeaktrail",
     "frames": 1500,
-    "env": { "SUNPEAKTRAIL_SEATS": "c1,p", "SUNPEAKTRAIL_ROUTE": "3", "SUNPEAKTRAIL_SEED": "7" },
-    "controlEnv": { "SUNPEAKTRAIL_SEATS": "p,c1", "SUNPEAKTRAIL_ROUTE": "3", "SUNPEAKTRAIL_SEED": "7" },
-    "hosts": ["native", "romdev"],
+    "env": {
+      "SUNPEAKTRAIL_SEATS": "c1,p",
+      "SUNPEAKTRAIL_ROUTE": "3",
+      "SUNPEAKTRAIL_SEED": "7"
+    },
+    "controlEnv": {
+      "SUNPEAKTRAIL_SEATS": "p,c1",
+      "SUNPEAKTRAIL_ROUTE": "3",
+      "SUNPEAKTRAIL_SEED": "7"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
     "webgpu": true,
-    "fields": ["sunpeaktrail.decisions", "sunpeaktrail.cpu_moves", "sunpeaktrail.turn", "sunpeaktrail.round"],
-    "expect": { "sunpeaktrail.turn": 1, "sunpeaktrail.round": 0 },
+    "fields": [
+      "sunpeaktrail.decisions",
+      "sunpeaktrail.cpu_moves",
+      "sunpeaktrail.turn",
+      "sunpeaktrail.round"
+    ],
+    "expect": {
+      "sunpeaktrail.turn": 1,
+      "sunpeaktrail.round": 0
+    },
     "note": "a Normal CPU first and a person who never touches the pad (the how-to-play card still open): the CPU plays its whole turn under the card and the game waits for the person's explorer. Control: the person sits first instead, and nothing is played (0 decisions). Frames within 1.2% of pixels",
     "maxGt16": 0.012
   },
@@ -34,5 +71,10 @@
     "name": "sunpeaktrail-moves",
     "script": "tests/sunpeaktrail-moves.mjs",
     "note": "every kind of move through the pad and through the pointer on two hot seats, each changing the rules state as it should; the title's pages; the match replays from its own recording to the same state and input hash. Controls: no seats switch starts no match; the pointer left out of the recording makes the replay differ"
+  },
+  {
+    "name": "sunpeaktrail-look",
+    "script": "tests/sunpeaktrail-look.mjs",
+    "note": "the map at the table camera on GL and WebGPU, native-scale 4K frames: every uncovered hex named by its look (nearest kind, left out of its own kind) at least 90% right overall and 75% for each kind; no scenery piece stands above the ground under its foot. Controls: villages dressed as jungle are no longer told apart; scenery lifted a little floats"
   }
 ]
