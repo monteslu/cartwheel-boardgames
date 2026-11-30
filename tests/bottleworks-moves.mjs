@@ -68,9 +68,9 @@ export function pick(s, want) {
 export function effect(want, b, a, seat) {
   const moved = a.turn !== seat || a.phase !== b.phase || a.round !== b.round;
   switch (want) {
-  case K.pick: return a.phase === PH.bid;
+  case K.pick: return a.phase !== PH.pick || a.turn !== seat; /* (a forced opening bid and a computer reply may follow at once) */
   case K.bid:
-  case K.pass: return a.turn !== seat || a.phase !== PH.bid;
+  case K.pass: return a.turn !== seat || a.phase !== PH.bid || a.decisions >= b.decisions + 2; /* (a raise may come straight back) */
   case K.pledge: return a.phase !== PH.pledge;
   case K.column: return a.nmarket > b.nmarket || a.phase !== b.phase; /* (a computer player may bring more right after) */
   case K.enough: return a.phase !== PH.extra || a.round !== b.round; /* (a computer player may build right after) */

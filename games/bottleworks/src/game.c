@@ -157,7 +157,7 @@ void bw_game_start(bw_game *g, uint64_t seed, bool fast) {
       g->cpu[s] = bk_cpu_new(&BW_CPU_RULES[n], &(bk_cpu_desc){ .level = g->seat[s].level, .kind = CW_SEARCH_MCTS, .options = &o,
                                                               .next_press = enter_move, .user = g, .seed = bk_seed_mix(seed, (uint64_t)s),
                                                               .think_ticks = fast ? 1 : 0, .press_gap = fast ? 1 : 0,
-                                                              .units_per_tick = fast ? 400000 : 6000 });
+                                                              .units_per_tick = fast ? 400000 : 3000 }); /* (a Hard search is about 200000 nodes: a second of thinking, a few ms a frame) */
     }
   for (int t = 0; t < LY_TARGETS; t++) g->tmove[t] = BK_MOVE_NONE;
   for (int p = 0; p < BW_MAX_P; p++) bk_select_place(g->sel, p, -1);

@@ -1,7 +1,7 @@
 // Bottleworks: a newcomer plays a whole game on one pad from on-screen cues alone, against two Easy computer players,
 // and uses every kind of move at least once.
 //
-//   node tests/bottleworks-newcomer.mjs [--gpu gl|webgpu|gl,webgpu] [--seed N]
+//   node tests/bottleworks-newcomer.mjs [--gpu gl|webgpu|gl,webgpu] [--seed N]   (seed 3 by default)
 //
 // The bot reads only what the table shows: the lit choices (bw.tkind, where they sit on screen bw.tpx) and the one the
 // cursor starts on (the table's suggestion). It closes the how-to-play card with confirm, then at each of its turns
@@ -31,7 +31,7 @@ async function play(gpu, seed, check, { control = false } = {}) {
       if (s.turn !== 0) { await h.step(20); continue; }
       const kinds = s.tkind;
       let want = PREFER.find((kd) => kinds.includes(kd) && !used[kd]);
-      if (!used[K.enough] && kinds.includes(K.bid) && want === K.pass) want = K.bid;
+      if (!used[K.enough] && used[K.pass] && kinds.includes(K.bid) && want === K.pass) want = K.bid;
       if (want === K.tear && s.placed[0] <= 5) want = undefined; /* (a newcomer does not strip its works) */
       if (want === K.done && kinds.includes(K.buy) && !used[K.buy]) want = K.buy;
       if (!want) want = kinds[s.cursor] || kinds.find((x) => x);
@@ -39,6 +39,8 @@ async function play(gpu, seed, check, { control = false } = {}) {
        * right-most tile on the rack and the biggest bid plate */
       let chosen = -1;
       if (!used[K.enough] && (want === K.pick || want === K.bid)) for (let t = 0; t < kinds.length; t++) if (kinds[t] === want) chosen = t;
+      /* then the lowest tile, so next round another seat picks first and opens bidding the newcomer may drop out of */
+      else if (!used[K.pass] && want === K.pick) chosen = kinds.indexOf(K.pick);
       const [walked, after, why] = await playKind(d, s, want, 'pad', chosen);
       if (!check(walked, `${gpu}: the pad reaches a lit ${KIND[want]} (${why || 'ok'})`)) break;
       const fx = effect(want, s, after, 0);
@@ -67,7 +69,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(ROOT, 'tests/bottlew
   }
   const argv = process.argv.slice(2);
   const si = argv.indexOf('--seed');
-  const seed = si >= 0 ? +argv[si + 1] : 7;
+  const seed = si >= 0 ? +argv[si + 1] : 3;
   let failed = 0;
   const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; return ok; };
   for (const gpu of gpusArg(process.argv)) await play(gpu, seed, check);
