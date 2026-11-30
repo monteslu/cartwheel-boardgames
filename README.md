@@ -374,8 +374,7 @@ city. Most points wins once a company runs down to its last two trains.
 Each turn play one card from your hand, all of it face up: move your porters and boats and build houses in the towns
 they reach, make goods in a province, trade at the market, buy new cards, or take your played cards back. The game ends
 when someone builds a fifteenth house, the market runs out of cards or the last round is played. Every card you own then
-scores for its patron:
-coins, towns, provinces, kinds of goods, travellers or a craft.
+scores for its patron: coins, towns, provinces, kinds of goods, travellers or a craft.
 
 - **Players:** 2-4, any mix of people and computer opponents (Easy, Normal or Hard); one person plays a Normal
   computer opponent
