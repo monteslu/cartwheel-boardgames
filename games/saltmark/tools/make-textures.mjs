@@ -1,19 +1,23 @@
 #!/usr/bin/env node
 // Saltmark art: every texture the game loads, drawn here from the board (data/map.json, made by tools/gen-map.mjs),
-// Natural Earth's coastline, shapes and noise (Node only, no other inputs).
+// Natural Earth's coast, lakes and rivers, ETOPO 2022's land height and sea depth (games/common/geo/geo.mjs fetches both,
+// checked by sha256), shapes and noise (Node only; ImageMagick sets the chart's words in Cinzel, tools/fonts).
 //
 //   node games/saltmark/tools/make-textures.mjs      writes games/saltmark/assets/textures/*.png
 //
-// board.png   the sea chart: sea and land, the coast inked, the routes (roads on land, sea lanes over water), a socket for
-//             every trading post, each town's seal, its row of office squares (pips: the rank each needs) and its
-//             ability badge (world x -11..11, z -6.2..6.2 on 2048 x 1154 pixels; src/layout.h uses the same numbers)
+// board.png   the sea chart: the sea tinted by depth with water-lines along the coast, waves and rhumb lines; the land by
+//             height with relief shaded from the north-west, woods, marsh, lakes and rivers; the coast inked; the seas
+//             named, a compass rose, a cartouche with a scale of sea leagues and a border graduated in degrees; the
+//             routes (roads on land, sea lanes over water), a socket for every trading post, each town's seal, its row
+//             of office squares (pips: the rank each needs) and its ability badge (world x -11..11, z -6.2..6.2 on 2048 x 1154 pixels; src/layout.h uses the same numbers)
 // table.png   the oak of the table
 // icons.png   the HUD's 2D art: the five ability emblems, a trader, an office (256 px cells; src/view.c names the cells)
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadData, fillPolygons } from '../../common/geo/geo.mjs';
+import { loadData, fillPolygons, loadRelief, edgeDistance, lineDistance } from '../../common/geo/geo.mjs';
+import { hillshade, blurGrid, drawText, compassRose, cartouche, graduatedBorder, tree, marsh, wave } from '../../common/geo/mapart.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, '..', 'assets', 'textures');
@@ -169,46 +173,152 @@ export const RANK_FACE = [0, 0xf3ead2, 0xe6cf98, 0xd9b0a0, 0xb9c4cc];
 const INK = 0x3a2a1c;
 const SLOT = 0.38; // an office square's side (gen-map.mjs, src/layout.h LY_SLOT)
 
+// the relief grid (ETOPO 2022 at one arc-minute) and the place the chart's words are set in
+const RELIEF = { lon: [-4, 34], lat: [49.5, 62], stride: 4, sha: '6f20a3769ce693872da332ed5650e40911e0e3833e3960ae172edbace26f755b' };
+const CINZEL = join(HERE, 'fonts', 'Cinzel.ttf');
+// the chart's palette: sea by depth, land by height, inks
+const SEA = [[0, 0xb4cfc2], [25, 0x9fc0b6], [80, 0x82aab0], [200, 0x72a0aa], [500, 0x6592a0]];
+const LAND = [[0, 0xd5cc9a], [60, 0xd9c99a], [200, 0xd2b98a], [500, 0xc6a87e], [900, 0xb79c80], [1400, 0xb8aa98], [1900, 0xdcd6ca]];
+const ramp = (stops, v) => {
+  if (v <= stops[0][0]) return hex(stops[0][1]);
+  for (let k = 1; k < stops.length; k++) if (v <= stops[k][0]) return mix(hex(stops[k - 1][1]), hex(stops[k][1]), (v - stops[k - 1][0]) / (stops[k][0] - stops[k - 1][0]));
+  return hex(stops[stops.length - 1][1]);
+};
+
 function board() {
   const img = image(BW, BH, [0, 0, 0, 1]);
-  // the land: Natural Earth's polygons filled by scanlines (even-odd per feature)
+  const lonAt = (px) => P.lon0 + (px / KX - MAP.board.w / 2 - P.ox) / (P.kx * P.scale);
+  const latAt = (py) => P.lat1 - (py / KZ - MAP.board.d / 2 - P.oz) / P.scale;
+  // the land: Natural Earth's polygons filled by scanlines (even-odd per feature); the lakes the same way
   const toPx = (lon, lat) => [(P.ox + (lon - P.lon0) * P.kx * P.scale + MAP.board.w / 2) * KX, (P.oz + (P.lat1 - lat) * P.scale + MAP.board.d / 2) * KZ];
   const grid = fillPolygons(BW, BH, loadData('land50'), toPx, () => 1);
-  const mask = new Uint8Array(BW * BH);
-  for (let i = 0; i < BW * BH; i++) mask[i] = grid[i] > 0 ? 1 : 0;
-  // a softened copy for the coast and the shallows
-  let soft = Float32Array.from(mask);
-  for (let pass = 0; pass < 3; pass++) {
-    const tmp = new Float32Array(BW * BH), R = 5;
-    for (let y = 0; y < BH; y++) { let acc = 0; for (let x = -R; x < BW + R; x++) { if (x + R < BW) acc += soft[y * BW + x + R]; if (x - R - 1 >= 0) acc -= soft[y * BW + x - R - 1]; if (x >= 0 && x < BW) tmp[y * BW + x] = acc / (2 * R + 1); } }
-    const out = new Float32Array(BW * BH);
-    for (let x = 0; x < BW; x++) { let acc = 0; for (let y = -R; y < BH + R; y++) { if (y + R < BH) acc += tmp[(y + R) * BW + x]; if (y - R - 1 >= 0) acc -= tmp[(y - R - 1) * BW + x]; if (y >= 0 && y < BH) out[y * BW + x] = acc / (2 * R + 1); } }
-    soft = out;
+  const lakes = fillPolygons(BW, BH, loadData('lakes50'), toPx, () => 1);
+  const mask = new Uint8Array(BW * BH), water = new Uint8Array(BW * BH);
+  for (let i = 0; i < BW * BH; i++) { mask[i] = grid[i] > 0 ? 1 : 0; water[i] = !mask[i] || lakes[i] > 0 ? 1 : 0; }
+  // height (metres, negative under the sea) at every pixel, a little softened so the shading reads as relief, not noise
+  const relief = loadRelief(RELIEF);
+  let Z = new Float32Array(BW * BH);
+  for (let y = 0; y < BH; y++) { const la = latAt(y + 0.5); for (let x = 0; x < BW; x++) Z[y * BW + x] = relief.at(lonAt(x + 0.5), la); }
+  Z = blurGrid(BW, BH, Z, 1, 2);
+  const mx = (y) => (111320 * Math.cos((latAt(y) * Math.PI) / 180)) / (P.kx * P.scale * KX); // metres a pixel, across
+  const my = 110540 / (P.scale * KZ);
+  const lit = hillshade(BW, BH, Z, mx, my, 6);
+  // how far each pixel is from the coast (either side) and from the game's own marks (routes, towns, office rows)
+  const coast = edgeDistance(BW, BH, water, 90);
+  const routePx = MAP.routes.map((r) => r.poly.map(([x, z]) => [wx(x), wz(z)]));
+  const clear = lineDistance(BW, BH, routePx, 60);
+  for (const t of MAP.towns) {
+    const cx = wx(t.x), cy = wz(t.z), sw = (SLOT * KX) / 2, n = t.slotAt.length;
+    const rx0 = wx(t.slotAt[0][0]) - sw - 6, rx1 = wx(t.slotAt[n - 1][0]) + sw + 6, ry = wz(t.slotAt[0][1]);
+    for (let y = Math.max(0, Math.floor(cy - 90)); y < Math.min(BH, cy + 90); y++)
+      for (let x = Math.max(0, Math.floor(Math.min(cx, rx0) - 90)); x < Math.min(BW, Math.max(cx, rx1) + 90); x++) {
+        const dTown = Math.hypot(x - cx, y - cy) - 30;
+        const dRow = Math.hypot(Math.max(rx0 - x, 0, x - rx1), Math.max(ry - sw - 6 - y, 0, y - ry - sw - 6));
+        const i = y * BW + x;
+        clear[i] = Math.min(clear[i], Math.max(0, dTown), dRow);
+      }
   }
+  // the ground: sea tinted by depth with pale shallows and engraved water-lines along the coast; land by height with
+  // the relief shaded from the north-west; both on a mottled paper
   for (let y = 0; y < BH; y++)
     for (let x = 0; x < BW; x++) {
-      const i = y * BW + x, f = soft[i], n = fbm(x / 120, y / 120, 7, 5), g = fbm(x / 18, y / 18, 3, 3);
+      const i = y * BW + x, z = Z[i], d = coast[i], paper = 0.95 + 0.1 * fbm(x / 140, y / 140, 7, 5) + 0.035 * (fbm(x / 5, y / 5, 3, 2) - 0.5);
       let col;
-      if (mask[i]) {
-        col = mix(hex(0xd9c59a), hex(0xc4ab78), n * 0.9);
-        col = mix(col, hex(0xb59a68), Math.max(0, g - 0.55) * 0.8);
-        if (f < 0.8) col = mix(col, hex(0x8c6f48), ((0.8 - f) / 0.8) ** 2 * 0.7); // the coast inked
+      if (water[i]) {
+        const lake = mask[i];
+        const depth = lake ? 15 : Math.max(2, -z);
+        col = ramp(SEA, depth);
+        col = mix(col, hex(0xc4d8c8), Math.exp(-d / 9) * 0.45); // the shallows along the shore
+        // water-lining: thin lines following the coast, wider apart and fainter going out
+        if (!lake) for (const [at, a] of [[4.5, 0.3], [9, 0.24], [14.5, 0.18], [21, 0.13], [28.5, 0.09], [37, 0.06]]) {
+          const k = Math.max(0, 1 - Math.abs(d - at) / 0.75);
+          if (k > 0) col = mix(col, hex(0x2e5462), k * a);
+        }
       } else {
-        col = mix(hex(0x6f9aa3), hex(0x5d8590), n);
-        col = mix(col, hex(0x9fbcb8), Math.min(1, f * 2.2) * 0.55); // shallows
-        // engraved ripple lines along the coast
-        const rip = Math.sin(f * 60) * 0.5 + 0.5;
-        if (f > 0.04 && f < 0.5) col = mix(col, hex(0x4e7480), rip > 0.92 ? 0.35 : 0);
+        const h = Math.max(0, z);
+        col = ramp(LAND, h);
+        col = mix(col, hex(0xc9c48c), Math.max(0, fbm(x / 70, y / 70, 21, 4) - 0.5) * 0.5); // meadow patches
+        const s = lit[i], near = Math.max(0, 1 - clear[i] / 26), k = 1 + Math.max(-0.32, Math.min(0.18, (s - 1) * 0.9)) * (1 - 0.65 * near);
+        col = shade(col, k);
+        if (d < 6) col = mix(col, hex(0x9a8158), ((6 - d) / 6) ** 2 * 0.45); // the shore inked
       }
-      img.px[i * 4] = col[0], img.px[i * 4 + 1] = col[1], img.px[i * 4 + 2] = col[2], img.px[i * 4 + 3] = 1;
+      // the ground along each route a little quieter (shading eased, paler), so the route reads first
+      col = mix(col, hex(water[i] ? 0xcfe0d6 : 0xeadfbe), Math.max(0, 1 - clear[i] / 26) * 0.3);
+      // the edge of the sheet a little darker, as a board's paint wears
+      const e = Math.min(x, y, BW - 1 - x, BH - 1 - y) / 140;
+      const v = e < 1 ? 0.9 + 0.1 * e : 1;
+      img.px[i * 4] = col[0] * paper * v, img.px[i * 4 + 1] = col[1] * paper * v, img.px[i * 4 + 2] = col[2] * paper * v, img.px[i * 4 + 3] = 1;
     }
+  // rhumb lines from the compass rose, over open water only, very faint
+  const [cxr, cyr] = [wx(-7.2), wz(-3.6)];
+  for (let k = 0; k < 16; k++) {
+    const a = (k * Math.PI) / 8, c = Math.cos(a), s = Math.sin(a);
+    for (let t = 70; t < 2600; t += 0.5) {
+      const x = Math.round(cxr + c * t), y = Math.round(cyr + s * t);
+      if (x < 24 || y < 24 || x >= BW - 24 || y >= BH - 24) break;
+      const i = y * BW + x;
+      if (water[i] && !mask[i] && clear[i] > 12 && coast[i] > 3) blend(img, x, y, hex(k % 2 ? 0x3d5e66 : 0x6a3a2a), k % 2 ? 0.1 : 0.14);
+    }
+  }
+  // lakes outlined; rivers (Natural Earth's centre lines) as tapered blue lines
+  for (let y = 1; y < BH - 1; y++)
+    for (let x = 1; x < BW - 1; x++) {
+      const i = y * BW + x;
+      if (lakes[i] > 0 && mask[i] && (!(lakes[i - 1] > 0) || !(lakes[i + 1] > 0) || !(lakes[i - BW] > 0) || !(lakes[i + BW] > 0))) blend(img, x, y, hex(0x40616a), 0.7);
+    }
+  const rivers = loadData('rivers50');
+  for (const f of rivers.features) {
+    const g = f.geometry;
+    if (!g) continue;
+    const parts = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+    const rank = f.properties.scalerank ?? 6, w = Math.max(1.5, 4 - rank * 0.32);
+    for (const part of parts) {
+      const pts = part.map(([lo, la]) => toPx(lo, la)).filter(([x, y]) => x > -50 && y > -50 && x < BW + 50 && y < BH + 50);
+      if (pts.length < 2) continue;
+      stroke(img, pts, w + 1.6, hex(0x5d7f86, 0.45));
+      stroke(img, pts, w, hex(0x7fa6b0, 0.95));
+    }
+  }
+  // woods, thicker to the north and east and on the lower hills, none above the tree line; marsh on the low wet
+  // coasts (the fens, the Low Countries, the deltas); all kept clear of the routes, towns and rows
+  const STEP = 10;
+  for (let gy = 0; gy < BH; gy += STEP)
+    for (let gx = 0; gx < BW; gx += STEP) {
+      const x = Math.round(gx + hash2(gx, gy, 41) * STEP), y = Math.round(gy + hash2(gx, gy, 43) * STEP);
+      if (x < 30 || y < 30 || x >= BW - 30 || y >= BH - 30) continue;
+      const i = y * BW + x;
+      if (water[i] || coast[i] < 6 || clear[i] < 15) continue;
+      const z = Z[i], la = latAt(y), lo = lonAt(x);
+      let dens = (fbm(x / 95, y / 95, 11, 4) - 0.47) * 2.6 + (la - 54) * 0.05 + (lo > 18 ? 0.1 : 0) - (z > 700 ? (z - 700) / 300 : 0) - (z < 4 ? 0.6 : 0);
+      if (hash2(gx, gy, 47) < dens * 0.85) {
+        const r = 2.9 + hash2(gx, gy, 49) * 0.8;
+        tree(img, x, y, r, hex(0x4e5a3a, 0.5), hex(0x9aa070, 0.7));
+      } else if (z < 3 && coast[i] < 70 && hash2(gx, gy, 53) < 0.55 && la < 56) {
+        marsh(img, x, y, 5, hex(0x4f6c62, 0.45));
+      }
+    }
+  // engraved waves on the open sea
+  for (let gy = 0; gy < BH; gy += 56)
+    for (let gx = 0; gx < BW; gx += 64) {
+      const x = Math.round(gx + 8 + hash2(gx, gy, 61) * 48), y = Math.round(gy + 8 + hash2(gx, gy, 63) * 40);
+      if (x < 40 || y < 40 || x >= BW - 40 || y >= BH - 40) continue;
+      const i = y * BW + x;
+      if (!water[i] || mask[i] || coast[i] < 26 || clear[i] < 26 || hash2(gx, gy, 67) > 0.7) continue;
+      wave(img, x, y, 13, hex(0x3a5f6a, 0.32));
+    }
+  // the seas named in spaced capitals, quiet under the game's own words
+  const seaWord = (t, lon, lat, px) => { const [x, y] = toPx(lon, lat); drawText(img, t, CINZEL, px, x, y, hex(0x2d4f5a, 0.5), { kerning: px * 0.28 }); };
+  const at = (x, z) => [lonAt(wx(x)), latAt(wz(z))]; // a word placed by board position
+  seaWord('NORTH SEA', ...at(-5.85, 0.25), 26);
+  seaWord('THE BALTIC', ...at(3.55, -0.65), 20);
   // a coastline stroke from the mask edge
   for (let y = 1; y < BH - 1; y++)
     for (let x = 1; x < BW - 1; x++) {
       const i = y * BW + x;
-      if (mask[i] && (!mask[i - 1] || !mask[i + 1] || !mask[i - BW] || !mask[i + BW])) blend(img, x, y, hex(0x3f3424), 0.75);
+      if (mask[i] && (!mask[i - 1] || !mask[i + 1] || !mask[i - BW] || !mask[i + BW])) blend(img, x, y, hex(0x3f3424), 0.8);
     }
-  // routes: a land road (a solid brown band) or a sea lane (a dashed dark-blue band), by where the line runs
+  // routes: a land road (a solid brown band) or a sea lane (a dashed dark-blue band), by where the line runs; each on a
+  // pale ground so it stands clear of the relief, woods and water-lines under it
   for (const r of MAP.routes) {
     const pts = r.poly.map(([x, z]) => [wx(x), wz(z)]);
     let landN = 0;
@@ -218,11 +328,13 @@ function board() {
       const all = [];
       for (let i = 1; i < pts.length; i++) for (let k = 0; k < 8; k++) { const t = k / 8; all.push([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]); }
       all.push(pts[pts.length - 1]);
-      stroke(img, pts, 11, hex(0x24434f, 0.25));
-      for (let i = 1; i < all.length; i += 1) if (Math.floor(i / 3) % 2 === 0) line(img, all[i - 1][0], all[i - 1][1], all[i][0], all[i][1], 4.2, hex(0x203c48, 0.9));
+      stroke(img, pts, 15, hex(0xd6e4dc, 0.5));
+      stroke(img, pts, 9, hex(0x24434f, 0.18));
+      for (let i = 1; i < all.length; i += 1) if (Math.floor(i / 3) % 2 === 0) line(img, all[i - 1][0], all[i - 1][1], all[i][0], all[i][1], 4.6, hex(0x1b3540, 0.95));
     } else {
-      stroke(img, pts, 13, hex(0x4a3420, 0.35));
-      stroke(img, pts, 7, hex(0x8a6a44, 0.95));
+      stroke(img, pts, 17, hex(0xeee2c0, 0.55));
+      stroke(img, pts, 12, hex(0x3e2a18, 0.8));
+      stroke(img, pts, 7, hex(0x7d5d3a, 0.97));
       stroke(img, pts, 2.2, hex(0xd8c090, 0.7));
     }
   }
@@ -263,19 +375,28 @@ function board() {
       emblem(img, t.ability, wx(bx), wz(bz), sw * 0.62, hex(0xf0d890));
     }
   }
-  // frame
-  for (const [inset, th] of [[10, 6], [22, 2]]) {
+  // the compass rose in the open sea west of Norway
+  compassRose(img, cxr, cyr, 58, hex(0x3a3024, 0.9), hex(0xefe3c2, 0.95), hex(0x8a2c22, 0.95));
+  // the cartouche in the empty east: the name, a line under it and a scale of sea leagues (three nautical miles,
+  // 5.556 km; measured at 54 degrees north, where most of the routes run)
+  const CX = 1765, CY = 1018;
+  cartouche(img, CX, CY, 225, 82, hex(0x3a2414), hex(0xf1e6c6), hex(0x8a2c22));
+  drawText(img, 'SALTMARK', CINZEL, 50, CX, CY - 38, hex(0x3a2414), { kerning: 7 });
+  drawText(img, 'A CHART OF THE NORTHERN TRADE', CINZEL, 15, CX, CY - 4, hex(0x5a3a22), { kerning: 2.2 });
+  const pxPerKm = (P.kx * P.scale * KX) / (111.32 * Math.cos((54 * Math.PI) / 180)), L = 5.556 * pxPerKm;
+  const sx0 = CX - 25 * L, sy = CY + 30;
+  for (let k = 0; k < 5; k++) rbox(img, sx0 + (k + 0.5) * 10 * L, sy, 5 * L, 3.2, 0, k % 2 ? hex(0xf1e6c6) : hex(0x3a2414));
+  rbox(img, CX, sy, 25 * L + 1.5, 4.6, 0, [0, 0, 0, 0]);
+  stroke(img, [[sx0, sy - 4], [sx0 + 50 * L, sy - 4], [sx0 + 50 * L, sy + 4], [sx0, sy + 4], [sx0, sy - 4]], 1.3, hex(0x3a2414));
+  for (let k = 0; k <= 5; k++) drawText(img, String(k * 10), CINZEL, 12, sx0 + k * 10 * L, sy + 16, hex(0x3a2414));
+  drawText(img, 'SEA LEAGUES', CINZEL, 11, CX, sy + 33, hex(0x5a3a22), { kerning: 2 });
+  // the frame: a ruled edge round a band graduated in degrees of longitude (top and bottom) and latitude (the sides)
+  graduatedBorder(img, 12, 22, (x) => lonAt(x), (y) => latAt(y), hex(0x4a3420), hex(0xefe3c2));
+  for (const [inset, th] of [[10, 4.5], [22, 2], [12, 1]]) {
     line(img, inset, inset, BW - inset, inset, th, hex(0x4a3420));
     line(img, inset, BH - inset, BW - inset, BH - inset, th, hex(0x4a3420));
     line(img, inset, inset, inset, BH - inset, th, hex(0x4a3420));
     line(img, BW - inset, inset, BW - inset, BH - inset, th, hex(0x4a3420));
-  }
-  // a compass rose in the open sea west of Norway
-  const [cxr, cyr] = [wx(-7.2), wz(-3.6)];
-  ring(img, cxr, cyr, 46, 2, hex(0x3a3024, 0.7));
-  for (let k = 0; k < 8; k++) {
-    const a = (k * Math.PI) / 4 - Math.PI / 2, L = k % 2 ? 34 : 60, c = Math.cos(a), s = Math.sin(a);
-    poly(img, [[cxr + c * L, cyr + s * L], [cxr - s * 8, cyr + c * 8], [cxr + s * 8, cyr - c * 8]], hex(k === 0 ? 0x7a2a22 : 0x3a3024, 0.85));
   }
   writePng(join(OUT, 'board.png'), img, true);
 }

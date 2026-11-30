@@ -1,10 +1,12 @@
 // Real-world map data for the games' boards, shared by every game that draws a real map (Fever Line, Kilowatt
 // Country). Node only, no dependencies.
+// (mapart.mjs beside it paints period maps: relief shading, lettering, a compass rose, a cartouche.)
 //
 // Data, fetched once into out/ (never committed; each file is checked by sha256 so every run reads the same bytes):
 //   Natural Earth 5.1.2 (public domain, naturalearthdata.com): land, countries, lakes, rivers, state lines, and the
 //   physical regions (mountain ranges, plateaus, deserts: featurecla 'Range/mtn' and the like)
 //   GeoNames cities15000 (CC BY 4.0, geonames.org): towns and cities of 15000 people or more
+//   ETOPO 2022 (public domain, NOAA NCEI): land height and sea depth in one grid, a box of it at a time (loadRelief)
 // A game keeps the places it uses in its own committed data/places.tsv, so its maps are made the same way every time.
 //
 // Geometry helpers: polygon rings with bounding boxes, an even-odd point test, a Delaunay triangulation, a segment
@@ -229,4 +231,37 @@ export function lineDistance(W, H, polylines, reach) {
         }
     }
   return d;
+}
+
+// ── relief: land height and sea depth ──────────────────────────────
+// ETOPO 2022 (15 arc-second global relief, land and sea floor in one grid; NOAA National Centers for Environmental
+// Information, public domain, https://www.ncei.noaa.gov/products/etopo-global-relief-model), a box of it cut by NOAA's
+// ERDDAP server as an ESRI ASCII grid and cached in out/etopo-cache. `stride` keeps every n-th cell (1: 15 arc-seconds,
+// 4: one arc-minute). `sha` is the file's sha256: a game passes the one it was made with, so its board stays the same.
+export const ETOPO_CREDIT = 'ETOPO 2022 15 arc-second global relief model (NOAA National Centers for Environmental Information), public domain';
+export function loadRelief({ lon, lat, stride = 1, sha }) {
+  const r = (v) => Number(v.toFixed(4));
+  const file = `etopo2022_${r(lon[0])}_${r(lon[1])}_${r(lat[0])}_${r(lat[1])}_s${stride}.asc`;
+  const url = `https://coastwatch.pfeg.noaa.gov/erddap/griddap/ETOPO_2022_v1_15s.esriAscii?z%5B(${r(lat[0])}):${stride}:(${r(lat[1])})%5D%5B(${r(lon[0])}):${stride}:(${r(lon[1])})%5D`;
+  if (!sha) throw new Error(`loadRelief: no sha256 for ${file} (fetch it once, check it, then pin it)`);
+  const { buf } = fetchChecked(join(ROOT, 'out', 'etopo-cache'), file, url, sha);
+  const txt = buf.toString('utf8'), head = {};
+  let pos = 0;
+  for (let k = 0; k < 6; k++) {
+    const e = txt.indexOf('\n', pos), [key, val] = txt.slice(pos, e).trim().split(/\s+/);
+    head[key.toLowerCase()] = +val;
+    pos = e + 1;
+  }
+  const W = head.ncols, H = head.nrows, z = new Float32Array(W * H);
+  const nums = txt.slice(pos).split(/\s+/).filter(Boolean);
+  if (nums.length !== W * H) throw new Error(`${file}: ${nums.length} cells, expected ${W} x ${H}`);
+  for (let i = 0; i < W * H; i++) z[i] = +nums[i];
+  const cell = head.cellsize, lon0 = head.xllcenter, latTop = head.yllcenter + (H - 1) * cell;
+  /* the height in metres (negative: sea depth) at a point, bilinear between cell centres, clamped to the box */
+  const at = (lo, la) => {
+    const fx = Math.max(0, Math.min(W - 1.001, (lo - lon0) / cell)), fy = Math.max(0, Math.min(H - 1.001, (latTop - la) / cell));
+    const x = Math.floor(fx), y = Math.floor(fy), u = fx - x, v = fy - y, i = y * W + x;
+    return (z[i] * (1 - u) + z[i + 1] * u) * (1 - v) + (z[i + W] * (1 - u) + z[i + W + 1] * u) * v;
+  };
+  return { W, H, z, cell, lon0, latTop, at };
 }
