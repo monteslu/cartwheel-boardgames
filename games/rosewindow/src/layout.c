@@ -3,13 +3,25 @@
 
 #include <math.h>
 
+#include "boardkit/bk_view.h"
+
 #define BASE_Y 0.32f /* the windows' bottom edge stands this high, on the easel's ledge */
 
 void ly_table_make(ly_table *t, int players) {
   *t = (ly_table){ 0 };
   t->players = players;
-  /* fewer seats, bigger windows */
-  float sc = players == 1 ? 1.4f : players == 2 ? 1.15f : 1.0f;
+  /* fewer seats, bigger windows: the seats share the row four windows fill (bk_seat_areas), each window as wide as
+   * that row allows and as tall as the room in front of the market (LY_GROW times four seats' windows) allows. The
+   * camera keeps four seats' framing (below), so the room the missing windows leave goes to the windows present. */
+  float sc = 1.4f;
+  if (players >= 2) {
+    const float gap = 0.75f;
+    bk_seat_layout L = { .space = { 0, 0, 4 * LY_WIN_W + 3 * gap + 0.001f, LY_WIN_H * LY_GROW }, .w = LY_WIN_W, .h = LY_WIN_H,
+                         .gap = gap, .arrange = BK_SEATS_ROW, .align_x = 0.5f, .align_y = 0 };
+    bk_seat_area a[BK_MAX_SEATS];
+    sc = bk_seat_areas(&L, players > BK_MAX_SEATS ? BK_MAX_SEATS : players, a);
+    if (sc < 1.0005f) sc = 1.0f; /* four seats (or no room): their own size exactly */
+  }
   float spacing = LY_WIN_W * sc + 0.75f;
   float cy = BASE_Y + 0.5f * LY_WIN_H * sc * sinf(LY_TILT);
   float wz = 3.3f + 0.5f * LY_WIN_H * (sc - 1.0f) * cosf(LY_TILT);
@@ -34,11 +46,14 @@ void ly_table_make(ly_table *t, int players) {
   }
   t->track0 = (t3_vec3){ -4.5f, LY_DIE * 0.5f, -7.3f };
   t->track_step = 1.0f;
-  float wx = 0.5f * (float)(players - 1) * spacing + 0.5f * LY_WIN_W * sc;
+  /* what the camera frames: the windows a lone player has, or four seats' row at any seat count */
+  float fsc = players == 1 ? sc : 1.0f, fspacing = LY_WIN_W * fsc + 0.75f, fwz = 3.3f + 0.5f * LY_WIN_H * (fsc - 1.0f) * cosf(LY_TILT);
+  float wx = 0.5f * (float)((players == 1 ? 1 : 4) - 1) * fspacing + 0.5f * LY_WIN_W * fsc;
   t->min_x = fminf(-wx, -9.8f);
   t->max_x = fmaxf(wx, 9.8f);
   t->min_z = -8.0f;
-  t->max_z = wz + 0.5f * LY_WIN_H * sc * cosf(LY_TILT) + 0.9f;
+  t->max_z = fwz + 0.5f * LY_WIN_H * fsc * cosf(LY_TILT) + 0.9f;
+  t->look_shift = (players == 2 || players == 3) && sc > 1.0f ? 1.2f : 0.0f;
 }
 
 t3_quat ly_win_rot(void) { return t3_quat_from_axis_angle((t3_vec3){ 1, 0, 0 }, LY_TILT); }

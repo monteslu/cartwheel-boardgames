@@ -10,6 +10,7 @@
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/audio.h"
+#include "cartwheel/debug.h"
 #include "cartwheel/platform.h"
 #include "cartwheel/prompt.h"
 #include "cartwheel/render3d.h"
@@ -81,6 +82,9 @@ static struct {
   int last_turn;
   uint64_t throw_seed;
 } V;
+
+/* debug fields: the share of the screen the seats' windows cover, and each window's scale (tests/seat-shots.mjs) */
+static float seat_cover, seat_scale[BK_MAX_SEATS];
 
 /* ── helpers ─────────────────────────────────────────────────────────── */
 
@@ -445,6 +449,8 @@ static void paint_card(int face, cw_vec2 px, void *user) {
 /* ── the scene ───────────────────────────────────────────────────────── */
 
 void view_init(cw_tree *t) {
+  cw_debug_f32("bk.seat_cover", &seat_cover);
+  cw_debug_f32_array("bk.seat_scale", seat_scale, BK_MAX_SEATS);
   memset(&V, 0, sizeof V);
   V.tree = t;
   V.world = cw_node_get(cw_tree_root(t), "World");
@@ -901,7 +907,7 @@ void view_start(const mg_game *g) {
   float fov = 30.0f * T3_DEG2RAD, tanv = tanf(fov * 0.5f), aspect = 16.0f / 9.0f;
   float dist = fmaxf(w * 0.5f / (tanv * aspect), h * 0.5f / tanv) * 1.16f + 1.5f; /* the near edge (the windows) stands closer than the middle */
   float tilt = 0.52f;
-  t3_vec3 look = { 0, 0, 0.5f * (V.lay.min_z + V.lay.max_z) + 0.9f };
+  t3_vec3 look = { 0, 0, 0.5f * (V.lay.min_z + V.lay.max_z) + 0.9f + V.lay.look_shift };
   cw_node3d_set_position(V.camera, (t3_vec3){ 0, dist * cosf(tilt), look.z + dist * sinf(tilt) });
   cw_node3d_look_at(V.camera, look, (t3_vec3){ 0, 1, 0 });
   V.shown_hash = 0;
@@ -1349,10 +1355,20 @@ void view_hud(const mg_game *g, float dt) {
   /* plates under each window, large: name and who plays it; the own colour goal as a swatch and its colour; favour
    * as a bead and a number */
   float px22 = sz.y * (22.0f / 1080.0f); /* the smallest text: 22 px at 1080 lines */
+  seat_cover = 0;
+  for (int p = 0; p < BK_MAX_SEATS; p++) seat_scale[p] = p < g->players ? g->lay.win_scale[p] : 0;
+  for (int p = 0; p < g->players && p < BK_MAX_SEATS; p++) { /* each window on screen, by its projected corners (shoelace) */
+    cw_vec2 q[4];
+    for (int j = 0; j < 4; j++)
+      q[j] = view_project(ly_win_point(&g->lay, p, (j == 1 || j == 2 ? 0.5f : -0.5f) * LY_WIN_W, (j >= 2 ? 0.5f : -0.5f) * LY_WIN_H, 0));
+    float ar = 0;
+    for (int j = 0; j < 4; j++) ar += q[j].x * q[(j + 1) % 4].y - q[(j + 1) % 4].x * q[j].y;
+    seat_cover += fabsf(ar) * 0.5f / (sz.x * sz.y);
+  }
   for (int p = 0; p < g->players; p++) {
     cw_vec2 a = view_project(ly_win_point(&g->lay, p, -0.5f * LY_WIN_W, 0.5f * LY_WIN_H + 0.05f, 0));
     cw_vec2 b = view_project(ly_win_point(&g->lay, p, 0.5f * LY_WIN_W, 0.5f * LY_WIN_H + 0.05f, 0));
-    float h = sz.y * 0.082f;
+    float h = sz.y * 0.082f * g->lay.win_scale[p]; /* a grown window's plate (and its text) grows with it */
     cw_rect plate = { a.x, fminf(a.y + 4 * u, sz.y - h - 58 * u), b.x - a.x, h };
     bool turn = !g->over && p == g->turn && s->phase == RW_PHASE_DRAFT;
     cw_color sc = bk_seat_color(p);

@@ -18,6 +18,7 @@
 #define LY_TILT 0.65f          /* radians each window is raised from lying flat (its top edge up and away) */
 #define LY_CARD_W 2.0f
 #define LY_CARD_H 2.8f
+#define LY_GROW 1.3f           /* the tallest a seat's window grows (two and three seats) against four seats' */
 #define LY_WINDOWS 6           /* the seats' windows, then the two offered frames */
 #define LY_OFFER0 4
 
@@ -33,6 +34,8 @@ typedef struct ly_table {
   t3_vec3 track0;            /* round 1's track slot */
   float track_step;
   float min_x, max_x, min_z, max_z; /* what the camera must show */
+  float look_shift;                 /* how far (z) the camera looks nearer than the middle of that: at two and three
+                                     * seats the table rides up the screen so the grown windows and their plates fit */
 } ly_table;
 
 void ly_table_make(ly_table *t, int players);
