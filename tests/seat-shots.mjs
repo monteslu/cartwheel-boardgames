@@ -3,7 +3,8 @@
 // One host at a time, frames stepped in ranges, never a call a frame.
 //
 //   node tests/seat-shots.mjs [--games smalti,facet] [--gpu gl,webgpu] [--seats 2,3,4] [--at 1800] [--out out/seat-shots]
-//        [--tag before] [KEY=VALUE ...]
+//        [--tag before] [--person] [KEY=VALUE ...]
+// --person seats a person in the first seat (the rest CPUs): with one person playing, their tableau should be the biggest.
 // BG_CART_DIR picks another build's carts (a before-and-after pair). Prints the bk.seat_* debug fields where a game
 // publishes them. Writes <out>/<tag>/<game>-<gpu>-<n>p.png.
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -27,6 +28,7 @@ const games = opt('--games', null) ? opt('--games').split(',') : all;
 const gpus = opt('--gpu', 'gl,webgpu').split(',');
 const seats = opt('--seats', '2,3,4').split(',').map(Number);
 const at = +opt('--at', '1800');
+const person = argv.includes('--person');
 const OUT = resolve(ROOT, opt('--out', 'out/seat-shots'), opt('--tag', 'now'));
 const extra = argv.filter((a) => /^[A-Z_][A-Z0-9_]*=/.test(a));
 mkdirSync(OUT, { recursive: true });
@@ -34,11 +36,11 @@ let bad = 0;
 for (const g of games) for (const gpu of gpus) for (const n of seats) {
   if (n < (MIN_SEATS[g] || 2)) continue;
   const sw = SWITCH[g] || `${g.toUpperCase()}_SEATS`;
-  const file = join(OUT, `${g}-${gpu}-${n}p.png`);
+  const file = join(OUT, `${g}-${gpu}-${n}p${person ? '-person' : ''}.png`);
   let h;
   try {
     h = await openCart(g, { gpu, seed: null, tag: `seat-${g}-${gpu}-${n}`, load: { preferredSize: { width: 1920, height: 1080 } } });
-    await h.command(`env ${sw}=${Array(n).fill('c0').join(':')} ${g.toUpperCase()}_SEED=7 ${extra.join(' ')}`.trim());
+    await h.command(`env ${sw}=${Array(n).fill('c0').map((c, i) => (person && i === 0 ? 'p' : c)).join(':')} ${g.toUpperCase()}_SEED=7 ${extra.join(' ')}`.trim());
     await h.step(at - h.frame);
     await h.shot(file);
     const s = await h.state();
