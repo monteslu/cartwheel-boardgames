@@ -415,10 +415,11 @@ static void draw_age_bar(void) {
 }
 
 /* ── the band at the foot ────────────────────────────────────────────── */
-static void wrap_text(float x, float y, float w, float size, cw_color col, const char *s, int align) {
+/* returns the laid-out text's height */
+static float wrap_text(float x, float y, float w, float size, cw_color col, const char *s, int align) {
   cw_text_style st = { .size = size, .color = as_ink(col), .wrap_width = w, .align = align == 2 ? CW_ALIGN_RIGHT : align == 1 ? CW_ALIGN_CENTER : CW_ALIGN_LEFT,
                        .fixed_size = true, .own_backdrop = true };
-  cw_r2d_text(cw_ui_font_sans(), s, cw_v2(x, y), &st);
+  return cw_r2d_text(cw_ui_font_sans(), s, cw_v2(x, y), &st).height;
 }
 static float fit_size(const char *s, float size, float min_size, float w) {
   while (size > min_size && as_measure(size, s) > w) size = fmaxf(min_size, size * 0.95f);
@@ -572,8 +573,8 @@ static void draw_help(cw_vec2 sz, bool prompt) {
   for (int i = 0; i < 7; i++) {
     if (i == 1 && !two) continue; /* the neutral city's line only at two players */
     cw_r2d_circle(cw_v2(r.x + sz.x * 0.03f, y + sz.y * 0.017f), sz.y * 0.007f, 12, cw_rgba(0.5f, 0.2f, 0.12f, 1));
-    wrap_text(r.x + sz.x * 0.045f, y, r.w - sz.x * 0.08f, sz.y * 0.029f, ink, LINES[i], 0);
-    y += sz.y * (i == 1 || i == 3 || i == 6 ? 0.125f : 0.09f) * (two ? 0.9f : 1.0f);
+    /* each point starts under the last one's words (the two-player card has one point more, in slightly smaller type) */
+    y += wrap_text(r.x + sz.x * 0.045f, y, r.w - sz.x * 0.08f, sz.y * (two ? 0.0265f : 0.029f), ink, LINES[i], 0) + sz.y * (two ? 0.016f : 0.024f);
   }
   if (prompt) cw_prompt_text(cw_ui_font_sans(), "{ok} start playing", -1, cw_v2(sz.x * 0.5f, r.y + r.h - sz.y * 0.055f), sz.y * 0.032f, ink, CW_ALIGN_CENTER);
 }
