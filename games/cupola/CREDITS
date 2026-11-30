@@ -3,7 +3,9 @@ Cupola
 Inspired by Santorini.
 
 Rules restated in our own words; the island, the towers, the builders, the gifts, their names and every text are our
-own, made in code for this game (src/art.c, src/rules.c). No third-party art, fonts or sounds beyond the engine's own
+own, made in code for this game (src/art.c, src/rules.c). Every model is built in code in src/art.c: the tower levels
+and cupolas, the builders, the terrace, the island with its paths, dry-stone walls and shore, the olives, cypresses,
+pines, bushes, broom, rocks, stone stacks and jars. No third-party models or textures. No third-party art, fonts or sounds beyond the engine's own
 (cartwheel-engine, MIT; its built-in fonts and their licences ship with the engine). The logo font in tools/fonts
 (Oswald, SIL Open Font License 1.1) is used only to draw the launcher art and is not packed into the cart.
 

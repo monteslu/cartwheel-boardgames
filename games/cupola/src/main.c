@@ -139,7 +139,31 @@ static void build_scene(void) {
   g = art_island_geometry(); mesh_node("Island", g, grass, false); t3_release(g);
   g = art_terrace_geometry(); mesh_node("Terrace", g, stone, true); t3_release(g);
   g = art_village_geometry(); mesh_node("Village", g, wash, true); t3_release(g);
-  g = art_trees_geometry(); mesh_node("Trees", g, grass, true); t3_release(g);
+  g = art_scatter_geometry(); mesh_node("Scatter", g, grass, false); t3_release(g);
+  /* the plants, rocks and props: one geometry a kind (a lighter one far from the camera), placed many times (same
+   * geometry and material: the renderer draws each kind instanced), each foot sunk to the lowest ground under it */
+  {
+    t3_geometry *kg[ART_KINDS][2] = { { NULL } };
+    t3_material *clay = standard(0.70f);
+    const art_prop *pp;
+    int np = art_props(&pp);
+    for (int i = 0; i < np; i++) {
+      int k = pp[i].kind;
+      bool far = art_prop_far(&pp[i]);
+      if (!kg[k][far]) kg[k][far] = art_prop_geometry(k, far);
+      char nm[24];
+      snprintf(nm, sizeof nm, "Prop%d", i);
+      t3_material *m = k == ART_ROCK || k == ART_SLAB || k == ART_BLOCKS ? stone : k == ART_JARS ? clay : grass;
+      cw_node n = mesh_node(nm, kg[k][far], m, true);
+      cw_node3d_set_position(n, (t3_vec3){ pp[i].x, art_prop_y(&pp[i]), pp[i].z });
+      cw_node3d_set_rotation(n, (t3_vec3){ 0, pp[i].yaw, 0 });
+      cw_node3d_set_scale(n, (t3_vec3){ pp[i].scale, pp[i].scale, pp[i].scale });
+    }
+    for (int k = 0; k < ART_KINDS; k++)
+      for (int fr = 0; fr < 2; fr++)
+        if (kg[k][fr]) t3_release(kg[k][fr]);
+    t3_release(clay);
+  }
   /* the towers: every level and cupola of every space made once, shown as the state says */
   t3_geometry *lg[3] = { art_level_geometry(1), art_level_geometry(2), art_level_geometry(3) }, *dg = art_dome_geometry();
   for (int c = 0; c < CU_CELLS; c++) {
