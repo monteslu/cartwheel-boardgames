@@ -184,7 +184,7 @@ void view_init(cw_tree *t) {
   art_oak(512, px);
   t3_texture *oak = t3_texture_new(512, 512, px);
   oak->wrap_s = oak->wrap_t = T3_REPEAT;
-  t3_material *wood = physical(0xffffff, 0.62f, 0);
+  t3_material *wood = physical(0x9c8c7a, 0.62f, 0); /* a darker oak, so the pale tiles and the figures stand off the table */
   t3_material_set_map(wood, oak);
   wood->clearcoat = 0.2f;
   wood->clearcoat_roughness = 0.5f;

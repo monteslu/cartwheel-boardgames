@@ -362,8 +362,8 @@ static cw_node coin_node(const char *name, bool gold) {
 static void build_table(void) {
   cw_node w = V.world;
   /* walnut, a linen cloth, a leather rail under the hand, a tray for the played pile */
-  box(w, "Table", (t3_vec3){1.0f, -0.32f, 0.0f}, (t3_vec3){23.0f, 0.6f, 13.2f}, cw_rgba(0.15f, 0.075f, 0.035f, 1), 0.5f, 0);
-  box(w, "Cloth", (t3_vec3){-2.45f, -0.012f, 0.0f}, (t3_vec3){13.6f, 0.02f, 12.2f}, cw_rgba(0.075f, 0.12f, 0.105f, 1), 0.97f, 0);
+  box(w, "Table", (t3_vec3){1.0f, -0.32f, 0.0f}, (t3_vec3){23.0f, 0.6f, 13.2f}, cw_rgba(0.08f, 0.04f, 0.018f, 1), 0.5f, 0);
+  box(w, "Cloth", (t3_vec3){-2.45f, -0.012f, 0.0f}, (t3_vec3){13.6f, 0.02f, 12.2f}, cw_rgba(0.03f, 0.055f, 0.048f, 1), 0.97f, 0); /* deep enough that the pale cards stand off it at 3:1 */
   V.rail = box(w, "Rail", (t3_vec3){-2.45f, -0.004f, 3.8f}, (t3_vec3){13.0f, 0.02f, 2.6f}, cw_rgba(0.15f, 0.085f, 0.045f, 1), 0.7f, 0);
   box(w, "RailTrim", (t3_vec3){-2.45f, -0.008f, 3.8f}, (t3_vec3){13.12f, 0.02f, 2.72f}, cw_rgba(0.62f, 0.45f, 0.18f, 1), 0.35f, 0.8f);
   V.played_tray = box(w, "PlayedTray", (t3_vec3){2.97f, 0.0f, 3.8f}, (t3_vec3){2.55f, 0.03f, 2.3f}, cw_rgba(0.16f, 0.09f, 0.05f, 1), 0.65f, 0);
