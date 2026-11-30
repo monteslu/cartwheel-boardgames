@@ -3,61 +3,151 @@
     "name": "bottleworks-cpu-game",
     "app": "bottleworks_auto",
     "frames": 900,
-    "env": { "BOTTLEWORKS_SEED": "5" },
-    "controlEnv": { "BOTTLEWORKS_SEED": "6" },
-    "hosts": ["native", "romdev"],
+    "env": {
+      "BOTTLEWORKS_SEED": "5"
+    },
+    "controlEnv": {
+      "BOTTLEWORKS_SEED": "6"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
     "webgpu": true,
-    "fields": ["bw.games_done", "bw.decisions", "bw.cpu_moves", "bw.pad_moves", "bw.winner", "bw.cash", "bw.hash"],
-    "expect": { "bw.games_done": 1, "bw.pad_moves": 0 },
+    "fields": [
+      "bw.games_done",
+      "bw.decisions",
+      "bw.cpu_moves",
+      "bw.pad_moves",
+      "bw.winner",
+      "bw.cash",
+      "bw.hash"
+    ],
+    "expect": {
+      "bw.games_done": 1,
+      "bw.pad_moves": 0
+    },
     "note": "the self-playing cart: three CPUs (Normal, Hard, Easy), every choice entered by pressing the pad's actions toward the lit order tile, column, market tile, bay, kept tile or option plate; a full five-round game ends with a legal winner inside the frame budget, and both GPU hosts reach the same state hash and cash. Control: another seed (6) plays another game, which must end differently"
   },
   {
     "name": "bottleworks-cpu-game-4p",
     "app": "bottleworks_auto",
     "frames": 1100,
-    "env": { "BOTTLEWORKS_SEATS": "c1,c2,c0,c1", "BOTTLEWORKS_SEED": "5" },
-    "controlEnv": { "BOTTLEWORKS_SEATS": "c1,c2,c0,c1", "BOTTLEWORKS_SEED": "6" },
-    "hosts": ["native", "romdev"],
+    "env": {
+      "BOTTLEWORKS_SEATS": "c1,c2,c0,c1",
+      "BOTTLEWORKS_SEED": "5"
+    },
+    "controlEnv": {
+      "BOTTLEWORKS_SEATS": "c1,c2,c0,c1",
+      "BOTTLEWORKS_SEED": "6"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
     "webgpu": true,
-    "fields": ["bw.games_done", "bw.decisions", "bw.cpu_moves", "bw.pad_moves", "bw.winner", "bw.cash", "bw.hash"],
-    "expect": { "bw.games_done": 1, "bw.pad_moves": 0 },
+    "fields": [
+      "bw.games_done",
+      "bw.decisions",
+      "bw.cpu_moves",
+      "bw.pad_moves",
+      "bw.winner",
+      "bw.cash",
+      "bw.hash"
+    ],
+    "expect": {
+      "bw.games_done": 1,
+      "bw.pad_moves": 0
+    },
     "note": "four CPUs (Normal, Hard, Easy, Normal): a full four-player game ends with a legal winner and both GPU hosts agree. Control: another seed plays another game, which must end differently"
   },
   {
     "name": "bottleworks-cpu-game-2p",
     "app": "bottleworks_auto",
     "frames": 700,
-    "env": { "BOTTLEWORKS_SEATS": "c2,c0", "BOTTLEWORKS_SEED": "5" },
-    "controlEnv": { "BOTTLEWORKS_SEATS": "c2,c0", "BOTTLEWORKS_SEED": "6" },
-    "hosts": ["native", "romdev"],
+    "env": {
+      "BOTTLEWORKS_SEATS": "c2,c0",
+      "BOTTLEWORKS_SEED": "5"
+    },
+    "controlEnv": {
+      "BOTTLEWORKS_SEATS": "c2,c0",
+      "BOTTLEWORKS_SEED": "6"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
     "webgpu": true,
-    "fields": ["bw.games_done", "bw.decisions", "bw.cpu_moves", "bw.pad_moves", "bw.winner", "bw.cash", "bw.hash"],
-    "expect": { "bw.games_done": 1, "bw.pad_moves": 0 },
+    "fields": [
+      "bw.games_done",
+      "bw.decisions",
+      "bw.cpu_moves",
+      "bw.pad_moves",
+      "bw.winner",
+      "bw.cash",
+      "bw.hash"
+    ],
+    "expect": {
+      "bw.games_done": 1,
+      "bw.pad_moves": 0
+    },
     "note": "two CPUs (Hard, Easy): a full two-player game ends with a legal winner and both GPU hosts agree. Control: another seed plays another game, which must end differently"
   },
   {
     "name": "bottleworks-idle-seat",
     "app": "bottleworks",
     "frames": 900,
-    "env": { "BOTTLEWORKS_SEATS": "c1,p", "BOTTLEWORKS_SEED": "7" },
-    "controlEnv": { "BOTTLEWORKS_SEATS": "p,c1", "BOTTLEWORKS_SEED": "8" },
-    "hosts": ["native", "romdev"],
+    "env": {
+      "BOTTLEWORKS_SEATS": "c1,p",
+      "BOTTLEWORKS_SEED": "7"
+    },
+    "controlEnv": {
+      "BOTTLEWORKS_SEATS": "p,c1",
+      "BOTTLEWORKS_SEED": "8"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
     "webgpu": true,
-    "fields": ["bw.decisions", "bw.cpu_moves", "bw.turn", "bw.help"],
-    "expect": { "bw.turn": 1, "bw.help": 1 },
+    "fields": [
+      "bw.decisions",
+      "bw.cpu_moves",
+      "bw.turn",
+      "bw.help"
+    ],
+    "expect": {
+      "bw.turn": 1,
+      "bw.help": 1
+    },
     "note": "a CPU (Normal) and a person who never touches the pad (the how-to-play card still up): the CPU plays every choice that comes to it under the card (it picks and opens the first auction) and the game then waits for the person. Control: the person sits first and picks first, the idle seat is to move, and nothing is played (0 decisions)"
   },
   {
     "name": "bottleworks-newcomer",
     "app": "bottleworks",
-    "frames": 6000,
+    "frames": 2000,
     "input": "bottleworks-newcomer.json",
     "controlInput": "bottleworks-newcomer-control.json",
-    "env": { "BOTTLEWORKS_SEATS": "p,c0", "BOTTLEWORKS_SEED": "11", "BOTTLEWORKS_FAST": "1" },
-    "hosts": ["native", "romdev"],
+    "env": {
+      "BOTTLEWORKS_SEATS": "p,c0",
+      "BOTTLEWORKS_SEED": "11",
+      "BOTTLEWORKS_FAST": "1"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
     "webgpu": true,
-    "fields": ["bw.games_done", "bw.decisions", "bw.pad_moves", "bw.cpu_moves", "bw.hash"],
-    "expect": { "bw.games_done": 1 },
+    "fields": [
+      "bw.games_done",
+      "bw.decisions",
+      "bw.pad_moves",
+      "bw.cpu_moves",
+      "bw.hash"
+    ],
+    "expect": {
+      "bw.games_done": 1
+    },
     "note": "a newcomer on one pad against CPU Easy, pressing only the confirm the how-to-play card and every prompt name, every 20 frames: it closes the card and then takes whatever the cursor starts on (the lit choice the table suggests) each time; a full game ends inside the budget (every move legal by construction: the cursor only stands on lit, legal choices). The pad-only bot that plays every kind of move is tests/bottleworks-newcomer.mjs. Control: the same presses on the back action, which only takes a move back, so no game is played"
   }
 ]

@@ -105,6 +105,7 @@ static bool bay_ok_cash(const bw_state *s, int p, int tile, int bay, int cash) {
   if (bay_needs_opening(q, bay) && cash < BW_BAY_COST) return false;
   return true;
 }
+static int tile_gain(const bw_state *s, int p, int tile);
 bool bw_bay_ok(const bw_state *s, int p, int tile, int bay) { return bay_ok_cash(s, p, tile, bay, s->p[p].cash); }
 /* a bay the tile could go in with this much cash left */
 static bool any_bay_cash(const bw_state *s, int p, int tile, int cash) {
@@ -310,6 +311,8 @@ static int moves_impl(const bw_state *s, bk_move *out, bool cpu) {
               dup = a->kind == b->kind && a->cost == b->cost && a->bottle == b->bottle && a->store == b->store && a->power == b->power &&
                     a->crew == b->crew;
             }
+          /* (in the last round the CPU buys only what pays for itself in the doubled pay) */
+          if (!dup && cpu && s->round == BW_ROUNDS && 2 * tile_gain(s, c, t) < bw_price(s, c, t)) dup = true;
           if (!dup) out[n++] = bw_mv(BW_MV_BUY, i);
         }
       }
@@ -348,7 +351,7 @@ static int moves_impl(const bw_state *s, bk_move *out, bool cpu) {
       }
       out[n++] = bw_mv(BW_MV_PLACE, b);
     }
-    if (s->place_from < 0 && kept_free(q) >= 0) out[n++] = bw_mv(BW_MV_KEEP, 0);
+    if (s->place_from < 0 && kept_free(q) >= 0 && !(cpu && s->round == BW_ROUNDS && n > 0)) out[n++] = bw_mv(BW_MV_KEEP, 0);
     break;
   }
   case BW_PH_HIRE: {

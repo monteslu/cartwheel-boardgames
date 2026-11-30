@@ -73,7 +73,7 @@ export function effect(want, b, a, seat) {
   case K.pass: return a.turn !== seat || a.phase !== PH.bid;
   case K.pledge: return a.phase !== PH.pledge;
   case K.column: return a.nmarket > b.nmarket || a.phase !== b.phase; /* (a computer player may bring more right after) */
-  case K.enough: return a.phase === PH.build || a.phase === PH.hire || a.phase === PH.run;
+  case K.enough: return a.phase !== PH.extra || a.round !== b.round; /* (a computer player may build right after) */
   case K.buy: return a.cash[seat] <= b.cash[seat] && (a.phase === PH.place || a.placed[seat] === b.placed[seat] + 1 || a.kept[seat] === b.kept[seat] + 1); /* (one bay and no room to keep: it goes in by itself) */
   case K.place: return a.placed[seat] === b.placed[seat] + 1;
   case K.keep: return a.kept[seat] === b.kept[seat] + 1;

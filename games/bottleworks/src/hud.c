@@ -105,20 +105,26 @@ static void paint_tile(int t, float w, float h) {
   const bw_tile_def *d = &BW_TILE[t];
   cw_r2d_rect(cw_rect_make(0, 0, w, h), rgb(bw_mix(BW_KIND_RGB[d->kind], 0xf4efe4, 0.25f), 1));
   /* the numbers band: dark ink on a light face */
-  float by = h * 0.54f;
+  float by = h * 0.52f;
   cw_r2d_rect(cw_rect_make(0, by, w, h - by), cw_hex(0xf6f1e6ff));
   cw_r2d_rect(cw_rect_make(0, by - h * 0.02f, w, h * 0.02f), rgb(bw_shade(BW_KIND_RGB[d->kind], 0.6f), 1));
+  /* the main number big on the left, the others (power drawn, crew needed) smaller on the right */
   stat st[3];
   int n = tile_stats(d, st);
-  float gw = w / (float)n, size = h * (n == 3 ? 0.34f : 0.4f);
-  for (int i = 0; i < n; i++) {
-    char num[8];
-    if (st[i].sign) snprintf(num, sizeof num, "%+d", st[i].value);
-    else snprintf(num, sizeof num, "%d", st[i].value);
-    float iw = size * 0.72f, nw = measure(size, num), total = iw + nw + size * 0.04f;
-    float x0 = gw * (float)i + (gw - total) * 0.5f, cy = by + (h - by) * 0.5f;
-    bw_icon(st[i].icon, cw_v2(x0 + iw * 0.5f, cy), iw, cw_hex(0x24282eff));
-    text(x0 + iw + size * 0.04f, cy - size * 0.62f, size, cw_hex(0x15181cff), num, 0, 0);
+  char num[8];
+  float cy = by + (h - by) * 0.5f, size = h * 0.42f;
+  snprintf(num, sizeof num, st[0].sign ? "%+d" : "%d", st[0].value);
+  float iw = size * 0.72f, left = n > 1 ? w * 0.56f : w, total = iw + measure(size, num) + size * 0.04f;
+  float x0 = (left - total) * 0.5f;
+  bw_icon(st[0].icon, cw_v2(x0 + iw * 0.5f, cy), iw, cw_hex(0x24282eff));
+  text(x0 + iw + size * 0.04f, cy - size * 0.62f, size, cw_hex(0x15181cff), num, 0, 0);
+  if (n > 1) cw_r2d_rect(cw_rect_make(w * 0.565f, by + h * 0.05f, w * 0.012f, h - by - h * 0.1f), cw_hex(0xc8c0b0ff));
+  for (int i = 1; i < n; i++) {
+    float s2 = h * (n == 2 ? 0.34f : 0.29f), y = n == 2 ? cy : by + (h - by) * (i == 1 ? 0.27f : 0.75f);
+    snprintf(num, sizeof num, st[i].sign ? "%+d" : "%d", st[i].value);
+    float i2 = s2 * 0.75f, t2 = i2 + measure(s2, num) + s2 * 0.06f, x2 = w * 0.58f + (w * 0.42f - t2) * 0.5f;
+    bw_icon(st[i].icon, cw_v2(x2 + i2 * 0.5f, y), i2, cw_hex(0x3a3f46ff));
+    text(x2 + i2 + s2 * 0.06f, y - s2 * 0.62f, s2, cw_hex(0x24282eff), num, 0, 0);
   }
   if (d->flags & BW_TF_SPARE) cw_r2d_circle(cw_v2(w * 0.92f, h * 0.08f), h * 0.04f, 10, cw_hex(0xffffffff));
 }
@@ -246,7 +252,9 @@ void bw_event_words(const bw_state *s, char *buf, size_t cap) {
   case BW_MV_COLUMN: snprintf(buf, cap, "%s brings a %s to market", who, bw_kind_name(BW_TILE[b].kind)); break;
   case BW_MV_ENOUGH: snprintf(buf, cap, "%s adds no more", who); break;
   case BW_MV_BUY: snprintf(buf, cap, "%s buys a %s", who, bw_kind_name(BW_TILE[b].kind)); break;
-  case BW_MV_PLACE: snprintf(buf, cap, "%s sets the %s in bay %d", who, bw_kind_name(BW_TILE[b].kind), a + 1); break;
+  case BW_MV_PLACE:
+    snprintf(buf, cap, "%s sets the %s on its floor", who, bw_kind_name(BW_TILE[b].kind));
+    break;
   case BW_MV_KEEP: snprintf(buf, cap, "%s keeps the %s for later", who, bw_kind_name(BW_TILE[b].kind)); break;
   case BW_MV_SETKEPT: snprintf(buf, cap, "%s takes out its kept %s", who, bw_kind_name(BW_TILE[b].kind)); break;
   case BW_MV_TEAR: snprintf(buf, cap, "%s tears down a %s", who, bw_kind_name(BW_TILE[b].kind)); break;
@@ -370,8 +378,16 @@ static void draw_panels(const char *const *names) {
     float cwid = text(r.x + r.w - u * 0.08f, r.y - u * 0.01f, u * 0.3f, cw_hex(0xfff2c8ff), line, 2, 0);
     bw_icon(BW_ICON_COIN, cw_v2(r.x + r.w - u * 0.08f - cwid - u * 0.13f, r.y + u * 0.17f), u * 0.22f, CW_WHITE);
     /* the meters: bottle, store, power and what the shift pays at today's price */
+    /* what runs this shift once the seat has chosen; until then the best its floor can do */
     int b, stv, pw;
-    bw_meters(s, p, q->run_mask, &b, &stv, &pw, NULL);
+    bool chosen = s->phase == BW_PH_POWER || s->phase == BW_PH_OVER;
+    for (int i = 0; s->phase == BW_PH_RUN && i < s->oi; i++) chosen = chosen || s->order[i] == p;
+    if (chosen) bw_meters(s, p, q->run_mask, &b, &stv, &pw, NULL);
+    else {
+      bw_plan pl[BW_PLAN_MAX];
+      int np = bw_plans(s, p, s->price, pl, BW_PLAN_MAX);
+      b = pl[np - 1].bottle, stv = pl[np - 1].store, pw = pl[np - 1].power;
+    }
     int pay = (10 * (b < stv ? b : stv) - pw * s->price) * bw_pay_mult(s->round);
     float y = r.y + u * 0.36f, x = r.x + u * 0.16f, isz = u * 0.2f, nsz = u * 0.2f;
     const int icons[3] = { BW_ICON_BOTTLE, BW_ICON_CRATE, BW_ICON_BOLT };
