@@ -436,6 +436,7 @@ void view_init(cw_tree *t) {
   tt->wrap_s = tt->wrap_t = T3_REPEAT;
   t3_material *wood = matte(0xffffff, 0.65f);
   t3_material_set_map(wood, tt);
+  wood->color = (t3_color){ 2.2f, 2.1f, 2.0f }; /* the dark walnut map lifted: the table reads lit, the board still darker (bk_contrast.h, the scene check) */
   t3_geometry *tg = t3_plane_geometry_new(80, 50, 1, 1);
   {
     float *f = (float *)tg->attributes[T3_ATTR_UV]->array;
