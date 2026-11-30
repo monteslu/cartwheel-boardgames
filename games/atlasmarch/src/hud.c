@@ -18,6 +18,30 @@ static cw_color rgb(uint32_t c, float a) {
   return k;
 }
 static cw_color seat_col(int o) { return rgb(AM_SEAT_RGB[o == AM_NEUTRAL ? AM_MAX_P : o], 1); }
+/* WCAG contrast between two sRGB colours */
+static float lum(cw_color c) {
+  float v[3] = { c.r, c.g, c.b }, l[3];
+  for (int i = 0; i < 3; i++) l[i] = v[i] <= 0.04045f ? v[i] / 12.92f : powf((v[i] + 0.055f) / 1.055f, 2.4f);
+  return 0.2126f * l[0] + 0.7152f * l[1] + 0.0722f * l[2];
+}
+static float contrast(cw_color a, cw_color b) {
+  float x = lum(a) + 0.05f, y = lum(b) + 0.05f;
+  return x > y ? x / y : y / x;
+}
+/* the HUD's dark panels and band (the darkest a seat's words sit on) */
+static const cw_color HUD_DARK = { 0.09f, 0.07f, 0.05f, 1 };
+/* a seat's colour for words on the dark HUD: lifted toward white until it reads at 4.5:1 */
+static cw_color seat_text(int o) {
+  cw_color c = seat_col(o);
+  for (int i = 0; i < 20 && contrast(c, HUD_DARK) < 4.5f; i++)
+    c.r += (1 - c.r) * 0.12f, c.g += (1 - c.g) * 0.12f, c.b += (1 - c.b) * 0.12f;
+  return c;
+}
+/* white or dark ink on a seat's colour, whichever reads better */
+static cw_color ink_on(cw_color fill) {
+  cw_color w = CW_WHITE, d = cw_hex(0x16100aff);
+  return contrast(w, fill) >= contrast(d, fill) ? w : d;
+}
 static float text(float x, float y, float size, cw_color col, const char *s, int align, float outline) {
   cw_font f = cw_ui_font_sans();
   cw_text_style st = { .size = size, .color = col, .outline_width = outline, .outline_color = cw_rgba(0.06f, 0.05f, 0.04f, 0.9f),
@@ -117,7 +141,7 @@ static void draw_panels(const char *const *names) {
     char line[96];
     const bk_seat *st = &AV.g->seat[p];
     snprintf(line, sizeof line, "%s%s", names[p], st->kind == BK_SEAT_CPU ? (st->level == 0 ? "  Easy" : st->level == 1 ? "  Normal" : "  Hard") : "");
-    text(r.x + u * 0.2f, r.y + u * 0.05f, u * 0.2f, seat_col(p), line, 0, u * 0.012f);
+    text(r.x + u * 0.2f, r.y + u * 0.05f, u * 0.2f, seat_text(p), line, 0, u * 0.012f);
     if (s->out[p]) {
       text(r.x + r.w - u * 0.08f, r.y + u * 0.06f, u * 0.2f, cw_hex(0xb8a890ff), "out", 2, 0);
       continue;
@@ -192,7 +216,8 @@ static void draw_labels(void) {
       cw_rect d = cw_rect_make(x0, c.y - r, dw, r * 2);
       cw_r2d_round_rect(d, r, 10, seat_col(s->owner[t]));
       cw_r2d_round_rect_lines(d, r, sz.y * 0.0022f, 10, cw_rgba(0.98f, 0.95f, 0.86f, 0.95f));
-      text(x0 + dw * 0.5f, c.y - r * 0.8f, ns, CW_WHITE, n, 1, sz.y * 0.0014f);
+      cw_color ink = ink_on(seat_col(s->owner[t]));
+      text(x0 + dw * 0.5f, c.y - r * 0.8f, ns, ink, n, 1, ink.r > 0.5f ? sz.y * 0.0014f : 0);
     }
     cw_text_style st = { .size = size, .color = cw_hex(0x1c140cff), .outline_width = size * 0.18f, .outline_color = cw_rgba(0.97f, 0.93f, 0.82f, 0.92f),
                          .fixed_size = true, .own_backdrop = true };
@@ -381,7 +406,7 @@ static void foot_draw(const am_state *s, int turn, const char *const *names) {
   bool cpu = am_game_is_cpu(AV.g, turn);
   phase_words(s, line, sizeof line);
   float ps = fit(line, sizeof line, sz.y * 0.028f, min_size, mid_w);
-  float w0 = text(cx, sz.y * 0.892f, ps, seat_col(turn), line, 1, sz.y * 0.002f);
+  float w0 = text(cx, sz.y * 0.892f, ps, seat_text(turn), line, 1, sz.y * 0.002f);
   foot_box(0, cx - w0 * 0.5f, sz.y * 0.892f, w0, line_h(ps));
   int tg = bk_select_target(AV.g->sel, turn);
   if (!(cpu && AV.g->stage == ST_BASE && tg >= 0 && AV.g->act[tg].type == A_NONE)) {
@@ -394,7 +419,7 @@ static void foot_draw(const am_state *s, int turn, const char *const *names) {
   }
   if (cpu) {
     snprintf(line, sizeof line, "%s is thinking", names[turn]);
-    float w2 = text(cx, sz.y * 0.958f, sz.y * 0.025f, seat_col(turn), line, 1, 0);
+    float w2 = text(cx, sz.y * 0.958f, sz.y * 0.025f, seat_text(turn), line, 1, 0);
     foot_box(2, cx - w2 * 0.5f, sz.y * 0.958f, w2, line_h(sz.y * 0.025f));
   } else if (!AV.g->help_open) {
     const char *pr = prompt_for(AV.g);
@@ -407,7 +432,7 @@ static void foot_draw(const am_state *s, int turn, const char *const *names) {
   if (AV.event[0] && AV.event_age < 8 && AV.event_seat >= 0) {
     float x0 = sz.x * 0.7f, w = sz.x * 0.285f;
     float es = sz.y * 0.022f;
-    cw_text_style st = { .size = es, .color = seat_col(AV.event_seat), .wrap_width = w, .align = CW_ALIGN_RIGHT, .fixed_size = true, .own_backdrop = true };
+    cw_text_style st = { .size = es, .color = seat_text(AV.event_seat), .wrap_width = w, .align = CW_ALIGN_RIGHT, .fixed_size = true, .own_backdrop = true };
     cw_r2d_text(f, AV.event, cw_v2(x0, sz.y * 0.925f), &st);
     foot_box(3, x0, sz.y * 0.925f, w, line_h(es) * 2);
   }
@@ -423,14 +448,14 @@ static void draw_results(const char *const *names) {
   am_standing(s, o);
   char line[96];
   snprintf(line, sizeof line, "%s wins the war", names[o[0]]);
-  text(sz.x * 0.5f, r.y + sz.y * 0.025f, sz.y * 0.05f, seat_col(o[0]), line, 1, 0);
+  text(sz.x * 0.5f, r.y + sz.y * 0.025f, sz.y * 0.05f, seat_text(o[0]), line, 1, 0);
   text(r.x + r.w * 0.62f, r.y + sz.y * 0.1f, sz.y * 0.024f, cw_hex(0xd8c8a8ff), "regions", 1, 0);
   text(r.x + r.w * 0.85f, r.y + sz.y * 0.1f, sz.y * 0.024f, cw_hex(0xd8c8a8ff), "troops", 1, 0);
   for (int k = 0; k < s->players; k++) {
     int p = o[k];
     float y = r.y + sz.y * (0.14f + 0.07f * (float)k);
     snprintf(line, sizeof line, "%d. %s%s", k + 1, names[p], s->out[p] ? "  (out)" : "");
-    text(r.x + r.w * 0.06f, y, sz.y * 0.034f, seat_col(p), line, 0, 0);
+    text(r.x + r.w * 0.06f, y, sz.y * 0.034f, seat_text(p), line, 0, 0);
     snprintf(line, sizeof line, "%d", am_regions_of(s, p));
     text(r.x + r.w * 0.62f, y, sz.y * 0.034f, CW_WHITE, line, 1, 0);
     snprintf(line, sizeof line, "%d", am_troops_of(s, p));
