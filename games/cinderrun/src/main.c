@@ -25,6 +25,7 @@
 #include "cartwheel/ui.h"
 #include "game.h"
 #include "sound.h"
+#include "tips.h"
 #include "view.h"
 
 static const char *const SEAT_NAMES[CR_MAX_TEAMS] = { "Ember", "Tide", "Sage", "Brass" };
@@ -104,7 +105,7 @@ static const char *const HOW[] = {
 static void how_card(cw_vec2 sz, bool prompt) {
   cw_font f = cw_ui_font_sans();
   float u = sz.y / 54.0f;
-  float w = sz.x * 0.78f, h = u * 25.5f, x = (sz.x - w) * 0.5f, y = sz.y * 0.13f;
+  float w = sz.x * 0.78f, h = u * 28.0f, x = (sz.x - w) * 0.5f, y = sz.y * 0.13f;
   cw_r2d_rect(cw_rect_make(x, y, w, h), cw_rgba(0.08f, 0.065f, 0.055f, 0.95f));
   cw_r2d_rect(cw_rect_make(x, y, w, u * 0.3f), cw_rgba(0.95f, 0.45f, 0.12f, 1));
   cw_color ink = cw_rgba(0.96f, 0.92f, 0.85f, 1);
@@ -114,6 +115,7 @@ static void how_card(cw_vec2 sz, bool prompt) {
     cw_text_style ls = { .size = u * 1.12f, .color = ink, .wrap_width = w - u * 3, .align = CW_ALIGN_LEFT };
     cw_r2d_text(f, HOW[i], cw_v2(x + u * 1.5f, y + u * (4.4f + 2.45f * (float)i)), &ls);
   }
+  cw_prompt_text(f, "Rest the cursor or the pointer on anything to read it;   {look} look closer", -1, cw_v2(sz.x * 0.5f, y + u * 24.0f), u * 1.12f, ink, CW_ALIGN_CENTER);
   if (prompt) cw_prompt_text(f, "{ok} start the race", -1, cw_v2(sz.x * 0.5f, y + h - u * 1.9f), u * 1.2f, cw_rgba(1, 0.8f, 0.5f, 1), CW_ALIGN_CENTER);
 }
 static void how_to_play(cw_vec2 sz, void *user) { (void)user; how_card(sz, false); }
@@ -170,6 +172,7 @@ static void init(void *user) {
   bk_title_desc(&d, &TITLE);
   cw_shell_init(&d);
   cr_game_init(&M.g);
+  cr_tips_init(); /* after the game's own actions: adds look */
   M.tree = cw_scene_app_tree();
   M.world = cw_node_get(cw_tree_root(M.tree), "World");
   M.cam = cw_node_get(M.world, "Camera");
@@ -350,7 +353,7 @@ static const char *seat_label(int t) {
 
 /* a car in profile, facing right, w wide at (x, y) the top-left: the Dart low with a wing, the Hammer a tall cab behind a
  * plough, the Sting a buggy with a gun on top */
-static void car_icon(int kind, float x, float y, float w, cw_color body, cw_color dark) {
+void cr_car_icon(int kind, float x, float y, float w, cw_color body, cw_color dark) {
   float h = w * 0.5f, wr = w * 0.12f;
   if (kind == CR_DART) {
     cw_r2d_rect(cw_rect_make(x, y + h * 0.42f, w, h * 0.32f), body);
@@ -373,13 +376,19 @@ static void car_icon(int kind, float x, float y, float w, cw_color body, cw_colo
   cw_r2d_circle(cw_v2(x + w * 0.78f, y + h * 0.8f), wr, 16, dark);
 }
 
+/* a crew's panel across the top */
+cw_rect cr_panel_rect(int t, int n, cw_vec2 sz) {
+  float u = sz.y / 54.0f, pw = sz.x * 0.205f, gap = sz.x * 0.01f, tot = (float)n * pw + (float)(n - 1) * gap, x0 = (sz.x - tot) * 0.5f;
+  return cw_rect_make(x0 + (float)t * (pw + gap), u * 0.5f, pw, u * 5.6f);
+}
+
 static void crew_panels(cw_vec2 sz, float u, int turn) {
   cw_font f = cw_ui_font_sans();
   const cr_state *s = view_shown();
   int n = s->teams;
-  float pw = sz.x * 0.205f, gap = sz.x * 0.01f, tot = (float)n * pw + (float)(n - 1) * gap, x0 = (sz.x - tot) * 0.5f, y0 = u * 0.5f;
   for (int t = 0; t < n; t++) {
-    float x = x0 + (float)t * (pw + gap);
+    cw_rect pr = cr_panel_rect(t, n, sz);
+    float x = pr.x, pw = pr.w, y0 = pr.y;
     cw_color c = bk_seat_color(t);
     bool on = t == turn;
     float h = u * 5.6f;
@@ -400,7 +409,7 @@ static void crew_panels(cw_vec2 sz, float u, int turn) {
       cw_color body = c, dark = cw_rgba(0.08f, 0.06f, 0.05f, 1);
       if (car->state == CR_WRECKED) body = cw_rgba(0.22f, 0.2f, 0.19f, 1);
       if (car->state == CR_LOST) body = cw_rgba(c.r, c.g, c.b, 0.3f), dark = cw_rgba(0.08f, 0.06f, 0.05f, 0.3f);
-      car_icon(k, cx, cy, iw, body, dark);
+      cr_car_icon(k, cx, cy, iw, body, dark);
       float tx = cx + iw + u * 0.25f;
       if (car->state == CR_RUN) {
         char hp[8];
@@ -419,64 +428,6 @@ static void crew_panels(cw_vec2 sz, float u, int turn) {
   }
 }
 
-/* what the thing under the cursor would do, in plain words */
-static void focus_text(char *out, size_t cap, char *detail, size_t dcap) {
-  out[0] = detail[0] = 0;
-  const cr_state *s = cr_game_state(&M.g);
-  int turn = bk_match_turn(M.g.match);
-  int t = bk_select_target(M.g.sel, turn);
-  if (t < 0 || !cr_game_target_on(&M.g, t)) return;
-  bk_move m = cr_game_move_of(&M.g, t);
-  switch (CR_MV_KIND(m)) {
-  case CR_M_DIE: {
-    int v = s->dice[CR_MV_A(m)];
-    snprintf(out, cap, "Drive %d rows with this die", v);
-    snprintf(detail, dcap, "a Dart drives one row further; a car at the back rides the ash wind two further");
-    break;
-  }
-  case CR_M_CAR: {
-    const cr_car *c = &s->car[CR_MV_A(m)];
-    int reach = cr_reach(c->kind, s->dice[s->die]) + (c->row < CR_SEC_ROWS ? CR_TAILWIND : 0);
-    snprintf(out, cap, "%s's %s: up to %d rows", SEAT_NAMES[c->team], KIND_NAME[c->kind], reach);
-    snprintf(detail, dcap, "%s", c->kind == CR_DART ? "quick and light: one row further on every die" :
-                                 c->kind == CR_HAMMER ? "rams for two and takes nothing ramming" : "carries the gun: fires up to four rows");
-    break;
-  }
-  case CR_M_PATH: {
-    cr_drive d;
-    int a = CR_MV_A(m);
-    if (!cr_simulate(s, s->pick_car, s->dice[s->die], a - 1, &d)) return;
-    const char *way = a == 0 ? "Veer left" : a == 1 ? "Straight on" : "Veer right";
-    int rows = d.row[d.n - 1] - d.row[0];
-    if (d.home) snprintf(out, cap, "%s: across the finish line", way);
-    else snprintf(out, cap, "%s: %d row%s", way, rows, rows == 1 ? "" : "s");
-    if (d.hit_car >= 0) {
-      const cr_car *o = &s->car[d.hit_car];
-      const char *verb = d.bump == CR_B_RAM ? "rams" : d.bump == CR_B_SWIPE ? "shoves aside" : d.bump == CR_B_PINNED ? "pins" : "shoves off the road";
-      snprintf(detail, dcap, "%s %s's %s%s%s", verb, SEAT_NAMES[o->team], o->team == s->team ? "own " : "", KIND_NAME[o->kind],
-               d.wrecked_hit ? ": wrecks it" : d.hit_damage == 2 ? ": two hits" : ": one hit");
-    } else if (d.bump == CR_B_CRASH) snprintf(detail, dcap, "crashes into %s: one hit", CR_TKIND(s->terrain[d.bump_row][d.bump_lane]) == CR_T_WRECK ? "a wreck" : "a boulder");
-    else if (d.event[d.n - 1] == CR_E_SLICK) snprintf(detail, dcap, "spins to a stop on the ash");
-    else if (d.bump == CR_B_EDGE) snprintf(detail, dcap, "stops at the end of the laid road");
-    else if (d.bump == CR_B_STUCK) snprintf(detail, dcap, "bogs down in loose cinder");
-    if (d.self_damage && d.bump != CR_B_CRASH) {
-      size_t l = strlen(detail);
-      snprintf(detail + l, dcap - l, "%s%s", l ? "; " : "", d.wrecked_self ? "it is wrecked" : "it takes a hit");
-    }
-    break;
-  }
-  case CR_M_TARGET: {
-    const cr_car *o = &s->car[CR_MV_A(m)];
-    snprintf(out, cap, "Fire at %s's %s", SEAT_NAMES[o->team], KIND_NAME[o->kind]);
-    snprintf(detail, dcap, "roll the damage die: 4 or 5 one hit, 6 two hits (it has %d left)", o->hull);
-    break;
-  }
-  case CR_M_HOLD: snprintf(out, cap, "Hold fire and end the turn"); break;
-  case CR_M_ROCK: snprintf(out, cap, "Roll a boulder down here"); snprintf(detail, dcap, "a car that hits it gives you a point, three if it wrecks"); break;
-  case CR_M_PASS: snprintf(out, cap, "Pass: no boulder this turn"); break;
-  default: break;
-  }
-}
 
 static void hud(cw_vec2 sz, float dt) {
   cw_font f = cw_ui_font_sans();
@@ -536,17 +487,7 @@ static void hud(cw_vec2 sz, float dt) {
     cw_prompt_text(f, line, -1, at, u * 1.25f, ink, CW_ALIGN_CENTER);
     return;
   }
-  /* the focus panel: what the choice under the cursor does */
-  char focus[96], detail[128];
-  focus_text(focus, sizeof focus, detail, sizeof detail);
-  if (focus[0]) {
-    float w = fmaxf(text_w(f, focus, u * 1.55f), text_w(f, detail, u * 1.1f)) + u * 3;
-    float y = sz.y - u * 8.1f;
-    cw_r2d_rect(cw_rect_make((sz.x - w) * 0.5f, y, w, u * (detail[0] ? 4.4f : 2.7f)), cw_rgba(0.05f, 0.04f, 0.035f, 0.88f));
-    cw_r2d_rect(cw_rect_make((sz.x - w) * 0.5f, y, u * 0.3f, u * (detail[0] ? 4.4f : 2.7f)), bk_seat_color(turn));
-    text_c(f, focus, sz.x * 0.5f, y + u * 0.45f, u * 1.55f, CW_WHITE, 0);
-    if (detail[0]) text_c(f, detail, sz.x * 0.5f, y + u * 2.55f, u * 1.1f, cw_rgba(0.9f, 0.84f, 0.74f, 1), 0);
-  }
+  /* what the choice under the cursor does: its tooltip (tips.c) */
   const char *p = s->phase == CR_P_DIE ? "{left|right} choose a die    {ok} drive with it" :
                   s->phase == CR_P_CAR ? "{left|right} choose a car    {ok} drive it    {back} undo" :
                   s->phase == CR_P_PATH ? "{up|down} choose the way    {ok} go    {back} undo" :
@@ -568,6 +509,8 @@ static void render(void *user, double alpha) {
     cw_vec2 sz = cw_r2d_canvas_size();
     hud(sz, dt);
     if (M.help) how_card(sz, true);
+    if (M.help || bk_match_over(M.g.match)) cr_tips_hide(dt); /* the card or the results cover the table */
+    else cr_tips_draw(&M.g, dt);
     cw_r2d_end();
   }
   cw_shell_draw();

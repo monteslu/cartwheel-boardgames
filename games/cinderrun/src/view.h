@@ -38,4 +38,11 @@ const cr_view_stats *view_stats(void);
 /* the text the table says right now about the last thing that happened (empty: nothing), and how faded (0..1) */
 const char *view_banner(float *alpha);
 
+
+/* for the tooltips (tips.c) */
+const cr_state *view_table_state(void);                     /* the state the table shows this frame */
+cw_rect view_rect(t3_vec3 c, float hx, float hz, cw_vec2 canvas); /* a table rectangle (centre, half sizes) on the canvas */
+t3_vec3 view_cell(float row, float lane);                   /* a road cell's centre in the world */
+bool view_car_at(int c, t3_vec3 *at);                       /* where car c is drawn now (false: not shown, or a wreck) */
+
 #endif

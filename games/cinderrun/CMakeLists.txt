@@ -4,7 +4,7 @@
 #   cinderrun_test_rules   the rules, random and CPU games and their controls, headless (native only; tests/cinderrun-rules.mjs)
 #   cinderrun_cpu_bench    CPU level against CPU level over seeded games (native only)
 set(CR_RULES src/rules.c)
-set(CR_SRC src/main.c src/game.c src/view.c src/fx.c src/art.c src/geo.c src/sound.c ${CR_RULES})
+set(CR_SRC src/main.c src/tips.c src/game.c src/view.c src/fx.c src/art.c src/geo.c src/sound.c ${CR_RULES})
 set(CR_META TITLE "Cinder Run" DESCRIPTION "Three cars a crew, one black-sand road through the ash badlands that falls away behind you. Roll the dice, ram, shove and shoot your way to the finish against friends or the computer, two to four crews." AUTHOR "Luis Montes")
 set(CR_ASSETS ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ART ${CMAKE_CURRENT_SOURCE_DIR}/art)
 set(CR_PROGRAMS PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/cinderrun.txt)

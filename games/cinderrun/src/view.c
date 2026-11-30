@@ -1283,3 +1283,21 @@ void view_hud(const cr_game *g, cw_vec2 sz, float dt) {
   }
   bk_deltas_draw(&V.deltas, cw_ui_font_sans(), u * 2.2f);
 }
+
+/* ── for the tooltips (tips.c): where the table's things are on the canvas ── */
+const cr_state *view_table_state(void) { return V.qn ? &V.q[0].before : &V.shown; }
+cw_rect view_rect(t3_vec3 c, float hx, float hz, cw_vec2 canvas) {
+  cw_rect vp = { 0, 0, canvas.x, canvas.y };
+  float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+  for (int i = 0; i < 4; i++) {
+    cw_vec2 q = cw_camera3d_world_to_screen(V.cam, vp, (t3_vec3){ c.x + (i & 1 ? hx : -hx), c.y, c.z + (i & 2 ? hz : -hz) }, NULL);
+    x0 = fminf(x0, q.x), y0 = fminf(y0, q.y), x1 = fmaxf(x1, q.x), y1 = fmaxf(y1, q.y);
+  }
+  return cw_rect_make(x0, y0, x1 - x0, y1 - y0);
+}
+t3_vec3 view_cell(float row, float lane) { return cell(row, lane); }
+bool view_car_at(int c, t3_vec3 *at) {
+  pose p = car_pose(c);
+  *at = p.at;
+  return p.shown && !p.wreck;
+}

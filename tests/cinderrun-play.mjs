@@ -24,6 +24,7 @@ import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { tipHover } from './lib/tiphover.mjs';
 
 const argv = process.argv.slice(2);
 if (!process.env.CW_GPU_SUITE_INNER) {
@@ -105,6 +106,7 @@ async function moves(gpu, { control = false } = {}) {
     let s = await st();
     if (s.help) { await press('south', 12); s = await st(); }
     check(s.help === 0, `${gpu}: the how-to card closes on confirm`);
+    if (!control) await tipHover(h, check, `${gpu}: the middle crew's panel`, 0.5, 0.061);
     for (let iter = 0; iter < 700; iter++) {
       s = await settle();
       if (s.over) break;

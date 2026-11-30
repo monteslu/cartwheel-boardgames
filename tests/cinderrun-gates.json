@@ -50,5 +50,65 @@
   { "name": "cinderrun-play", "script": "tests/cinderrun-play.mjs",
     "note": "romdev, GL and WebGPU: every kind of move through the pad and the pointer with the rules state checked after each, an undo, the match replayed from its recording; and a newcomer's whole race on the pad from what the screen offers, every kind of move used. Control: holding fire left off the table is never played." },
   { "name": "cinderrun-flash", "script": "tests/cinderrun-flash.mjs",
-    "note": "romdev, GL and WebGPU: a stretch of CPU racing with blasts, fires and shots checked frame by frame against the photosensitive flash rules (the engine's flash-check), whose 8 Hz strobe control must fail." }
+    "note": "romdev, GL and WebGPU: a stretch of CPU racing with blasts, fires and shots checked frame by frame against the photosensitive flash rules (the engine's flash-check), whose 8 Hz strobe control must fail." },
+  {
+    "name": "cinderrun-tips",
+    "app": "cinderrun_auto",
+    "frames": 14000,
+    "env": {
+      "BK_TIP_SWEEP": "1",
+      "CINDERRUN_SEATS": "c1,c0,c2",
+      "CINDERRUN_SEED": "6"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "CINDERRUN_SEATS": "c1,c0,c2",
+      "CINDERRUN_SEED": "6",
+      "BK_TIP_DROP": "hazard"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_things",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "the tooltip sweep (bk_tip.h): through a three-crew CPU race every target and every table and HUD region (cars, dice, ways, the token, ridge lanes, hazards, the cinder edges and finish, crew panels, the round) is described every frame, every car shows its profile big, the pointer can rest on each, and every kind of the inventory is seen. Control: the hazards words removed must fail"
+  },
+  {
+    "name": "cinderrun-tips-zoom",
+    "app": "cinderrun_auto",
+    "frames": 3000,
+    "env": {
+      "BK_TIP_SWEEP": "1",
+      "CINDERRUN_SEATS": "c1,c0,c2",
+      "CINDERRUN_SEED": "6"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "CINDERRUN_SEATS": "c1,c0,c2",
+      "CINDERRUN_SEED": "6",
+      "BK_TIP_DROP_ZOOM": "car"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every car tooltip shows the car drawn big. Control: the cars close-up removed must fail"
+  }
 ]
