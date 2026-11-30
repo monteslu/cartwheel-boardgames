@@ -1,12 +1,12 @@
 /* Ashlar: lead a city-state through three ages, drafting cards from open hands to build a city and raise a wonder.
- * Three or four seats, people or CPUs, at one table (rules.h has the rules). rules.c is pure, game.c runs the match,
+ * Two to four seats, people or CPUs, at one table; two play with a neutral third city (rules.h has the rules). rules.c is pure, game.c runs the match,
  * view.c and hud.c draw it.
  *
  *   ashlar        the game
  *   ashlar_auto   CPUs on every seat, match after match (cart-smoke runs it)
  *
- * Test switches (cw_test_env): ASHLAR_SEATS=p,c1,c1 (bk_lobby_test_start: p a pad, h a hot seat, c0..c2 a CPU; fewer
- * than three seats are filled with Normal CPUs), ASHLAR_SEED=<n>, ASHLAR_FAST=1 (CPUs without pauses), ASHLAR_NEWCOMER=1
+ * Test switches (cw_test_env): ASHLAR_SEATS=p,c1,c1 (bk_lobby_test_start: p a pad, h a hot seat, c0..c2 a CPU; two
+ * seats play the neutral-city game, one seat is filled with two Normal CPUs), ASHLAR_SEED=<n>, ASHLAR_FAST=1 (CPUs without pauses), ASHLAR_NEWCOMER=1
  * (a person's cursor starts on a kind of move not made yet), ASHLAR_TEST_HIDE=<kind> (the table never offers a person
  * that kind of move: the every-move test's control), ASHLAR_HELP=0 (no how-to-play card at the start),
  * ASHLAR_TEST_MUTE=1 (no sound: the sound check's control), ASHLAR_PAUSE_AT=<age>:<pick> (play stops there: the art's moments), ASHLAR_ONE_MATCH=1 (the self-playing cart stops after one
@@ -34,10 +34,11 @@ static struct {
   cw_node world, cam;
   bool playing, fresh, started_by_env;
   uint64_t start_seed;
-  int32_t players, phase, age, pick, turn, first, score[AS_MAX_P], coins[AS_MAX_P], stages[AS_MAX_P], shields[AS_MAX_P], city[AS_MAX_P],
+  int32_t players, people, neutral, neutral_turn, t_build, phase, age, pick, turn, first, score[AS_MAX_P], coins[AS_MAX_P], stages[AS_MAX_P], shields[AS_MAX_P], city[AS_MAX_P],
       civ[AS_MAX_P], hand[AS_MAX_P], decisions, undos, pointer_picks, pad_moves, cpu_moves, matches, games_done, winner, help, target,
       target_kind, ntargets, last_kind, kinds_used, kinds_missing, banner, first_over, sounds, sound_kinds;
-  int32_t slot_kinds[AS_HAND], tkind[LY_TARGETS], tpx[LY_TARGETS * 2], pad_kinds[AS_KINDS_N], pointer_kinds[AS_KINDS_N];
+  int32_t slot_kinds[AS_HAND_CAP], tkind[LY_TARGETS], tpx[LY_TARGETS * 2], pad_kinds[AS_KINDS_N], pointer_kinds[AS_KINDS_N];
+  int32_t seat_scale[AS_MAX_P], seat_cover;
   int32_t cards_landed, stages_landed, ghost_shown, coins_flown, battles_shown, lifted_px_w, small_px_w;
   uint32_t hash;
   int32_t replaying, replay_done, replay_match, replay_hash_match;
@@ -72,10 +73,11 @@ static void pause_item(int index, void *user) {
 }
 
 static const char *const CREDIT_LINES[] = {
-  "A card-drafting game of city-states and wonders for three or four players, people or computer players.",
+  "A card-drafting game of city-states and wonders for two to four players, people or computer players.",
   "Code, rules and all art: this repository (MIT). The cards, icons, wonders and table are drawn and built by code in games/ashlar/src, and the "
   "sounds are made by games/ashlar/src/sound.c.",
   "One change from the original: every hand lies face up, and the picks of a round go one seat at a time.",
+  "Two players play the original's two-player variant: a neutral third city between them, played each round by whoever holds its marker.",
   "Font: Fira Sans (the engine's built-in sans), SIL Open Font License 1.1.",
   NULL,
 };
@@ -145,7 +147,8 @@ static void init(void *user) {
   cw_node3d_look_at(V.cam, (t3_vec3){ 0, 0, 0.9f }, (t3_vec3){ 0, 1, 0 });
   as_game_init(&V.g, V.world);
   as_view_init(V.tree, V.world, V.cam, &V.g);
-  DBG_I("players", players), DBG_I("phase", phase), DBG_I("age", age), DBG_I("pick", pick), DBG_I("turn", turn), DBG_I("first", first);
+  DBG_I("players", players), DBG_I("people", people), DBG_I("neutral", neutral), DBG_I("neutral_turn", neutral_turn), DBG_I("t_build", t_build);
+  DBG_I("phase", phase), DBG_I("age", age), DBG_I("pick", pick), DBG_I("turn", turn), DBG_I("first", first);
   DBG_A("score", score, AS_MAX_P), DBG_A("coins", coins, AS_MAX_P), DBG_A("stages", stages, AS_MAX_P), DBG_A("shields", shields, AS_MAX_P);
   DBG_A("city", city, AS_MAX_P), DBG_A("civ", civ, AS_MAX_P), DBG_A("hand", hand, AS_MAX_P);
   cw_debug_u32("as.hash", &V.hash);
@@ -153,10 +156,12 @@ static void init(void *user) {
   DBG_I("cpu_moves", cpu_moves), DBG_I("matches", matches), DBG_I("games_done", games_done), DBG_I("winner", winner), DBG_I("help", help);
   DBG_I("target", target), DBG_I("target_kind", target_kind), DBG_I("ntargets", ntargets), DBG_I("last_kind", last_kind);
   DBG_I("kinds_used", kinds_used), DBG_I("kinds_missing", kinds_missing), DBG_I("banner", banner), DBG_I("first_over", first_over), DBG_I("sounds", sounds), DBG_I("sound_kinds", sound_kinds);
-  DBG_A("tkind", tkind, LY_TARGETS), DBG_A("slot_kinds", slot_kinds, AS_HAND), DBG_A("tpx", tpx, LY_TARGETS * 2), DBG_A("pad_kinds", pad_kinds, AS_KINDS_N);
+  DBG_A("tkind", tkind, LY_TARGETS), DBG_A("slot_kinds", slot_kinds, AS_HAND_CAP), DBG_A("tpx", tpx, LY_TARGETS * 2), DBG_A("pad_kinds", pad_kinds, AS_KINDS_N);
   DBG_A("pointer_kinds", pointer_kinds, AS_KINDS_N);
   DBG_I("cards_landed", cards_landed), DBG_I("stages_landed", stages_landed), DBG_I("ghost_shown", ghost_shown);
   DBG_I("coins_flown", coins_flown), DBG_I("battles_shown", battles_shown), DBG_I("lifted_px_w", lifted_px_w), DBG_I("small_px_w", small_px_w);
+  cw_debug_field("bk.seat_scale", V.seat_scale, CW_DBG_I32, AS_MAX_P); /* each seat's tableau scale, x1000 */
+  cw_debug_i32("bk.seat_cover", &V.seat_cover);                        /* the screen share the seats' mats cover, per mille */
   DBG_I("replaying", replaying), DBG_I("replay_done", replay_done), DBG_I("replay_match", replay_match), DBG_I("replay_hash_match", replay_hash_match);
   cw_debug_command("replay", "replay: replay the match from its start out of its own recording, then compare (as.replay_match)", cmd_replay);
 }
@@ -187,6 +192,8 @@ static void fixed_update(void *user, double dt) {
 #endif
   }
   const as_state *s = as_game_state(&V.g);
+  V.people = s->people, V.neutral = s->neutral, V.neutral_turn = (s->phase == AS_PH_PICK || s->phase == AS_PH_ACT) && as_neutral_turn(s);
+  V.t_build = LY_T_BUILD;
   V.players = s->players, V.phase = s->phase, V.age = s->age, V.pick = s->pick, V.turn = bk_match_turn(V.g.match), V.first = s->first;
   for (int p = 0; p < AS_MAX_P; p++) {
     bool in = p < s->players;
@@ -207,11 +214,12 @@ static void fixed_update(void *user, double dt) {
   V.kinds_used = V.kinds_missing = 0;
   for (int k = 1; k < AS_KINDS_N; k++) {
     V.pad_kinds[k] = V.g.pad_kinds[k], V.pointer_kinds[k] = V.g.pointer_kinds[k];
+    if (k >= AS_KINDS_3P && s->neutral < 0) continue; /* the neutral city's kinds exist at two players only */
     V.kinds_used += V.g.pad_kinds[k] + V.g.pointer_kinds[k] > 0;
     V.kinds_missing += V.g.pad_kinds[k] + V.g.pointer_kinds[k] == 0;
   }
-  for (int i = 0; i < AS_HAND; i++)
-    V.slot_kinds[i] = V.turn >= 0 && s->phase == AS_PH_PICK && i < s->p[V.turn].hand_n ? (int32_t)as_card_kinds(s, V.turn, i) : 0;
+  for (int i = 0; i < AS_HAND_CAP; i++)
+    V.slot_kinds[i] = V.turn >= 0 && s->phase == AS_PH_PICK && i < s->p[V.turn].hand_n ? (int32_t)as_card_kinds(s, i) : 0;
   V.target = V.turn >= 0 ? bk_select_target(V.g.sel, V.turn) : -1;
   V.target_kind = as_target_kind(&V.g, V.target);
   V.ntargets = 0;
@@ -236,6 +244,8 @@ static void update(void *user, double dt) {
   const as_view_stats *st = as_view_stats_get();
   V.cards_landed = st->cards_landed, V.stages_landed = st->stages_landed, V.ghost_shown = st->ghost_shown;
   V.coins_flown = st->coins_flown, V.battles_shown = st->battles_shown, V.lifted_px_w = st->lifted_px_w, V.small_px_w = st->small_px_w;
+  for (int p = 0; p < AS_MAX_P; p++) V.seat_scale[p] = st->seat_scale[p];
+  V.seat_cover = st->seat_cover;
   V.sounds = as_sound_count(), V.sound_kinds = as_sound_kinds();
   V.banner = AV.banner_t > 0;
 }

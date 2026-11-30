@@ -1,12 +1,14 @@
 // Ashlar: every kind of move played through the real UI through romdev, each once on the pad and once with the
 // pointer, and each checked against the rules (the match's state hash moved, and the game's count of people's moves of
 // that kind, by that input, went up by one). Kinds (game.h AS_KIND_*): pick a card, build with its own goods or coins,
-// build free by a chain, build buying goods from a neighbour, raise a wonder stage, sell.
+// build free by a chain, build buying goods from a neighbour, raise a wonder stage, sell; and at two players the marker
+// holder's pick of the neutral city's card and what the neutral city does with it.
 //
 //   node tests/ashlar-moves.mjs [--gpu gl|webgpu] [--out out/ashlar] [--seeds 11,12,13]
 //
-// Seats: a person on pad 1 and two Easy computers, short waits. On its pick the test chooses a card that offers a kind
-// still lacking an input (as.slot_kinds), then that kind's plaque; the pad walks the d-pad toward the choice's point on
+// Seats: a person on pad 1 and two Easy computers, short waits (then a person and one Easy computer for the neutral
+// city's two kinds). On its pick the test chooses a card that offers a kind still lacking an input (as.slot_kinds), then
+// that kind's plaque (the targets' indices come from the game: as.t_build is the first plaque); the pad walks the d-pad toward the choice's point on
 // screen and confirms; the pointer taps to point and taps again to choose. Up to six matches until every kind has both.
 // CONTROLS that must fail: a tap away from every choice, confirm while the how-to-play card is up, and a match with
 // ASHLAR_TEST_HIDE=sell (the table never lights the sell plaque for a person; with no other play the person is stuck,
@@ -30,15 +32,17 @@ const SEEDS = arg('--seeds', '11,12,13,14,15,16').split(',').map(Number);
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; };
 
-const KIND = [null, 'pick', 'build', 'stage', 'sell', 'chain build', 'trade build'];
-const KINDS = [1, 2, 3, 4, 5, 6];
+const KIND = [null, 'pick', 'build', 'stage', 'sell', 'chain build', 'trade build', 'neutral city pick', 'neutral city play'];
+const KINDS = [1, 2, 3, 4, 5, 6, 7, 8];
+const TWO = [7, 8]; /* the neutral city's kinds: only at two players */
 const done = { pad: new Set(), pointer: new Set() };
 const need = (k) => !done.pad.has(k) ? 'pad' : !done.pointer.has(k) ? 'pointer' : null;
-const allDone = () => KINDS.every((k) => !need(k));
+const allDone = (ks = KINDS) => ks.every((k) => !need(k));
 const PICK = 3, ACT = 4;
 
-async function match(seed, hide = '') {
-  const h = await openCart('ashlar', { gpu: GPU, seed: 1, tag: `moves-${GPU}-${seed}${hide}` });
+async function match(seed, hide = '', seats = 'p,c0,c0') {
+  const h = await openCart('ashlar', { gpu: GPU, seed: 1, tag: `moves-${GPU}-${seed}${hide}-${seats.length}` });
+  const want = seats === 'p,c0' ? TWO : KINDS.filter((k) => !TWO.includes(k));
   const k = (h.loaded.fbWidth || 1280) / 1280;
   const st = async () => { const s = await h.state(); const o = {}; for (const [n, v] of Object.entries(s)) if (n.startsWith('as.')) o[n.slice(3)] = v; return o; };
   const tap = (frame, button, len = 3) => ({ frame, buttons: [button], until: frame + len });
@@ -80,7 +84,7 @@ async function match(seed, hide = '') {
   };
   const sawSell = { lit: false };
   try {
-    await h.command(`env ASHLAR_SEATS=p,c0,c0 ASHLAR_SEED=${seed} ASHLAR_FAST=1${hide ? ` ASHLAR_TEST_HIDE=${hide}` : ''}`);
+    await h.command(`env ASHLAR_SEATS=${seats} ASHLAR_SEED=${seed} ASHLAR_FAST=1${hide ? ` ASHLAR_TEST_HIDE=${hide}` : ''}`);
     let s = await st();
     for (let n = 0; !s.help && n < 600; n += 20) { await h.step(20); s = await st(); }
     if (!hide && seed === SEEDS[0]) {
@@ -99,19 +103,20 @@ async function match(seed, hide = '') {
       s = await st();
       check(s.hash === b.hash && s.pointer_picks === b.pointer_picks, `${GPU} CONTROL: a tap away from every choice plays no move: caught`);
     }
-    for (let guard = 0; s.winner < 0 && guard < 400 && (hide || !allDone()); guard++) {
+    const TB = s.t_build; /* the first plaque's target: the hand's slots come before it */
+    for (let guard = 0; s.winner < 0 && guard < 400 && (hide || !allDone(want)); guard++) {
       if (!mine(s)) { s = await settle(s, hide ? 900 : 9000); if (hide && !mine(s)) break; continue; }
-      if (s.phase === ACT && s.tkind[9] === 4) sawSell.lit = true;
+      if (s.phase === ACT && s.tkind[TB + 2] === 4) sawSell.lit = true;
       if (hide && guard > 24) break;
       let pick = -1, kind = 0;
       if (s.phase === PICK) {
-        for (let i = 0; i < 7 && pick < 0; i++) if (s.tkind[i] && KINDS.some((kk) => kk > 1 && need(kk) && (s.slot_kinds[i] >> kk & 1))) pick = i;
-        if (pick < 0) pick = s.tkind.findIndex((x, i) => i < 7 && x > 0);
-        kind = 1;
+        for (let i = 0; i < TB && pick < 0; i++) if (s.tkind[i] && KINDS.some((kk) => kk > 1 && kk < 7 && need(kk) && (s.slot_kinds[i] >> kk & 1))) pick = i;
+        if (pick < 0) pick = s.tkind.findIndex((x, i) => i < TB && x > 0);
+        kind = s.tkind[pick]; /* 1, or 7 on the neutral city's pick */
       } else {
-        for (let t = 7; t < 10 && pick < 0; t++) if (s.tkind[t] && need(s.tkind[t])) pick = t;
-        if (pick < 0) for (let t = 7; t < 10 && pick < 0; t++) if (s.tkind[t] && s.tkind[t] !== 4) pick = t;
-        if (pick < 0) pick = s.tkind.findIndex((x, i) => i >= 7 && x > 0);
+        for (let t = TB; t < TB + 3 && pick < 0; t++) if (s.tkind[t] && need(s.tkind[t])) pick = t;
+        if (pick < 0) for (let t = TB; t < TB + 3 && pick < 0; t++) if (s.tkind[t] && s.tkind[t] !== 4) pick = t;
+        if (pick < 0) pick = s.tkind.findIndex((x, i) => i >= TB && x > 0);
         kind = s.tkind[pick];
       }
       const how = need(kind) ?? 'pad';
@@ -129,7 +134,8 @@ async function match(seed, hide = '') {
   return sawSell.lit;
 }
 
-for (const seed of SEEDS) { if (allDone()) break; await match(seed); }
+for (const seed of SEEDS) { if (allDone(KINDS.filter((k) => !TWO.includes(k)))) break; await match(seed); }
+for (const seed of SEEDS) { if (allDone(TWO)) break; await match(seed, '', 'p,c0'); }
 for (const kd of KINDS) check(done.pad.has(kd) && done.pointer.has(kd), `${GPU}: ${KIND[kd]} played on the pad (${done.pad.has(kd)}) and with the pointer (${done.pointer.has(kd)})`);
 const lit = await match(SEEDS[0], 'sell');
 check(!lit, `${GPU} CONTROL: with ASHLAR_TEST_HIDE=sell the sell plaque is never lit for the person, so this test could not find it: caught`);

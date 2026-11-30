@@ -94,13 +94,14 @@ async function play(gpu, { control = '' } = {}) {
     }
     s = await press('south');
     check(s.help === 0, `${gpu}: confirm closes the card (help ${s.help})`);
+    const TB = s.t_build; /* the first plaque's target: the hand's slots come before it */
     const c0 = s.target;
-    check(c0 >= 0 && c0 < 7 && s.tkind[c0] > 0, `${gpu}: the cursor starts on a card of the lifted hand (target ${c0})`);
+    check(c0 >= 0 && c0 < TB && s.tkind[c0] > 0, `${gpu}: the cursor starts on a card of the lifted hand (target ${c0})`);
     s = await press(c0 < 6 ? 'right' : 'left');
-    check(s.target !== c0 && s.target < 7, `${gpu}: the pad hops the cursor along the hand (${c0} to ${s.target})`);
+    check(s.target !== c0 && s.target < TB, `${gpu}: the pad hops the cursor along the hand (${c0} to ${s.target})`);
     await shot('2-cursor');
     s = await press('south', 30);
-    check(s.phase === ACT && s.target >= 7, `${gpu}: confirm picks the card, the plaques come up (phase ${s.phase}, target ${s.target})`);
+    check(s.phase === ACT && s.target >= TB, `${gpu}: confirm picks the card, the plaques come up (phase ${s.phase}, target ${s.target})`);
     await shot('3-picked');
     s = await press('east', 30);
     check(s.phase === PICK && s.undos === 1, `${gpu}: back puts the card back (phase ${s.phase}, undos ${s.undos})`);
@@ -115,14 +116,14 @@ async function play(gpu, { control = '' } = {}) {
     await shot('5-passed');
     /* the pointer: a tap on another card moves the cursor, a second tap picks it, two taps on a lit plaque play it */
     s = await st();
-    const tc = s.tkind.findIndex((x, i) => i < 7 && x > 0 && i !== s.target);
+    const tc = s.tkind.findIndex((x, i) => i < TB && x > 0 && i !== s.target);
     await pt(tc);
     s = await st();
     check(s.target === tc && s.phase === PICK, `${gpu}: a tap on a card moves the cursor there (cursor ${s.target})`);
     await pt(tc, 30);
     s = await st();
     if (!control || control === 'pointer') check(s.phase === ACT, `${gpu}: a second tap picks it (phase ${s.phase})`);
-    const tpq = s.tkind.findIndex((x, i) => i >= 7 && x > 0);
+    const tpq = s.tkind.findIndex((x, i) => i >= TB && x > 0);
     const d1 = s.decisions;
     if (tpq >= 0) {
       if (s.target !== tpq) await pt(tpq);

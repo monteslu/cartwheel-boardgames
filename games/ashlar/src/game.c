@@ -8,7 +8,7 @@
 #include "cartwheel/debug.h"
 #include "cartwheel/shell.h"
 
-const char *const AS_KIND_KEYS[AS_KINDS_N] = { "", "pick", "build", "stage", "sell", "chain", "trade" };
+const char *const AS_KIND_KEYS[AS_KINDS_N] = { "", "pick", "build", "stage", "sell", "chain", "trade", "npick", "nplay" };
 
 const as_state *as_game_state(const as_game *g) { return bk_match_state(g->match); }
 bool as_game_is_cpu(const as_game *g, int seat) { return seat >= 0 && seat < g->players && g->seat[seat].kind == BK_SEAT_CPU; }
@@ -16,6 +16,11 @@ bool as_game_any_person(const as_game *g) {
   for (int i = 0; i < g->players; i++)
     if (g->seat[i].kind != BK_SEAT_CPU) return true;
   return false;
+}
+int as_game_near_seat(const as_game *g) {
+  for (int i = 0; i < g->players; i++)
+    if (g->seat[i].kind != BK_SEAT_CPU) return i;
+  return 0;
 }
 int as_game_target_of(const as_game *g, bk_move m) {
   for (int t = 0; t < LY_TARGETS; t++)
@@ -26,13 +31,14 @@ int as_game_target_of(const as_game *g, bk_move m) {
 /* the kind of move: for a pick, the best kind its card offers (so the newcomer's cursor finds new kinds) */
 static int move_kind(const as_state *s, bk_move m) {
   int k = as_mv_kind(m), p = s->cur;
+  if (as_neutral_turn(s)) return k == AS_MV_PICK ? AS_KIND_NPICK : AS_KIND_NPLAY;
   if (k == AS_MV_PICK) return AS_KIND_PICK;
   if (k == AS_MV_STAGE) return AS_KIND_STAGE;
   if (k == AS_MV_SELL) return AS_KIND_SELL;
   if (k == AS_MV_BUILD) {
     as_pay pay;
     bool fr;
-    as_can_build(s, p, as_type(s->p[p].hand[s->slot]), &pay, &fr);
+    as_can_build(s, p, as_type(s->p[as_decider(s)].hand[s->slot]), &pay, &fr);
     return fr ? AS_KIND_CHAIN : pay.bought ? AS_KIND_TRADE : AS_KIND_BUILD;
   }
   return 0;
@@ -44,8 +50,8 @@ int as_target_kind(const as_game *g, int t) {
 
 t3_vec3 as_target_pos(const as_game *g, int t) {
   const as_state *s = as_game_state(g);
-  if (t < AS_HAND) {
-    int n = s->cur >= 0 ? s->p[s->cur].hand_n : 0;
+  if (t < LY_T_BUILD) {
+    int n = s->phase == AS_PH_PICK || s->phase == AS_PH_ACT ? s->p[as_decider(s)].hand_n : 0;
     t3_vec3 p = ly_lifted(t, n);
     return p;
   }
@@ -53,15 +59,20 @@ t3_vec3 as_target_pos(const as_game *g, int t) {
 }
 
 /* the kinds of act a card in the hand offers now (bits of AS_KIND_*) */
-unsigned as_card_kinds(const as_state *s, int p, int slot) {
+unsigned as_card_kinds(const as_state *s, int slot) {
+  if (as_neutral_turn(s)) return 1u << AS_KIND_NPLAY;
   as_state t = *s;
   t.phase = AS_PH_ACT, t.slot = (int8_t)slot;
-  unsigned k = 1u << AS_KIND_SELL;
-  int card = as_type(s->p[p].hand[slot]);
-  as_pay pay;
-  bool fr;
-  if (as_can_build(&t, p, card, &pay, &fr)) k |= 1u << (fr ? AS_KIND_CHAIN : pay.bought ? AS_KIND_TRADE : AS_KIND_BUILD);
-  if (as_can_stage(&t, p, NULL)) k |= 1u << AS_KIND_STAGE;
+  int p = s->cur;
+  unsigned a = as_acts(&t, slot), k = 0;
+  if (a >> AS_MV_SELL & 1) k |= 1u << AS_KIND_SELL;
+  if (a >> AS_MV_STAGE & 1) k |= 1u << AS_KIND_STAGE;
+  if (a >> AS_MV_BUILD & 1) {
+    as_pay pay;
+    bool fr;
+    as_can_build(&t, p, as_type(s->p[p].hand[slot]), &pay, &fr);
+    k |= 1u << (fr ? AS_KIND_CHAIN : pay.bought ? AS_KIND_TRADE : AS_KIND_BUILD);
+  }
   return k;
 }
 
@@ -106,14 +117,14 @@ static void layout_targets(as_game *g) {
       float v = as_move_value(s, g->tmove[t]);
       if (v > bv) bv = v, best = t;
     }
-    if (g->newcomer && !g->cpu[turn]) { /* the rarest kind not made yet first: a chain, a trade, a stage, a build, a sale */
+    if (g->newcomer && !g->cpu[turn] && !as_neutral_turn(s)) { /* the rarest kind not made yet first: a chain, a trade, a stage, a build, a sale */
       static const int ORDER[5] = { AS_KIND_CHAIN, AS_KIND_TRADE, AS_KIND_STAGE, AS_KIND_BUILD, AS_KIND_SELL };
       for (int o = 0; o < 5 && fresh < 0; o++) {
         int k = ORDER[o];
         if (g->pad_kinds[k] + g->pointer_kinds[k] > 0 || hidden(g, k, turn)) continue;
         for (int t = 0; t < LY_TARGETS && fresh < 0; t++) {
           if (g->tmove[t] == BK_MOVE_NONE) continue;
-          unsigned kinds = s->phase == AS_PH_PICK ? as_card_kinds(s, turn, t) : 1u << move_kind(s, g->tmove[t]);
+          unsigned kinds = s->phase == AS_PH_PICK ? as_card_kinds(s, t) : 1u << move_kind(s, g->tmove[t]);
           if (kinds >> k & 1) fresh = t;
         }
       }
@@ -164,8 +175,10 @@ void as_game_start(as_game *g, uint64_t seed, bool fast) {
   bk_match_free(g->match);
   for (int s = 0; s < AS_MAX_P; s++) bk_cpu_free(g->cpu[s]), g->cpu[s] = NULL;
   int n = bk_lobby_seats(g->seat, AS_MAX_P);
-  while (n < AS_MIN_P) g->seat[n++] = (bk_seat){ BK_SEAT_CPU, 1 }; /* three city-states at least: Normal CPUs fill the table */
-  if (n > AS_MAX_P) CW_FATAL("ashlar: %d players (3 or 4)", n);
+  /* a lone person plays two Normal CPUs (two seats play the neutral-city game) */
+  if (n < AS_MIN_P)
+    while (n < 3) g->seat[n++] = (bk_seat){ BK_SEAT_CPU, 1 };
+  if (n > AS_MAX_P) CW_FATAL("ashlar: %d players (2 to 4)", n);
   g->players = n;
   g->seed = seed;
   g->fast = fast;

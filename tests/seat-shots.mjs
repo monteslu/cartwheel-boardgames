@@ -20,7 +20,7 @@ if (!process.env.CW_GPU_SUITE_INNER) {
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 // each game's seat switch (bk_title test_env) and its fewest seats
 const SWITCH = { northlightfair: 'NF_SEATS', crokinole: 'CRK_SEATS' };
-const MIN_SEATS = { ashlar: +(process.env.ASHLAR_MIN || 3) };
+const MIN_SEATS = { ashlar: 2 };
 const all = readFileSync(join(ROOT, 'games.txt'), 'utf8').split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean)
   .filter((l) => !/\bdev\b/.test(l)).map((l) => l.split(/\s+/)[0]).filter((g) => g !== 'mandible' && g !== 'tramontane');
 const games = opt('--games', null) ? opt('--games').split(',') : all;

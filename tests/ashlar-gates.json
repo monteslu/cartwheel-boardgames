@@ -68,6 +68,41 @@
     "note": "four CPUs (Normal, Hard, Easy, Normal): a whole four-player game ends with a legal winner and both GPU hosts agree. Control: another seed deals another game, which must end differently"
   },
   {
+    "name": "ashlar-cpu-game-2p",
+    "app": "ashlar_auto",
+    "frames": 800,
+    "env": {
+      "ASHLAR_SEATS": "c1,c2",
+      "ASHLAR_SEED": "5",
+      "ASHLAR_ONE_MATCH": "1"
+    },
+    "controlEnv": {
+      "ASHLAR_SEATS": "c1,c2",
+      "ASHLAR_SEED": "6",
+      "ASHLAR_ONE_MATCH": "1"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "as.games_done",
+      "as.decisions",
+      "as.cpu_moves",
+      "as.pad_moves",
+      "as.winner",
+      "as.score",
+      "as.hash",
+      "as.first_over"
+    ],
+    "expect": {
+      "as.games_done": 1,
+      "as.pad_moves": 0
+    },
+    "note": "two CPUs (Normal, Hard) and the neutral city between them: each round the marker holder draws the pile's top card and picks its own card and then the neutral city's (the search picks both, pressing the pad toward them); a whole two-player game ends with a legal winner (never the neutral city) and both GPU hosts agree. Control: another seed deals another game, which must end differently"
+  },
+  {
     "name": "ashlar-idle-seat",
     "app": "ashlar",
     "frames": 700,
@@ -130,6 +165,39 @@
       "as.kinds_missing": 0
     },
     "note": "a newcomer on one pad against two Easy CPUs, pressing only the confirm that the how-to-play card and every prompt name, every 20 frames: it closes the card and then takes whatever the cursor starts on (only lit, legal choices; the newcomer switch starts it on a kind of move not made yet); a whole game ends inside the budget (frame 875; the budget stops before a second game could start), and by then the newcomer has picked, built with its own goods, built free by a chain, built buying from a neighbour, raised a stage and sold (as.kinds_missing 0). Control: the same presses on the back action, which only closes the card and puts a pick back, so no game is played"
+  },
+  {
+    "name": "ashlar-newcomer-2p",
+    "app": "ashlar",
+    "frames": 1700,
+    "input": "ashlar-newcomer-2p.json",
+    "controlInput": "ashlar-newcomer-2p-control.json",
+    "env": {
+      "ASHLAR_SEATS": "p,c0",
+      "ASHLAR_SEED": "11",
+      "ASHLAR_FAST": "1",
+      "ASHLAR_NEWCOMER": "1"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "as.games_done",
+      "as.decisions",
+      "as.pad_moves",
+      "as.cpu_moves",
+      "as.kinds_missing",
+      "as.pad_kinds",
+      "as.hash",
+      "as.first_over"
+    ],
+    "expect": {
+      "as.games_done": 1,
+      "as.kinds_missing": 0
+    },
+    "note": "a newcomer on one pad against one Easy CPU with the neutral city between them, pressing only the confirm that the how-to-play card and every prompt name, every 20 frames: on the rounds it holds the neutral city's marker it picks its own card and then the neutral city's and plays it; a whole two-player game ends inside the budget, and by then it has made every kind of move, the neutral city's pick and play included (as.kinds_missing 0). Control: the same presses on the back action, which only closes the card and puts a pick back, so no game is played"
   },
   {
     "name": "ashlar-sound",

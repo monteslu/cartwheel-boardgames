@@ -43,7 +43,7 @@ and open one in any wasmcart player.
 | [Saltmark](#saltmark) | 1-4 | trade along the routes of the North Sea and the Baltic and open offices in real towns | playable |
 | [Cinder Run](#cinder-run) | 1-4 | race three cars down a road through the ash that falls away behind you | playable |
 | [Bottleworks](#bottleworks) | 1-4 | run a soda bottling works for five rounds while the power price climbs | playable |
-| [Ashlar](#ashlar) | 1-4 | draft cards from open hands over three ages, build a city-state and raise its wonder | playable |
+| [Ashlar](#ashlar) | 1-4 | draft cards from open hands over three ages, build a city-state and raise its wonder (two players share a neutral city) | playable |
 | [Ochre Row](#ochre-row) | 1-4 | refine and swap pigments with your trade cards and paint commissions for points | playable |
 | [Worsted](#worsted) | 1-4 | build mills, works and pits across the West Riding, join them by canal then railway, and sell to the markets | playable |
 | [Lampline](#lampline) | 1-4 | lay rail between real cities on six maps, every hand and ticket face up | playable |
@@ -328,7 +328,13 @@ card into your city with goods you make or buy from your neighbours, set it unde
 or sell it for coins. Arms are compared with both neighbours after each age; the most points from buildings, wonder,
 coins, battles, trade, societies and learning wins.
 
-- **Players:** 3-4 (computer at Easy, Normal or Hard for any empty seat; with fewer than three people, Normal computer players fill the table)
+Two players share a neutral third city that sits between them. It has a city-state, coins and a face-up pile of cards
+instead of a hand. Each round one player holds its marker: they take the pile's top card into their hand, pick their
+own card, then pick a second card from the same hand for the neutral city, which builds it or raises its wonder (it
+sells only a card it can do nothing else with). The other player then picks, the hands swap, and the marker changes
+hands. The neutral city fights both players and is scored, but it cannot win.
+
+- **Players:** 2-4 (two play with the neutral city between them; computer at Easy, Normal or Hard for any empty seat; a lone person plays two Normal computer players)
 - **Folder:** `games/ashlar`
 - **Credits:** inspired by 7 Wonders
 

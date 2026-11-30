@@ -317,17 +317,19 @@ static void draw_panels(void) {
   for (int p = 0; p < s->players; p++) {
     cw_rect r = panel_rect(p);
     float u = r.h;
-    bool now = p == turn;
+    bool now = p == turn || (p == s->neutral && turn >= 0 && as_neutral_turn(s));
     cw_r2d_round_rect(r, u * 0.08f, 6, cw_rgba(0.08f, 0.07f, 0.06f, now ? 0.92f : 0.82f));
-    if (now) cw_r2d_round_rect_lines(r, u * 0.08f, u * 0.03f, 6, as_rgb(AS_SEAT_RGB[p], 1));
-    cw_r2d_rect(cw_rect_make(r.x + u * 0.05f, r.y + u * 0.1f, u * 0.045f, u * 0.8f), as_rgb(AS_SEAT_RGB[p], 1));
+    if (now) cw_r2d_round_rect_lines(r, u * 0.08f, u * 0.03f, 6, as_rgb(as_city_rgb(p), 1));
+    cw_r2d_rect(cw_rect_make(r.x + u * 0.05f, r.y + u * 0.1f, u * 0.045f, u * 0.8f), as_rgb(as_city_rgb(p), 1));
     const as_player *pl = &s->p[p];
     const bk_seat *st = &AV.g->seat[p];
     char line[96];
     snprintf(line, sizeof line, "%s", civ_name(s, p));
-    float nw = as_text(r.x + u * 0.16f, r.y + u * 0.03f, u * 0.2f, as_rgb(AS_SEAT_RGB[p], 1), line, 0, u * 0.012f);
-    snprintf(line, sizeof line, "%s%s", AS_SEAT_NAMES[p],
-             st->kind == BK_SEAT_CPU ? (st->level == 0 ? ", Easy" : st->level == 1 ? ", Normal" : ", Hard") : "");
+    float nw = as_text(r.x + u * 0.16f, r.y + u * 0.03f, u * 0.2f, as_rgb(as_city_rgb(p), 1), line, 0, u * 0.012f);
+    if (p == s->neutral) snprintf(line, sizeof line, "neutral");
+    else
+      snprintf(line, sizeof line, "%s%s", AS_SEAT_NAMES[p],
+               st->kind == BK_SEAT_CPU ? (st->level == 0 ? ", Easy" : st->level == 1 ? ", Normal" : ", Hard") : "");
     as_text(r.x + u * 0.22f + nw, r.y + u * 0.07f, small, cw_hex(0xcfc2a4ff), line, 0, 0);
     /* points, big, on the right */
     snprintf(line, sizeof line, "%d", bk_counter_value(&AV.points[p]));
@@ -393,21 +395,22 @@ static void draw_age_bar(void) {
   if (!over) {
     snprintf(line, sizeof line, "pick %d of 6", s->pick + 1);
     as_text(x + w * 0.04f, y + h * 0.56f, sz.y * 0.0215f, cw_hex(0xd8ccb0ff), line, 0, 0);
-    snprintf(line, sizeof line, "hands pass %s", s->age == 2 ? "right" : "left");
+    if (s->neutral >= 0) snprintf(line, sizeof line, "hands swap, %s plays the neutral city", AS_SEAT_NAMES[s->first]);
+    else snprintf(line, sizeof line, "hands pass %s", s->age == 2 ? "right" : "left");
     float tx = x + w * 0.34f;
     as_text(tx, y + h * 0.1f, sz.y * 0.0215f, cw_hex(0xd8ccb0ff), line, 0, 0);
     /* the order of this round: seat chips, the one choosing lifted */
     float cx = tx + h * 0.2f, cy = y + h * 0.68f, d = h * 0.36f;
     for (int k = 0; k < s->players; k++) {
-      int p = (s->first + k) % s->players;
+      int p = as_round_seat(s, k);
       bool done = k < s->order_i, cur = k == s->order_i;
       float rr = cur ? d * 0.5f : d * 0.38f;
       cw_r2d_circle(cw_v2(cx, cy), rr + 2, 20, cw_rgba(0, 0, 0, 0.6f));
-      cw_r2d_circle(cw_v2(cx, cy), rr, 20, as_rgb(AS_SEAT_RGB[p], done ? 0.35f : 1));
+      cw_r2d_circle(cw_v2(cx, cy), rr, 20, as_rgb(as_city_rgb(p), done ? 0.35f : 1));
       if (done) cw_r2d_line(cw_v2(cx - rr * 0.5f, cy), cw_v2(cx + rr * 0.5f, cy), rr * 0.25f, cw_rgba(1, 1, 1, 0.8f));
       cx += d * 1.35f;
     }
-    as_text(cx + d * 0.1f, cy - sz.y * 0.0125f, sz.y * 0.0215f, cw_hex(0xd8ccb0ff), "pick order", 0, 0);
+    if (s->neutral < 0) as_text(cx + d * 0.1f, cy - sz.y * 0.0125f, sz.y * 0.0215f, cw_hex(0xd8ccb0ff), "pick order", 0, 0);
   } else as_text(x + w * 0.34f, y + h * 0.28f, sz.y * 0.03f, cw_hex(0xf6e6b8ff), "Final count", 0, 0);
 }
 
@@ -423,6 +426,8 @@ static float fit_size(const char *s, float size, float min_size, float w) {
 }
 
 static const char *prompt_for(const as_state *s) {
+  if (s->phase == AS_PH_PICK && as_neutral_turn(s)) return "{left|right} choose the neutral city's card    {ok} give it";
+  if (s->phase == AS_PH_ACT && as_neutral_turn(s)) return "{left|right} what the neutral city does    {ok} do it    {back} put it back";
   if (s->phase == AS_PH_PICK) return "{left|right} choose a card    {ok} take it";
   if (s->phase == AS_PH_ACT) return "{left|right} build, raise or sell    {ok} do it    {back} put it back";
   return "";
@@ -448,14 +453,17 @@ static void draw_foot(void) {
   bool cpu = as_game_is_cpu(AV.g, turn);
   /* left: whose choice */
   float ls = sz.y * 0.034f;
-  as_text(sz.x * 0.015f, top + sz.y * 0.018f, ls, as_rgb(AS_SEAT_RGB[turn], 1), civ_name(s, turn), 0, sz.y * 0.002f);
-  as_text(sz.x * 0.015f, top + sz.y * 0.07f, min_size, cw_hex(0xd8ccb0ff), cpu ? "is choosing" : s->phase == AS_PH_PICK ? "your pick" : "what to do with it", 0, 0);
+  as_text(sz.x * 0.015f, top + sz.y * 0.018f, ls, as_rgb(as_city_rgb(turn), 1), civ_name(s, turn), 0, sz.y * 0.002f);
+  bool for_n = as_neutral_turn(s);
+  as_text(sz.x * 0.015f, top + sz.y * 0.07f, min_size, cw_hex(0xd8ccb0ff),
+          for_n ? (cpu ? "chooses for the neutral city" : "for the neutral city") : cpu ? "is choosing" : s->phase == AS_PH_PICK ? "your pick" : "what to do with it", 0, 0);
   /* middle: the card under the cursor (or chosen) and what the choice does */
   int hover = bk_select_target(AV.g->sel, turn);
-  const as_player *pl = &s->p[turn];
-  int slot = s->phase == AS_PH_ACT ? s->slot : hover >= 0 && hover < AS_HAND ? hover : -1;
-  if (slot >= 0 && slot < pl->hand_n) {
-    int card = as_type(pl->hand[slot]);
+  const as_player *hand = &s->p[turn], *pl = &s->p[s->cur]; /* the hand the card comes from, the city it goes to */
+  int city = s->cur;
+  int slot = s->phase == AS_PH_ACT ? s->slot : hover >= 0 && hover < LY_T_BUILD ? hover : -1;
+  if (slot >= 0 && slot < hand->hand_n) {
+    int card = as_type(hand->hand[slot]);
     const as_card *c = &AS_CARDS[card];
     float ns = fit_size(c->name, sz.y * 0.034f, min_size, mid_w * 0.55f);
     float nw = as_text(mx - mid_w * 0.5f, top + sz.y * 0.008f, ns, as_rgb(as_mix(AS_KIND_RGB[c->kind], 0xffffff, 0.35f), 1), c->name, 0, sz.y * 0.002f);
@@ -468,17 +476,17 @@ static void draw_foot(void) {
     bool fr;
     char pw[320] = "";
     if (s->phase == AS_PH_PICK || hover == LY_T_BUILD) {
-      bool ok = as_can_build(s, turn, card, &pay, &fr);
-      if (as_has(s, turn, card)) snprintf(pw, sizeof pw, "Build: you already have one. Raise your wonder with it or sell it");
+      bool ok = as_can_build(s, city, card, &pay, &fr);
+      if (as_has(s, city, card)) snprintf(pw, sizeof pw, "Build: %s already %s one. Raise %s wonder with it or sell it", for_n ? "the neutral city" : "you", for_n ? "has" : "have", for_n ? "its" : "your");
       else {
         char b[160];
-        pay_words(s, turn, &pay, ok, fr, chain_source_held(s, turn, card), b, sizeof b);
+        pay_words(s, city, &pay, ok, fr, chain_source_held(s, city, card), b, sizeof b);
         snprintf(pw, sizeof pw, "Build: %s", b);
       }
     } else if (hover == LY_T_STAGE) {
-      bool ok = as_can_stage(s, turn, &pay);
+      bool ok = as_can_stage(s, city, &pay);
       char b[160];
-      pay_words(s, turn, &pay, ok, false, 0, b, sizeof b);
+      pay_words(s, city, &pay, ok, false, 0, b, sizeof b);
       if (pl->stages < 3) {
         const as_stage *sg = &AS_CIV[pl->civ].stage[pl->stages];
         char gain[80];
@@ -491,7 +499,9 @@ static void draw_foot(void) {
         else snprintf(gain, sizeof gain, "crafted goods from both neighbours for 1 coin");
         snprintf(pw, sizeof pw, "Stage %d gives %s. %s", pl->stages + 1, gain, b);
       }
-    } else if (hover == LY_T_SELL) snprintf(pw, sizeof pw, "Sell: the card goes to the discard pile, you take 3 coins");
+    } else if (hover == LY_T_SELL)
+      snprintf(pw, sizeof pw, for_n ? "Sell: it can do nothing else with this card; it goes to the discard pile, the neutral city takes 3 coins"
+                                    : "Sell: the card goes to the discard pile, you take 3 coins");
     if (pw[0]) {
       float ps = fit_size(pw, sz.y * 0.025f, min_size, mid_w);
       as_text(mx - mid_w * 0.5f, top + sz.y * 0.087f, ps, cw_hex(0xe6d29aff), pw, 0, 0);
@@ -504,7 +514,7 @@ static void draw_foot(void) {
   }
   /* right: the last thing that happened */
   if (AV.event[0] && AV.event_age < 8 && AV.event_seat >= 0)
-    wrap_text(sz.x * 0.77f, top + sz.y * 0.014f, sz.x * 0.215f, min_size, as_rgb(as_mix(AS_SEAT_RGB[AV.event_seat], 0xffffff, 0.25f), 1), AV.event, 2);
+    wrap_text(sz.x * 0.77f, top + sz.y * 0.014f, sz.x * 0.215f, min_size, as_rgb(as_mix(as_city_rgb(AV.event_seat), 0xffffff, 0.25f), 1), AV.event, 2);
 }
 
 /* ── the battles after an age ───────────────────────────────────────── */
@@ -524,7 +534,7 @@ static void draw_battles(void) {
   as_text(x + w * 0.84f, y + sz.y * 0.068f, sz.y * 0.0215f, as_rgb(0xd8ccb0, a), "vs right", 1, 0);
   for (int p = 0; p < s->players; p++) {
     float ry = y + sz.y * 0.11f + rh * (float)p;
-    as_text(x + w * 0.05f, ry, sz.y * 0.03f, as_rgb(AS_SEAT_RGB[p], a), civ_name(s, p), 0, 0);
+    as_text(x + w * 0.05f, ry, sz.y * 0.03f, as_rgb(as_city_rgb(p), a), civ_name(s, p), 0, 0);
     as_icon(AS_IC_SHIELD, cw_v2(x + w * 0.42f, ry + rh * 0.35f), rh * 0.7f, a);
     snprintf(line, sizeof line, "%d", as_shields(s, p));
     as_text(x + w * 0.47f, ry, sz.y * 0.03f, cw_rgba(1, 1, 1, a), line, 0, 0);
@@ -549,6 +559,7 @@ static void draw_help(cw_vec2 sz, bool prompt) {
   as_text(sz.x * 0.5f, r.y + sz.y * 0.022f, sz.y * 0.048f, ink, "How to play Ashlar", 1, 0);
   static const char *const LINES[] = {
     "Lead a city-state through three ages. Each age every seat gets a hand of seven cards, and every hand lies face up.",
+    "Two players share a neutral city between them: each round one of you takes its pile's top card, picks your own card, then picks the neutral city's card from the same hand; then the other picks. Its marker changes hands every round and the hands swap. It fights and scores like a city, but cannot win.",
     "Picks go round the table one seat at a time. On yours, take a card from your hand and build it, set it under your wonder to raise the next stage, or sell it for 3 coins.",
     "A card shows what it gives on its coloured top band and its cost below. Use goods you make, or buy each one you lack from a neighbour for 2 coins (1 with a trading card). A chain mark means an earlier card makes it free.",
     "After each round the hands pass on: left in ages I and III, right in age II. The first to pick moves on one seat every round.",
@@ -556,10 +567,13 @@ static void draw_help(cw_vec2 sz, bool prompt) {
     "Most points wins: civic cards, wonder stages, a point for every 3 coins, battles, trade and society cards, and learning (each symbol's count squared, plus 7 for every full set of three).",
   };
   float y = r.y + sz.y * 0.1f;
-  for (int i = 0; i < 6; i++) {
+  const as_state *gs = AV.g && AV.g->match ? as_game_state(AV.g) : NULL;
+  bool two = gs && gs->neutral >= 0;
+  for (int i = 0; i < 7; i++) {
+    if (i == 1 && !two) continue; /* the neutral city's line only at two players */
     cw_r2d_circle(cw_v2(r.x + sz.x * 0.03f, y + sz.y * 0.017f), sz.y * 0.007f, 12, cw_rgba(0.5f, 0.2f, 0.12f, 1));
     wrap_text(r.x + sz.x * 0.045f, y, r.w - sz.x * 0.08f, sz.y * 0.029f, ink, LINES[i], 0);
-    y += sz.y * (i == 2 || i == 5 ? 0.125f : 0.09f);
+    y += sz.y * (i == 1 || i == 3 || i == 6 ? 0.125f : 0.09f) * (two ? 0.9f : 1.0f);
   }
   if (prompt) cw_prompt_text(cw_ui_font_sans(), "{ok} start playing", -1, cw_v2(sz.x * 0.5f, r.y + r.h - sz.y * 0.055f), sz.y * 0.032f, ink, CW_ALIGN_CENTER);
 }
@@ -576,14 +590,17 @@ static void draw_results(void) {
   int8_t o[AS_MAX_P];
   as_standing(s, o);
   char line[96];
-  snprintf(line, sizeof line, "%s wins", civ_name(s, o[0]));
-  as_text(sz.x * 0.5f, r.y + sz.y * 0.02f, sz.y * 0.055f, as_rgb(AS_SEAT_RGB[o[0]], 1), line, 1, 0);
+  int win = as_winner(s);
+  if (win < 0) win = o[0];
+  snprintf(line, sizeof line, "%s wins", civ_name(s, win));
+  as_text(sz.x * 0.5f, r.y + sz.y * 0.02f, sz.y * 0.055f, as_rgb(as_city_rgb(win), 1), line, 1, 0);
   static const char *const COLS[8] = { "battles", "coins", "wonder", "civic", "trade", "society", "learning", "total" };
   for (int c = 0; c < 8; c++) as_text(r.x + r.w * (0.32f + 0.088f * (float)c), r.y + sz.y * 0.1f, sz.y * 0.0215f, cw_hex(0xd8c8a8ff), COLS[c], 1, 0);
   for (int k = 0; k < s->players; k++) {
     int p = o[k];
     float y = r.y + sz.y * (0.145f + 0.07f * (float)k);
-    as_text(r.x + r.w * 0.04f, y, sz.y * 0.034f, as_rgb(AS_SEAT_RGB[p], 1), civ_name(s, p), 0, 0);
+    float nw = as_text(r.x + r.w * 0.04f, y, sz.y * 0.034f, as_rgb(as_city_rgb(p), 1), civ_name(s, p), 0, 0);
+    if (p == s->neutral) as_text(r.x + r.w * 0.04f + nw + sz.x * 0.006f, y + sz.y * 0.008f, sz.y * 0.0215f, cw_hex(0xbfb39aff), "neutral", 0, 0);
     as_breakdown b = as_score(s, p);
     int v[8] = { b.military, b.treasury, b.wonder, b.civic, b.trade, b.guild, b.science, b.total };
     for (int c = 0; c < 8; c++) {

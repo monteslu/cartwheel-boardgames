@@ -16,9 +16,66 @@
 #include "monument.h"
 
 as_view_state AV;
+ly_frame LY_F[AS_MAX_P];
+static t3_vec3 v3(float x, float y, float z);
+
+/* ── the seats' tableaus ── */
+static void frame_set(int seat, bk_rect r, float sc, bool far, bool west, bool wide, float dz) {
+  LY_F[seat] = (ly_frame){ r.x + r.w * 0.5f, r.y + r.h * 0.5f + dz * sc, sc, far, west, wide, true };
+}
+
+void ly_arrange(const as_state *s, int near_seat) {
+  memset(LY_F, 0, sizeof LY_F);
+  int n = s->players;
+  if (n >= 4) { /* the quarters, as they always were */
+    for (int p = 0; p < AS_MAX_P; p++) {
+      bool far = p == 1 || p == 2, west = p == 0 || p == 1;
+      LY_F[p] = (ly_frame){ west ? -6.8f : 6.8f, far ? -3.7f : 3.0f, 1.0f, far, west, false, true };
+    }
+    return;
+  }
+  /* three cities: the near side is one wide tableau (the person's, when one plays), the far side two quarters that
+   * grow into the room left over, either side of the discard pile; the seats keep their order round the table */
+  int a = near_seat >= 0 && near_seat < n ? near_seat : 0, fl = (a + 1) % n, fr = (a + 2) % n;
+  bk_seat_area ar[1];
+  bk_seat_layout nearL = { .space = { -13.0f, -0.6f, 26.0f, 6.85f }, .w = 2 * LY_WIDE_HW + 0.2f, .h = 2 * LY_WIDE_HD + 0.1f,
+                           .max_scale = 1.3f, .align_x = 0.5f, .align_y = 1.0f };
+  float sn = bk_seat_areas(&nearL, 1, ar);
+  frame_set(a, ar[0].r, sn, false, true, true, 0);
+  float top = ar[0].r.y - 0.45f; /* the far side ends where the near tableau begins */
+  for (int side = 0; side < 2; side++) {
+    int p = side == 0 ? fl : fr;
+    /* a far quarter: its mat and the waiting hand that overhangs it at the far edge (12.1 by 6.3 at scale 1) */
+    bk_seat_layout farL = { .space = { side == 0 ? -15.2f : 0.85f, -7.35f, 14.35f, top + 7.35f }, .w = 2 * LY_MAT_HW + 0.2f,
+                            .h = 6.3f, .max_scale = p == s->neutral ? 0.95f : 0, .align_x = side == 0 ? 1.0f : 0.0f, .align_y = 1.0f };
+    float sf = bk_seat_areas(&farL, 1, ar);
+    frame_set(p, ar[0].r, sf, true, side == 0, false, 0.41f);
+  }
+}
+
+/* the share of the screen the seats' mats cover (0..1), from their corners on screen */
+static float seat_cover(void) {
+  cw_vec2 sz = cw_r2d_canvas_size();
+  float sum = 0;
+  for (int p = 0; p < AS_MAX_P; p++) {
+    if (!LY_F[p].in) continue;
+    t3_vec3 c = ly_mat(p);
+    float hw = ly_mat_hw(p), hd = ly_mat_hd(p);
+    cw_vec2 q[4] = { as_view_screen(v3(c.x - hw, 0, c.z - hd)), as_view_screen(v3(c.x + hw, 0, c.z - hd)),
+                     as_view_screen(v3(c.x + hw, 0, c.z + hd)), as_view_screen(v3(c.x - hw, 0, c.z + hd)) };
+    float a = 0;
+    for (int i = 0; i < 4; i++) a += q[i].x * q[(i + 1) % 4].y - q[(i + 1) % 4].x * q[i].y;
+    sum += fabsf(a) * 0.5f;
+  }
+  return sz.x > 0 && sz.y > 0 ? sum / (sz.x * sz.y) : 0;
+}
 
 const uint32_t AS_SEAT_RGB[AS_MAX_P] = { 0xd8322a, 0x2f6ae8, 0x27a84a, 0xf0aa18 };
 const char *const AS_SEAT_NAMES[AS_MAX_P] = { "Crimson", "Cobalt", "Moss", "Amber" };
+uint32_t as_city_rgb(int p) {
+  const as_state *s = AV.g && AV.g->match ? as_game_state(AV.g) : NULL;
+  return s && p == s->neutral ? AS_NEUTRAL_RGB : AS_SEAT_RGB[p];
+}
 
 static t3_vec3 v3(float x, float y, float z) { return (t3_vec3){ x, y, z }; }
 static void show(cw_node n, bool on) { cw_node_set(n, "visible", cw_val_bool(on)); }
@@ -51,13 +108,14 @@ static void paint(int face, cw_vec2 px, void *user) {
   as_paint_face(face, px);
 }
 
-/* coins stand in stacks of six beside the wonder, on its inner side */
+/* coins stand in stacks of six beside the wonder, on its inner side (in front of it in a quarter) */
 static t3_vec3 coin_at(int seat, int i) {
   t3_vec3 w = ly_wonder(seat);
   int stack = i / 6, h = i % 6;
-  float side = ly_west(seat) ? 1.0f : -1.0f;
-  return v3(w.x + side * (0.2f + 0.36f * (float)(stack % 2)) - side * 0.0f, 0.03f + 0.05f * (float)h,
-            w.z + 1.75f + 0.36f * (float)(stack / 2));
+  float side = ly_west(seat) ? 1.0f : -1.0f, k = ly_s(seat);
+  if (LY_F[seat].wide) /* beside the plinth, between it and the city (the seat's panel covers the corner below) */
+    return v3(w.x + (1.62f + 0.34f * (float)(stack % 2)) * k, (0.03f + 0.05f * (float)h) * k, w.z + (-0.25f + 0.36f * (float)(stack / 2)) * k);
+  return v3(w.x + side * (0.2f + 0.36f * (float)(stack % 2)) * k, (0.03f + 0.05f * (float)h) * k, w.z + (1.75f + 0.36f * (float)(stack / 2)) * k);
 }
 
 void as_view_init(cw_tree *tree, cw_node world, cw_node cam, as_game *g) {
@@ -69,10 +127,11 @@ void as_view_init(cw_tree *tree, cw_node world, cw_node cam, as_game *g) {
   box_node(world, "Table", v3(0, -0.32f, 0.2f), v3(17, 0.3f, 10.5f), 0x6a4428, 0.62f, false);
   box_node(world, "Cloth", v3(0, -0.012f, 0.0f), v3(13.6f, 0.01f, 7.7f), 0x587090, 0.97f, false);
   for (int p = 0; p < AS_MAX_P; p++) {
-    t3_vec3 c = ly_seat(p);
-    uint32_t tint = as_mix(0x7286a2, AS_SEAT_RGB[p], 0.2f); /* mid-light mats: the table reads lit, the cream cards still stand off them */
-    AV.seat_mat[p] = box_node(world, "SeatCloth", v3(c.x, -0.004f, c.z - 0.15f), v3(5.95f, 0.004f, 2.95f), tint, 0.97f, false);
+    uint32_t tint = as_mix(0x7286a2, as_city_rgb(p), 0.2f); /* mid-light mats: the table reads lit, the cream cards still stand off them */
+    AV.seat_mat[p] = box_node(world, "SeatCloth", v3(0, -0.004f, 0), v3(LY_MAT_HW, 0.004f, LY_MAT_HD), tint, 0.97f, false);
   }
+  AV.neutral_mat = box_node(world, "SeatCloth", v3(0, -0.004f, 0), v3(LY_MAT_HW, 0.004f, LY_MAT_HD), as_mix(0x3a4c64, AS_NEUTRAL_RGB, 0.2f), 0.97f, false);
+  show(AV.neutral_mat, false);
   /* cards: one node per card instance, worn faces painted once */
   for (int i = 0; i < AS_INSTANCES; i++) {
     AV.card[i] = bk_card_new(world, "Card", &(bk_card_desc){ .width = LY_CARD_W, .height = LY_CARD_H, .thickness = LY_CARD_T, .corner = 0.06f,
@@ -98,7 +157,6 @@ void as_view_init(cw_tree *tree, cw_node world, cw_node cam, as_game *g) {
   t3_material *vc = as_vc_material(0.82f);
   for (int p = 0; p < AS_MAX_P; p++) {
     AV.plinth[p] = as_mesh_node(world, "Plinth", pg, &vc, 1, true);
-    cw_node3d_set_position(AV.plinth[p], v3(ly_wonder(p).x, 0.18f, ly_wonder(p).z));
     show(AV.plinth[p], false);
   }
   for (int c = 0; c < AS_CIVS; c++)
@@ -110,7 +168,6 @@ void as_view_init(cw_tree *tree, cw_node world, cw_node cam, as_game *g) {
         /* the plan: the stages still to raise, faint, so the wonder's whole shape is there from the start */
         AV.plan[p][c][k] = as_mesh_node(world, "Plan", sg, &vc, 1, false);
         if (!bk_ghost_set(AV.plan[p][c][k], 0.14f)) CW_FATAL("ashlar: the wonder plan has no mesh");
-        cw_node3d_set_position(AV.plan[p][c][k], v3(ly_wonder(p).x, 0.18f, ly_wonder(p).z));
         show(AV.plan[p][c][k], false);
       }
       AV.ghost_stage[c][k] = as_mesh_node(world, "GhostStage", sg, &vc, 1, false);
@@ -128,7 +185,6 @@ void as_view_init(cw_tree *tree, cw_node world, cw_node cam, as_game *g) {
   for (int p = 0; p < AS_MAX_P; p++)
     for (int i = 0; i < AS_COINS_SHOWN; i++) {
       AV.coin[p][i] = as_mesh_node(world, "Coin", cg, &gold, 1, true);
-      cw_node3d_set_position(AV.coin[p][i], coin_at(p, i));
       show(AV.coin[p][i], false);
     }
   for (int i = 0; i < AS_FLYERS; i++) {
@@ -149,11 +205,31 @@ void as_view_init(cw_tree *tree, cw_node world, cw_node cam, as_game *g) {
 
 void as_view_start(void) {
   const as_state *s = as_game_state(AV.g);
+  ly_arrange(s, as_game_near_seat(AV.g));
   for (int i = 0; i < AS_INSTANCES; i++) AV.vis[i] = 0, AV.place[i] = -1, AV.travel[i] = 0, show(AV.card[i], false);
+  show(AV.neutral_mat, false);
   for (int p = 0; p < AS_MAX_P; p++) {
     bool in = p < s->players;
+    float k = in ? ly_s(p) : 1;
     show(AV.plinth[p], in);
-    show(AV.seat_mat[p], in);
+    if (in) {
+      t3_vec3 w = ly_wonder(p), m = ly_mat(p);
+      cw_node3d_set_position(AV.plinth[p], v3(w.x, 0.18f * k, w.z));
+      cw_node3d_set_scale(AV.plinth[p], v3(k, k, k));
+      for (int c = 0; c < AS_CIVS; c++)
+        for (int j = 0; j < 3; j++) {
+          cw_node3d_set_position(AV.plan[p][c][j], v3(w.x, 0.18f * k, w.z));
+          cw_node3d_set_scale(AV.plan[p][c][j], v3(k, k, k));
+        }
+      for (int i = 0; i < AS_COINS_SHOWN; i++) cw_node3d_set_position(AV.coin[p][i], coin_at(p, i)), cw_node3d_set_scale(AV.coin[p][i], v3(k, k, k));
+      bool nm = p == s->neutral;
+      cw_node mat = nm ? AV.neutral_mat : AV.seat_mat[p];
+      cw_node3d_set_position(mat, v3(m.x, -0.004f, m.z));
+      cw_node3d_set_scale(mat, v3(ly_mat_hw(p) / LY_MAT_HW, 1, ly_mat_hd(p) / LY_MAT_HD));
+      show(mat, true);
+      if (nm) show(AV.seat_mat[p], false);
+    } else show(AV.seat_mat[p], false);
+    AV.stats.seat_scale[p] = in ? (int32_t)lroundf(k * 1000) : 0;
     for (int c = 0; c < AS_CIVS; c++)
       for (int k = 0; k < 3; k++) show(AV.stage[p][c][k], false), show(AV.plan[p][c][k], false);
     AV.stages_shown[p] = 0;
@@ -172,6 +248,7 @@ void as_view_start(void) {
   AV.pass_t = 0;
   AV.snd_hover = AV.snd_turn = -1;
   AV.snd_over = false;
+  AV.stats.seat_cover = 0;
 }
 
 /* ── where each card belongs now ── */
@@ -187,13 +264,14 @@ static void place_cards(const as_state *s, card_place *out) {
     int per_kind[AS_KINDS] = { 0 };
     for (int i = 0; i < pl->city_n; i++) {
       int inst = pl->city[i], k = AS_CARDS[as_type(inst)].kind;
-      out[inst] = (card_place){ true, ly_city(p, k, per_kind[k]), FLAT, 1.0f, 1000 + p * 100 + k * 10 + per_kind[k], true };
+      out[inst] = (card_place){ true, ly_city(p, k, per_kind[k]), FLAT, ly_s(p), 1000 + p * 100 + k * 10 + per_kind[k], true };
       per_kind[k]++;
     }
     /* cards set under the wonder: their tops peek out from under the plinth's front */
     for (int k = 0; k < pl->stages; k++) {
       t3_vec3 w = ly_wonder(p);
-      out[pl->stage_card[k]] = (card_place){ true, v3(w.x - 0.9f + 0.9f * (float)k, 0.02f, w.z + (ly_far(p) ? 1.0f : -1.0f)), face_down(), 0.85f, 2000 + p * 10 + k, false };
+      float sk = ly_s(p);
+      out[pl->stage_card[k]] = (card_place){ true, v3(w.x + (-0.9f + 0.9f * (float)k) * sk, 0.02f, w.z + (ly_far(p) ? 1.0f : -1.0f) * sk), face_down(), 0.85f * sk, 2000 + p * 10 + k, false };
     }
     /* the hand: lifted toward the camera for the seat choosing, else a row in its quarter */
     for (int i = 0; i < pl->hand_n; i++) {
@@ -209,7 +287,7 @@ static void place_cards(const as_state *s, card_place *out) {
         else if (hover == LY_T_HAND0 + i) at.y += 0.3f, at.z -= 0.25f, sc *= 1.06f;
         out[inst] = (card_place){ true, at, tilt(0.58f), sc, 4000 + p * 10 + i, true };
       } else
-        out[inst] = (card_place){ true, ly_hand(p, i, pl->hand_n), FLAT, LY_HAND_SCALE, 5000 + p * 10 + i, true };
+        out[inst] = (card_place){ true, ly_hand(p, i, pl->hand_n), FLAT, ly_hand_scale(p), 5000 + p * 10 + i, true };
     }
   }
   for (int k = 0; k < s->discard_n; k++) out[s->discard[k]] = (card_place){ true, ly_discard(k), FLAT, 1.0f, 6000 + k, true };
@@ -262,7 +340,7 @@ static void follow_events(const as_state *s) {
       as_sound_play(AS_SND_BATTLE, 0.6f, 1);
       for (int p = 0; p < s->players; p++) {
         int got = s->p[p].battle[AV.banner_age - 1][0] + s->p[p].battle[AV.banner_age - 1][1];
-        if (got) bk_deltas_add(&AV.deltas, as_hud_panel_point(p), got, as_rgb(AS_SEAT_RGB[p], 1));
+        if (got) bk_deltas_add(&AV.deltas, as_hud_panel_point(p), got, as_rgb(as_city_rgb(p), 1));
         if (s->p[p].battle[AV.banner_age - 1][0] < 0 || s->p[p].battle[AV.banner_age - 1][1] < 0) cw_input_rumble(p, 0.35f, 0.1f, 180);
       }
       if (s->phase != AS_PH_OVER) as_sound_play(AS_SND_AGE, 0.5f, 1), AV.stats.age_banners++;
@@ -350,7 +428,7 @@ void as_view_update(float dt) {
     const as_player *pp = &s->p[p];
     if (pp->civ < 0) continue;
     while (AV.stages_shown[p] < pp->stages) AV.stage_t[p][AV.stages_shown[p]++] = 0.0001f;
-    bool hover_stage = person && turn == p && s->phase == AS_PH_ACT && hover == LY_T_STAGE;
+    bool hover_stage = person && s->cur == p && s->phase == AS_PH_ACT && hover == LY_T_STAGE;
     for (int k = 0; k < 3; k++) {
       cw_node n = AV.stage[p][pp->civ][k];
       bool on = k < AV.stages_shown[p];
@@ -358,7 +436,8 @@ void as_view_update(float dt) {
       show(n, on);
       if (!on) continue;
       float t = AV.stage_t[p][k];
-      t3_vec3 base = v3(ly_wonder(p).x, 0.18f, ly_wonder(p).z);
+      float wk = ly_s(p);
+      t3_vec3 base = v3(ly_wonder(p).x, 0.18f * wk, ly_wonder(p).z);
       float y = 0, sq = 1;
       if (t > 0 && t < 1) {
         float fall = 0.42f; /* seconds falling, then a settle */
@@ -374,8 +453,8 @@ void as_view_update(float dt) {
         }
         if (AV.stage_t[p][k] >= 1) AV.stage_t[p][k] = 1;
       }
-      cw_node3d_set_position(n, v3(base.x, base.y + y, base.z));
-      cw_node3d_set_scale(n, v3(1 + (1 - sq) * 0.5f, sq, 1 + (1 - sq) * 0.5f));
+      cw_node3d_set_position(n, v3(base.x, base.y + y * wk, base.z));
+      cw_node3d_set_scale(n, v3(wk * (1 + (1 - sq) * 0.5f), wk * sq, wk * (1 + (1 - sq) * 0.5f)));
     }
   }
   /* coins on the table follow the counted number */
@@ -392,7 +471,7 @@ void as_view_update(float dt) {
     if (pts != AV.points[p].target) {
       int d = pts - AV.points[p].target;
       bk_counter_set(&AV.points[p], pts);
-      if (d != 0 && AV.banner_t <= 0) bk_deltas_add(&AV.deltas, as_hud_panel_point(p), d, as_rgb(AS_SEAT_RGB[p], 1));
+      if (d != 0 && AV.banner_t <= 0) bk_deltas_add(&AV.deltas, as_hud_panel_point(p), d, as_rgb(as_city_rgb(p), 1));
     }
     bk_counter_update(&AV.coins[p], dt);
     bk_counter_update(&AV.points[p], dt);
@@ -418,18 +497,23 @@ void as_view_update(float dt) {
   for (int c = 0; c < AS_CIVS; c++)
     for (int k = 0; k < 3; k++) show(AV.ghost_stage[c][k], false);
   if (person && s->phase == AS_PH_ACT && hover >= LY_T_BUILD && AV.g->tmove[hover] != BK_MOVE_NONE) {
-    const as_player *pp = &s->p[turn];
-    int card = as_type(pp->hand[s->slot]);
+    int city = s->cur; /* the city acting (the neutral city's, on its pick), the card from the decider's hand */
+    const as_player *pp = &s->p[city];
+    int card = as_type(s->p[turn].hand[s->slot]);
+    cw_node3d_set_scale(AV.ghost_card, v3(1, 1, 1));
     if (hover == LY_T_BUILD) {
       int kind = AS_CARDS[card].kind, k = 0;
       for (int i = 0; i < pp->city_n; i++) k += AS_CARDS[as_type(pp->city[i])].kind == kind;
       bk_card_set_front(AV.ghost_card, card);
-      cw_node3d_set_position(AV.ghost_card, ly_city(turn, kind, k));
+      cw_node3d_set_position(AV.ghost_card, ly_city(city, kind, k));
+      cw_node3d_set_scale(AV.ghost_card, v3(ly_s(city), ly_s(city), ly_s(city)));
       cw_node3d_set_quaternion(AV.ghost_card, FLAT);
       ghost_card = true;
     } else if (hover == LY_T_STAGE && pp->stages < 3) {
       cw_node gs = AV.ghost_stage[pp->civ][pp->stages];
-      cw_node3d_set_position(gs, v3(ly_wonder(turn).x, 0.18f, ly_wonder(turn).z));
+      float k = ly_s(city);
+      cw_node3d_set_position(gs, v3(ly_wonder(city).x, 0.18f * k, ly_wonder(city).z));
+      cw_node3d_set_scale(gs, v3(k, k, k));
       show(gs, true);
       AV.stats.ghost_shown++;
     } else if (hover == LY_T_SELL) {
@@ -461,14 +545,15 @@ void as_view_update(float dt) {
     if (hover < AS_HAND) at.z += LY_BIG_H * 0.5f * cosf(0.58f) * 1.06f + 0.05f, at.y += 0.3f - LY_BIG_H * 0.5f * sinf(0.58f) - 0.12f;
     else at.z += LY_PLAQUE_H * 0.55f + 0.1f, at.y += 0.05f;
     cw_node3d_set_position(AV.marker, v3(at.x, at.y + bob, at.z));
-    cw_color c = as_rgb(AS_SEAT_RGB[turn], 1);
+    cw_color c = as_rgb(as_city_rgb(turn), 1);
     cw_node_set(AV.marker, "color", cw_val_color(c.r, c.g, c.b, 1));
     cw_node_set(AV.marker, "emissive", cw_val_color(c.r * 0.6f, c.g * 0.6f, c.b * 0.6f, 1));
   }
   /* sizes on screen (the legibility check reads them) */
   {
     cw_vec2 a = as_view_screen(ly_city(0, 0, 0)), b = as_view_screen(ly_city(0, 1, 0));
-    AV.stats.small_px_w = (int32_t)lroundf(fabsf(b.x - a.x) * LY_CARD_W / 0.92f);
+    AV.stats.small_px_w = (int32_t)lroundf(fabsf(b.x - a.x) * LY_CARD_W / LY_COL);
+    AV.stats.seat_cover = (int32_t)lroundf(seat_cover() * 1000);
     cw_vec2 c = as_view_screen(ly_lifted(0, 7)), d = as_view_screen(ly_lifted(1, 7));
     AV.stats.lifted_px_w = (int32_t)lroundf(fabsf(d.x - c.x) * LY_BIG_W / (LY_BIG_W + 0.12f));
   }

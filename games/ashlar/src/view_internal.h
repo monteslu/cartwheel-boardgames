@@ -36,7 +36,7 @@ typedef struct as_view_state {
   float flyer_t[AS_FLYERS];
   int8_t flyer_to_seat[AS_FLYERS];
   int coin_shown[AS_MAX_P];
-  cw_node marker, seat_mat[AS_MAX_P];
+  cw_node marker, seat_mat[AS_MAX_P], neutral_mat;
   /* numbers */
   bk_counter coins[AS_MAX_P], points[AS_MAX_P];
   bk_deltas deltas;
@@ -56,6 +56,8 @@ typedef struct as_view_state {
 extern as_view_state AV;
 extern const uint32_t AS_SEAT_RGB[AS_MAX_P];
 extern const char *const AS_SEAT_NAMES[AS_MAX_P];
+#define AS_NEUTRAL_RGB 0xb3a993u /* the neutral city at two players: weathered stone */
+uint32_t as_city_rgb(int p); /* a city's colour: its seat's, or the neutral city's stone */
 
 void as_paint_face(int face, cw_vec2 px);            /* hud.c */
 cw_vec2 as_hud_panel_point(int seat);                /* hud.c: where a seat's numbers show */

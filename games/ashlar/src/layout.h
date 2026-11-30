@@ -1,8 +1,13 @@
 /* Ashlar's table layout: where each seat's wonder, city and hand lie, the lifted hand of the seat choosing, the three
  * action plaques and the discard pile. One unit is about 10 cm. Every seat faces the one shared camera.
  *
- * Seats sit in quarters of the table in turn order round it: seat 0 near left, 1 far left, 2 far right, 3 near right
- * (with three players the near right quarter holds the decks). Seat p's left neighbour is p + 1. */
+ * Four seats sit in quarters of the table in turn order round it: seat 0 near left, 1 far left, 2 far right, 3 near right
+ * (seat p's left neighbour is p + 1). Fewer seats take the room the missing ones used (ly_arrange, bk_seat_areas): at
+ * three seats, and at two (the neutral city is the third), one seat has the whole near side in a wide tableau (its hand
+ * beside its city instead of below it) and the two far seats grow into the far side, each round the discard pile. The
+ * near seat is the person at the pad when one plays (the seats keep their order round the table), so the person's
+ * tableau is the biggest; at two players the neutral city's is the smallest. Each seat's tableau is a frame: a centre,
+ * a scale (cards, coins and the wonder on it scale with it) and which corner of the table it sits in. */
 #ifndef AS_LAYOUT_H
 #define AS_LAYOUT_H
 
@@ -20,28 +25,52 @@
 #define LY_CARD_T 0.014f
 #define LY_COL 1.02f /* city columns apart */
 
-enum { LY_T_HAND0 = 0, LY_T_BUILD = AS_HAND, LY_T_STAGE, LY_T_SELL, LY_TARGETS };
+enum { LY_T_HAND0 = 0, LY_T_BUILD = AS_HAND_CAP, LY_T_STAGE, LY_T_SELL, LY_TARGETS };
 
-static inline bool ly_far(int seat) { return seat == 1 || seat == 2; }
-static inline bool ly_west(int seat) { return seat == 0 || seat == 1; }
-/* a seat's quarter: its centre */
-static inline t3_vec3 ly_seat(int seat) { return (t3_vec3){ ly_west(seat) ? -6.8f : 6.8f, 0, ly_far(seat) ? -3.7f : 3.0f }; }
-/* the wonder's plinth, on the outer side of the quarter */
+/* a seat's tableau: its centre, its scale, its corner (far: the far side, west: the left half; a wide tableau holds
+ * the whole near side) */
+typedef struct ly_frame { float x, z, s; bool far, west, wide, in; } ly_frame;
+extern ly_frame LY_F[AS_MAX_P]; /* view.c, set by ly_arrange */
+#define LY_MAT_HW 5.95f /* a quarter's mat at scale 1: half its width and depth */
+#define LY_MAT_HD 2.95f
+#define LY_WIDE_HW 9.4f /* a wide tableau's mat at scale 1 */
+#define LY_WIDE_HD 2.45f
+/* lay the seats out for this table (call at a match's start): near_seat is the seat given the near side at three or
+ * fewer seats (the person at the pad) */
+void ly_arrange(const as_state *s, int near_seat);
+
+static inline bool ly_far(int seat) { return LY_F[seat].far; }
+static inline bool ly_west(int seat) { return LY_F[seat].west; }
+static inline float ly_s(int seat) { return LY_F[seat].s; }
+static inline t3_vec3 ly_at(int seat, float dx, float dz) { const ly_frame *f = &LY_F[seat]; return (t3_vec3){ f->x + dx * f->s, 0, f->z + dz * f->s }; }
+/* a seat's centre */
+static inline t3_vec3 ly_seat(int seat) { return ly_at(seat, 0, 0); }
+/* its mat: centre and half size */
+static inline t3_vec3 ly_mat(int seat) { return LY_F[seat].wide ? ly_at(seat, 0, 0) : ly_at(seat, 0, -0.15f); }
+static inline float ly_mat_hw(int seat) { return (LY_F[seat].wide ? LY_WIDE_HW : LY_MAT_HW) * LY_F[seat].s; }
+static inline float ly_mat_hd(int seat) { return (LY_F[seat].wide ? LY_WIDE_HD : LY_MAT_HD) * LY_F[seat].s; }
+/* the wonder's plinth, on the outer side of the quarter (the left end of a wide tableau) */
 static inline t3_vec3 ly_wonder(int seat) {
-  t3_vec3 c = ly_seat(seat);
-  return (t3_vec3){ c.x + (ly_west(seat) ? -4.15f : 4.15f), 0, c.z + (ly_far(seat) ? -0.3f : -0.6f) };
+  if (LY_F[seat].wide) return ly_at(seat, -7.75f, -0.55f);
+  return ly_at(seat, ly_west(seat) ? -4.15f : 4.15f, ly_far(seat) ? -0.3f : -0.6f);
 }
 /* the k-th card of a kind's column in a seat's city (k 0 the oldest, at the top; each next one covers it to its band) */
 static inline t3_vec3 ly_city(int seat, int kind, int k) {
-  t3_vec3 c = ly_seat(seat);
-  float x0 = c.x + (ly_west(seat) ? -2.2f : -2.2f - 6.0f * LY_COL + 4.4f);
-  return (t3_vec3){ x0 + (float)kind * LY_COL, 0.012f + 0.004f * (float)k, c.z + (ly_far(seat) ? -1.0f : -2.4f) + (float)k * LY_STRIP };
+  t3_vec3 p;
+  if (LY_F[seat].wide) p = ly_at(seat, -4.95f + (float)kind * LY_COL, -1.15f + (float)k * LY_STRIP);
+  else p = ly_at(seat, (ly_west(seat) ? -2.2f : -2.2f - 6.0f * LY_COL + 4.4f) + (float)kind * LY_COL, (ly_far(seat) ? -1.0f : -2.4f) + (float)k * LY_STRIP);
+  p.y = 0.012f + 0.004f * (float)k;
+  return p;
 }
-/* a seat's hand while it waits: a row along the quarter's outer edge (the far edge for the far seats), toward the middle */
+/* a seat's hand while it waits: a row along the quarter's outer edge (the far edge for the far seats), toward the
+ * middle; in a wide tableau a row beside its city */
+static inline float ly_hand_scale(int seat) { return (LY_F[seat].wide ? 1.0f : LY_HAND_SCALE) * LY_F[seat].s; }
 static inline t3_vec3 ly_hand(int seat, int i, int n) {
-  t3_vec3 c = ly_seat(seat);
-  float mid = c.x + (ly_west(seat) ? 3.0f : -3.0f), step = LY_CARD_W * LY_HAND_SCALE + 0.08f;
-  return (t3_vec3){ mid + ((float)i - (float)(n - 1) * 0.5f) * step, 0.012f, c.z + (ly_far(seat) ? -2.75f : 2.45f) };
+  float step = LY_CARD_W * (LY_F[seat].wide ? 1.0f : LY_HAND_SCALE) + 0.08f, off = ((float)i - (float)(n - 1) * 0.5f) * step;
+  t3_vec3 p = LY_F[seat].wide ? ly_at(seat, 5.65f + off, -1.15f)
+                              : ly_at(seat, (ly_west(seat) ? 3.0f : -3.0f) + off, ly_far(seat) ? -2.75f : 2.45f);
+  p.y = 0.012f;
+  return p;
 }
 /* the hand of the seat choosing, lifted toward the camera in the middle of the table */
 static inline t3_vec3 ly_lifted(int i, int n) {

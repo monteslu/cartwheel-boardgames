@@ -12,8 +12,10 @@
 #include "rules.h"
 
 /* kinds of move a person makes (counted per input for the every-move test): a pick, a build paid with its own goods
- * or coins, a stage, a sale, a free chain build, a build that buys goods from a neighbour */
-enum { AS_KIND_PICK = 1, AS_KIND_BUILD, AS_KIND_STAGE, AS_KIND_SELL, AS_KIND_CHAIN, AS_KIND_TRADE, AS_KINDS_N };
+ * or coins, a stage, a sale, a free chain build, a build that buys goods from a neighbour; at two players also the
+ * marker holder's pick of the neutral city's card and what the neutral city does with it (build, raise or sell) */
+enum { AS_KIND_PICK = 1, AS_KIND_BUILD, AS_KIND_STAGE, AS_KIND_SELL, AS_KIND_CHAIN, AS_KIND_TRADE, AS_KIND_NPICK, AS_KIND_NPLAY, AS_KINDS_N };
+#define AS_KINDS_3P AS_KIND_NPICK /* kinds below this one exist at every count */
 extern const char *const AS_KIND_KEYS[AS_KINDS_N];
 
 typedef struct as_game {
@@ -41,12 +43,14 @@ void as_game_tick(as_game *g);
 const as_state *as_game_state(const as_game *g);
 bool as_game_is_cpu(const as_game *g, int seat);
 bool as_game_any_person(const as_game *g);
+/* the seat given the near side of the table at three cities or fewer: the first person's (seat 0 when none) */
+int as_game_near_seat(const as_game *g);
 int as_game_target_of(const as_game *g, bk_move m);
 /* the person-move kind a target's move would count as now (0 none) */
 int as_target_kind(const as_game *g, int t);
 /* where the targets stand: the lifted hand and the plaques (the view moves the cards to the same places) */
 t3_vec3 as_target_pos(const as_game *g, int t);
-/* the kinds of play a card in seat p's hand offers now (bits of AS_KIND_*) */
-unsigned as_card_kinds(const as_state *s, int p, int slot);
+/* the kinds of play a card in the deciding seat's hand offers now (bits of AS_KIND_*) */
+unsigned as_card_kinds(const as_state *s, int slot);
 
 #endif
