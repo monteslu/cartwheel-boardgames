@@ -42,6 +42,7 @@ struct bk_tip {
   int sweep_i;
   int logged;
   int32_t ok, things, missing, zoom_missing, hover_missing, kinds, kinds_seen, shown_frames, looks;
+  int32_t focus_dbg, pointer_dbg; /* bk.tip_focus: the thing shown (-1 none); bk.tip_pointer: 1 when the pointer picked it */
 };
 
 /* ── colours ── */
@@ -144,6 +145,9 @@ bk_tip *bk_tip_new(const bk_tip_desc *d) {
   cw_debug_i32("bk.tip_kinds_seen", &t->kinds_seen);
   cw_debug_i32("bk.tip_shown", &t->shown_frames);
   cw_debug_i32("bk.tip_looks", &t->looks);
+  cw_debug_i32("bk.tip_focus", &t->focus_dbg);
+  cw_debug_i32("bk.tip_pointer", &t->pointer_dbg);
+  t->focus_dbg = -1;
   return t;
 }
 void bk_tip_free(bk_tip *t) { free(t); }
@@ -391,6 +395,7 @@ void bk_tip_hide(bk_tip *t, float dt) {
   (void)dt;
   t->alpha = 0, t->look_a = 0; /* a menu over the table: the box goes with the table */
   t->have = false, t->focus = -1, t->looking = false;
+  t->focus_dbg = -1, t->pointer_dbg = 0;
   end_frame(t);
 }
 
@@ -453,6 +458,7 @@ void bk_tip_draw(bk_tip *t, bk_select *sel, int seat, float dt) {
     t->shown_frames++;
   }
   if (any && t->look_a > 0.02f) draw_look(t, t->look_a);
+  t->focus_dbg = show ? focus : -1, t->pointer_dbg = show && t->from_pointer;
   end_frame(t);
 }
 

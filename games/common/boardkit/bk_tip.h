@@ -40,7 +40,9 @@
  *   BK_TIP_DROP=<kind>      a control: that kind's words are dropped (bk.tip_ok must fall to 0)
  *   BK_TIP_DROP_ZOOM=<kind> a control: that kind's close-up is dropped (bk.tip_ok must fall to 0)
  *   BK_TIP_POINTER=x,y      screenshots: a mouse resting at x,y (shares of the canvas, 0..1)
- *   BK_TIP_LOOK=1           screenshots: the close look held */
+ *   BK_TIP_LOOK=1           screenshots: the close look held
+ * Debug fields every frame: bk.tip_focus (the thing the box shows, -1 none: a target index or BK_TIP_REGION + a region
+ * id) and bk.tip_pointer (1 when the pointer picked it), so a test that rests the pointer on a thing can read it */
 #ifndef BK_TIP_H
 #define BK_TIP_H
 
