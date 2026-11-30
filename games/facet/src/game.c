@@ -1,6 +1,7 @@
 /* Facet: the match and the table's selection model (game.h). */
 #include "game.h"
 
+#include "boardkit/bk_view.h"
 #include "cartwheel/debug.h"
 
 #include <stdlib.h>
@@ -15,20 +16,45 @@ t3_vec3 gm_card_pos(int tier, int slot) {
   float x = slot < 0 ? -4.15f : -2.55f + 1.5f * (float)slot;
   return (t3_vec3){x, 0.0f, ROW_Z[tier]};
 }
+/* the seats' mats share the column right of the market (bk_seat_areas): one area a seat, its name bar over its mat.
+ * Four seats fill the column at scale 1; fewer seats grow theirs (as wide as the baize allows), stones, cards and
+ * text on them scaled alike. */
+#define MAT_BAR 0.43f                  /* the name bar over a mat (world z) */
+#define MAT_X0 3.55f                   /* the column's left edge: the market's labels end left of it */
+/* the column's right edge: the baize's, a little in, for mats as far back as two seats' (the top of the column); three
+ * seats reach nearer the camera, where perspective widens them, so their edge stays in from the screen's */
+#define MAT_X1(players) ((players) >= 3 ? 9.3f : 9.55f)
+#define MAT_Z0 (-4.315f)
+#define MAT_ZH 8.2f                    /* four areas at scale 1 */
+static void mat_areas(int players, bk_seat_area out[BK_MAX_SEATS]) {
+  float x1 = MAT_X1(players);
+  bk_seat_layout L = {.space = {MAT_X0, MAT_Z0, x1 - MAT_X0, MAT_ZH}, .w = GM_MAT_W, .h = GM_MAT_D + MAT_BAR,
+                      .max_scale = (x1 - MAT_X0) / GM_MAT_W, .arrange = BK_SEATS_COLUMN, .align_x = 0, .align_y = 0};
+  if (players < 1 || players > BK_MAX_SEATS || bk_seat_areas(&L, players, out) <= 0)
+    for (int i = 0; i < BK_MAX_SEATS; i++) out[i] = (bk_seat_area){{MAT_X0, MAT_Z0 + (GM_MAT_D + MAT_BAR) * (float)i, GM_MAT_W, GM_MAT_D + MAT_BAR}, 1};
+}
+float gm_mat_scale(int players, int seat) {
+  bk_seat_area a[BK_MAX_SEATS];
+  mat_areas(players, a);
+  return a[seat].scale;
+}
 t3_vec3 gm_mat_pos(int players, int seat) {
-  float span = players <= 2 ? 2.6f : players == 3 ? 2.35f : 2.05f;
-  float z0 = -span * (float)(players - 1) * 0.5f;
-  return (t3_vec3){5.85f, 0.0f, z0 + span * (float)seat};
+  bk_seat_area a[BK_MAX_SEATS];
+  mat_areas(players, a);
+  float s = a[seat].scale;
+  return (t3_vec3){a[seat].r.x + a[seat].r.w * 0.5f, 0.0f, a[seat].r.y + (MAT_BAR + GM_MAT_D * 0.5f) * s};
 }
 /* a mat: five colour columns and the topaz on the left (each a stack of stones over its counts), the set-aside
  * cards fanned on the right, patrons won above them */
 t3_vec3 gm_res_pos(int players, int seat, int r) {
   t3_vec3 m = gm_mat_pos(players, seat);
-  return (t3_vec3){m.x + 1.5f + 0.3f * (float)r, 0.0f, m.z + 0.22f};
+  float s = gm_mat_scale(players, seat);
+  return (t3_vec3){m.x + (1.5f + 0.3f * (float)r) * s, 0.0f, m.z + 0.22f * s};
 }
 t3_vec3 gm_hand_pos(int players, int seat, int colour) {
   t3_vec3 m = gm_mat_pos(players, seat);
-  return (t3_vec3){m.x - 2.1f + 0.6f * (float)colour, 0.0f, m.z - 0.45f};
+  float s = gm_mat_scale(players, seat);
+  return (t3_vec3){m.x + (-2.1f + 0.6f * (float)colour) * s, 0.0f, m.z - 0.45f * s};
 }
 t3_vec3 gm_patron_pos(const gm_state *st, int patron) {
   int slot = 0;

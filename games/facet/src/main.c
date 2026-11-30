@@ -110,6 +110,7 @@ static struct {
   int32_t ticks, flow, in_match, players, seat, turns, over, winners, points[BK_MAX_SEATS], cursor, ui_mode, npick, moves,
       match_no, cpu_seat, phase, nres[BK_MAX_SEATS], hand[BK_MAX_SEATS], cards[BK_MAX_SEATS], ok_on, alt_on, excess;
   uint32_t hash_lo, hash_hi;
+  float seat_cover, seat_scale[BK_MAX_SEATS]; /* the share of the screen the seats' mats (with their name bars) cover; each mat's scale */
   /* what the screen offers the seat to move: the targets the cursor may stand on, where they are on screen
    * (canvas px), and which cards it could pay for now (what the card panel says on each) */
   int32_t active_n, active[TG_COUNT], afford[TG_COUNT], finished;
@@ -176,6 +177,8 @@ static void debug_register(void) {
   cw_debug_i32("facet.glow_mismatch", &D.glow_mismatch);
   cw_debug_i32("facet.glow_lit", &D.glow_lit);
   cw_debug_f32_array("facet.mat_row_y", D.mat_row_y, 3);
+  cw_debug_f32("bk.seat_cover", &D.seat_cover);
+  cw_debug_f32_array("bk.seat_scale", D.seat_scale, BK_MAX_SEATS);
   cw_debug_i32("facet.prompt_back", &D.prompt_back);
   cw_debug_field("facet.tok", D.tok, CW_DBG_I32, BK_MAX_SEATS * GM_NTOK);
   cw_debug_field("facet.pick_xy", D.pick_xy, CW_DBG_F32, 6);
@@ -729,7 +732,7 @@ static float dist3(t3_vec3 a, t3_vec3 b) { return sqrtf((a.x - b.x) * (a.x - b.x
 /* where a colour's column counts its card bonuses (a bought card lands there and goes) */
 static t3_vec3 bonus_well(int players, int seat, int colour) {
   t3_vec3 m = gm_mat_pos(players, seat);
-  return (t3_vec3){gm_hand_pos(players, seat, colour).x, 0.0f, m.z + 0.05f};
+  return (t3_vec3){gm_hand_pos(players, seat, colour).x, 0.0f, m.z + 0.05f * gm_mat_scale(players, seat)};
 }
 
 /* which tokens sit where: keep each token's holder; move only as many as the counts changed */
@@ -775,7 +778,7 @@ static t3_vec3 token_home(const gm_state *st, const token *t) {
     return (t3_vec3){p.x - 0.27f, 0.05f + h, p.z};
   }
   t3_vec3 p = gm_hand_pos(st->players, t->holder - 1, t->colour);
-  return (t3_vec3){p.x, 0.05f + h, p.z};
+  return (t3_vec3){p.x, 0.05f + h * gm_mat_scale(st->players, t->holder - 1), p.z};
 }
 
 static void sync(float dt) {
@@ -789,8 +792,9 @@ static void sync(float dt) {
     if (!on) continue;
     t3_vec3 m = gm_mat_pos(st->players, s);
     cw_node3d_set_position(V.mats[s], (t3_vec3){m.x, 0.004f, m.z});
-    cw_node3d_set_scale(V.mats[s], (t3_vec3){1, 1, gm_mat_h(st->players) / GM_MAT_H});
-    cw_node3d_set_scale(V.mat_trim[s], (t3_vec3){1, 1, (gm_mat_h(st->players) + 0.12f) / (GM_MAT_H + 0.12f)});
+    float ms = gm_mat_scale(st->players, s), mh = gm_mat_h(st->players, s);
+    cw_node3d_set_scale(V.mats[s], (t3_vec3){ms, 1, mh / GM_MAT_H});
+    cw_node3d_set_scale(V.mat_trim[s], (t3_vec3){(GM_MAT_W * ms + 0.12f) / (GM_MAT_W + 0.12f), 1, (mh + 0.12f) / (GM_MAT_H + 0.12f)});
     bool turn = s == st->seat && !gm_game_over(&V.g);
     cw_node3d_set_position(V.mat_trim[s], (t3_vec3){m.x, -0.004f, m.z});
     cw_color sc = bk_seat_color(s);
@@ -819,12 +823,12 @@ static void sync(float dt) {
         if (st->s[o].res[i] == c) r = i;
       to = gm_res_pos(st->players, o, r);
       to.y = 0.03f + 0.01f * (float)r;
-      sc = 0.42f;
+      sc = 0.42f * gm_mat_scale(st->players, o);
     } else if (w == GM_AT_BOUGHT) {
       int o = st->owner[c], col = gm_card_set[c].bonus;
       to = bonus_well(st->players, o, col);
       to.y = 0.03f + 0.012f * (float)in_well[o][col]++;
-      sc = 0.32f;
+      sc = 0.32f * gm_mat_scale(st->players, o);
     }
     if (!V.card_shown[c] && show) { /* a card dealt: it rises from its deck */
       V.card_pos[c] = gm_card_pos(gm_card_set[c].tier, -1);
@@ -903,8 +907,9 @@ static void sync(float dt) {
       t3_vec3 m = gm_mat_pos(st->players, st->patron_owner[i]);
       int nth = 0;
       for (int j = 0; j < i; j++) nth += st->patron_open[j] == 2 && st->patron_owner[j] == st->patron_owner[i];
-      to = (t3_vec3){m.x + 1.5f + 0.36f * (float)nth, 0, m.z - 0.6f};
-      sc = 0.28f;
+      float ms = gm_mat_scale(st->players, st->patron_owner[i]);
+      to = (t3_vec3){m.x + (1.5f + 0.36f * (float)nth) * ms, 0, m.z - 0.6f * ms};
+      sc = 0.28f * ms;
     }
     to.y = 0.025f;
     if (V.patron_pos[i].x == 0 && V.patron_pos[i].z == 0) V.patron_pos[i] = to;
@@ -933,6 +938,8 @@ static void sync(float dt) {
     p.y = home.y + fminf(d, 2.5f) * 0.35f;
     t->pos = p;
     cw_node3d_set_position(t->node, p);
+    float ts = t->holder > 0 ? gm_mat_scale(st->players, t->holder - 1) : 1.0f; /* a stone on a grown mat grows with it */
+    cw_node3d_set_scale(t->node, (t3_vec3){ts, ts, ts});
     /* on a mat the stones stack: only the top one shows its stone, the rest show their settings' edges */
     int count = t->holder == 0 ? st->bank[t->colour] : st->s[t->holder - 1].tok[t->colour];
     bool top = t->slot == count - 1;
@@ -940,8 +947,8 @@ static void sync(float dt) {
     set_visible(cw_node_get(t->node, "Gem"), gem_on && !trace);
     if (gem_on && trace && ntraced < GM_TRACE_MAX) { /* the stone traced per pixel, sitting in its setting */
       const jw_cut *cut = &jw_cuts[CUT_OF[t->colour]];
-      traced[ntraced++] = (gm_trace_gem){.pos = {p.x, p.y + 0.035f - cut->zmin * 0.205f * 0.8f, p.z}, .yaw = 0.35f * (float)i,
-                                         .size = 0.205f, .cut = CUT_OF[t->colour], .opacity = 1};
+      traced[ntraced++] = (gm_trace_gem){.pos = {p.x, p.y + (0.035f - cut->zmin * 0.205f * 0.8f) * ts, p.z}, .yaw = 0.35f * (float)i,
+                                         .size = 0.205f * ts, .cut = CUT_OF[t->colour], .opacity = 1};
     }
   }
   /* far stones first, so a nearer one draws over a farther one */
@@ -965,8 +972,8 @@ static void sync(float dt) {
   }
   float rs = 0.38f;
   if (tgt >= TG_CARD && tgt < TG_RES) rs = 1.12f;
-  else if (tgt >= TG_RES && tgt < TG_HAND) rs = 0.55f;
-  else if (tgt >= TG_HAND && tgt < TG_PATRON) rs = 0.3f;
+  else if (tgt >= TG_RES && tgt < TG_HAND) rs = 0.55f * gm_mat_scale(st->players, st->seat);
+  else if (tgt >= TG_HAND && tgt < TG_PATRON) rs = 0.3f * gm_mat_scale(st->players, st->seat);
   else if (tgt >= TG_PATRON && tgt < TG_OK) rs = 0.85f;
   else if (tgt >= TG_OK) rs = 1.15f;
   rs *= 0.6f + 0.4f * V.ring_glow;
@@ -1048,11 +1055,21 @@ static void panel(cw_rect r, float a) {
   cw_r2d_round_rect_lines(r, r.h * 0.12f, 2, 8, cw_rgba(0.75f, 0.58f, 0.26f, 0.8f * a));
 }
 
-static void hud_mats(const gm_state *st, float u) {
+static void hud_mats(const gm_state *st, float u0) {
+  D.seat_cover = 0;
+  for (int s = 0; s < BK_MAX_SEATS; s++) D.seat_scale[s] = s < st->players ? gm_mat_scale(st->players, s) : 0;
   for (int s = 0; s < st->players; s++) {
     t3_vec3 m = gm_mat_pos(st->players, s);
-    float mh = gm_mat_h(st->players);
-    cw_vec2 tl = screen_of((t3_vec3){m.x - GM_MAT_W * 0.5f, 0, m.z - mh * 0.5f});
+    float ms = gm_mat_scale(st->players, s), mh = gm_mat_h(st->players, s);
+    { /* the area on screen: the mat and its name bar, by its projected corners (shoelace) */
+      float x0 = m.x - GM_MAT_W * ms * 0.5f, x1 = m.x + GM_MAT_W * ms * 0.5f, z0 = m.z - mh * 0.5f - 0.43f * ms, z1 = m.z + mh * 0.5f;
+      cw_vec2 q[4] = {screen_of((t3_vec3){x0, 0, z0}), screen_of((t3_vec3){x1, 0, z0}), screen_of((t3_vec3){x1, 0, z1}), screen_of((t3_vec3){x0, 0, z1})};
+      float a = 0;
+      for (int i = 0; i < 4; i++) a += q[i].x * q[(i + 1) % 4].y - q[(i + 1) % 4].x * q[i].y;
+      D.seat_cover += fabsf(a) * 0.5f / (V.canvas.x * V.canvas.y);
+    }
+    float u = u0 * ms; /* what is on a grown mat (its name bar, counts and stones) grows with it */
+    cw_vec2 tl = screen_of((t3_vec3){m.x - GM_MAT_W * ms * 0.5f, 0, m.z - mh * 0.5f});
     cw_color sc = bk_seat_color(s);
     bool turn = s == st->seat && !gm_game_over(&V.g);
     char b[64];
@@ -1070,7 +1087,7 @@ static void hud_mats(const gm_state *st, float u) {
     t3_vec3 m3 = gm_mat_pos(st->players, s);
     /* the three rows share the screen space between the stacks and the mat's bottom edge evenly, so a far mat (smaller
      * on screen) keeps its lines apart */
-    float y_top = screen_of((t3_vec3){m3.x, 0, m3.z - 0.45f}).y + 24 * u, y_bot = screen_of((t3_vec3){m3.x, 0, m3.z + mh * 0.5f - 0.04f}).y;
+    float y_top = screen_of((t3_vec3){m3.x, 0, m3.z - 0.45f * ms}).y + 24 * u, y_bot = screen_of((t3_vec3){m3.x, 0, m3.z + mh * 0.5f - 0.04f}).y;
     float yr[3];
     for (int r = 0; r < 3; r++) yr[r] = y_top + ((float)r + 0.5f) * (y_bot - y_top) / 3.0f;
     /* the rows, top to bottom: the stones (right under their stacks), the cards' bonus, the buys. What row k counts:
@@ -1081,14 +1098,15 @@ static void hud_mats(const gm_state *st, float u) {
     static const char *const kind_name[3] = {"cards", "stones", "buys"};
     if (s == 0)
       for (int row = 0; row < 3; row++) D.mat_row_y[row_of[row] == 1 ? 0 : row_of[row] == 0 ? 1 : 2] = yr[row];
-    float left_x = screen_of((t3_vec3){m3.x - GM_MAT_W * 0.5f, 0, m3.z + mh * 0.3f}).x;
-    for (int r = 0; r < 3; r++) text_c(V.sans, kind_name[row_of[r]], left_x - 8 * u, yr[r] - 13 * u, 22 * u, cw_rgba(0.85f, 0.8f, 0.7f, 0.9f), CW_ALIGN_RIGHT);
+    float left_x = screen_of((t3_vec3){m3.x - GM_MAT_W * ms * 0.5f, 0, m3.z + mh * 0.3f}).x;
+    /* the row names stay at their four-seat size: left of the mat they would reach into the market */
+    for (int r = 0; r < 3; r++) text_c(V.sans, kind_name[row_of[r]], left_x - 8 * u0, yr[r] - 13 * u0, 22 * u0, cw_rgba(0.85f, 0.8f, 0.7f, 0.9f), CW_ALIGN_RIGHT);
     for (int c = 0; c < GM_NTOK; c++) {
       int bonus = c < GM_NCOLORS ? bk_counter_value(&V.bonus[s][c]) : 0, tok = bk_counter_value(&V.toks[s][c]);
       bool empty = bonus == 0 && tok == 0;
       float x = gm_hand_pos(st->players, s, c).x;
       if (tok == 0) { /* no stack: the colour's stone, dimmed */
-        cw_vec2 ps = screen_of((t3_vec3){x, 0.05f, m3.z - 0.45f});
+        cw_vec2 ps = screen_of((t3_vec3){x, 0.05f, m3.z - 0.45f * ms});
         cw_r2d_circle(ps, 15 * u, 20, cw_rgba(0.05f, 0.03f, 0.02f, 0.35f));
         printed_gem(c, ps, 24 * u);
         cw_r2d_circle(ps, 16 * u, 20, cw_rgba(0.13f, 0.07f, 0.04f, 0.55f));
@@ -1111,7 +1129,11 @@ static void hud_mats(const gm_state *st, float u) {
     }
     int hand = gm_hand(&st->s[s]);
     snprintf(b, sizeof b, "%d/10 stones", hand);
-    text_c(V.sans, b, tl.x + 340 * u, y + 3 * u, 22 * u, hand >= 9 ? cw_rgba(1, 0.6f, 0.4f, 1) : cw_rgba(0.75f, 0.7f, 0.6f, 1), CW_ALIGN_LEFT);
+    { /* never past the canvas edge */
+      cw_text_style hs = {.size = 22 * u, .own_backdrop = true};
+      float hx = fminf(tl.x + 340 * u, cw_r2d_canvas_size().x - 8 * u0 - cw_font_measure(V.sans, b, &hs).width);
+      text_c(V.sans, b, hx, y + 3 * u, 22 * u, hand >= 9 ? cw_rgba(1, 0.6f, 0.4f, 1) : cw_rgba(0.75f, 0.7f, 0.6f, 1), CW_ALIGN_LEFT);
+    }
   }
 }
 
@@ -1247,7 +1269,7 @@ static void hud_prompt(const gm_state *st, float u, cw_vec2 cs) {
   if (pv != BK_MOVE_NONE && !V.g.cpu[seat]) {
     char w[96];
     t3_vec3 m = gm_mat_pos(st->players, seat);
-    cw_vec2 p = screen_of((t3_vec3){m.x, 0, m.z + gm_mat_h(st->players) * 0.5f});
+    cw_vec2 p = screen_of((t3_vec3){m.x, 0, m.z + gm_mat_h(st->players, seat) * 0.5f});
     snprintf(b, sizeof b, "%s", move_words(st, pv, w, sizeof w));
     cw_text_style ts = {.size = 22 * u, .own_backdrop = true};
     cw_text_metrics mt = cw_font_measure(V.sans, b, &ts);

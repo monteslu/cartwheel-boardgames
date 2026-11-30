@@ -83,8 +83,10 @@ t3_vec3 gm_target_pos(const gm_game *g, int target);
 t3_vec3 gm_mat_pos(int players, int seat);
 #define GM_MAT_W 4.6f
 #define GM_MAT_H 1.8f
-/* a mat's depth for this many seats: four mats are a little shallower so their name bars fit between them */
-static inline float gm_mat_h(int players) { return players >= 4 ? 1.62f : GM_MAT_H; }
+#define GM_MAT_D 1.62f /* a mat's depth at scale 1 (four seats) */
+/* how much seat s's mat (and what lies on it) is grown: 1 at four seats, more at two and three (bk_seat_areas) */
+float gm_mat_scale(int players, int seat);
+static inline float gm_mat_h(int players, int seat) { return GM_MAT_D * gm_mat_scale(players, seat); }
 /* market and pile spots */
 t3_vec3 gm_bank_pos(int colour);
 t3_vec3 gm_card_pos(int tier, int slot); /* slot -1: the deck */
