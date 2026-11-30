@@ -6,6 +6,11 @@
   your crew, pick machines off the market belt into your works, choose which machines run each shift, and pay for the
   power at a price that keeps rising; the most cash after the fifth (double) payday wins. Every seat's cash, crew, kept
   tiles and the pay it would get right now are shown at all times. Computer opponents at Easy, Normal and Hard.
+- **Ashlar**, a new game for three or four (computer players fill empty seats): raise a city-state and its three-stage
+  wonder over three ages of card drafting. Pick a card from the hand in front of you and build it, set it under your
+  wonder or sell it, buy goods you lack from your neighbours, then pass the hand on. Every hand lies face up and seats
+  pick one at a time, the first picker moving on each round. Battles with your neighbours after each age, and points
+  for wonders, civic works, trade, societies and learning. Computer opponents at Easy, Normal and Hard.
 
 ## 0.4.3
 
