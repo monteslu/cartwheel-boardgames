@@ -327,6 +327,10 @@ static bk_move suggestion(const am_game *g) {
   for (int i = 0; i < n; i++) {
     if (hidden(g, mv[i], turn)) continue;
     float v = am_move_value(s, mv[i]);
+    if (am_mv_kind(mv[i]) == AM_MV_TRADE && g->picked) { /* a set that keeps the cards already picked first */
+      uint64_t set = (1ull << am_mv_a(mv[i])) | (1ull << am_mv_b(mv[i])) | (1ull << am_mv_c(mv[i]));
+      if ((set & g->picked) == g->picked) v += 5;
+    }
     if (v > bv) bv = v, best = mv[i];
   }
   return best;
