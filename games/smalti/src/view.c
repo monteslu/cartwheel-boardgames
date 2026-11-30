@@ -24,7 +24,7 @@
 #define POOL_TOP 0.07f
 
 /* the glass colours (linear-ish, for the HUD and tints) in the rules' order: cobalt, amber, coral, jade, pearl */
-static const uint32_t GLASS_HEX[MS_COLOURS] = { 0x2f62d0ff, 0xf0ad2aff, 0xe0533fff, 0x27a877ff, 0xefe9dcff };
+static const uint32_t GLASS_HEX[MS_COLOURS] = { 0x2f62d0ff, 0xf0ad2aff, 0xe0533fff, 0x1cc08aff, 0xefe9dcff };
 
 /* a slot a tile can stand in: what holds it and where */
 enum { SL_HIDDEN, SL_TRAY, SL_POOL, SL_LINE, SL_FLOOR, SL_WALL };
@@ -458,10 +458,11 @@ void view_start(const mg_game *g) {
   cw_node3d_set_position(V.pool, (t3_vec3){ V.lay.pool.x, POOL_TOP * 0.5f, V.lay.pool.z });
   t3_release(pg);
   t3_release(rim);
-  t3_material *felt = physical(0x163330, 1.0f, 0);
-  felt->sheen = 0.7f;
+  /* a pale sage felt: every glass colour, and the dark rim of the pale pearl, stands off it */
+  t3_material *felt = physical(0xc4ccb6, 1.0f, 0);
+  felt->sheen = 0.5f;
   felt->sheen_roughness = 0.7f;
-  felt->sheen_color = (t3_color){ 0.3f, 0.5f, 0.45f };
+  felt->sheen_color = (t3_color){ 0.85f, 0.88f, 0.8f };
   t3_geometry *fg2 = t3_box_geometry_new(V.lay.pool_w - 0.5f, 0.02f, V.lay.pool_h - 0.5f, 1, 1, 1);
   cw_node felt_n = mesh_node(V.pool, "Felt", fg2, felt, false, true);
   cw_node3d_set_position(felt_n, (t3_vec3){ 0, POOL_TOP * 0.5f, 0 });

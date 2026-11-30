@@ -84,7 +84,7 @@ export const COLOURS = [
   { name: 'cobalt', base: hex('#1d56d6'), deep: hex('#0a2a7a'), lite: hex('#8cc0ff') },
   { name: 'amber', base: hex('#f2a810'), deep: hex('#b86a04'), lite: hex('#ffe6a0') },
   { name: 'coral', base: hex('#e03a2c'), deep: hex('#8c1410'), lite: hex('#ffb09a') },
-  { name: 'jade', base: hex('#10a874'), deep: hex('#05553a'), lite: hex('#94f2cc') },
+  { name: 'jade', base: hex('#1cc08a'), deep: hex('#086848'), lite: hex('#a4f8d6') },
   { name: 'pearl', base: hex('#e9e4da'), deep: hex('#9f988d'), lite: hex('#ffffff') },
 ];
 
@@ -142,9 +142,19 @@ function tile(k) {
       const edgeD = Math.max(Math.abs(u), Math.abs(v));
       const glow = smooth(0.95, 0.15, edgeD) * 0.24;
       // and a thin bright line just inside the edge, where a polished bevel catches the light
-      const bevel = smooth(0.86, 0.92, edgeD) * smooth(1.0, 0.95, edgeD) * 0.2;
+      const bevel = smooth(0.84, 0.89, edgeD) * smooth(0.95, 0.91, edgeD) * 0.3;
       col = col.map((ch, i) => mix(ch, c.lite[i], glow + bevel));
-      col = col.map((ch, i) => mix(ch, c.lite[i], 0.3 * m)); // the relief catches more light
+      // a dark rim where the glass turns down: every tile stands off the plaster board, the clay displays and the
+      // centre at 3:1 or more, the pale pearl above all
+      const rim = smooth(0.9, 0.95, edgeD);
+      col = col.map((ch, i) => mix(ch, c.deep[i] * 0.45, 0.85 * rim));
+      // the relief: lit toward the light colour (the pearl, already light, darkens toward its deep tone), with an
+      // engraved edge in the deep tone round it, so the pattern reads at the table camera and tells the colours
+      // apart without colour
+      const toward = k === 4 ? c.deep.map((v) => v * 0.62) : c.lite;
+      col = col.map((ch, i) => mix(ch, toward[i], (k === 4 ? 0.85 : 0.55) * m));
+      const engrave = smooth(0.0, 0.35, m) * smooth(1.0, 0.65, m);
+      col = col.map((ch, i) => mix(ch, c.deep[i] * 0.6, 0.55 * engrave));
       let h = n * 0.18 + m * 0.8;
       for (const [bx, by, br] of bubbles) {
         const d = Math.hypot(u - bx, v - by) / br;
@@ -305,9 +315,9 @@ function tray() {
       const u = (x + 0.5) / N * 2 - 1, v = (y + 0.5) / N * 2 - 1, r = Math.hypot(u, v), a = Math.atan2(v, u);
       const n = fbm(x / 12, y / 12, 21, 31, 4);
       let c = [0, 1, 2].map((i) => mix(clayDeep[i], clay[i], clamp(0.4 + (n - 0.5) * 1.2)));
-      // a cream glaze ring with a blue scallop band
-      const ring = smooth(0.66, 0.68, r) * smooth(0.95, 0.93, r);
-      c = c.map((ch, i) => mix(ch, glaze[i], ring * 0.9));
+      // a cream-glazed well (the tiles lie on it, and every colour stands off it) in a clay rim with a blue scallop band
+      const well = smooth(0.68, 0.64, r);
+      c = c.map((ch, i) => mix(ch, glaze[i] * (0.94 + 0.08 * n), well * 0.95));
       const scallop = 0.8 + 0.04 * Math.cos(a * 16);
       const band = smooth(0.025, 0.012, Math.abs(r - scallop));
       c = c.map((ch, i) => mix(ch, glazeBlue[i], band * 0.9));
@@ -319,8 +329,12 @@ function tray() {
   writePng('tray.png', N, N, px);
 }
 
-for (let k = 0; k < 5; k++) tile(k);
-board();
-walnut();
-linen();
-tray();
+export { motif };
+// run as a script: write every texture (tests/smalti-tiles.mjs imports the colours and motifs without writing)
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  for (let k = 0; k < 5; k++) tile(k);
+  board();
+  walnut();
+  linen();
+  tray();
+}
