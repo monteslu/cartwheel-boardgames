@@ -13,11 +13,11 @@ SEED=TIDEHOLM_SEED=${ART_SEED:-5}
 mkdir -p "$OUT" "$ART"
 if [ "${1:-}" = --shots-inner ]; then # (inside the GPU lock)
   s() { node "$ROOT/scripts/romdev-shot.mjs" "$@"; }
-  s "$AUTO" ${F0:-260} "$OUT/play-0.png" $SEATS $SEED
-  s "$AUTO" ${F1:-520} "$OUT/play-1.png" $SEATS $SEED
-  s "$AUTO" ${F2:-760} "$OUT/play-2.png" $SEATS $SEED
-  s "$AUTO" ${F3:-1300} "$OUT/play-3.png" $SEATS $SEED
-  s "$AUTO" ${FK:-700} "$OUT/key-0.png" --size 3840x2160 $SEATS $SEED BK_NO_HUD=1
+  s "$AUTO" ${F0:-400} "$OUT/play-0.png" $SEATS $SEED
+  s "$AUTO" ${F1:-1300} "$OUT/play-1.png" $SEATS $SEED
+  s "$AUTO" ${F2:-700} "$OUT/play-2.png" $SEATS $SEED
+  s "$AUTO" ${F3:-3100} "$OUT/play-3.png" $SEATS $SEED
+  s "$AUTO" ${FK:-1300} "$OUT/key-0.png" --size 3840x2160 $SEATS $SEED BK_NO_HUD=1
   exit 0
 fi
 if [ "${1:-}" != --compose-only ]; then
