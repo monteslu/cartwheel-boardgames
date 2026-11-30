@@ -841,6 +841,9 @@ static void tips(cw_vec2 cs, float u, float dt) {
     float mw = 420 * u, mx = cs.x - mw - 70 * u, my = cs.y - 190 * u;
     bk_tip_region(G.tip, TIP_POWER, cw_rect_make(mx - 12 * u, my - 40 * u, mw + 24 * u, 76 * u));
   }
+  /* the turn banner at the top and the prompts at the foot: whose shot and what to press */
+  bk_tip_keepout(G.tip, cw_rect_make(cs.x * 0.5f - 280 * u, 0, 560 * u, 150 * u));
+  bk_tip_keepout(G.tip, cw_rect_make(cs.x * 0.2f, cs.y - 130 * u, cs.x * 0.6f, 130 * u));
   if (g->ptr_dragging) { bk_tip_hide(G.tip, dt); return; } /* aiming with the pointer: nothing over the shot */
   bk_tip_draw(G.tip, NULL, -1, dt);
 }
