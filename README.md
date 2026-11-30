@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml/badge.svg)](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml)
 
-Twenty-two tabletop games for one shared screen, built with
+Twenty-three tabletop games for one shared screen, built with
 [cartwheel-engine](https://github.com/monteslu/cartwheel-engine). Every game:
 
 - plays on one screen with up to four people, even when they share a single gamepad;
@@ -44,6 +44,7 @@ and open one in any wasmcart player.
 | [Cinder Run](#cinder-run) | 1-4 | race three cars down a road through the ash that falls away behind you | playable |
 | [Bottleworks](#bottleworks) | 1-4 | run a soda bottling works for five rounds while the power price climbs | playable |
 | [Ashlar](#ashlar) | 1-4 | draft cards from open hands over three ages, build a city-state and raise its wonder | playable |
+| [Ochre Row](#ochre-row) | 1-4 | refine and swap pigments with your trade cards and paint commissions for points | playable |
 
 <!-- One section per game, in the table's order. Template:
 ### <Title>
@@ -323,6 +324,18 @@ coins, battles, trade, societies and learning wins.
 - **Players:** 3-4 (computer at Easy, Normal or Hard for any empty seat; with fewer than three people, Normal computer players fill the table)
 - **Folder:** `games/ashlar`
 - **Credits:** inspired by 7 Wonders
+
+### Ochre Row
+
+![Three computer traders mid-game: five painted commissions with gold and silver coins above them, a row of swap and gather cards, bowls of ochre, cinnabar, malachite and lapis cubes, the hand of the trader to move along the front, and each trader's chest of cubes and cards on their mat](docs/screenshots/ochrerow.jpg)
+Trade pigments on a street of colourmen. Gather ochre, then refine and swap it up into cinnabar, malachite and lapis
+with the trade cards in your hand, buy better cards from the open row, and spend the pigments on painters'
+commissions; the first two carry gold and silver coins. When someone claims their sixth commission (fifth with four
+players) the round is played out, and the most points wins.
+
+- **Players:** 1-4 (computer at Easy, Normal or Hard for any empty seat)
+- **Folder:** `games/ochrerow`
+- **Credits:** inspired by Century: Spice Road
 
 ## For developers
 

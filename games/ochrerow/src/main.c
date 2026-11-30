@@ -497,7 +497,7 @@ static void build_table(void) {
       char nm[20];
       snprintf(nm, sizeof nm, "Ghost%d_%d", g, i);
       V.ghost_n[g][i] = cube_node(nm, g);
-      if (!bk_ghost_set(V.ghost_n[g][i], 0.42f)) CW_FATAL("ochrerow: a ghost cube has no mesh");
+      if (!bk_ghost_set(V.ghost_n[g][i], 0.6f)) CW_FATAL("ochrerow: a ghost cube has no mesh");
       set_visible(V.ghost_n[g][i], false);
     }
   for (int i = 0; i < NCOINS; i++) {
@@ -884,7 +884,7 @@ static void sync(float dt) {
   for (int g = 0; g < OR_GOODS; g++)
     for (int i = 0; i < NGHOST; i++) {
       int k = now[g] + i;
-      bool on = person && (k < after[g] || (show_all && i == 0)) && st->phase != OR_PH_DROP;
+      bool on = person && (k < after[g] || (show_all && i == 0)) && st->phase != OR_PH_DROP && !bk_hud_hidden();
       if (on) {
         t3_vec3 p = chest_spot(st->players, st->seat, g, k);
         p.y += 0.06f + 0.03f * sinf(V.t * 2.4f);
@@ -923,7 +923,7 @@ static void sync(float dt) {
   }
   /* halos under every target the person to move may choose, the cursor ring on the one chosen */
   for (int t = 0; t < TG_COUNT; t++) {
-    bool lit = person && or_target_active(&V.g, t) && t < TG_OK;
+    bool lit = person && or_target_active(&V.g, t) && t < TG_OK && !bk_hud_hidden();
     V.halo_k[t] = ease_to(V.halo_k[t], lit ? 1 : 0, 6, dt);
     bool on = V.halo_k[t] > 0.02f;
     set_visible(V.halo[t], on);
@@ -946,7 +946,7 @@ static void sync(float dt) {
     set_visible(V.plaques[i], V.plaque_k[i] > 0.02f);
   }
   int tgt = V.g.cursor_target;
-  bool ring = V.flow == FLOW_PLAY && !or_game_over(&V.g) && tgt >= 0;
+  bool ring = V.flow == FLOW_PLAY && !or_game_over(&V.g) && tgt >= 0 && !bk_hud_hidden(); /* the art frames: the table alone */
   set_visible(V.ring, ring);
   if (ring) {
     t3_vec3 p = or_target_pos(&V.g, tgt);

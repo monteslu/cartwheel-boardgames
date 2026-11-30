@@ -2,7 +2,7 @@
 # Ochre Row's launcher art (games/ochrerow/art) and the README's screenshot, from the cart's own frames through romdev
 # (tools/shot.mjs, run under the GPU lock), cropped and composed with ImageMagick. The logo is the name set in the
 # game's Marcellus, in ochre.
-#   games/ochrerow/tools/make-art.sh [--compose-only]     (build the carts first: scripts/build.sh ochrerow ochrerow_auto)
+#   games/ochrerow/tools/make-art.sh [--shots-only | --compose-only]     (build the carts first: scripts/build.sh ochrerow ochrerow_auto)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 OUT="$ROOT/out/art/ochrerow"; ART="$ROOT/games/ochrerow/art"; FONT="$ROOT/games/ochrerow/assets/fonts/Marcellus-Regular.ttf"
@@ -17,15 +17,16 @@ if [ "${1:-}" != --compose-only ]; then
   # a person's turn: the refine card chosen, an ochre raised, its ghost in the chest and the words over the rail
   $SHOT "$CARTS/ochrerow.wasc" "$OUT/play-1.png" OCHREROW_SEATS=p:c1 OCHREROW_SEED=4 \
     --steps "[{\"input\":{\"ports\":[{}]},\"frames\":120},$(press south 40),$(press right),$(press south),$(press south 50)]"
-  # a person's turn: the cursor on a commission, its cost and points in the focus panel
+  # a person's turn: the second trade card chosen, an ochre picked to leave on the first, Take card lit
   $SHOT "$CARTS/ochrerow.wasc" "$OUT/play-2.png" OCHREROW_SEATS=p:c1 OCHREROW_SEED=4 \
-    --steps "[{\"input\":{\"ports\":[{}]},\"frames\":120},$(press south 40),$(press up),$(press up 50)]"
+    --steps "[{\"input\":{\"ports\":[{}]},\"frames\":120},$(press south 40),$(press up),$(press right),$(press south),$(press south 50)]"
   # a finished match
   $SHOT "$CARTS/ochrerow.wasc" "$OUT/play-3.png" OCHREROW_SEATS=c1:c0 OCHREROW_ONE_MATCH=1 OCHREROW_FAST=1 --steps "$(idle 12000)" --stop or.finished=1
   # the key frames: the table alone, at 4K
   $SHOT "$CARTS/ochrerow_auto.wasc" "$OUT/key-0.png" --size 3840x2160 BK_NO_HUD=1 OCHREROW_SEED=4 --steps "$(idle 2600)"
   $SHOT "$CARTS/ochrerow_auto.wasc" "$OUT/key-1.png" --size 3840x2160 BK_NO_HUD=1 OCHREROW_SEED=4 --steps "$(idle 900)"
 fi
+[ "${1:-}" = --shots-only ] && exit 0 # the frames only (a GPU host); compose them where ImageMagick is
 convert -size 2600x720 xc:none -font "$FONT" -pointsize 400 -gravity center \
   -fill "#160c04" -stroke "#160c04" -strokewidth 30 -annotate +10+14 "OCHRE ROW" \
   -fill "#3a2108" -stroke "#3a2108" -strokewidth 40 -annotate +0+0 "OCHRE ROW" \
