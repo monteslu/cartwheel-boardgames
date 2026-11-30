@@ -9,6 +9,7 @@
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/audio.h"
+#include "cartwheel/debug.h"
 #include "cartwheel/prompt.h"
 #include "cartwheel/render3d.h"
 #include "cartwheel/resource.h"
@@ -316,12 +317,13 @@ static const char *who_tag(const tg_game *g, int p, char *buf, size_t cap) {
   return buf;
 }
 /* a small pill with dark words, after a name */
-static float tag_pill(const char *t, float x, float y) {
-  float w = text_w(t, 16) + 14;
-  cw_r2d_round_rect((cw_rect){ x, y, w, 22 }, 11, 6, cw_hex(0xe8dcc0ff));
-  text(t, x + 7, y + 1, 16, cw_hex(0x2a2010ff), CW_ALIGN_LEFT);
+static float tag_pill_k(const char *t, float x, float y, float k) { /* k: the size it is drawn at */
+  float w = text_w(t, 16 * k) + 14 * k;
+  cw_r2d_round_rect((cw_rect){ x, y, w, 22 * k }, 11 * k, 6, cw_hex(0xe8dcc0ff));
+  text(t, x + 7 * k, y + 1 * k, 16 * k, cw_hex(0x2a2010ff), CW_ALIGN_LEFT);
   return w;
 }
+static float tag_pill(const char *t, float x, float y) { return tag_pill_k(t, x, y, 1); }
 
 static void on_beat(const tg_game *g) {
   const tg_beat *b = &g->beat;
@@ -678,16 +680,87 @@ static void hud_plates(const tg_game *g) {
   }
 }
 
+/* The explorers' rows share the column left of the map, which cannot widen without covering it: fewer explorers
+ * lay a row out taller (where they are and the barriers on a line under the name, the hand under that) so
+ * everything on it grows with the row (bk_seat_areas with the row's reflowed shape); the route under the rows
+ * keeps at least 170 units. Published as bk.seat_scale, bk.seat_cover (the share of the screen the rows cover) and
+ * bk.seat_rects (x, y, w, h per seat, in canvas pixels). */
+static float SEAT_SCALE, SEAT_COVER, SEAT_RECTS[16];
+static void seat_areas(int n, bk_seat_area out[4]) {
+  static bool published;
+  if (!published) {
+    published = true;
+    cw_debug_f32("bk.seat_scale", &SEAT_SCALE);
+    cw_debug_f32("bk.seat_cover", &SEAT_COVER);
+    cw_debug_f32_array("bk.seat_rects", SEAT_RECTS, 16);
+  }
+  bk_seat_layout L = { .space = { 10, 42, 330, 486 - 170 - 42 }, .w = 330, .h = 62, .arrange = BK_SEATS_COLUMN,
+                       .nshapes = 2, .shape = { { 330 / 1.3f, 80 }, { 330 / 1.15f, 80 } } };
+  n = n < 1 ? 1 : n > 4 ? 4 : n;
+  SEAT_SCALE = bk_seat_areas(&L, n, out);
+  cw_vec2 sz = cw_r2d_canvas_size();
+  float px = sz.x / LY_CANVAS_W; /* canvas pixels a layout unit */
+  SEAT_COVER = 0;
+  memset(SEAT_RECTS, 0, sizeof SEAT_RECTS);
+  for (int i = 0; i < n; i++) {
+    SEAT_COVER += out[i].r.w * out[i].r.h / (LY_CANVAS_W * LY_CANVAS_H);
+    SEAT_RECTS[i * 4] = out[i].r.x * px, SEAT_RECTS[i * 4 + 1] = out[i].r.y * px, SEAT_RECTS[i * 4 + 2] = out[i].r.w * px, SEAT_RECTS[i * 4 + 3] = out[i].r.h * px;
+  }
+}
+/* where the rows end: the route starts under them */
+static float rows_bottom(int n) {
+  bk_seat_area a[4];
+  seat_areas(n, a);
+  n = n < 1 ? 1 : n > 4 ? 4 : n;
+  return a[n - 1].r.y + a[n - 1].r.h;
+}
+
+/* an explorer's row laid out taller (fewer explorers), everything at the row's scale k: the name; hexes to go and
+ * the barriers kept; the open hand */
+static void hud_player_tall(const tg_game *g, int p, const bk_seat_area *A) {
+  const sp_state *s = &g->shown;
+  float x = A->r.x, ry = A->r.y, w = A->r.w, k = A->scale;
+  bool turn = p == s->cur && !g->over;
+  if (turn) cw_r2d_round_rect((cw_rect){ x + 4, ry, w - 8, A->r.h - 4 * k }, 8, 6, cw_rgba(1, 0.9f, 0.6f, 0.16f));
+  cw_color pc = bk_seat_color(p);
+  cw_r2d_circle(cw_v2(x + 24 * k, ry + 18 * k), 13 * k, 24, pc);
+  icon(ART_EXPLORER, x + 24 * k, ry + 18 * k, 24 * k, 1);
+  char nm[32], tg[24], line[48];
+  who_name(g, p, nm, sizeof nm);
+  text(nm, x + 44 * k, ry + 1 * k, 19 * k, turn ? cw_hex(0xffe8a0ff) : cw_hex(0xf0ece4ff), CW_ALIGN_LEFT);
+  tag_pill_k(who_tag(g, p, tg, sizeof tg), x + 52 * k + text_w(nm, 19 * k), ry + 2 * k, k);
+  if (s->done[p]) snprintf(line, sizeof line, "at the terrace");
+  else snprintf(line, sizeof line, "%d to go", sp_goal_distance(s, p));
+  text(line, x + 44 * k, ry + 26 * k, 16 * k, cw_hex(0xd8d0c0ff), CW_ALIGN_LEFT);
+  for (int b = 0; b < s->blocks_won[p]; b++) icon(ART_GATE, x + w - 22 * k - 26 * k * (float)b, ry + 36 * k, 24 * k, 1);
+  float cx = x + 12 * k, cy = ry + 50 * k;
+  for (int z = 0; z < 2; z++)
+    for (int t = 0; t < SP_NCARDS; t++)
+      for (int i = 0; i < s->zone[p][z ? Z_TRAY : Z_HAND][t] && cx < x + w - 40 * k; i++) {
+        cw_r2d_round_rect((cw_rect){ cx, cy, 34 * k, 24 * k }, 5 * k, 4, cw_rgba(0.96f, 0.93f, 0.86f, 0.95f));
+        icon(t >= SP_FIRST_FIND ? find_icon(t) : card_icon(t), cx + 11 * k, cy + 12 * k, 20 * k, 1);
+        if (SP_CARDS[t].kind <= SP_K_WILD) {
+          char d[4];
+          snprintf(d, sizeof d, "%d", SP_CARDS[t].power);
+          text(d, cx + 27 * k, cy + 1 * k, 17 * k, cw_hex(0x1c1610ff), CW_ALIGN_CENTER);
+        }
+        cx += 38 * k;
+      }
+}
+
 /* every explorer: its colour, name, hexes to go, barriers, and its open hand */
 static void hud_players(const tg_game *g) {
   const sp_state *s = &g->shown;
+  bk_seat_area A[4];
+  seat_areas(g->players, A);
   float x = 10, y = 10, w = 330, row = 62;
-  panel(x, y, w, 34 + row * (float)g->players, 1);
+  panel(x, y, w, rows_bottom(g->players) + 2 - y, 1);
   char line[96];
   snprintf(line, sizeof line, "Round %d   %s", s->round + 1, sp_map_get(s->map)->name);
   text(line, x + 12, y + 6, 18, cw_hex(0xf0e0b0ff), CW_ALIGN_LEFT);
   for (int p = 0; p < g->players; p++) {
-    float ry = y + 32 + row * (float)p;
+    if (A[p].shape) { hud_player_tall(g, p, &A[p]); continue; }
+    float ry = A[p].r.y;
     bool turn = p == s->cur && !g->over;
     if (turn) cw_r2d_round_rect((cw_rect){ x + 4, ry, w - 8, row - 4 }, 8, 6, cw_rgba(1, 0.9f, 0.6f, 0.16f));
     cw_color pc = bk_seat_color(p);
@@ -981,7 +1054,7 @@ void view_help(const tg_game *g, cw_vec2 sz, bool close_prompt) {
 static void hud_minimap(const tg_game *g) {
   const sp_state *s = &g->shown;
   const sp_map *m = sp_map_get(s->map);
-  float bx = 10, by = 44 + 62 * (float)g->players, bw = 330, bh = 486 - by;
+  float bx = 10, by = rows_bottom(g->players) + 2, bw = 330, bh = 486 - by;
   if (bh < 120) return;
   cw_r2d_round_rect((cw_rect){ bx, by, bw, bh }, 12, 6, cw_hex(0x15110cff));
   cw_r2d_round_rect_lines((cw_rect){ bx, by, bw, bh }, 12, 2, 6, cw_rgba(0.85f, 0.72f, 0.45f, 0.5f));
