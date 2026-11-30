@@ -168,9 +168,10 @@ static cw_rect panel_rect(int seat) {
   float top = sz.y * 0.008f, bottom = sz.y * 0.868f, gap = sz.y * 0.008f, h = (bottom - top - gap * 3) / 4;
   return cw_rect_make(sz.x * 0.005f, top + (float)seat * (h + gap), sz.x * 0.19f, h);
 }
-cw_vec2 wo_hud_panel_point(int seat) {
+cw_vec2 wo_hud_panel_point(int seat) { /* beside the points, on the table just right of the panel */
   cw_rect r = panel_rect(seat);
-  return cw_v2(r.x + r.w * 0.86f, r.y + r.h * 0.45f);
+  cw_vec2 sz = cw_r2d_canvas_size();
+  return cw_v2(r.x + r.w + sz.y * 0.035f, r.y + sz.y * 0.03f);
 }
 static void draw_panels(void) {
   const wo_state *s = wo_game_state(WV.g);
