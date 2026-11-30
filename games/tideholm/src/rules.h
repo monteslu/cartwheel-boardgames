@@ -132,7 +132,8 @@ typedef struct th_state {
   int8_t longest, fleet;            /* the seat holding Longest Path / Largest Fleet (-1 none) */
   int8_t winner;                    /* -1 until over */
   int8_t last_offer_result;         /* 1 accepted, 2 declined (the view's word on the last offer), 0 none */
-  int8_t pad[2];
+  int8_t map;                       /* the island's map (TH_MAP_*) */
+  int8_t pad[1];
   int32_t turns, moves;
 } th_state;
 
@@ -159,7 +160,23 @@ extern const char *const TH_CHART_NAMES[TH_CHARTS];
 extern const int8_t TH_COST_PATH[TH_RES], TH_COST_HAMLET[TH_RES], TH_COST_TOWN[TH_RES], TH_COST_CHART[TH_RES];
 
 extern const bk_game TH_RULES[TH_MAX_PLAYERS + 1]; /* by player count (3 and 4) */
-void th_setup(th_state *s, int players, uint64_t seed);
+
+/* The maps. A map is data: which of the 37 cells are land (the rest is sea) and the coastal sides its harbours may
+ * take, in order; the setup deals the lands, numbers and harbour kinds onto it the same way for every map.
+ *   TH_MAP_WILD     a coast grown at random each game (19 land cells inside the 37-cell sea)
+ *   TH_MAP_CLASSIC  the large hexagon of 19 land cells in rows of 3-4-5-4-3, nine harbours evenly round its coast */
+enum { TH_MAP_WILD, TH_MAP_CLASSIC, TH_MAPS };
+#define TH_MAP_DEFAULT TH_MAP_CLASSIC
+typedef struct th_map {
+  const char *key, *name, *blurb;
+  /* mark land cells (terrain 255) in s->terrain; rng for a map dealt at random */
+  void (*land)(th_state *s, cw_rng *rng);
+  /* the coastal sides harbours may take, best first; count. A slot whose corners touch a harbour already placed is
+   * skipped while others remain */
+  int (*harbour_slots)(const th_state *s, cw_rng *rng, int *out, int cap);
+} th_map;
+extern const th_map TH_MAP_DEFS[TH_MAPS];
+void th_setup(th_state *s, int players, uint64_t seed, int map);
 int th_turn(const th_state *s);       /* the seat to decide, BK_CHANCE, or -1 over */
 int th_points(const th_state *s, int seat);
 int th_cards(const th_state *s, int seat);

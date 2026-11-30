@@ -22,14 +22,18 @@
       "th.games_done": 1,
       "th.pad_moves": 0
     },
-    "note": "the self-playing cart: three CPUs (Normal, Hard, Easy) settle the island, roll, build, draw and play charts, trade with each other and the bank (every trade built on the trade table by pressing the pad's actions) until one reaches ten points (frame 1539); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
+    "note": "the self-playing cart: three CPUs (Normal, Hard, Easy) settle the island, roll, build, draw and play charts, trade with each other and the bank (every trade built on the trade table by pressing the pad's actions) until one reaches ten points (frame 1539); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs",
+    "env": {
+      "TIDEHOLM_MAP": "wild"
+    }
   },
   {
     "name": "tideholm-cpu-game-4p",
     "app": "tideholm_auto",
     "frames": 3300,
     "env": {
-      "TIDEHOLM_SEATS": "c1,c2,c0,c1"
+      "TIDEHOLM_SEATS": "c1,c2,c0,c1",
+      "TIDEHOLM_MAP": "wild"
     },
     "hosts": [
       "native",
@@ -53,12 +57,41 @@
     "note": "four CPUs (Normal, Hard, Easy, Normal): a full four-player game ends with a legal winner (frame 3008), both GPU hosts agree. Control: the run one frame short differs"
   },
   {
+    "name": "tideholm-cpu-game-classic",
+    "app": "tideholm_auto",
+    "frames": 9999,
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "th.games_done",
+      "th.decisions",
+      "th.cpu_moves",
+      "th.pad_moves",
+      "th.winner",
+      "th.vp",
+      "th.hash",
+      "th.first_over"
+    ],
+    "expect": {
+      "th.games_done": 1,
+      "th.pad_moves": 0
+    },
+    "note": "FILL",
+    "env": {
+      "TIDEHOLM_MAP": "classic"
+    }
+  },
+  {
     "name": "tideholm-idle-seat",
     "app": "tideholm",
     "frames": 600,
     "env": {
       "TIDEHOLM_SEATS": "c1,p",
-      "TIDEHOLM_SEED": "7"
+      "TIDEHOLM_SEED": "7",
+      "TIDEHOLM_MAP": "wild"
     },
     "hosts": [
       "native",
@@ -67,7 +100,8 @@
     "webgpu": true,
     "controlEnv": {
       "TIDEHOLM_SEATS": "p,c1",
-      "TIDEHOLM_SEED": "7"
+      "TIDEHOLM_SEED": "7",
+      "TIDEHOLM_MAP": "wild"
     },
     "fields": [
       "th.decisions",
@@ -91,7 +125,8 @@
       "TIDEHOLM_SEATS": "p,c0,c0",
       "TIDEHOLM_SEED": "30",
       "TIDEHOLM_FAST": "1",
-      "TIDEHOLM_NEWCOMER": "1"
+      "TIDEHOLM_NEWCOMER": "1",
+      "TIDEHOLM_MAP": "wild"
     },
     "hosts": [
       "native",

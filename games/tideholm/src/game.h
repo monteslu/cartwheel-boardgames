@@ -23,7 +23,7 @@ enum {
 };
 
 /* the plaques' own codes (not rules moves): the trade composer's steps */
-enum { TH_UI_TRADE = 100, TH_UI_GIVE, TH_UI_GET, TH_UI_CLEAR, TH_UI_CLOSE };
+enum { TH_UI_TRADE = 100, TH_UI_GIVE, TH_UI_GET, TH_UI_CLEAR, TH_UI_CLOSE, TH_UI_MAP /* a: the map, on the setup card */ };
 
 typedef struct th_game {
   bk_match *match;
@@ -40,6 +40,10 @@ typedef struct th_game {
   int ui_ver, ui_for;          /* the composer's change count, and the one the targets show */
   /* the trade composer (the seat to move's, in its main phase) */
   bool trade_open;
+  /* the setup card: the island's map is chosen before the match (a new match is dealt on the map chosen) */
+  int map;
+  bool setup_open;
+  int32_t map_picks, island_ver;
   int8_t give[TH_RES], get[TH_RES];
   bk_move suggest;             /* the trade the cursor walks a person toward when the composer opens */
   cw_action left, right, up, down, ok, back, help;
@@ -56,7 +60,7 @@ typedef struct th_game {
 } th_game;
 
 void th_game_init(th_game *g, cw_node parent);           /* actions, the select cursor and its target nodes */
-void th_game_start(th_game *g, uint64_t seed, bool fast); /* a match with the shell's seats */
+void th_game_start(th_game *g, uint64_t seed, bool fast, int map, bool setup); /* a match with the shell's seats on map; setup: the setup card first */
 void th_game_tick(th_game *g);                           /* one fixed tick of play */
 const th_state *th_game_state(const th_game *g);
 bool th_game_is_cpu(const th_game *g, int seat);

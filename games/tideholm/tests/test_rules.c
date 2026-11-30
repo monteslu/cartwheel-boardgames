@@ -14,6 +14,7 @@ static int fails = 0;
 #define CONTROL(c, ...) do { if (c) { printf("CONTROL "); printf(__VA_ARGS__); printf(": caught\n"); } else { fails++; fprintf(stderr, "FAIL CONTROL not caught: "); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
 
 static const th_geo *G;
+static int MAP = TH_MAP_WILD; /* the map every setup here deals (main runs the suite on each) */
 
 static bool listed(const th_state *s, bk_move m) {
   bk_move mv[BK_MAX_MOVES];
@@ -150,6 +151,19 @@ static const char *island_error(const th_state *s) {
     coast++;
   }
   if (coast != TH_HARBOURS) return "not nine harbours";
+  if (s->map == TH_MAP_CLASSIC) {
+    for (int c = 0; c < TH_CELLS; c++) {
+      float x, z;
+      th_cell_xz(c, &x, &z);
+      bool inner = x * x + z * z < 4.0f * 4.0f; /* the centre and the two rings round it (ring two reaches 3.46 m, ring three starts at 4.5) */
+      if (inner != th_land(s, c)) return "the classic island is not the hexagon of rows 3-4-5-4-3";
+    }
+    for (int h = 0; h < TH_HARBOURS; h++)
+      for (int g = h + 1; g < TH_HARBOURS; g++)
+        for (int a = 0; a < 2; a++)
+          for (int b = 0; b < 2; b++)
+            if (G->e_v[s->harbour_edge[h]][a] == G->e_v[s->harbour_edge[g]][b]) return "two classic harbours share a corner";
+  }
   return NULL;
 }
 
@@ -166,14 +180,14 @@ static void test_geometry(void) {
   printf("ok   geometry: %d corners, %d sides\n", G->nv, G->ne);
   for (uint64_t seed = 1; seed <= 300; seed++) {
     th_state s;
-    th_setup(&s, 4, seed);
+    th_setup(&s, 4, seed, MAP);
     const char *err = island_error(&s);
     CHECK(!err, "seed %llu island: %s", (unsigned long long)seed, err);
     if (err) break;
   }
   th_state a, b;
-  th_setup(&a, 3, 11);
-  th_setup(&b, 3, 12);
+  th_setup(&a, 3, 11, MAP);
+  th_setup(&b, 3, 12, MAP);
   CHECK(memcmp(a.terrain, b.terrain, sizeof a.terrain) || memcmp(a.number, b.number, sizeof a.number), "two seeds, one island");
   printf("ok   300 random islands keep the land mix, the numbers, one piece and nine coastal harbours\n");
   /* CONTROL: an island with two 8s side by side, and one with a lost land kind */
@@ -192,12 +206,24 @@ done:
   for (int x = 0; x < TH_CELLS; x++)
     if (c.terrain[x] == 1) { c.terrain[x] = 2; break; }
   CONTROL(island_error(&c) != NULL, "a pinewood turned to clay is refused (%s)", island_error(&c));
+  if (MAP == TH_MAP_CLASSIC) { /* a land cell moved off the hexagon: not the classic island */
+    c = a;
+    int in = -1, out = -1;
+    for (int x = 0; x < TH_CELLS; x++) {
+      float px, pz;
+      th_cell_xz(x, &px, &pz);
+      if (th_land(&c, x) && px * px + pz * pz > 3.0f * 3.0f && in < 0) in = x;
+      if (!th_land(&c, x) && out < 0) out = x;
+    }
+    c.terrain[out] = c.terrain[in], c.terrain[in] = 0, c.number[out] = c.number[in], c.number[in] = 0;
+    CONTROL(island_error(&c) != NULL, "a classic island with a land moved off the hexagon is refused (%s)", island_error(&c));
+  }
 }
 
 /* a state through setup: each seat's hamlets on the best corners the CPU's own value would pick, quickly */
 static th_state set_up(int players, uint64_t seed) {
   th_state s;
-  th_setup(&s, players, seed);
+  th_setup(&s, players, seed, MAP);
   bk_match *m = bk_match_new(&TH_RULES[players], &s, seed);
   bk_match_set_legal(m, th_legal, NULL);
   while (((const th_state *)bk_match_state(m))->phase <= TH_PH_SETUP_PATH) {
@@ -223,7 +249,7 @@ static int find_vertex(const th_state *s, int seat, int build) {
 
 static void test_setup_and_builds(void) {
   th_state s;
-  th_setup(&s, 3, 5);
+  th_setup(&s, 3, 5, MAP);
   /* setup order: 0 1 2 2 1 0, hamlet then path */
   int order[6], k = 0;
   while (s.phase <= TH_PH_SETUP_PATH) {
@@ -518,7 +544,7 @@ static bk_move pol_cpu(const th_state *s, const bk_move *mv, int n, cw_rng *rng,
 typedef struct result { int winner, moves, turns, kinds; uint64_t hash; bool ok; } result;
 static result run_game(int players, uint64_t seed, policy_fn pol, void *ctx, bool inv) {
   th_state s0;
-  th_setup(&s0, players, seed);
+  th_setup(&s0, players, seed, MAP);
   bk_match *m = bk_match_new(&TH_RULES[players], &s0, seed);
   bk_match_set_legal(m, th_legal, NULL);
   cw_rng rng;
@@ -553,6 +579,8 @@ int main(int argc, char **argv) {
   int games = argc > 1 ? atoi(argv[1]) : 12;
   int cpu_games = argc > 2 ? atoi(argv[2]) : 1;
   G = th_geometry();
+  for (MAP = 0; MAP < TH_MAPS; MAP++) {
+  printf("--   the %s map\n", TH_MAP_DEFS[MAP].name);
   test_geometry();
   test_setup_and_builds();
   test_production_and_seven();
@@ -592,6 +620,7 @@ int main(int argc, char **argv) {
       CHECK(r.ok, "CPU game %d at %d players", i, players);
       printf("ok   CPU game at %d players (Hard, Normal, Easy%s): seat %d wins after %d turns, %d decisions\n", players, players == 4 ? ", Normal" : "", r.winner + 1, r.turns, r.moves);
     }
+  }
   if (fails) { fprintf(stderr, "%d failed\n", fails); return 1; }
   printf("tideholm rules: all passed\n");
   return 0;

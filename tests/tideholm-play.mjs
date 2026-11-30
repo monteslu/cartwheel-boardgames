@@ -78,6 +78,25 @@ async function play(gpu, { control = '' } = {}) {
       return null;
     }
     let s = await st();
+    /* the setup card: the island's two maps, the cursor on Classic; the pointer chooses Wild coast (a tap to look, a tap to play) */
+    check(s.setup === 1 && s.map === 1, `${gpu}: the setup card is up, the cursor on the Classic island (setup ${s.setup}, map ${s.map})`);
+    await shot('0-setup');
+    {
+      const kk = (h.loaded.fbWidth || 1280) / 1280;
+      const wild = s.target_code.findIndex((c) => c === 105000);
+      const wx = s.tpx[2 * wild], wy = s.tpx[2 * wild + 1];
+      const tapw = async () => {
+        await call('input', { op: 'pointer', x: Math.round(wx * kk), y: Math.round(wy * kk), left: true }, h.session);
+        await h.step(2);
+        await call('input', { op: 'pointer', x: Math.round(wx * kk), y: Math.round(wy * kk), left: false }, h.session);
+        await h.step(10);
+      };
+      await tapw();
+      await tapw();
+      await h.step(20);
+      s = await st();
+      check(wild >= 0 && s.setup === 0 && s.map === 0 && s.map_picks === 1, `${gpu}: two taps on Wild coast deal the wild island (setup ${s.setup}, map ${s.map}, picks ${s.map_picks})`);
+    }
     check(s.help === 1 && s.phase === PH.SETUP_HAMLET && s.turn === 0, `${gpu}: the how-to-play card is up, seat 1 to place a hamlet (help ${s.help}, phase ${s.phase}, turn ${s.turn})`);
     await shot('1-help');
     await press('south', 30);
@@ -145,7 +164,25 @@ async function play(gpu, { control = '' } = {}) {
   }
 }
 
+/* the pad on the setup card: confirm takes the Classic island the cursor starts on */
+async function padMap(gpu) {
+  const h = await openCart('tideholm', { gpu, seed: 1, tag: `${gpu}-map` });
+  try {
+    await h.command('env TIDEHOLM_SEATS=p,c1,c1 TIDEHOLM_SEED=9');
+    await h.step(60);
+    const at = await h.now();
+    await h.timeline([{ frame: at + 2, buttons: ['south'], until: at + 5 }], at + 40);
+    const s = await h.state();
+    check(s['th.setup'] === 0 && s['th.map'] === 1 && s['th.map_picks'] === 1, `${gpu}: confirm on the setup card deals the Classic island (setup ${s['th.setup']}, map ${s['th.map']})`);
+    await h.timeline([{ frame: at + 50, buttons: ['south'], until: at + 53 }], at + 90);
+    await h.shot(join(OUT, `${gpu}-0-classic.png`));
+  } finally {
+    await h.close();
+  }
+}
+
 const gpus = gpusArg(process.argv);
+for (const gpu of gpus) await padMap(gpu);
 const runs = {};
 for (const gpu of gpus) { await titlePages(gpu); runs[gpu] = await play(gpu); }
 if (runs.gl && runs.webgpu) check(runs.gl.hash === runs.webgpu.hash && runs.gl.frame === runs.webgpu.frame, `GL and WebGPU end in the same state (${runs.gl.hash} at frame ${runs.gl.frame}, ${runs.webgpu.hash} at ${runs.webgpu.frame})`);

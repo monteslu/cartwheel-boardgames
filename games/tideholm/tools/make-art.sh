@@ -8,7 +8,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 OUT="$ROOT/out/art/tideholm"; ART="$ROOT/games/tideholm/art"; FONT="$ROOT/games/tideholm/tools/fonts/Marcellus-Regular.ttf"
 AUTO="$ROOT/build/cart-wgpu/carts/tideholm_auto.wasc"; GAME="$ROOT/build/cart-wgpu/carts/tideholm.wasc"
-SEATS=TIDEHOLM_SEATS=c1:c2:c0:c1
+SEATS="TIDEHOLM_SEATS=c1:c2:c0:c1 TIDEHOLM_MAP=wild"
 SEED=TIDEHOLM_SEED=${ART_SEED:-5}
 mkdir -p "$OUT" "$ART"
 if [ "${1:-}" = --shots-inner ]; then # (inside the GPU lock)
@@ -17,6 +17,7 @@ if [ "${1:-}" = --shots-inner ]; then # (inside the GPU lock)
   s "$AUTO" ${F1:-1300} "$OUT/play-1.png" $SEATS $SEED
   s "$AUTO" ${F2:-700} "$OUT/play-2.png" $SEATS $SEED
   s "$AUTO" ${F3:-3100} "$OUT/play-3.png" $SEATS $SEED
+  s "$AUTO" ${F4:-1000} "$OUT/play-4.png" TIDEHOLM_SEATS=c1:c2:c0:c1 TIDEHOLM_MAP=classic TIDEHOLM_SEED=11
   s "$AUTO" ${FK:-1300} "$OUT/key-0.png" --size 3840x2160 $SEATS $SEED BK_NO_HUD=1
   exit 0
 fi
@@ -32,7 +33,7 @@ convert -size 3600x700 xc:none -font "$FONT" -pointsize 380 -gravity center \
   -fill "#3a9fb4" -stroke "#3a9fb4" -strokewidth 12 -annotate +0+0 "$NAME" \
   -fill "#f3f0e2" -stroke "#f3f0e2" -strokewidth 2 -annotate +0+0 "$NAME" \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
-for i in 0 1 2 3; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
+for i in 0 1 2 3 4; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
 # the cover: a portrait of the island's middle, the name across the top
 convert "$OUT/key-0.png" -crop ${COVER_W:-1240}x${COVER_H:-1860}+${COVER_X:-1260}+${COVER_Y:-200} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"

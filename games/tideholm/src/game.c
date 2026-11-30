@@ -264,17 +264,15 @@ void th_game_init(th_game *g, cw_node parent) {
   if (geo->nv != 96 || geo->ne != 132) CW_FATAL("tideholm: the target table expects 96 corners and 132 sides (%d, %d)", geo->nv, geo->ne);
 }
 
-void th_game_start(th_game *g, uint64_t seed, bool fast) {
+/* the match on g->map, with its CPUs */
+static void deal(th_game *g) {
   bk_match_free(g->match);
   for (int s = 0; s < TH_MAX_PLAYERS; s++) bk_cpu_free(g->cpu[s]), g->cpu[s] = NULL;
-  int n = bk_lobby_seats(g->seat, TH_MAX_PLAYERS);
-  while (n < 3) g->seat[n++] = (bk_seat){ BK_SEAT_CPU, 1 }; /* three at the least: Normal CPUs fill the island */
-  if (n > TH_MAX_PLAYERS) CW_FATAL("tideholm: %d players (3 or 4)", n);
-  g->players = n;
-  g->seed = seed;
-  g->fast = fast;
+  int n = g->players;
+  uint64_t seed = g->seed;
+  bool fast = g->fast;
   th_state s0;
-  th_setup(&s0, n, seed);
+  th_setup(&s0, n, seed, g->map);
   g->match = bk_match_new(&TH_RULES[n], &s0, seed);
   bk_match_set_legal(g->match, th_legal, NULL);
   for (int s = 0; s < n; s++)
@@ -286,6 +284,19 @@ void th_game_start(th_game *g, uint64_t seed, bool fast) {
                                                        .think_ticks = fast ? 1 : 0, .press_gap = fast ? 1 : 0,
                                                        .units_per_tick = fast ? 400000 : 20000 });
     }
+  g->island_ver++;
+}
+
+void th_game_start(th_game *g, uint64_t seed, bool fast, int map, bool setup) {
+  int n = bk_lobby_seats(g->seat, TH_MAX_PLAYERS);
+  while (n < 3) g->seat[n++] = (bk_seat){ BK_SEAT_CPU, 1 }; /* three at the least: Normal CPUs fill the island */
+  if (n > TH_MAX_PLAYERS) CW_FATAL("tideholm: %d players (3 or 4)", n);
+  if (map < 0 || map >= TH_MAPS) CW_FATAL("tideholm: map %d", map);
+  g->players = n;
+  g->seed = seed;
+  g->fast = fast;
+  g->map = map;
+  deal(g);
   /* a match starts from nothing on the cursors: a replay or the next match lays out as the first did */
   for (int t = 0; t < TH_TARGETS; t++) g->tmove[t] = BK_MOVE_NONE, g->ton[t] = false;
   for (int p = 0; p < TH_MAX_PLAYERS; p++) bk_select_place(g->sel, p, -1);
@@ -300,7 +311,48 @@ void th_game_start(th_game *g, uint64_t seed, bool fast) {
   g->over_ticks = 0;
   g->targets_for = -1;
   g->ui_for = -1;
-  g->help_open = !fast && th_game_any_person(g);
+  g->setup_open = setup && th_game_any_person(g);
+  g->help_open = !g->setup_open && !fast && th_game_any_person(g);
+}
+
+/* the setup card: a plaque per map (Classic first), the cursor on the one chosen now; a person confirms one */
+static int first_person(const th_game *g) {
+  for (int p = 0; p < g->players; p++)
+    if (!g->cpu[p]) return p;
+  return 0;
+}
+static void layout_setup(th_game *g) {
+  for (int t = 0; t < TH_TARGETS; t++) g->tmove[t] = BK_MOVE_NONE, g->ton[t] = false;
+  static const int ORDER[TH_MAPS] = { TH_MAP_CLASSIC, TH_MAP_WILD };
+  g->opt_cols = 1;
+  g->nopts = TH_MAPS;
+  for (int i = 0; i < TH_MAPS; i++) put(g, TH_T_OPT0 + i, th_mv(TH_UI_MAP, ORDER[i], 0), true, th_opt_at(i, TH_MAPS, 1));
+  for (int t = 0; t < TH_TARGETS; t++) {
+    bool shown = g->tmove[t] != BK_MOVE_NONE;
+    cw_node3d_set_position(g->target[t], shown ? g->tpos[t] : (t3_vec3){ 0, -50, 0 });
+    bk_select_set_enabled(g->sel, t, shown);
+  }
+  int p = first_person(g), cur = bk_select_target(g->sel, p);
+  if (cur < TH_T_OPT0 || cur >= TH_T_OPT0 + TH_MAPS)
+    for (int i = 0; i < TH_MAPS; i++)
+      if (ORDER[i] == g->map) bk_select_place(g->sel, p, TH_T_OPT0 + i);
+  g->ui_for = g->ui_ver;
+}
+static void setup_tick(th_game *g) {
+  int p = first_person(g);
+  cw_shell_set_turn(p);
+  if (g->ui_for != g->ui_ver || g->tmove[TH_T_OPT0] == BK_MOVE_NONE) layout_setup(g);
+  bk_select_feed(g->sel, p);
+  bk_sel_event e = bk_select_tick(g->sel, p);
+  if (e.kind != BK_SEL_CONFIRM || e.target < 0 || g->tmove[e.target] == BK_MOVE_NONE) return;
+  int map = th_mv_a(g->tmove[e.target]);
+  if (map != g->map) g->map = map, deal(g);
+  g->setup_open = false;
+  g->help_open = true; /* then the how-to-play card */
+  g->map_picks++;
+  g->targets_for = -1;
+  g->ui_ver++;
+  for (int q = 0; q < TH_MAX_PLAYERS; q++) bk_select_place(g->sel, q, -1);
 }
 
 /* a plaque of the composer confirmed */
@@ -327,6 +379,7 @@ static void ui_press(th_game *g, const th_state *s, int turn, bk_move code) {
 }
 
 void th_game_tick(th_game *g) {
+  if (g->setup_open) { setup_tick(g); return; }
   if (bk_match_over(g->match)) {
     if (g->over_ticks++ == 0) {
       g->wins[th_game_state(g)->winner]++, g->matches++, g->games_done++;

@@ -78,7 +78,7 @@ function roofColours(file, pts, n, k) {
 async function run(gpu, { dark = false } = {}) {
   const h = await openCart('tideholm_auto', { gpu, seed: 1, tag: `pieces-${gpu}${dark ? '-dark' : ''}` });
   try {
-    await h.command(`env TIDEHOLM_SEATS=c1,c2,c0,c1 TIDEHOLM_SEED=5${dark ? ' TIDEHOLM_DARK_ROOFS=1' : ''}`);
+    await h.command(`env TIDEHOLM_SEATS=c1,c2,c0,c1 TIDEHOLM_SEED=5 TIDEHOLM_MAP=wild${dark ? ' TIDEHOLM_DARK_ROOFS=1' : ''}`);
     await h.step(2900 - h.frame);
     const k = (h.loaded.fbWidth || 1280) / 1280;
     const st = await h.state();

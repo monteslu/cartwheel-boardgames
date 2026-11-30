@@ -85,7 +85,7 @@ async function match(seed) {
     return after.hash !== before.hash && after[counts][t.kind] === before[counts][t.kind] + 1;
   };
   try {
-    await h.command(`env TIDEHOLM_SEATS=p,c0,c0 TIDEHOLM_SEED=${seed} TIDEHOLM_FAST=1 TIDEHOLM_NEWCOMER=1`);
+    await h.command(`env TIDEHOLM_SEATS=p,c0,c0 TIDEHOLM_SEED=${seed} TIDEHOLM_FAST=1 TIDEHOLM_NEWCOMER=1 TIDEHOLM_MAP=wild`);
     let s = await st();
     for (let n = 0; !s.help && n < 600 && s.turn !== 0; n += 20) { await h.step(20); s = await st(); }
     if (s.help) { await press('south', 12); s = await st(); }

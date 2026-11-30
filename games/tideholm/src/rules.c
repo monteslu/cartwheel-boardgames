@@ -363,6 +363,54 @@ static void grow_island(th_state *s, cw_rng *rng) {
   }
 }
 
+/* the wild coast's harbour slots: every coastal side, in a random order */
+static int wild_slots(const th_state *s, cw_rng *rng, int *coast, int cap) {
+  int nc = 0;
+  for (int e = 0; e < G.ne && nc < cap; e++)
+    if (th_land(s, G.e_cell[e][0]) != th_land(s, G.e_cell[e][1])) coast[nc++] = e;
+  for (int i = nc - 1; i > 0; i--) {
+    int j = cw_rng_int(rng, 0, i), t = coast[i];
+    coast[i] = coast[j], coast[j] = t;
+  }
+  return nc;
+}
+static int ring_of(int c) { return (abs(G.cell_q[c]) + abs(G.cell_r[c]) + abs(G.cell_q[c] + G.cell_r[c])) / 2; }
+/* the classic island: the 19 cells within two steps of the centre (rows of 3, 4, 5, 4 and 3) */
+static void classic_land(th_state *s, cw_rng *rng) {
+  (void)rng;
+  memset(s->terrain, 0, sizeof s->terrain);
+  for (int c = 0; c < TH_CELLS; c++)
+    if (ring_of(c) <= 2) s->terrain[c] = 255;
+}
+/* its harbours: the 30 coastal sides walked round the coast, nine taken at even steps (every third or fourth side) */
+static int classic_slots(const th_state *s, cw_rng *rng, int *out, int cap) {
+  (void)rng;
+  /* round the coast by angle, in exact integer arithmetic (the corners' doubled coordinates; the same on every host) */
+  int coast[TH_MAXE], mx[TH_MAXE], mz[TH_MAXE], nc = 0;
+  for (int e = 0; e < G.ne; e++)
+    if (th_land(s, G.e_cell[e][0]) != th_land(s, G.e_cell[e][1])) {
+      coast[nc] = e, mx[nc] = G.vx2[G.e_v[e][0]] + G.vx2[G.e_v[e][1]], mz[nc] = G.vz2[G.e_v[e][0]] + G.vz2[G.e_v[e][1]];
+      nc++;
+    }
+  for (int i = 1; i < nc; i++)
+    for (int j = i; j > 0; j--) {
+      int ha = mz[j] > 0 || (mz[j] == 0 && mx[j] > 0), hb = mz[j - 1] > 0 || (mz[j - 1] == 0 && mx[j - 1] > 0);
+      long cr = (long)mx[j - 1] * mz[j] - (long)mx[j] * mz[j - 1];
+      bool before = ha != hb ? ha > hb : cr < 0; /* j comes before j - 1: its half first, or turned less */
+      if (!before) break;
+      int t = coast[j]; coast[j] = coast[j - 1], coast[j - 1] = t;
+      t = mx[j]; mx[j] = mx[j - 1], mx[j - 1] = t;
+      t = mz[j]; mz[j] = mz[j - 1], mz[j - 1] = t;
+    }
+  int n = 0;
+  for (int i = 0; i < TH_HARBOURS && n < cap; i++) out[n++] = coast[(i * nc + nc / 2) / TH_HARBOURS % nc];
+  return n;
+}
+const th_map TH_MAP_DEFS[TH_MAPS] = {
+  [TH_MAP_WILD] = { "wild", "Wild coast", "a coast grown at random each game", grow_island, wild_slots },
+  [TH_MAP_CLASSIC] = { "classic", "Classic", "the large hexagon in rows of 3, 4, 5, 4 and 3", classic_land, classic_slots },
+};
+
 static bool numbers_ok(const th_state *s) {
   for (int c = 0; c < TH_CELLS; c++) {
     if (s->number[c] != 6 && s->number[c] != 8) continue;
@@ -374,13 +422,14 @@ static bool numbers_ok(const th_state *s) {
   return true;
 }
 
-void th_setup(th_state *s, int players, uint64_t seed) {
+void th_setup(th_state *s, int players, uint64_t seed, int map) {
+  if (map < 0 || map >= TH_MAPS) CW_FATAL("tideholm: map %d", map);
   th_geometry();
   if (players < 3 || players > TH_MAX_PLAYERS) CW_FATAL("tideholm: %d players (3 or 4)", players);
   memset(s, 0, sizeof *s);
   cw_rng rng;
   cw_rng_seed(&rng, seed ^ 0x71de0f15u);
-  grow_island(s, &rng);
+  TH_MAP_DEFS[map].land(s, &rng);
   uint8_t kinds[TH_LAND] = { 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 6 };
   shuffle8(kinds, TH_LAND, &rng);
   int li = 0;
@@ -402,13 +451,8 @@ void th_setup(th_state *s, int players, uint64_t seed) {
   for (int c = 0; c < TH_CELLS; c++)
     if (s->terrain[c] == TH_T_DUNES) s->corsair = (int8_t)c;
   /* harbours on coastal sides: none sharing or touching another's corners while that is possible */
-  int coast[TH_MAXE], nc = 0;
-  for (int e = 0; e < G.ne; e++)
-    if (th_land(s, G.e_cell[e][0]) != th_land(s, G.e_cell[e][1])) coast[nc++] = e;
-  for (int i = nc - 1; i > 0; i--) {
-    int j = cw_rng_int(&rng, 0, i), t = coast[i];
-    coast[i] = coast[j], coast[j] = t;
-  }
+  int coast[TH_MAXE];
+  int nc = TH_MAP_DEFS[map].harbour_slots(s, &rng, coast, TH_MAXE);
   uint8_t hk[TH_HARBOURS] = { 1, 1, 1, 1, 2, 3, 4, 5, 6 };
   shuffle8(hk, TH_HARBOURS, &rng);
   int nh = 0;
@@ -433,6 +477,7 @@ void th_setup(th_state *s, int players, uint64_t seed) {
   for (int r = 0; r < TH_RES; r++) s->bank[r] = TH_BANK;
   memcpy(s->deck, DECK0, sizeof s->deck);
   s->players = (int8_t)players;
+  s->map = (int8_t)map;
   for (int i = 0; i < players; i++) {
     s->p[i].paths_left = TH_PATHS, s->p[i].hamlets_left = TH_HAMLETS, s->p[i].towns_left = TH_TOWNS;
   }

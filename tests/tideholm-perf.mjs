@@ -18,7 +18,7 @@ const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (
 for (const gpu of GPUS) {
   let best = null;
   for (let k = 0; k < 3; k++) { /* a run another process shared the GPU with goes again; the quietest counts */
-    const t = await romdevTiming({ cart: CART, gpu, commands: ['env TIDEHOLM_SEATS=c1,c2,c0,c1 TIDEHOLM_SEED=5'], warmup: 900, frames: 120, window: 120 });
+    const t = await romdevTiming({ cart: CART, gpu, commands: ['env TIDEHOLM_SEATS=c1,c2,c0,c1 TIDEHOLM_SEED=5 TIDEHOLM_MAP=wild'], warmup: 900, frames: 120, window: 120 });
     if (!best || t.gpuMs.mean < best.gpuMs.mean) best = t;
     if (!t.contention?.noisy) break;
   }

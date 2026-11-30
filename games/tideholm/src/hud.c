@@ -304,6 +304,21 @@ void th_paint_face(int face, cw_vec2 px) {
     plaque_small(w, h, "take from", TH_SEAT_NAMES[q]);
     return;
   }
+  if (face >= TH_FACE_MAP0 && face < TH_FACE_MAP0 + TH_MAPS) { /* a small island of its shape, its name */
+    int m = face - TH_FACE_MAP0;
+    plaque_begin(w, h, 0x3a9fb4);
+    for (int i = 0; i < 7; i++) {
+      static const float CL[7][2] = { { 0, 0 }, { 1, 0 }, { -1, 0 }, { 0.5f, 0.86f }, { -0.5f, 0.86f }, { 0.5f, -0.86f }, { -0.5f, -0.86f } };
+      static const float WL[7][2] = { { 0, 0 }, { 1, 0 }, { -0.5f, 0.86f }, { 0.5f, -0.86f }, { 1.5f, -0.86f }, { -1, 1.72f }, { 2, 0 } };
+      const float (*c)[2] = m == TH_MAP_CLASSIC ? CL : WL;
+      float r = h * 0.085f, cx = ix - (m == TH_MAP_WILD ? r * 0.6f : 0) + c[i][0] * r * 1.75f, cy = iy + c[i][1] * r * 1.75f;
+      cw_vec2 hx[6];
+      for (int k = 0; k < 6; k++) hx[k] = cw_v2(cx + r * cosf((float)M_PI / 6 + (float)k * (float)M_PI / 3), cy + r * sinf((float)M_PI / 6 + (float)k * (float)M_PI / 3));
+      cw_r2d_polygon(hx, 6, i % 3 == 0 ? cw_hex(0x55803fff) : i % 3 == 1 ? cw_hex(0xbd7448ff) : cw_hex(0xe6dfcbff));
+    }
+    plaque_small(w, h, "island", TH_MAP_DEFS[m].name);
+    return;
+  }
   plaque_begin(w, h, 0);
   switch (face) {
   case TH_FACE_ROLL: icon_dice(ix, iy, ir); plaque_label(w, h, "Roll"); break;
@@ -342,6 +357,7 @@ int th_option_face(const th_state *s, bk_move m) {
   case TH_UI_GET: return TH_FACE_GET0 + a;
   case TH_UI_CLEAR: return TH_FACE_CLEAR;
   case TH_UI_CLOSE: return TH_FACE_CLOSE;
+  case TH_UI_MAP: return TH_FACE_MAP0 + a;
   default: return TH_FACE_END;
   }
 }
@@ -563,6 +579,10 @@ static void choice_words(const th_state *s, int seat, bk_move m, char *l1, char 
   case TH_UI_GET: snprintf(l1, cap, "Add one %s to what you want", TH_RES_NAMES[a]); break;
   case TH_UI_CLEAR: snprintf(l1, cap, "Clear the offer and start again"); break;
   case TH_UI_CLOSE: snprintf(l1, cap, "Close the trade table"); break;
+  case TH_UI_MAP:
+    snprintf(l1, cap, "Play on the %s island: %s", TH_MAP_DEFS[a].name, TH_MAP_DEFS[a].blurb);
+    snprintf(l2, cap, "The lands, numbers and harbours are dealt anew each game; 6 and 8 never touch. The rules are the same on both");
+    break;
   default: break;
   }
 }
@@ -846,6 +866,25 @@ void th_view_hud(float dt, bool help) {
   cw_vec2 sz = cw_r2d_canvas_size();
   cw_font f = cw_ui_font_sans();
   draw_panels();
+  if (TV.g->setup_open) { /* the setup card: the island is chosen before the first hamlet */
+    const char *title = "Choose the island for this game";
+    float bw = text_w(sz.y * 0.04f, title) + sz.y * 0.08f;
+    cw_r2d_round_rect(cw_rect_make(sz.x * 0.54f - bw * 0.5f, sz.y * 0.02f, bw, sz.y * 0.07f), sz.y * 0.02f, 8, cw_rgba(0.07f, 0.06f, 0.05f, 0.88f));
+    text(sz.x * 0.54f, sz.y * 0.032f, sz.y * 0.04f, cw_hex(0xf6e7bdff), title, 1, 0);
+    cw_r2d_rect(cw_rect_make(0, sz.y * 0.865f, sz.x, sz.y * 0.135f), cw_rgba(0.03f, 0.03f, 0.04f, 0.9f));
+    int p = 0;
+    while (p < s->players && th_game_is_cpu(TV.g, p)) p++;
+    int tg = bk_select_hover(TV.g->sel) >= 0 ? bk_select_hover(TV.g->sel) : bk_select_target(TV.g->sel, p);
+    if (tg >= 0 && TV.g->tmove[tg] != BK_MOVE_NONE) {
+      char l1[256], l2[256];
+      choice_words(s, p, TV.g->tmove[tg], l1, l2, sizeof l1);
+      fit_text(sz.x * 0.5f, sz.y * 0.872f, sz.y * 0.031f, sz.x * 0.96f, cw_hex(0xf6e9cbff), l1, 1, 0);
+      fit_text(sz.x * 0.5f, sz.y * 0.912f, sz.y * 0.025f, sz.x * 0.96f, cw_hex(0xcfc2a6ff), l2, 1, 0);
+    }
+    cw_prompt_text(f, "{up|down} choose an island    {ok} play on it", p, cw_v2(sz.x * 0.5f, sz.y * 0.955f), sz.y * 0.031f, cw_rgba(1, 1, 1, 0.95f), CW_ALIGN_CENTER);
+    (void)dt, (void)help;
+    return;
+  }
   /* changes to the hands: pills beside each panel (right of it, in the panel's own rows), newest outermost; they swell in
    * and fade, and never sit on the panel's words or numbers */
   for (int q = 0; q < s->players; q++) {

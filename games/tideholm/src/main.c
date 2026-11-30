@@ -6,7 +6,7 @@
  *
  * Test switches (cw_test_env): TIDEHOLM_SEATS=p,c1,c1 (bk_lobby_test_start: p a pad, h a hot seat, c0..c2 a CPU; fewer
  * than three seats are filled with Normal CPUs), TIDEHOLM_SEED=<n>, TIDEHOLM_FAST=1 (CPUs without pauses),
- * TIDEHOLM_NEWCOMER=1 (the cursor starts on a kind of move the seat has not made yet), BK_NO_HUD=1 (no HUD: the
+ * TIDEHOLM_MAP=classic|wild (the island; skips the setup card where people choose it), TIDEHOLM_NEWCOMER=1 (the cursor starts on a kind of move the seat has not made yet), BK_NO_HUD=1 (no HUD: the
  * launcher art). Debug command `replay`: replay the match so far from its own input recording and compare the state
  * (th.replay_match) and the input hash (th.replay_hash_match). */
 #include <math.h>
@@ -34,6 +34,9 @@ static struct {
   cw_node world, cam;
   bool playing, fresh, started_by_env;
   uint64_t start_seed;
+  int start_map, island_seen;
+  bool start_setup;
+  int32_t map_now, setup_now, map_picks;
   int32_t phase, turn, owner, vp[TH_MAX_PLAYERS], cards[TH_MAX_PLAYERS], decisions, undos, pointer_picks, pad_moves, cpu_moves, matches,
       games_done, winner, help, target, target_px[2], players, ntargets, nopts, over, trade_open, ui_presses, offers_cpu, offers_people;
   int32_t pad_kinds[TH_MV_KINDS], pointer_kinds[TH_MV_KINDS];
@@ -65,9 +68,24 @@ static void start(int players, void *user) {
   (void)players, (void)user;
   const char *sd = cw_test_env("TIDEHOLM_SEED");
   V.start_seed = sd ? strtoull(sd, NULL, 10) : 2026u + (uint64_t)V.g.matches * 7919u + (uint64_t)cw_frame_index();
-  th_game_start(&V.g, V.start_seed, fast_mode());
+  /* the island: TIDEHOLM_MAP=classic|wild skips the setup card; otherwise people choose on it (Classic first) */
+  const char *mp = cw_test_env("TIDEHOLM_MAP");
+  V.start_map = TH_MAP_DEFAULT;
+  if (mp) {
+    V.start_map = -1;
+    for (int m = 0; m < TH_MAPS; m++)
+      if (!strcmp(mp, TH_MAP_DEFS[m].key)) V.start_map = m;
+    if (V.start_map < 0) CW_FATAL("tideholm: TIDEHOLM_MAP=%s is no map (classic, wild)", mp);
+  }
+#ifdef TIDEHOLM_AUTO
+  V.start_setup = false;
+#else
+  V.start_setup = !mp;
+#endif
+  th_game_start(&V.g, V.start_seed, fast_mode(), V.start_map, V.start_setup);
   V.g.newcomer = env_on("TIDEHOLM_NEWCOMER");
   th_view_start();
+  V.island_seen = V.g.island_ver;
   A.synced = false;
   V.fresh = true;
   V.replaying = V.replay_done = 0;
@@ -126,9 +144,10 @@ static void cmd_replay(int argc, const char **argv, cw_reply *r) {
   V.recording = malloc(len ? len : 1);
   memcpy(V.recording, d, len);
   V.recording_len = len;
-  th_game_start(&V.g, V.start_seed, fast_mode());
+  th_game_start(&V.g, V.start_seed, fast_mode(), V.start_map, V.start_setup);
   V.g.newcomer = env_on("TIDEHOLM_NEWCOMER");
   th_view_start();
+  V.island_seen = V.g.island_ver;
   A.synced = false;
   if (!cw_input_replay_begin(V.recording, V.recording_len)) {
     cw_reply_error(r, "the recording did not load");
@@ -189,6 +208,9 @@ static void init(void *user) {
   cw_debug_i32("th.ntargets", &V.ntargets);
   cw_debug_i32("th.nopts", &V.nopts);
   cw_debug_i32("th.trade_open", &V.trade_open);
+  cw_debug_i32("th.map", &V.map_now);
+  cw_debug_i32("th.setup", &V.setup_now);
+  cw_debug_i32("th.map_picks", &V.map_picks);
   cw_debug_i32("th.ui_presses", &V.ui_presses);
   cw_debug_i32("th.offers_cpu", &V.offers_cpu);
   cw_debug_i32("th.offers_people", &V.offers_people);
@@ -243,6 +265,7 @@ static void fixed_update(void *user, double dt) {
   V.hash = (uint32_t)bk_match_hash(V.g.match);
   V.decisions = V.g.decisions, V.undos = V.g.undos, V.pointer_picks = V.g.pointer_picks, V.pad_moves = V.g.pad_moves;
   V.cpu_moves = V.g.cpu_moves, V.matches = V.g.matches, V.games_done = V.g.games_done;
+  V.map_now = V.g.map, V.setup_now = V.g.setup_open, V.map_picks = V.g.map_picks;
   V.trade_open = V.g.trade_open, V.ui_presses = V.g.ui_presses, V.offers_cpu = V.g.offers_cpu, V.offers_people = V.g.offers_cpu_to_people;
   memcpy(V.pad_kinds, V.g.pad_kinds, sizeof V.pad_kinds);
   memcpy(V.pointer_kinds, V.g.pointer_kinds, sizeof V.pointer_kinds);
@@ -294,6 +317,7 @@ static void update(void *user, double dt) {
   if (!V.playing || !V.g.match) return;
   int turn = bk_match_turn(V.g.match);
   if (turn >= 0 && !th_game_is_cpu(&V.g, turn) && !V.g.help_open) bk_select_pointer(V.g.sel, turn, V.tree);
+  if (V.g.island_ver != V.island_seen) th_view_start(), V.island_seen = V.g.island_ver; /* a map chosen on the setup card */
   th_view_update((float)dt);
   sounds();
   const th_view_stats *st = th_view_stats_get();

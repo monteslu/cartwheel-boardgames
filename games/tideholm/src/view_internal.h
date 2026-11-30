@@ -20,7 +20,8 @@ enum {
   TH_FACE_PICK0 = TH_FACE_DISCARD0 + TH_RES,
   TH_FACE_OFFER0 = TH_FACE_PICK0 + TH_RES,
   TH_FACE_STEAL0 = TH_FACE_OFFER0 + TH_MAX_PLAYERS,
-  TH_FACE_LAST = TH_FACE_STEAL0 + TH_MAX_PLAYERS,
+  TH_FACE_MAP0 = TH_FACE_STEAL0 + TH_MAX_PLAYERS, /* + the map */
+  TH_FACE_LAST = TH_FACE_MAP0 + TH_MAPS,
 };
 
 /* a card flying from a land to a seat's hand (the canvas, eased) */

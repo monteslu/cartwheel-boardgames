@@ -13,6 +13,7 @@
 #include "boardkit/bk_match.h"
 #include "rules.h"
 
+static int MAP = TH_MAP_WILD; /* TH_MAP=classic for the classic island */
 static void tune(int level, cw_search_options *o) {
   const char *lv = getenv("TH_TUNE_LEVEL");
   if (!lv || atoi(lv) != level) return;
@@ -29,7 +30,7 @@ static int newcomer_sim(int games, int players, uint64_t seed0) {
   for (int gi = 0; gi < games; gi++) {
     th_state s0;
     uint64_t seed = seed0 + (uint64_t)gi;
-    th_setup(&s0, players, seed);
+    th_setup(&s0, players, seed, MAP);
     const bk_game *g = &TH_RULES[players];
     bk_match *m = bk_match_new(g, &s0, seed);
     bk_match_set_legal(m, th_legal, NULL);
@@ -79,6 +80,8 @@ static int newcomer_sim(int games, int players, uint64_t seed0) {
 }
 
 int main(int argc, char **argv) {
+  const char *mv = getenv("TH_MAP");
+  if (mv && !strcmp(mv, "classic")) MAP = TH_MAP_CLASSIC;
   if (argc > 1 && !strcmp(argv[1], "newcomer"))
     return newcomer_sim(argc > 2 ? atoi(argv[2]) : 6, argc > 3 ? atoi(argv[3]) : 3, argc > 4 ? strtoull(argv[4], NULL, 10) : 24);
   int games = argc > 1 ? atoi(argv[1]) : 12, players = argc > 2 ? atoi(argv[2]) : 3;
@@ -93,7 +96,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < players; i++) lv[i] = LV[(i + gi) % players];
     th_state s0;
     uint64_t seed = seed0 + (uint64_t)gi;
-    th_setup(&s0, players, seed);
+    th_setup(&s0, players, seed, MAP);
     const bk_game *g = &TH_RULES[players];
     bk_match *m = bk_match_new(g, &s0, seed);
     bk_match_set_legal(m, th_legal, NULL);
