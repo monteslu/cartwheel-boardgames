@@ -1,0 +1,25 @@
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "background.jpg",
+  "logo": "logo.png",
+  "title": "title.jpg",
+  "screenshots": [
+    {
+      "path": "shot-1.jpg",
+      "label": "Four estates early on: workers out on the board's actions and the first vines in the fields"
+    },
+    {
+      "path": "shot-2.jpg",
+      "label": "The seventh summer: leafy vines, buildings on the estates, grapes and wine waiting for orders"
+    },
+    {
+      "path": "shot-3.jpg",
+      "label": "Your turn in spring: the cursor on a row of the dawn track and a panel saying what it gives"
+    },
+    {
+      "path": "shot-4.jpg",
+      "label": "Two larger estates head to head, every hand of vines, orders and visitors face up"
+    }
+  ]
+}
