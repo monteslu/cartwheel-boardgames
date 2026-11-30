@@ -70,7 +70,7 @@ typedef struct mg_game {
 } mg_game;
 
 void mg_actions_init(mg_game *g);
-void mg_start(mg_game *g, int players, const int *cpu_level, uint64_t seed, bool fast);
+void mg_start(mg_game *g, int players, const int *cpu_level, uint64_t seed, bool fast, bool rich);
 void mg_free(mg_game *g);
 void mg_tick(mg_game *g);
 void mg_set_view(mg_game *g, cw_view3d view);

@@ -49,20 +49,22 @@ ly_point ly_field(const ly_table *t, int seat, int f) { return ly_on_est(t, seat
 
 ly_point ly_vine(const ly_table *t, int seat, int f, int i, int n) {
   ly_point c = ly_field(t, seat, f);
-  (void)n;
-  return P(c.x + (i % 2 ? 1.05f : -1.05f), c.z - 2.0f + 1.3f * (float)(i / 2));
+  int rows = n <= 2 ? 1 : (n + 1) / 2, r = i / 2;
+  float row_h = 3.8f / (float)rows;
+  bool alone = n % 2 == 1 && i == n - 1; /* an odd last vine stands in the middle of its row */
+  return P(c.x + (alone ? 0.0f : i % 2 ? 1.1f : -1.1f), c.z - 1.5f + row_h * ((float)r + 0.5f));
 }
 
-ly_point ly_grape(const ly_table *t, int seat, int colour, int i) { return ly_on_est(t, seat, 15.6f + 0.95f * (float)i, 0.95f + 1.15f * (float)colour); }
-ly_point ly_wine(const ly_table *t, int seat, int kind, int i) { return ly_on_est(t, seat, 15.6f + 0.95f * (float)i, 3.45f + 0.98f * (float)kind); }
-ly_point ly_struct(const ly_table *t, int seat, int st) { return ly_on_est(t, seat, 1.35f + 2.6f * (float)st, 8.0f); }
-ly_point ly_worker(const ly_table *t, int seat, int i) { return ly_on_est(t, seat, i < 5 ? 0.9f + 0.85f * (float)i : 5.5f, 9.85f); }
-ly_point ly_coins(const ly_table *t, int seat) { return ly_on_est(t, seat, 7.4f, 9.85f); }
+ly_point ly_grape(const ly_table *t, int seat, int colour, int i) { return ly_on_est(t, seat, 15.55f + 1.0f * (float)i, 0.85f + 1.05f * (float)colour); }
+ly_point ly_wine(const ly_table *t, int seat, int kind, int i) { return ly_on_est(t, seat, 15.55f + 1.0f * (float)i, 2.95f + 0.82f * (float)kind); }
+ly_point ly_struct(const ly_table *t, int seat, int st) { return ly_on_est(t, seat, 1.4f + 2.6f * (float)st, 6.75f); }
+ly_point ly_worker(const ly_table *t, int seat, int i) { return ly_on_est(t, seat, i < 5 ? 0.8f + 1.0f * (float)i : 5.9f, 8.55f); }
+ly_point ly_coins(const ly_table *t, int seat) { return ly_on_est(t, seat, 7.55f, 8.55f); }
 
 ly_point ly_card(const ly_table *t, int seat, int i, int n) {
-  float span = LY_EST_W - 1.6f, step = LY_CARD_W + 0.1f;
+  float span = LY_EST_W - 1.2f, step = LY_CARD_W + 0.12f;
   if (n > 1 && step * (float)(n - 1) > span - LY_CARD_W) step = (span - LY_CARD_W) / (float)(n - 1);
-  return ly_on_est(t, seat, 0.8f + LY_CARD_W * 0.5f + step * (float)i, 12.55f);
+  return ly_on_est(t, seat, 0.6f + LY_CARD_W * 0.5f + step * (float)i, 11.75f);
 }
 
-ly_point ly_plate(const ly_table *t, int seat) { return ly_on_est(t, seat, 9.6f, 8.95f); }
+ly_point ly_plate(const ly_table *t, int seat) { return ly_on_est(t, seat, 9.0f, 8.0f); }

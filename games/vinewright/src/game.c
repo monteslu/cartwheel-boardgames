@@ -234,7 +234,7 @@ void mg_free(mg_game *g) {
   g->sel = NULL;
 }
 
-void mg_start(mg_game *g, int players, const int *cpu_level, uint64_t seed, bool fast) {
+void mg_start(mg_game *g, int players, const int *cpu_level, uint64_t seed, bool fast, bool rich) {
   mg_free(g);
   cw_action act[A_COUNT];
   memcpy(act, g->act, sizeof act);
@@ -250,6 +250,7 @@ void mg_start(mg_game *g, int players, const int *cpu_level, uint64_t seed, bool
   vw_game(&g->rules, players);
   vw_state init;
   vw_init(&init, players);
+  if (rich) vw_test_deal(&init);
   g->match = bk_match_new(&g->rules, &init, bk_seed_mix(seed, 0x7171));
   ly_table_make(&g->lay, players);
   g->sel = bk_select_new(&(bk_select_desc){ .cursor = CURSOR, .left = g->act[A_LEFT], .right = g->act[A_RIGHT], .up = g->act[A_UP],

@@ -10,6 +10,7 @@
  *                                 computer at that level (the self-playing cart vinewright_auto starts c2,c1,c1,c0)
  *   VINEWRIGHT_SEED=n          the match seed (default: a new one each match; the self-playing cart: 1)
  *   VINEWRIGHT_FAST=1          short waits between moves
+ *   VINEWRIGHT_RICH=1          seat 0 starts with something of everything (the moves test)
  *   VINEWRIGHT_NEWCOMER=1      a test player on seat 0 who only follows the screen (=lost: it never chooses)
  * The debug request `replay` replays the match from its own input recording and compares (game.replay_match). */
 #include <stdio.h>
@@ -43,6 +44,7 @@ static struct {
   int players;
   uint64_t seed;
   bool fast;
+  bool rich; /* VINEWRIGHT_RICH: the moves test's deal */
   /* the replay check */
   int32_t replaying, replay_done, replay_match, replay_hash_match;
   uint64_t want_state;
@@ -76,7 +78,7 @@ static void new_match(void) {
   NB.hops = 2;
   NB.search = 0;
   save_data *sv = cw_shell_game_save();
-  mg_start(&M.g, M.players, M.seats_cpu, M.seed, M.fast);
+  mg_start(&M.g, M.players, M.seats_cpu, M.seed, M.fast, M.rich);
   view_start(&M.g);
   bool any_person = false;
   for (int i = 0; i < M.players; i++) any_person |= M.seats_cpu[i] < 0;
@@ -117,6 +119,8 @@ static void start(int players, void *user) {
   M.seed = fresh_seed();
   const char *f = cw_test_env("VINEWRIGHT_FAST");
   M.fast = f && *f == '1';
+  const char *rc = cw_test_env("VINEWRIGHT_RICH");
+  M.rich = rc && *rc == '1';
 #ifdef VINEWRIGHT_AUTOPILOT
   M.fast = true;
 #endif
@@ -176,7 +180,7 @@ static void cmd_replay(int argc, const char **argv, cw_reply *r) {
   M.recording_len = len;
   uint32_t ticks = cw_input_record_ticks();
   bool help = M.g.help;
-  mg_start(&M.g, M.players, M.seats_cpu, M.seed, M.fast);
+  mg_start(&M.g, M.players, M.seats_cpu, M.seed, M.fast, M.rich);
   M.g.help = help && false;
   view_start(&M.g);
   if (!cw_input_replay_begin(M.recording, M.recording_len)) {
@@ -226,8 +230,8 @@ static void init(void *user) {
   cw_debug_i32("game.matches_done", &M.matches_done);
   cw_debug_i32("game.cursor", &M.cursor);
   /* a person's moves by type (rules.h M_WAKE..M_DECK), entered on the pad and by the pointer */
-  cw_debug_field("game.pad_types", M.g.ui_types[0], CW_DBG_I32, 16);
-  cw_debug_field("game.pointer_types", M.g.ui_types[1], CW_DBG_I32, 16);
+  cw_debug_field("game.pad_types", M.g.ui_types[0], CW_DBG_I32, VW_MOVE_TYPES);
+  cw_debug_field("game.pointer_types", M.g.ui_types[1], CW_DBG_I32, VW_MOVE_TYPES);
   cw_debug_i32("game.newcomer_moves", &NB.moves);
   cw_debug_u32("game.state_hash", &M.state_hash);
   cw_debug_u32("game.shown_hash", &M.shown_hash);

@@ -1036,7 +1036,10 @@ static float worth(const vw_state *s, int seat) {
   v += pl->income * 0.22f * E;
   v += (pl->workers + pl->trained) * 0.8f * E3 + pl->temp * 0.2f;
   for (int st = 0; st < VW_STRUCTS; st++) if (owns(pl, st)) v += STRUCT_WORTH[st] * 0.4f * E3;
-  for (int f = 0; f < VW_FIELDS; f++) v += 0.3f * (float)vw_field_used(pl, f) * E3;
+  for (int f = 0; f < VW_FIELDS; f++) {
+    v += 0.3f * (float)vw_field_used(pl, f) * E3;
+    if (!((pl->sold >> f) & 1u)) v += 0.11f * (float)vw_field_value[f] * E3; /* room to plant: worth more than its price early */
+  }
   v += 0.25f * (float)vw_grape_total(pl);
   /* wines: a share of their value; an order in hand is worth part of its points, more for each wine it wants that the
    * cellar holds, most when it can be filled */
@@ -1202,4 +1205,27 @@ void vw_game(bk_game *g, int players) {
   g->outcomes = g_outcomes;
   g->priority = g_priority;
   g->playout = g_playout;
+}
+
+/* a test deal (VINEWRIGHT_RICH): seat 0 starts with something of everything, so a test reaches every kind of move in
+ * a year or two. Every card comes out of its deck, so the cards stay accounted for. */
+void vw_test_deal(vw_state *s) {
+  vw_player *pl = &s->p[0];
+  static const int VIS[] = { 1, 8, 15, 24, 28, 30, 36 };
+  for (int i = 0; i < (int)(sizeof VIS / sizeof VIS[0]); i++) {
+    int v = VIS[i];
+    if (!((s->vis_deck >> v) & 1u)) continue;
+    s->vis_deck &= ~(1ull << v);
+    pl->visitors |= 1ull << v;
+  }
+  static const int VINES[] = { V_R1, V_W1, V_W1 };
+  for (int i = 0; i < 3; i++) if (s->vine_deck[VINES[i]]) s->vine_deck[VINES[i]]--, pl->vines[VINES[i]]++;
+  if (s->vine_deck[V_R1]) s->vine_deck[V_R1]--, pl->field[0][pl->field_n[0]++] = V_R1;
+  for (int k = 0; k < 2; k++) if (s->order_deck[k]) s->order_deck[k]--, pl->orders[k]++;
+  pl->coins = 30;
+  pl->structs = 1u << S_STONE_CELLAR;
+  pl->red = (1u << 3) | (1u << 6);
+  pl->white = 1u << 3;
+  pl->wine[W_RED] = (1u << 5) | (1u << 2);
+  pl->wine[W_WHITE] = 1u << 2;
 }

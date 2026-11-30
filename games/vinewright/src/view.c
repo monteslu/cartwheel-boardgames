@@ -58,7 +58,7 @@ typedef struct popup { t3_vec3 at; char text[24]; uint32_t colour; int age, life
 typedef struct estate {
   cw_node turf, glow, crush, cellar, coins;
   cw_node soil[VW_FIELDS], post[VW_FIELDS][2], wire[VW_FIELDS], water;
-  cw_node plot[VW_STRUCTS], building[VW_STRUCTS], blades;
+  cw_node plot[VW_STRUCTS], building[VW_STRUCTS], ghostb[VW_STRUCTS], blades;
   piece vine[VW_FIELDS][VW_FIELD_VINES];
   piece grape[2][9];
   piece wine[VW_WINES][9];
@@ -574,7 +574,7 @@ static cw_node make_building(cw_node parent, int st, int seat) {
 }
 
 static void frame_camera(const ly_table *l) {
-  float w = l->max_x - l->min_x + 1.2f, h = l->max_z - l->min_z + 1.0f;
+  float w = l->max_x - l->min_x + 3.4f, h = l->max_z - l->min_z + 1.0f;
   float fov = 30.0f * T3_DEG2RAD, tanv = tanf(fov * 0.5f), aspect = 16.0f / 9.0f;
   float dist = fmaxf(w * 0.5f / (tanv * aspect), h * 0.5f / tanv * 1.18f) + 1.0f;
   float tilt = 0.30f, cz = (l->min_z + l->max_z) * 0.5f + 1.2f;
@@ -639,9 +639,9 @@ void view_init(cw_tree *t) {
   }
 
   /* shared shapes and materials */
-  float pawn[] = { 0, 0, 0.24f, 0, 0.25f, 0.07f, 0.17f, 0.17f, 0.12f, 0.42f, 0.1f, 0.5f, 0.16f, 0.6f, 0.16f, 0.71f, 0.1f, 0.79f, 0, 0.82f };
+  float pawn[] = { 0, 0, 0.34f, 0, 0.35f, 0.1f, 0.24f, 0.24f, 0.17f, 0.59f, 0.14f, 0.7f, 0.22f, 0.84f, 0.22f, 0.99f, 0.14f, 1.1f, 0, 1.15f };
   V.pawn_geo = lathe(pawn, 10, 16);
-  float fore[] = { 0, 0, 0.3f, 0, 0.31f, 0.08f, 0.2f, 0.2f, 0.14f, 0.55f, 0.12f, 0.66f, 0.19f, 0.78f, 0.19f, 0.9f, 0.3f, 0.92f, 0.3f, 0.97f, 0.14f, 1.0f, 0.12f, 1.12f, 0, 1.14f };
+  float fore[] = { 0, 0, 0.4f, 0, 0.42f, 0.11f, 0.27f, 0.27f, 0.19f, 0.74f, 0.16f, 0.89f, 0.26f, 1.05f, 0.26f, 1.2f, 0.42f, 1.24f, 0.42f, 1.31f, 0.19f, 1.35f, 0.16f, 1.5f, 0, 1.54f };
   V.foreman_geo = lathe(fore, 13, 18);
   for (int i = 0; i < 4; i++) {
     cw_color c = bk_seat_color(i);
@@ -650,13 +650,13 @@ void view_init(cw_tree *t) {
     V.foreman_mat[i] = physical(rgb, 0.4f, 0);
     V.foreman_mat[i]->clearcoat = 0.6f;
   }
-  float bottle[] = { 0, 0, 0.14f, 0, 0.16f, 0.03f, 0.16f, 0.36f, 0.12f, 0.45f, 0.055f, 0.52f, 0.055f, 0.7f, 0.065f, 0.72f, 0, 0.73f };
+  float bottle[] = { 0, 0, 0.19f, 0, 0.22f, 0.04f, 0.22f, 0.48f, 0.16f, 0.6f, 0.075f, 0.69f, 0.075f, 0.93f, 0.087f, 0.96f, 0, 0.97f };
   V.bottle_geo = lathe(bottle, 9, 16);
   for (int k = 0; k < VW_WINES; k++) {
     V.bottle_mat[k] = physical(WINE_HEX[k] >> 8, 0.18f, 0);
     V.bottle_mat[k]->clearcoat = 0.9f;
   }
-  V.grape_geo = t3_icosahedron_geometry_new(0.3f, 1);
+  V.grape_geo = t3_icosahedron_geometry_new(0.4f, 1);
   V.grape_mat[0] = physical(GRAPE_HEX[0] >> 8, 0.35f, 0);
   V.grape_mat[1] = physical(GRAPE_HEX[1] >> 8, 0.35f, 0);
   V.coin_geo = t3_cylinder_geometry_new(0.3f, 0.3f, 1.0f, 24, 1, false);
@@ -748,12 +748,12 @@ static void make_estate(int seat) {
     for (int k = 0; k < 2; k++) {
       t3_geometry *pg = t3_box_geometry_new(0.1f, 1.2f, 0.1f, 1, 1, 1);
       e->post[f][k] = mesh_node(g, "Post", pg, wood, true, false);
-      cw_node3d_set_position(e->post[f][k], v3(c.x + (k ? 1.9f : -1.9f), EST_TOP + 0.6f, c.z - 2.45f));
+      cw_node3d_set_position(e->post[f][k], v3(c.x + (k ? 1.9f : -1.9f), EST_TOP + 0.6f, c.z - 2.3f));
       t3_release(pg);
     }
     t3_geometry *wg = t3_box_geometry_new(3.8f, 0.03f, 0.03f, 1, 1, 1);
     e->wire[f] = mesh_node(g, "Wire", wg, V.cane, false, false);
-    cw_node3d_set_position(e->wire[f], v3(c.x, EST_TOP + 1.0f, c.z - 2.45f));
+    cw_node3d_set_position(e->wire[f], v3(c.x, EST_TOP + 1.0f, c.z - 2.3f));
     t3_release(wg);
     t3_release(wood);
   }
@@ -762,14 +762,14 @@ static void make_estate(int seat) {
     water->clearcoat = 1.0f;
     t3_geometry *wg = t3_box_geometry_new(14.3f, 0.08f, 0.32f, 1, 1, 1);
     e->water = mesh_node(g, "Channel", wg, water, false, true);
-    cw_node3d_set_position(e->water, v3(o.x + 7.4f, EST_TOP + 0.02f, o.z + 6.4f));
+    cw_node3d_set_position(e->water, v3(o.x + 7.4f, EST_TOP + 0.02f, o.z + 5.62f));
     t3_release(wg);
     t3_release(water);
   }
   /* crush pad and cellar */
   t3_material *pad = physical(0x9a6a3a, 0.7f, 0), *cel = physical(0x3a3430, 0.9f, 0);
-  box_at(g, "CrushPad", 5.9f, 0.1f, 2.3f, pad, v3(o.x + 17.95f, EST_TOP + 0.05f, o.z + 1.52f), false);
-  box_at(g, "Cellar", 5.9f, 0.1f, 4.1f, cel, v3(o.x + 17.95f, EST_TOP + 0.05f, o.z + 4.9f), false);
+  box_at(g, "CrushPad", 5.9f, 0.1f, 2.1f, pad, v3(o.x + 17.95f, EST_TOP + 0.05f, o.z + 1.35f), false);
+  box_at(g, "Cellar", 5.9f, 0.1f, 2.85f, cel, v3(o.x + 17.95f, EST_TOP + 0.05f, o.z + 3.95f), false);
   t3_release(pad);
   t3_release(cel);
   /* structure plots and buildings */
@@ -783,6 +783,10 @@ static void make_estate(int seat) {
     e->building[st] = make_building(g, st, seat);
     cw_node3d_set_position(e->building[st], v3(p.x, EST_TOP, p.z));
     set_visible(e->building[st], false);
+    e->ghostb[st] = make_building(g, st, seat);
+    cw_node3d_set_position(e->ghostb[st], v3(p.x, EST_TOP, p.z));
+    cw_node3d_set_scale(e->ghostb[st], v3(1.25f, 1.25f, 1.25f));
+    if (bk_ghost_set(e->ghostb[st], 0.28f) <= 0) CW_FATAL("vinewright: a structure ghost has no meshes");
     if (st == S_WINDPUMP) e->blades = cw_node_get(e->building[st], "Blades");
   }
   t3_release(plot);
@@ -795,7 +799,7 @@ static void make_estate(int seat) {
   for (int k = 0; k < VW_WINES; k++)
     for (int i = 0; i < 9; i++) piece_init(&e->wine[k][i], mesh_node(g, "Bottle", V.bottle_geo, V.bottle_mat[k], true, false));
   for (int i = 0; i < 7; i++) piece_init(&e->worker[i], mesh_node(g, i == 6 ? "Foreman" : "Worker", i == 6 ? V.foreman_geo : V.pawn_geo, i == 6 ? V.foreman_mat[seat] : V.pawn_mat[seat], true, false));
-  for (int i = 0; i < HAND_SHOWN; i++) piece_init(&e->card[i], card(g, "Card", LY_CARD_W, LY_CARD_H, FACE_VINE, -1, 256));
+  for (int i = 0; i < HAND_SHOWN; i++) piece_init(&e->card[i], card(g, "Card", LY_CARD_W, LY_CARD_H, FACE_VINE, -1, 320));
   float disc[] = { 0, 0, 0.5f, 0, 0.52f, 0.06f, 0.5f, 0.16f, 0, 0.16f };
   t3_geometry *dg = lathe(disc, 5, 24);
   piece_init(&e->dawn, mesh_node(g, "DawnMarker", dg, V.foreman_mat[seat], true, false));
@@ -913,7 +917,7 @@ static void follow_estate(const vw_state *s, int seat) {
     for (int k = 0; k < n; k++) {
       int slot = -1;
       for (int i = 0; i < VW_FIELD_VINES; i++) if (e->vine[f][i].key == w[k].key) slot = i;
-      if (slot >= 0) continue;
+      if (slot >= 0) { move_to(&e->vine[f][slot], w[k].p); continue; }
       for (int i = 0; i < VW_FIELD_VINES && slot < 0; i++) if (!e->vine[f][i].key && e->vine[f][i].scale < 0.05f) slot = i;
       if (slot < 0) continue;
       piece *p = &e->vine[f][slot];
@@ -1127,7 +1131,7 @@ static void season_look(void) {
   int a = (int)floorf(s) & 3, b = (a + 1) & 3;
   float t = s - floorf(s);
   static const float SUN[4][4] = { { 1.0f, 0.95f, 0.86f, 2.3f }, { 1.0f, 0.93f, 0.76f, 2.6f }, { 1.0f, 0.74f, 0.48f, 2.1f }, { 0.78f, 0.86f, 1.0f, 1.7f } };
-  static const float LEAF[4][3] = { { 0.55f, 0.8f, 0.35f }, { 0.3f, 0.56f, 0.2f }, { 0.85f, 0.55f, 0.15f }, { 0.45f, 0.38f, 0.3f } };
+  static const float LEAF[4][3] = { { 0.55f, 0.8f, 0.35f }, { 0.3f, 0.56f, 0.2f }, { 0.85f, 0.55f, 0.15f }, { 0.42f, 0.24f, 0.12f } };
   static const float SOIL[4][3] = { { 0.85f, 0.8f, 0.75f }, { 0.95f, 0.88f, 0.78f }, { 0.9f, 0.78f, 0.66f }, { 0.95f, 0.98f, 1.05f } };
   static const float RED[4][3] = { { 0.4f, 0.55f, 0.2f }, { 0.35f, 0.5f, 0.18f }, { 0.25f, 0.05f, 0.16f }, { 0.25f, 0.05f, 0.16f } };
   static const float WHITE[4][3] = { { 0.45f, 0.6f, 0.22f }, { 0.4f, 0.58f, 0.2f }, { 0.75f, 0.75f, 0.3f }, { 0.75f, 0.75f, 0.3f } };
@@ -1145,7 +1149,7 @@ static void season_look(void) {
 static void season_growth(float *leaf, float *fruit) {
   float s = V.season;
   while (s < 0) s += 4;
-  static const float L[5] = { 0.6f, 1.0f, 0.95f, 0.0f, 0.6f }, F[5] = { 0.0f, 0.65f, 1.0f, 0.0f, 0.0f };
+  static const float L[5] = { 0.6f, 1.0f, 0.95f, 0.45f, 0.6f }, F[5] = { 0.0f, 0.65f, 1.0f, 0.0f, 0.0f };
   int a = (int)floorf(s);
   float t = s - (float)a;
   if (a > 3) a = 3;
@@ -1166,6 +1170,7 @@ static void ghosts(const mg_game *g) {
       cw_node old = cw_node_get(V.ghost_vine, "Vine");
       (void)old;
       cw_node3d_set_position(V.ghost_vine, at2(t->at, EST_TOP + 0.1f));
+      cw_node3d_set_scale(V.ghost_vine, v3(2.1f, 2.1f, 2.1f));
       set_visible(V.ghost_vine, true);
     }
     return;
@@ -1198,7 +1203,7 @@ void view_frame(const mg_game *g, float alpha) {
     for (int f = 0; f < VW_FIELDS; f++) {
       for (int k = 0; k < VW_FIELD_VINES; k++) {
         piece *p = &e->vine[f][k];
-        draw_piece(p, alpha, 1.0f);
+        draw_piece(p, alpha, 2.1f);
         cw_node v = cw_node_get(p->node, "Vine");
         if (!cw_node_valid(v)) continue;
         /* leaves and bunches by the season; a harvested field keeps no fruit */
@@ -1225,7 +1230,8 @@ void view_frame(const mg_game *g, float alpha) {
     for (int st = 0; st < VW_STRUCTS; st++) {
       float b = e->built[st];
       set_visible(e->building[st], b > 0.02f);
-      if (b > 0.02f) cw_node3d_set_scale(e->building[st], v3(b, b, b));
+      set_visible(e->ghostb[st], b < 0.98f);
+      if (b > 0.02f) cw_node3d_set_scale(e->building[st], v3(1.25f * b, 1.25f * b, 1.25f * b));
     }
     if (cw_node_valid(e->blades)) cw_node3d_set_rotation(e->blades, v3(0, 0, (float)V.ticks * 0.03f + (float)i));
     ly_point c = ly_coins(&V.lay, i);
@@ -1260,6 +1266,12 @@ void view_frame(const mg_game *g, float alpha) {
     cw_node3d_set_position(V.ghost_vine, v3(2, -3, 0));
     set_visible(V.ghost_card, true);
     cw_node3d_set_position(V.ghost_card, v3(4, -3, 0));
+    for (int c = 0; c < 2 && s->players; c++) { piece *p = &V.e[0].grape[c][8]; if (!p->key) { set_visible(p->node, true); cw_node3d_set_position(p->node, v3(6 + c, -3, 0)); } }
+    for (int k = 0; k < VW_WINES && s->players; k++) { piece *p = &V.e[0].wine[k][8]; if (!p->key) { set_visible(p->node, true); cw_node3d_set_position(p->node, v3(8 + k, -3, 0)); } }
+    set_visible(V.tray[TRAY - 1].node, true);
+    cw_node3d_set_position(V.tray[TRAY - 1].node, v3(12, -3, 0));
+    set_visible(V.vis_card, true);
+    cw_node3d_set_position(V.vis_card, v3(16, -3, 0));
     for (int i = 0; i < s->players; i++)
       for (int st = 0; st < VW_STRUCTS; st++) { set_visible(V.e[i].building[st], true); if (V.e[i].built[st] < 0.02f) cw_node3d_set_scale(V.e[i].building[st], v3(0.01f, 0.01f, 0.01f)); }
   }
@@ -1472,7 +1484,9 @@ static void draw_info(const mg_game *g, cw_vec2 sz) {
     }
   }
   if (!title[0]) return;
-  float w = 640 * u, h = 140 * u;
+  float w = 640 * u;
+  cw_text_style bs = { .size = floor_size(20 * u), .wrap_width = w - 36 * u, .line_spacing = 1.0f };
+  float h = 56 * u + cw_font_measure(cw_ui_font_sans(), body, &bs).height + (foot[0] ? 34 * u : 12 * u);
   cw_vec2 at = project(v3(t->at.x, t->y, t->at.z));
   float top = at.y > sz.y * 0.5f ? 46 * u : sz.y - h - 54 * u;
   float left = at.x < sz.x * 0.5f ? sz.x * 0.5f + 20 * u : sz.x * 0.5f - w - 20 * u;
@@ -1495,37 +1509,31 @@ void view_hud(const mg_game *g) {
   char line[192];
   for (int i = 0; i < g->players; i++) {
     const vw_player *pl = &s->p[i];
-    /* the plate: name, who plays it, points big; coins, steady income and workers at home */
+    /* the plate: the name and who plays it on the left, points big on the right; coins, steady income and the
+     * workers still at home along the second row */
     ly_point o = ly_plate(&V.lay, i);
     cw_vec2 a = project(v3(o.x, EST_TOP, o.z));
-    cw_vec2 b = project(v3(o.x + 11.2f, EST_TOP, o.z + 1.6f));
-    cw_rect plate = { a.x, a.y, b.x - a.x, 54 * u };
+    cw_vec2 b = project(v3(o.x + 11.6f, EST_TOP, o.z + 1.6f));
+    cw_rect plate = { a.x, a.y, b.x - a.x, 34 * u };
     cw_color sc = bk_seat_color(i);
     float glow = V.seat_glow[i];
     cw_r2d_round_rect(plate, 9 * u, 6, cw_rgba(0.07f, 0.05f, 0.06f, 0.84f + 0.12f * glow));
     if (glow > 0.02f) cw_r2d_round_rect_lines(plate, 9 * u, 3 * u, 6, cw_rgba(sc.r, sc.g, sc.b, glow));
-    cw_r2d_circle((cw_vec2){ plate.x + 13 * u, plate.y + 14 * u }, 7 * u, 20, sc);
-    text(mg_seat_name(i), (cw_vec2){ plate.x + 26 * u, plate.y + 1 * u }, 17 * u, cream, CW_ALIGN_LEFT);
-    snprintf(line, sizeof line, "%s", mg_seat_is_cpu(g, i) ? cw_shell_cpu_level_label((cw_shell_cpu_level)g->cpu_level[i]) : "player");
-    text(line, (cw_vec2){ plate.x + 8 * u, plate.y + 27 * u }, 15 * u, cw_rgba(0.88f, 0.84f, 0.78f, 1), CW_ALIGN_LEFT);
-    /* points: a star and the number, big */
-    float px = plate.x + plate.w - 34 * u;
+    cw_r2d_circle((cw_vec2){ plate.x + 12 * u, plate.y + 17 * u }, 7 * u, 20, sc);
+    snprintf(line, sizeof line, "%s", mg_seat_name(i));
+    text(line, (cw_vec2){ plate.x + 24 * u, plate.y + 5 * u }, 19 * u, cream, CW_ALIGN_LEFT);
     snprintf(line, sizeof line, "%d", pl->vp);
-    g_star(px - 26 * u, plate.y + 27 * u, 14 * u, cw_rgba(0.96f, 0.74f, 0.25f, 1));
-    text(line, (cw_vec2){ px + 18 * u, plate.y + 8 * u }, 30 * u, cw_rgba(1, 0.86f, 0.5f, 1), CW_ALIGN_RIGHT);
-    /* coins, income, workers */
-    float cx = plate.x + plate.w * 0.42f;
-    g_coin(cx, plate.y + 27 * u, 11 * u);
+    float pw = text_w(line, 28 * u);
+    text(line, (cw_vec2){ plate.x + plate.w - 9 * u, plate.y + 1 * u }, 28 * u, cw_rgba(1, 0.86f, 0.5f, 1), CW_ALIGN_RIGHT);
+    g_star(plate.x + plate.w - 24 * u - pw, plate.y + 17 * u, 13 * u, cw_rgba(0.96f, 0.74f, 0.25f, 1));
+    float x = plate.x + 34 * u + text_w(mg_seat_name(i), 19 * u), y2 = plate.y + 17 * u;
+    g_coin(x, y2, 10 * u);
     snprintf(line, sizeof line, "%d", pl->coins);
-    text(line, (cw_vec2){ cx + 15 * u, plate.y + 15 * u }, 20 * u, cream, CW_ALIGN_LEFT);
-    float ix = cx + 58 * u;
-    g_arrow_up(ix, plate.y + 27 * u, 18 * u, cw_rgba(0.55f, 0.85f, 0.45f, 1));
+    text(line, (cw_vec2){ x + 13 * u, y2 - 13 * u }, 19 * u, cream, CW_ALIGN_LEFT);
+    x += 30 * u + text_w(line, 19 * u);
+    g_arrow_up(x, y2, 17 * u, cw_rgba(0.55f, 0.85f, 0.45f, 1));
     snprintf(line, sizeof line, "%d", pl->income);
-    text(line, (cw_vec2){ ix + 12 * u, plate.y + 15 * u }, 20 * u, cream, CW_ALIGN_LEFT);
-    float wx = ix + 50 * u;
-    g_pawn(wx, plate.y + 27 * u, 22 * u, sc);
-    snprintf(line, sizeof line, "%d", vw_workers_free(pl) + !pl->foreman_used);
-    text(line, (cw_vec2){ wx + 13 * u, plate.y + 15 * u }, 20 * u, cream, CW_ALIGN_LEFT);
+    text(line, (cw_vec2){ x + 11 * u, y2 - 13 * u }, 19 * u, cream, CW_ALIGN_LEFT);
     /* fields: the value used of the value they hold */
     for (int f = 0; f < VW_FIELDS; f++) {
       ly_point c = ly_field(&V.lay, i, f);
@@ -1659,7 +1667,7 @@ void view_attract(void) {
           p->pos = p->prev = p->to = at2(ly_vine(&l, i, f, k, 3), EST_TOP + 0.1f);
           p->scale = p->scale_prev = p->scale_to = 1;
           set_visible(p->node, true);
-          draw_piece(p, 1, 1);
+          draw_piece(p, 1, 2.1f);
         }
       V.e[i].built[S_TRELLIS] = V.e[i].built[(i + 3) % VW_STRUCTS] = 1;
     }
@@ -1672,7 +1680,7 @@ void view_attract(void) {
   season_growth(&leaf, &fruit);
   for (int i = 0; i < 4; i++) {
     estate *e = &V.e[i];
-    for (int st = 0; st < VW_STRUCTS; st++) { set_visible(e->building[st], e->built[st] > 0.5f); if (e->built[st] > 0.5f) cw_node3d_set_scale(e->building[st], v3(1, 1, 1)); }
+    for (int st = 0; st < VW_STRUCTS; st++) { set_visible(e->building[st], e->built[st] > 0.5f); if (e->built[st] > 0.5f) cw_node3d_set_scale(e->building[st], v3(1.25f, 1.25f, 1.25f)); }
     for (int f = 0; f < VW_FIELDS; f++) { set_visible(e->post[f][0], true); set_visible(e->post[f][1], true); set_visible(e->wire[f], true); }
     set_visible(e->water, i % 2 == 0);
     set_visible(e->coins, false);

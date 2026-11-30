@@ -219,6 +219,8 @@ void vw_chance(vw_state *s, cw_rng *rng);
 void vw_evaluate(const vw_state *s, float score[BK_MAX_SEATS]);
 uint64_t vw_hash(const vw_state *s);
 bool vw_legal(const vw_state *s, bk_move m);
+/* a test deal: seat 0 starts with something of everything (VINEWRIGHT_RICH, the moves test) */
+void vw_test_deal(vw_state *s);
 
 /* helpers the view, the match and the tests read */
 int vw_spots(const vw_state *s);                       /* places per action (1 or 2) */

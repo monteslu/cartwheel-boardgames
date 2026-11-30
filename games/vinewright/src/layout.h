@@ -16,10 +16,10 @@
 #define LY_BOARD_W 22.4f
 #define LY_BOARD_H 29.4f
 #define LY_FIELD_W 4.55f
-#define LY_FIELD_H 5.7f
-#define LY_CARD_W 1.62f
-#define LY_CARD_H 2.3f
-#define LY_STRUCT_W 2.4f
+#define LY_FIELD_H 5.0f
+#define LY_CARD_W 2.45f
+#define LY_CARD_H 3.4f
+#define LY_STRUCT_W 2.45f
 #define LY_DECK_W 2.2f
 #define LY_DECK_H 3.0f
 #define LY_PLAQUE_W 5.0f
