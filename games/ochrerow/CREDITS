@@ -1,0 +1,12 @@
+Ochre Row (games/ochrerow): credits and licences
+
+Inspired by Century: Spice Road.
+
+Code, rules text, the card set and all art: this repository (MIT, see LICENSE). The trade cards and commissions are made
+by tools/gen-cards.mjs (src/cards_data.h, assets/cards.json); the card faces and backs are painted by code in
+src/main.c; the table, the pigment cubes, the bowls and the coins are built in code.
+
+Font: Marcellus (assets/fonts/Marcellus-Regular.ttf) by Brian J. Bonislawsky (Astigmatic), SIL Open Font
+License 1.1 (assets/fonts/Marcellus-OFL.txt). Body text: Fira Sans, the engine's built-in sans, SIL Open Font License 1.1.
+
+Engine: cartwheel-engine (MIT), with its own third-party notices.

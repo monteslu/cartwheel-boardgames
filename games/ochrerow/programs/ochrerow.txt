@@ -1,0 +1,35 @@
+# r187 program states ochrerow draws (cmake/programs.cmake, tools/programs.mjs)
+# surveyed (tools/programs.mjs): 16 state(s) the runs drew
+depth+instbig+xplain
+depth+xplain
+standard+shadow+l1011+s100+xplain
+standard+instbig+shadow+l1011+s100+xplain
+standard+l1011+xplain
+standard+map+instbig+shadow+l1011+s100+xplain
+standard+map+shadow+l1011+s100+xplain
+standard+map+nearest+instbig+shadow+l1011+s100+xplain
+standard+instbig+l1011+xplain
+standard+shadow+l1011+s100
+standard+instbig+shadow+l1011+s100
+standard+l1011
+standard+map+instbig+shadow+l1011+s100
+standard+map+shadow+l1011+s100
+standard+map+nearest+instbig+shadow+l1011+s100
+standard+instbig+l1011
+# closure (tools/programs.mjs): 6 state(s), the surveyed materials in the environments surveyed for their class
+standard+map+instbig+l1011
+standard+map+instbig+l1011+xplain
+standard+map+l1011
+standard+map+l1011+xplain
+standard+map+nearest+instbig+l1011
+standard+map+nearest+instbig+l1011+xplain
+# surveyed (tools/programs.mjs): 1 state(s) the runs drew
+standard+map+nearest+shadow+l1011+s100
+# closure (tools/programs.mjs): 3 state(s), the surveyed materials in the environments surveyed for their class
+standard+map+nearest+l1011
+standard+map+nearest+l1011+xplain
+standard+map+nearest+shadow+l1011+s100+xplain
+# surveyed (tools/programs.mjs): 3 state(s) the runs drew
+standard+map+trans+nearest+shadow+l1011+s100+xplain
+basic+map+trans+nearest
+standard+map+trans+nearest+shadow+l1011+s100

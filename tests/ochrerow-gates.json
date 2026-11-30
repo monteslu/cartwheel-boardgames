@@ -1,0 +1,76 @@
+[
+  {
+    "name": "ochrerow-cpu-game",
+    "app": "ochrerow_auto",
+    "frames": 6000,
+    "env": { "OCHREROW_ONE_MATCH": "1", "OCHREROW_FAST": "1", "OCHREROW_SEED": "5" },
+    "controlEnv": { "OCHREROW_ONE_MATCH": "1", "OCHREROW_FAST": "1", "OCHREROW_SEED": "6" },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "fields": ["or.finished", "or.turns", "or.winner", "or.score", "or.ncomm", "or.decisions", "or.cpu_kinds", "or.pad_kinds", "or.hash"],
+    "expect": { "or.finished": 1 },
+    "note": "the self-playing cart: three computer traders (Hard, Normal, Easy), every move entered by pressing the pad's actions toward the lit card, cube or plaque; a full game ends with a legal winner inside the frame budget and GL and WebGPU agree with the native run on every field (the same game: determinism across hosts). Control: another seed (6) deals another table, which must end differently"
+  },
+  {
+    "name": "ochrerow-cpu-game-4p",
+    "app": "ochrerow_auto",
+    "frames": 7000,
+    "env": { "OCHREROW_SEATS": "c1,c2,c0,c1", "OCHREROW_ONE_MATCH": "1", "OCHREROW_FAST": "1", "OCHREROW_SEED": "5" },
+    "controlEnv": { "OCHREROW_SEATS": "c1,c2,c0,c1", "OCHREROW_ONE_MATCH": "1", "OCHREROW_FAST": "1", "OCHREROW_SEED": "6" },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "fields": ["or.finished", "or.players", "or.turns", "or.winner", "or.score", "or.ncomm", "or.decisions", "or.hash"],
+    "expect": { "or.finished": 1, "or.players": 4 },
+    "note": "four computer traders (Normal, Hard, Easy, Normal): a full four-player game, ended by a fifth commission, has a legal winner and every host agrees. Control: another seed plays another game, which must end differently"
+  },
+  {
+    "name": "ochrerow-cpu-game-2p",
+    "app": "ochrerow_auto",
+    "frames": 6000,
+    "env": { "OCHREROW_SEATS": "c2,c0", "OCHREROW_ONE_MATCH": "1", "OCHREROW_FAST": "1", "OCHREROW_SEED": "5" },
+    "controlEnv": { "OCHREROW_SEATS": "c2,c0", "OCHREROW_ONE_MATCH": "1", "OCHREROW_FAST": "1", "OCHREROW_SEED": "6" },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "fields": ["or.finished", "or.players", "or.turns", "or.winner", "or.score", "or.ncomm", "or.decisions", "or.hash"],
+    "expect": { "or.finished": 1, "or.players": 2 },
+    "note": "two computer traders (Hard, Easy): a full two-player game, ended by a sixth commission, has a legal winner and every host agrees. Control: another seed plays another game, which must end differently"
+  },
+  {
+    "name": "ochrerow-idle-seat",
+    "app": "ochrerow",
+    "frames": 900,
+    "input": "ochrerow-idle.json",
+    "controlInput": "ochrerow-idle-control.json",
+    "env": { "OCHREROW_SEATS": "c1,p", "OCHREROW_SEED": "7" },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "fields": ["or.flow", "or.turns", "or.seat", "or.decisions", "or.cpu_kinds", "or.pad_kinds", "or.hash"],
+    "expect": { "or.flow": 1, "or.turns": 1, "or.seat": 1, "or.decisions": 1 },
+    "note": "a Normal trader moves first and a person who never touches their pad sits second: once the how-to-play card is closed the computer plays its turn without waiting on anyone, then the table waits on the person (one decision in 900 frames). Control: the person's own pad accepts every 20 frames and plays, which must change the table"
+  },
+  {
+    "name": "ochrerow-newcomer-accept",
+    "app": "ochrerow",
+    "frames": 8000,
+    "input": "ochrerow-newcomer.json",
+    "controlInput": "ochrerow-newcomer-control.json",
+    "env": { "OCHREROW_SEATS": "p,c0", "OCHREROW_SEED": "11", "OCHREROW_FAST": "1", "OCHREROW_ONE_MATCH": "1" },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "fields": ["or.finished", "or.turns", "or.decisions", "or.pad_kinds", "or.cpu_kinds", "or.winner", "or.hash"],
+    "expect": { "or.finished": 1 },
+    "note": "a newcomer on one pad against an Easy trader, pressing only accept every 20 frames: it closes the how-to-play card and then takes whatever the cursor starts on (a lit, legal choice: the first card in hand that plays, a commission it can pay, the free trade card), finishing refines, swaps and paid takes on the plaque the cursor moves to; a full game ends inside the budget. The pad-only bot that plays every kind of move is tests/ochrerow-newcomer.mjs. Control: the same presses on back, which only steps back, so no game is played"
+  },
+  {
+    "name": "ochrerow-chest-counts",
+    "app": "ochrerow_auto",
+    "frames": 3000,
+    "env": { "OCHREROW_SEATS": "c1,c2,c0,c1", "OCHREROW_FAST": "1", "OCHREROW_SEED": "3" },
+    "controlEnv": { "OCHREROW_SEATS": "c1,c2,c0,c1", "OCHREROW_FAST": "1", "OCHREROW_SEED": "3", "OCHREROW_TEST_STALE_CHEST": "1" },
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "fields": ["or.chest_mismatch", "or.cube_short", "or.chest_shown", "or.goods", "or.turns"],
+    "expect": { "or.chest_mismatch": 0, "or.cube_short": 0 },
+    "note": "every chest on the table holds as many cubes of each pigment as the rules give its trader (four players, mid-game), and the cube pool never runs short. Control: a view whose cubes never follow the rules (OCHREROW_TEST_STALE_CHEST) must disagree"
+  }
+]
