@@ -1,7 +1,7 @@
 // The map games' legibility over their painted maps (Saltmark, Worsted): the words on the board and the routes read
 // against the map under them, measured at native scale, with controls that must fail.
 //
-//   node tests/map-legibility.mjs <game> [--gpu gl,webgpu] [--frames 900] [--out out/map-legibility] [--carts DIR]
+//   node tests/map-legibility.mjs <game> [--gpu gl,webgpu] [--frames 900] [--out out/map-legibility] [--carts DIR] [--timing]
 //   node tests/map-legibility.mjs <game> --routes-only [--board PNG]   (the board texture alone: no GPU)
 //
 // Words: the game's self-playing cart runs through romdev (four computer seats) to each frame; the frame is taken with
@@ -218,6 +218,11 @@ if (!argv.includes('--routes-only')) {
           const C = faintCopy(A, B, wd), m = measureWord(C, B, wd);
           check(m.p10 < 4.5, `CONTROL ${gpu} frame ${f}: the word at ${wd.box.slice(0, 2).join(',')} repainted 1.6:1 from its map measures ${m.p10.toFixed(2)}:1 and fails`);
         }
+      }
+      if (argv.includes('--timing')) { // the frame time over 120 frames of play on this GPU (romdev's timing span)
+        const t = await h.timing({ warmup: 30, frames: 120 });
+        report.timing = { ...(report.timing || {}), [gpu]: t };
+        console.log(`     ${gpu} timing: ${JSON.stringify(t).slice(0, 700)}`);
       }
     } finally {
       await h.close();
