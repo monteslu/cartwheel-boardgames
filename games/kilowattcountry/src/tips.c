@@ -40,7 +40,6 @@ enum {
   R_COUNT
 };
 static bk_tip *TIP;
-int32_t kc_tip_focus = -1;
 static const kg_game *G;
 static const char *const FUEL_NAME[KC_NFUEL] = { "Coal", "Oil", "Garbage", "Uranium" };
 static const uint32_t SEAT_ACCENT[KC_MAX_P] = { 0xf4b04cffu, 0x6a9cf0ffu, 0xf07c98ffu, 0x5cd29affu };
@@ -241,7 +240,6 @@ void tips_draw(const kg_game *g, float dt) {
   G = g;
   if (g->setup || !g->match || g->over || g->help) {
     bk_tip_hide(TIP, dt);
-    kc_tip_focus = -1;
     return;
   }
   const kc_state *s = &g->shown;
@@ -276,5 +274,4 @@ void tips_draw(const kg_game *g, float dt) {
   bk_tip_keepout(TIP, cw_rect_make(sz.x * 0.5f - 500 * u, 100 * u, 1000 * u, 30 * u)); /* the choice line */
   bk_tip_keepout(TIP, cw_rect_make(0, sz.y - 44 * u, sz.x, 44 * u));                  /* the prompt */
   bk_tip_draw(TIP, g->sel, person ? seat : -1, dt);
-  kc_tip_focus = bk_tip_focus(TIP);
 }

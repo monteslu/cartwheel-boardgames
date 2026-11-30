@@ -172,7 +172,6 @@ static cw_rect proj(t3_vec3 c, float hx, float hz) {
 static void tips_draw(const nf_state *s, float dt, bool covered) {
   if (covered) {
     bk_tip_hide(TIP, dt);
-    D.tip_focus = -1;
     return;
   }
   float u = U();
@@ -215,5 +214,4 @@ static void tips_draw(const nf_state *s, float dt, bool covered) {
   if (tip_lot.w > 0) bk_tip_keepout(TIP, tip_lot);
   bk_tip_keepout(TIP, cw_rect_make(cs.x * 0.15f, 100 * u, cs.x * 0.7f, 60 * u)); /* the line of whose move it is */
   bk_tip_draw(TIP, V.g.sel, person ? turn : -1, dt);
-  D.tip_focus = bk_tip_focus(TIP);
 }

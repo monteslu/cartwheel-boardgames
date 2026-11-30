@@ -106,7 +106,7 @@ static struct {
       goods[BK_MAX_SEATS * OR_GOODS], cursor, ui_mode, phase, moves, match_no, cpu_seat, active_n, active[TG_COUNT],
       kind[TG_COUNT], hand_n, chest_shown[BK_MAX_SEATS * OR_GOODS], chest_mismatch, cube_short, flying, pad_kinds[16],
       pointer_kinds[16], cpu_kinds[16], last_kind, last_via, plaque_on[3], decisions, row_n, ghost_shown, preview, hands[BK_MAX_SEATS],
-      played[BK_MAX_SEATS], undos, snd_kinds, tip_focus;
+      played[BK_MAX_SEATS], undos, snd_kinds;
   float active_xy[2 * TG_COUNT];
   uint32_t hash;
 } D;
@@ -1283,7 +1283,6 @@ static void debug_register(void) {
   cw_debug_field("or.ncomm", D.ncomm, CW_DBG_I32, BK_MAX_SEATS);
   cw_debug_field("or.goods", D.goods, CW_DBG_I32, BK_MAX_SEATS * OR_GOODS);
   cw_debug_i32("or.cursor", &D.cursor);
-  cw_debug_i32("or.tip_focus", &D.tip_focus); /* the thing the tooltip shows (bk_tip_focus: a target, or 1024 + a HUD region), -1 none */
   cw_debug_i32("or.ui_mode", &D.ui_mode);
   cw_debug_i32("or.phase", &D.phase);
   cw_debug_i32("or.moves", &D.moves);

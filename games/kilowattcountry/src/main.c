@@ -219,7 +219,6 @@ static void init(void *user) {
   cw_debug_i32("kc.label_misread", &M.label_misread);
   cw_debug_field("kc.label_rect", M.label_rect, CW_DBG_I32, 8 * KC_NCITY);
   cw_debug_i32("kc.cursor", &M.cursor);
-  cw_debug_i32("kc.tip_focus", &kc_tip_focus); /* the thing the tooltip shows (a target, or 1024 + a HUD region), -1 none */
   cw_debug_i32("kc.map", &M.map_now);
   cw_debug_i32("kc.setup", &M.setup_now);
   cw_debug_i32("kc.map_picks", &M.map_picks);

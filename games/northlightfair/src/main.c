@@ -78,7 +78,7 @@ static struct {
   int32_t by_pad[NF_KIND_N], by_pointer[NF_KIND_N], by_cpu[NF_KIND_N];
   int32_t enabled[TG_COUNT], target_px[2 * TG_COUNT];
   int32_t ledger_rules[NF_MAX_SEATS * NF_KINDS], ledger_shown[NF_MAX_SEATS * NF_KINDS], ledger_mismatch, worth_mismatch;
-  int32_t ghost_shown, lot_panel, season_cards, settled, tip_focus;
+  int32_t ghost_shown, lot_panel, season_cards, settled;
   uint32_t hash_lo, hash_hi;
   int32_t replaying, replay_done, replay_match, replay_hash_match;
 } D;
@@ -1096,7 +1096,6 @@ static void debug_register(void) {
   cw_debug_i32("nf.winners", &D.winners);
   cw_debug_i32("nf.cpu_seat", &D.cpu_seat);
   cw_debug_i32("nf.cursor", &D.cursor);
-  cw_debug_i32("nf.tip_focus", &D.tip_focus); /* the thing the tooltip shows (a target, or 1024 + a HUD region), -1 none */
   cw_debug_i32("nf.ignored", &D.ignored);
   cw_debug_i32("nf.match_no", &D.match_no);
   cw_debug_i32("nf.bag", &D.bag);

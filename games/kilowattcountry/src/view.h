@@ -37,7 +37,6 @@ cw_rect view_hud_panel(int seat, int players);
 t3_vec3 view_card_at(int plant); /* where its card is now (shown in the market, a tray or set aside) */
 cw_rect view_round_rect(void);
 cw_rect view_focus_rect(void);
-extern int32_t kc_tip_focus;              /* tips.c: the thing the tooltip shows (bk_tip_focus), -1 none */
 void tips_init(void);                     /* tips.c: after the game's actions */
 void tips_draw(const kg_game *g, float dt); /* tips.c: last in the HUD pass */
 

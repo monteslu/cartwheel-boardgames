@@ -151,13 +151,14 @@ async function play(gpu, { control = '' } = {}) {
        * the pointer were ignored), on a plant in the market its words, at once */
       const rest = async (x, y) => { await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: false }, h.session); await h.step(6); };
       await rest(1279, 719);
+      const tf = async () => { const x = await h.state(); return [x['bk.tip_focus'], x['bk.tip_pointer'], x['bk.tip_shown']]; };
       let t = await st();
-      check(t.tip_focus === -1, `CONTROL ${gpu}: the pointer resting on an empty corner shows no tooltip (focus ${t.tip_focus}): caught`);
-      const i = t.cursor === 0 ? 1 : 0, shown0 = (await h.state())['bk.tip_shown'];
+      const [f0] = await tf();
+      check(f0 === -1, `CONTROL ${gpu}: the pointer resting on an empty corner shows no tooltip (focus ${f0}): caught`);
+      const i = t.cursor === 0 ? 1 : 0, [, , shown0] = await tf();
       await rest(t.target_px[2 * i], t.target_px[2 * i + 1]);
-      t = await st();
-      const shown1 = (await h.state())['bk.tip_shown'];
-      check(t.tip_focus >= 0 && shown1 > shown0, `${gpu}: the pointer resting on target ${i} shows its tooltip (focus ${t.tip_focus}, shown frames ${shown0} to ${shown1})`);
+      const [f1, p1, shown1] = await tf();
+      check(f1 >= 0 && p1 === 1 && shown1 > shown0, `${gpu}: the pointer resting on target ${i} shows its tooltip (focus ${f1}, by the pointer ${p1}, shown frames ${shown0} to ${shown1})`);
       await rest(1279, 719);
     }
     const c0 = s.cursor, d0 = s.decisions;

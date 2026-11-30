@@ -165,13 +165,14 @@ async function drive(gpu, OUT, { control = false, maxDecisions = 220 } = {}) {
       const rest = async (x, y) => { await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: false }, h.session); await h.step(6); };
       await rest(1279, 1);
       let t = await d.st();
-      check(t.tip_focus === -1, `CONTROL ${gpu}: the pointer resting on an empty corner shows no tooltip (focus ${t.tip_focus}): caught`);
+      const tf = async () => { const x = await h.state(); return [x['bk.tip_focus'], x['bk.tip_pointer'], x['bk.tip_shown']]; };
+      let [f0] = await tf();
+      check(f0 === -1, `CONTROL ${gpu}: the pointer resting on an empty corner shows no tooltip (focus ${f0}): caught`);
       const i = t.list.findIndex((x) => x !== t.cursor);
-      const shown0 = (await h.state())['bk.tip_shown'];
+      const [, , shown0] = await tf();
       await rest(t.active_xy[2 * i], t.active_xy[2 * i + 1]);
-      t = await d.st();
-      const shown1 = (await h.state())['bk.tip_shown'];
-      check(t.tip_focus >= 0 && shown1 > shown0, `${gpu}: the pointer resting on target ${t.list[i]} shows its tooltip (focus ${t.tip_focus}, shown frames ${shown0} to ${shown1})`);
+      const [f1, p1, shown1] = await tf();
+      check(f1 >= 0 && p1 === 1 && shown1 > shown0, `${gpu}: the pointer resting on target ${t.list[i]} shows its tooltip (focus ${f1}, by the pointer ${p1}, shown frames ${shown0} to ${shown1})`);
       await rest(1279, 1);
     }
     let undoPending = false;

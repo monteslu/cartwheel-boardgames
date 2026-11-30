@@ -98,13 +98,14 @@ async function play(gpu, { control = '' } = {}) {
       const k = (h.loaded.fbWidth || 1280) / 1280;
       const rest = async (x, y) => { await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: false }, h.session); await h.step(6); };
       await rest(CORNER[0], CORNER[1]);
+      const tf = async () => { const x = await h.state(); return [x['bk.tip_focus'], x['bk.tip_pointer'], x['bk.tip_shown']]; };
       let g = await fields(h);
-      chk(g.tip_focus === -1, `CONTROL ${gpu}: the pointer resting on an empty corner shows no tooltip (focus ${g.tip_focus}): caught`);
-      const t = g.cursor === TG.BAG ? TG.BELL : TG.BAG, shown0 = (await h.state())['bk.tip_shown'];
+      const [f0] = await tf();
+      chk(f0 === -1, `CONTROL ${gpu}: the pointer resting on an empty corner shows no tooltip (focus ${f0}): caught`);
+      const t = g.cursor === TG.BAG ? TG.BELL : TG.BAG, [, , shown0] = await tf();
       await rest(g.target_px[2 * t], g.target_px[2 * t + 1]);
-      g = await fields(h);
-      const shown1 = (await h.state())['bk.tip_shown'];
-      chk(g.tip_focus >= 0 && shown1 > shown0, `${gpu}: the pointer resting on target ${t} shows its tooltip (focus ${g.tip_focus}, shown frames ${shown0} to ${shown1})`);
+      const [f1, p1, shown1] = await tf();
+      chk(f1 >= 0 && p1 === 1 && shown1 > shown0, `${gpu}: the pointer resting on target ${t} shows its tooltip (focus ${f1}, by the pointer ${p1}, shown frames ${shown0} to ${shown1})`);
       await rest(CORNER[0], CORNER[1]);
     }
     const need = () => KIND.flatMap((_, k) => ['pad', 'pointer'].filter((i) => done[i][k] === 0).map((i) => [k, i]));

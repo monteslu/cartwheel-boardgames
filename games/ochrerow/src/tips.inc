@@ -226,7 +226,6 @@ static cw_rect proj(t3_vec3 c, float hx, float hz) {
 static void tips_draw(const or_state *st, float dt, bool covered) {
   if (covered) {
     bk_tip_hide(TIP, dt);
-    D.tip_focus = -1;
     return;
   }
   float u = V.canvas.y / 1080.0f;
@@ -261,5 +260,4 @@ static void tips_draw(const or_state *st, float dt, bool covered) {
   /* the person's prompt band at the foot stays clear */
   bk_tip_keepout(TIP, cw_rect_make(0, V.canvas.y - 70 * u, V.canvas.x, 70 * u));
   bk_tip_draw(TIP, V.g.sel, person ? seat : -1, dt);
-  D.tip_focus = bk_tip_focus(TIP);
 }
