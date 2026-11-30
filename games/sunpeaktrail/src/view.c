@@ -40,6 +40,7 @@ static struct {
   cw_node pawn[SP_MAX_P], ghost, active; /* active: the glowing ring under the explorer to move */
   t3_material *active_mat;
   t3_vec3 pawn_at[SP_MAX_P];
+  uint32_t pawn_rgb[SP_MAX_P];
   hop hops[SP_MAX_P];
   cw_node dot[PATH_DOTS];
   t3_material *dot_mat;
@@ -273,12 +274,25 @@ void view_start(const tg_game *g) {
 }
 
 static void ensure_pawns(const tg_game *g) {
+  /* an explorer wears its seat's colour baked into its mesh: when a seat's colour changes (seats set up after the
+   * explorers were made), it is made again */
+  for (int p = 0; p < V.players && g->match; p++) {
+    uint32_t rgb = colour_hex(bk_seat_color(p));
+    if (rgb == V.pawn_rgb[p] || !cw_node_valid(V.pawn[p])) continue;
+    t3_vec3 at = cw_node3d_position(V.pawn[p]);
+    char nm[16];
+    snprintf(nm, sizeof nm, "Explorer%d", p);
+    cw_node_free(V.pawn[p]);
+    V.pawn[p] = make_pawn(V.root, nm, rgb, false), V.pawn_rgb[p] = rgb;
+    cw_node3d_set_position(V.pawn[p], at);
+  }
   if (V.players == g->players || !g->match) return;
   const sp_map *m = sp_map_get(g->shown.map);
   for (int p = 0; p < g->players; p++) {
     char nm[16];
     snprintf(nm, sizeof nm, "Explorer%d", p);
-    V.pawn[p] = make_pawn(V.root, nm, colour_hex(bk_seat_color(p)), false);
+    V.pawn_rgb[p] = colour_hex(bk_seat_color(p));
+    V.pawn[p] = make_pawn(V.root, nm, V.pawn_rgb[p], false);
     V.pawn_at[p] = ly_hex(m, g->shown.pos[p]);
   }
   V.ghost = make_pawn(V.root, "Ghost", 0xf4ecd8, true);

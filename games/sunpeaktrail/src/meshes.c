@@ -1,6 +1,7 @@
 /* Sunpeak Trail: the map meshes. See meshes.h. */
 #include "meshes.h"
 
+#include <ctype.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -143,6 +144,7 @@ typedef struct md_model {
 } md_model;
 static md_model MD[MD_COUNT];
 static const char *md_collecting; /* the model whose parts md_collect gathers */
+static const char *md_part_name;  /* the last part's name (the roles check names one) */
 static bool md_loaded;
 
 static void md_collect(t3_object *o, void *ctx) {
@@ -156,9 +158,10 @@ static void md_collect(t3_object *o, void *ctx) {
   p->m = o->matrix_world;
   p->col[0] = me->materials[0]->color.r, p->col[1] = me->materials[0]->color.g, p->col[2] = me->materials[0]->color.b;
   /* the loader drops the dot from a node's name ("terrace.glowsun" is "terraceglowsun"): the role follows the model's name */
+  md_part_name = o->name;
   size_t mn = strlen(md_collecting);
   const char *role = o->name && !strncmp(o->name, md_collecting, mn) ? o->name + mn : "";
-  if (*role == '.') role++;
+  while (*role && !isalnum((unsigned char)*role)) role++; /* "." or "_", whichever the loader left */
   p->role = !strcmp(role, "cloth") ? ROLE_CLOTH : !strcmp(role, "clothdark") ? ROLE_CLOTHDARK : !strncmp(role, "glow", 4) ? ROLE_GLOW : ROLE_PLAIN;
 }
 
@@ -169,6 +172,7 @@ void sp_models_use(t3_gltf *gl) {
   t3_object_update_matrix_world(gl->scene, true);
   for (int i = 0; i < MD_COUNT; i++) {
     t3_object *root = t3_object_get_by_name(gl->scene, MD_NAME[i]);
+    if (root && root->type == T3_MESH) root = root->parent; /* a loader that named a part like its model */
     if (!root) CW_FATAL("sunpeaktrail: models/sunpeaktrail.glb has no model %s", MD_NAME[i]);
     t3_mat4 inv;
     t3_mat4_invert(&inv, &root->matrix_world);
@@ -181,6 +185,11 @@ void sp_models_use(t3_gltf *gl) {
       MD[i].part[k].m = rel;
     }
   }
+  int cloth = 0, glow = 0;
+  for (int k = 0; k < MD[MD_EXPLORER].n; k++) cloth += MD[MD_EXPLORER].part[k].role == ROLE_CLOTH;
+  for (int k = 0; k < MD[MD_TERRACE].n; k++) glow += MD[MD_TERRACE].part[k].role == ROLE_GLOW;
+  if (!cloth || !glow) CW_FATAL("sunpeaktrail: the models lost their roles (explorer cloth %d, terrace glow %d; a part is named %s)", cloth, glow,
+                                  md_part_name ? md_part_name : "(none)");
   md_loaded = true;
 }
 const char *sp_model_name(int md) { return md >= 0 && md < MD_COUNT ? MD_NAME[md] : "?"; }
@@ -234,7 +243,7 @@ t3_geometry *sp_explorer_geometry(uint32_t rgb) {
 
 /* ── the ground under a point (the grounding check) ───────────────────── */
 
-#define FRINGE_TOP 0.07f
+#define FRINGE_TOP 0.0f
 #define TABLE_Y -0.13f
 #define MAX_CELLS (SP_MAX_HEX * 3)
 static struct {
@@ -261,7 +270,7 @@ static float ground_at(float x, float z) {
 /* ── placing a model ───────────────────────────────────────────────────── */
 
 static struct {
-  t3_geometry *column, *disk, *octa, *ring;
+  t3_geometry *column, *fringe, *disk, *octa, *ring;
   t3_material *ground, *water, *glow;
   bool made;
 } P;
@@ -327,6 +336,7 @@ static void make_prims(void) {
   if (P.made) return;
   md_load();
   P.column = t3_cylinder_geometry_new(0.965f, 0.965f, 1.0f, 6, 1, false);
+  P.fringe = t3_cylinder_geometry_new(1.0f, 1.0f, 1.0f, 6, 1, false);
   P.disk = t3_cylinder_geometry_new(1.0f, 1.0f, 1.0f, 9, 1, false);
   P.octa = t3_octahedron_geometry_new(1.0f, 0);
   P.ring = t3_cylinder_geometry_new(0.972f, 0.972f, 1.0f, 6, 1, true); /* a band round a column's side */
@@ -562,10 +572,10 @@ static void fringe(mb *ground, mb *props, mb *glow, const sp_map *m, float peak_
   for (int i = 0; i < n; i++) {
     float x = 1.7320508f * ((float)fq[i] + (float)fr[i] * 0.5f), z = 1.5f * (float)fr[i];
     uint32_t seed = sp_hash_u32((uint32_t)(fq[i] * 977 + 13), (uint32_t)(fr[i] * 131 + 7));
-    t3_mat4 cm = sp_xf(x, (FRINGE_TOP + TABLE_Y) * 0.5f, z, 0, 1.03f, FRINGE_TOP - TABLE_Y, 1.03f); /* touching: one stretch of ground */
-    uint32_t c = tint(0x7c7650, 0.96f + 0.06f * hf(seed, 1));
-    mb_add(ground, P.column, &cm, c, 0x4a3e2e);
-    patches(ground, x, FRINGE_TOP, z, seed, 4, 0.7f, 0.2f, 0x6e6a44, 0.1f);
+    /* one even stretch of dark forest floor: the cells overlap and share one colour, so no hex shows in it */
+    t3_mat4 cm = sp_xf(x, (FRINGE_TOP + TABLE_Y) * 0.5f, z, 0, 1.02f, FRINGE_TOP - TABLE_Y, 1.02f);
+    mb_add(ground, P.fringe, &cm, 0x4a4e32, 0x3a3226);
+    patches(ground, x, FRINGE_TOP, z, seed, 3, 0.75f, 0.22f, 0x4a4e32, 0.12f);
     if ((x - peak_x) * (x - peak_x) + (z - peak_z) * (z - peak_z) < 4.0f) continue; /* under the peak */
     /* what stands on it: nothing tall where it would hide the route from the camera (in front of a route hex) */
     bool front = false;
@@ -578,7 +588,7 @@ static void fringe(mb *ground, mb *props, mb *glow, const sp_map *m, float peak_
     spot(seed, 3, 0.45f, &dx, &dz);
     float yaw = hf(seed, 4) * 6.28f, s = 0.75f + 0.25f * hf(seed, 5);
     int md;
-    if (roll < 0.3f) md = -1;
+    if (roll < 0.15f) md = -1;
     else if (front) md = roll < 0.5f ? MD_PEBBLES : roll < 0.65f ? MD_BUSH_A : roll < 0.8f ? MD_RUIN_WALL : MD_FERN;
     else md = roll < 0.5f ? JUNGLE_TREES[sp_hash_u32(seed, 6) % 4] : roll < 0.65f ? MD_BOULDER_B : roll < 0.78f ? MD_RUIN_PILLAR
          : roll < 0.9f ? MD_BUSH_B : MD_RUIN_WALL;

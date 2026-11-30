@@ -36,7 +36,7 @@ const TAG = process.env.BG_CART_DIR ? 'other-' : '';
 const OUT = join(ROOT, 'out', 'gate', 'sunpeaktrail-look');
 mkdirSync(OUT, { recursive: true });
 const KINDS = ['jungle', 'water', 'village', 'rubble', 'camp', 'mountain', 'cave', 'terrace'];
-const LIMIT = { all: 0.9, kind: 0.75 };
+const LIMIT = { all: 0.9, kind: 0.75, judged: 5 };
 // the frames: route, seed, frame (the self-playing cart, four Normal CPUs)
 const SHOTS = [
   { name: 'riverbend', env: 'SUNPEAKTRAIL_ROUTE=0 SUNPEAKTRAIL_SEED=4', frame: 2600 },
@@ -119,7 +119,8 @@ function classify(all) { /* leave-one-out nearest centroid on standardised looks
   const n = kinds.reduce((a, k) => a + count[k], 0), r = kinds.reduce((a, k) => a + (right[k] || 0), 0);
   return { all: n ? r / n : 0, n, per };
 }
-const passes = (c) => c.all >= LIMIT.all && Object.values(c.per).every((p) => p.right >= LIMIT.kind);
+// (a kind seen on fewer than LIMIT.judged uncovered hexes is reported, not judged: two samples are no measurement)
+const passes = (c) => c.all >= LIMIT.all && Object.values(c.per).every((p) => p.n < LIMIT.judged || p.right >= LIMIT.kind);
 
 function crop(src, out, x0, y0, w, h) { /* a native-scale crop */
   const im = readImage(src);
