@@ -53,7 +53,7 @@
     "frames": 30000,
     "input": "atlasmarch-newcomer.json",
     "controlInput": "atlasmarch-newcomer-control.json",
-    "env": { "ATLASMARCH_SEATS": "p,c0", "ATLASMARCH_SEED": "11", "ATLASMARCH_FAST": "1" },
+    "env": { "ATLASMARCH_ONCE": "1", "ATLASMARCH_SEATS": "p,c0", "ATLASMARCH_SEED": "11", "ATLASMARCH_FAST": "1" },
     "hosts": ["native", "romdev"],
     "webgpu": true,
     "fields": ["am.games_done", "am.decisions", "am.pad_moves", "am.cpu_moves", "am.hash"],

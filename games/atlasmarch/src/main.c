@@ -7,7 +7,7 @@
  * Test switches (cw_test_env): ATLASMARCH_SEATS=p,c1 (bk_lobby_test_start: p a pad, h a hot seat, c0..c2 a CPU),
  * ATLASMARCH_SEED=<n>, ATLASMARCH_FAST=1 (CPUs without pauses), ATLASMARCH_GOAL=1 (a table of CPUs plays capitals),
  * ATLASMARCH_TEST_HIDE=<kind> (the table never offers that kind of move to a person: the every-move test's control),
- * ATLASMARCH_HELP=0 (no how-to-play card at the start), ATLASMARCH_ONCE=1 (the self-playing cart stops after one match), ATLASMARCH_TEST_MUTE=1 (no sound is played: the sound check's
+ * ATLASMARCH_HELP=0 (no how-to-play card at the start), ATLASMARCH_ONCE=1 (one match: no next one after the end), ATLASMARCH_TEST_MUTE=1 (no sound is played: the sound check's
  * control), BK_NO_HUD=1 (the launcher art: the table alone). Debug command `replay`: replay the match so far from its
  * own input recording and compare the state (am.replay_match) and the input hash (am.replay_hash_match). */
 #include <math.h>
@@ -185,7 +185,8 @@ static void fixed_update(void *user, double dt) {
     const char *once = cw_test_env("ATLASMARCH_ONCE"); /* 1: one match only (the gates' frame budgets) */
     if (!(once && once[0] == '1')) start(V.g.players, NULL); /* the next match */
 #else
-    for (int p = 0; p < V.g.players; p++)
+    const char *once = cw_test_env("ATLASMARCH_ONCE"); /* 1: one match only (the gates' frame budgets) */
+    for (int p = 0; p < V.g.players && !(once && once[0] == '1'); p++)
       if (!am_game_is_cpu(&V.g, p) && cw_action_just_pressed(p, V.g.ok)) { start(V.g.players, NULL); break; }
 #endif
   }
