@@ -177,10 +177,42 @@ void wo_paint_face(int face, cw_vec2 px) {
 }
 
 /* ── seat panels: down the left, every hand face up ───────────────── */
-static cw_rect panel_rect(int seat) {
+/* The panels share the column left of the board, which cannot widen without covering it: fewer seats lay a
+ * panel out taller and narrower for its content (bk_seat_areas with the panel's reflowed shapes) so everything on
+ * it grows with the panel's width: at two the hand is one column and the level and spending get their own line,
+ * at three the level stays on the name line. Published as bk.seat_scale, bk.seat_cover (the share of the screen the
+ * panels cover) and bk.seat_rects (x, y, w, h per seat). */
+enum { SHAPE_FOUR, SHAPE_TALL, SHAPE_THREE };
+static float SEAT_SCALE, SEAT_COVER, SEAT_RECTS[16];
+static void seat_areas(int n, bk_seat_area out[4]) {
+  static bool published;
+  if (!published) {
+    published = true;
+    cw_debug_f32("bk.seat_scale", &SEAT_SCALE);
+    cw_debug_f32("bk.seat_cover", &SEAT_COVER);
+    cw_debug_f32_array("bk.seat_rects", SEAT_RECTS, 16);
+  }
   cw_vec2 sz = cw_r2d_canvas_size();
-  float top = sz.y * 0.008f, bottom = sz.y * 0.868f, gap = sz.y * 0.008f, h = (bottom - top - gap * 3) / 4;
-  return cw_rect_make(sz.x * 0.005f, top + (float)seat * (h + gap), sz.x * 0.19f, h);
+  float top = sz.y * 0.008f, bottom = sz.y * 0.868f, gap = sz.y * 0.008f, w = sz.x * 0.19f;
+  bk_seat_layout L = { .space = { sz.x * 0.005f, top, w, bottom - top }, .w = w, .h = (bottom - top - gap * 3) / 4, .gap = gap,
+                       .arrange = BK_SEATS_COLUMN, .nshapes = 2, .shape = { { w / 1.3f, sz.y * 0.316f }, { w / 1.15f, sz.y * 0.244f } } };
+  SEAT_SCALE = bk_seat_areas(&L, n, out);
+  SEAT_COVER = 0;
+  memset(SEAT_RECTS, 0, sizeof SEAT_RECTS);
+  for (int i = 0; i < n; i++) {
+    SEAT_COVER += out[i].r.w * out[i].r.h / (sz.x * sz.y);
+    SEAT_RECTS[i * 4] = out[i].r.x, SEAT_RECTS[i * 4 + 1] = out[i].r.y, SEAT_RECTS[i * 4 + 2] = out[i].r.w, SEAT_RECTS[i * 4 + 3] = out[i].r.h;
+  }
+}
+static bk_seat_area seat_area(int seat) {
+  bk_seat_area a[4];
+  int n = wo_game_state(WV.g)->players;
+  seat_areas(n < 1 ? 1 : n > 4 ? 4 : n, a);
+  return a[seat < n ? seat : 0];
+}
+static cw_rect panel_rect(int seat) {
+  bk_rect r = seat_area(seat).r;
+  return cw_rect_make(r.x, r.y, r.w, r.h);
 }
 cw_vec2 wo_hud_panel_point(int seat) { /* beside the points, on the table just right of the panel */
   cw_rect r = panel_rect(seat);
@@ -190,12 +222,14 @@ cw_vec2 wo_hud_panel_point(int seat) { /* beside the points, on the table just r
 static void draw_panels(void) {
   on_ground(0x241a12);
   const wo_state *s = wo_game_state(WV.g);
-  cw_vec2 sz = cw_r2d_canvas_size();
+  cw_vec2 sz0 = cw_r2d_canvas_size();
   int turn = bk_match_over(WV.g->match) ? -1 : bk_match_turn(WV.g->match);
-  const float small = sz.y * 0.0206f; /* (22 px at 1080) */
   char line[96];
   for (int p = 0; p < s->players; p++) {
-    cw_rect r = panel_rect(p);
+    bk_seat_area A = seat_area(p);
+    cw_rect r = cw_rect_make(A.r.x, A.r.y, A.r.w, A.r.h);
+    cw_vec2 sz = cw_v2(sz0.x, sz0.y * A.scale); /* everything on the panel grows with it */
+    const float small = sz.y * 0.0206f;         /* (22 px at 1080 at four seats) */
     bool now = p == turn;
     cw_r2d_round_rect(r, sz.y * 0.012f, 6, cw_rgba(0.1f, 0.075f, 0.05f, now ? 0.94f : 0.82f));
     if (now) cw_r2d_round_rect_lines(r, sz.y * 0.012f, sz.y * 0.003f, 6, rgb(WO_SEAT_RGB[p], 1));
@@ -203,7 +237,9 @@ static void draw_panels(void) {
     const wo_player *pl = &s->p[p];
     const bk_seat *st = &WV.g->seat[p];
     float x0 = r.x + sz.y * 0.02f, y = r.y + sz.y * 0.006f;
-    snprintf(line, sizeof line, "%s%s", WO_SEAT_NAMES[p], st->kind == BK_SEAT_CPU ? (st->level == 0 ? "  Easy" : st->level == 1 ? "  Normal" : "  Hard") : "");
+    const char *lvl = st->kind == BK_SEAT_CPU ? (st->level == 0 ? "Easy" : st->level == 1 ? "Normal" : "Hard") : "";
+    if (A.shape == SHAPE_TALL) snprintf(line, sizeof line, "%s", WO_SEAT_NAMES[p]); /* the level gets its own line */
+    else snprintf(line, sizeof line, "%s%s%s", WO_SEAT_NAMES[p], lvl[0] ? "  " : "", lvl);
     text(x0, y, sz.y * 0.025f, rgb(WO_SEAT_RGB[p], 1), line, 0, sz.y * 0.0015f);
     /* points, big, at the right */
     snprintf(line, sizeof line, "%d", bk_counter_value(&WV.vp[p]));
@@ -219,17 +255,23 @@ static void draw_panels(void) {
     wo_hud_icon(WO_ICON_INCOME, cw_v2(ix + small * 0.5f, y + small * 0.62f), small * 1.1f, il < 0 ? cw_hex(0xff9080ff) : CW_WHITE);
     snprintf(line, sizeof line, "income %+d", il);
     float iw = text(ix + small * 1.2f, y, small, il < 0 ? cw_hex(0xff9a88ff) : cw_hex(0xb8e8a0ff), line, 0, 0);
-    if (pl->spent) {
-      snprintf(line, sizeof line, "spent %d", pl->spent);
-      text(ix + small * 1.2f + iw + small * 0.8f, y, small, cw_hex(0xc8b898ff), line, 0, 0);
+    snprintf(line, sizeof line, "spent %d", pl->spent);
+    float sx = ix + small * 1.2f + iw + small * 0.8f;
+    if (A.shape == SHAPE_TALL || (A.shape == SHAPE_THREE && pl->spent && sx + measure(small, line) > r.x + r.w - sz0.y * 0.01f)) {
+      /* the level (tall panel) and the spending on a line of their own when they do not fit beside the income */
+      y += sz.y * 0.032f;
+      float lw = A.shape == SHAPE_TALL && lvl[0] ? text(x0, y, small, rgb(WO_SEAT_RGB[p], 1), lvl, 0, 0) + small * 0.9f : 0;
+      if (pl->spent) text(x0 + lw, y, small, cw_hex(0xc8b898ff), line, 0, 0);
+    } else if (pl->spent) {
+      text(sx, y, small, cw_hex(0xc8b898ff), line, 0, 0);
     }
-    /* the hand: two columns of four, a card's kind once with its count */
+    /* the hand: two columns of four (one column of eight on a tall panel), a card's kind once with its count */
     y += sz.y * 0.032f;
-    int n = 0;
-    float colw = (r.w - sz.y * 0.03f) * 0.5f;
+    int n = 0, hcols = A.shape == SHAPE_TALL ? 1 : 2;
+    float colw = (r.w - sz.y * 0.03f) / (float)hcols;
     for (int c = 0; c < WO_NCARD && n < 8; c++) {
       if (!pl->hand[c]) continue;
-      float cx = x0 + (float)(n % 2) * colw, cy = y + (float)(n / 2) * small * 1.22f;
+      float cx = x0 + (float)(n % hcols) * colw, cy = y + (float)(n / hcols) * small * 1.22f;
       bool wild = c >= WO_C_WILDLOC;
       int ind = card_ind(c);
       uint32_t dot = c < WO_NTOWN ? 0x5a8aa0 : wild ? 0xe8c460 : ind >= 0 ? WO_IND_RGB[ind] : 0x8e8ec0;
@@ -238,7 +280,7 @@ static void draw_panels(void) {
       if (pl->hand[c] > 1) snprintf(nm, sizeof nm, "%s x%d", wo_card_name(c), pl->hand[c]);
       else snprintf(nm, sizeof nm, "%s", wo_card_name(c));
       float room = colw - small * 0.9f, size = small;
-      if (measure(size, nm) > room) size = fmaxf(small * 0.86f, size * room / measure(size, nm));
+      if (measure(size, nm) > room) size = fmaxf(sz0.y * 0.0206f * 0.86f, size * room / measure(size, nm)); /* never smaller than at four seats */
       text(cx + small * 0.75f, cy, size, cw_hex(0xece0c4ff), nm, 0, 0);
       n++;
     }
