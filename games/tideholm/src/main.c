@@ -248,7 +248,7 @@ static void fixed_update(void *user, double dt) {
   if (cw_canvas_views3d(V.tree, &view, 1) == 1)
     for (int p = 0; p < TH_MAX_PLAYERS; p++) cw_cursors_set_view(bk_select_cursors(V.g.sel), p, &view);
   th_game_tick(&V.g);
-  th_shore_tick((float)dt); /* the waterlines and the boats ride the fixed clock with the waves */
+  th_shore_tick((float)dt); /* the waterlines ride the fixed clock with the waves */
   const th_state *s = th_game_state(&V.g);
   if (bk_match_over(V.g.match) && V.g.over_ticks > 360) {
 #ifdef TIDEHOLM_AUTO

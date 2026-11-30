@@ -434,7 +434,7 @@ someone reaches 20 points is the last; the most points wins.
 
 ### Tideholm
 
-![Four players mid-game on an island of pinewoods, clay pits, kelp shallows, salt flats and basalt cliffs ringed by sand beaches in a turquoise sea: hamlets, towns and paths in each colour, the corsair's ship on a land, rowboats at the harbour piers, every hand face up on the left and the turn's plaques on a wooden dock](docs/screenshots/tideholm.jpg)
+![Four players mid-game on an island of pinewoods, clay pits, kelp shallows, salt flats and basalt cliffs ringed by sand beaches in a turquoise sea: hamlets, towns and paths in each colour, the corsair's ship on a land, harbour piers stacked with their goods, every hand face up on the left and the turn's plaques on a wooden dock](docs/screenshots/tideholm.jpg)
 Each game deals a new island, on the Classic hexagon or a Wild coast grown at random. Roll two dice each turn: every
 land showing the number yields its card to the hamlets and towns on its corners. Spend timber, clay, kelp, salt and basalt on paths, hamlets, towns and charts, trade with the
 bank or offer a trade to another player, and keep the corsair off your lands. Every hand is face up. The first to ten

@@ -39,10 +39,7 @@ static struct {
   cw_heightfield3d field;
   cw_body3d body;
   wl_obj dock, pier[TH_HARBOURS];
-  cw_node boat[TH_HARBOURS];
-  wl_obj boat_wl[TH_HARBOURS];
-  float boat_x[TH_HARBOURS], boat_z[TH_HARBOURS], boat_yaw[TH_HARBOURS];
-  int nboats, ticks;
+  int ticks;
   bool built;
 } SH;
 
@@ -253,7 +250,9 @@ static void waterline_for(wl_obj *o, cw_node node, t3_vec3 at, float radius, flo
   cw_waterline_apply_tree(o->wl, cw_node3d_object(node), &(cw_waterline_look){ .porosity = porosity, .shine = 0.1f });
 }
 
-/* a harbour: two piers from the coast's corners out to a landing with the harbour's token, piles under them, a rowboat */
+/* a harbour: two piers from the coast's two corners (the corners it serves, each marked by a pair of mooring posts) out to
+ * a landing with the harbour's token, piles under them, its goods stacked on the piers (crates, sacks, bales or blocks of
+ * its good; a mixed pile at an any-good harbour) and a lamp post at the landing. No boats: a harbour is a place. */
 static void build_harbour(const th_state *s, cw_node parent, int h) {
   const th_geo *G = th_geometry();
   int e = s->harbour_edge[h], c0 = G->e_cell[e][0], land = th_land(s, c0) ? c0 : G->e_cell[e][1];
@@ -276,6 +275,27 @@ static void build_harbour(const th_state *s, cw_node parent, int h) {
       float t = (float)i / 2.0f;
       piles(b, vx + (ex - vx) * t, vz + (ez - vz) * t, top);
     }
+    /* the corner it serves: two dark mooring posts at the pier's foot, just off the shore */
+    for (int q = -1; q <= 1; q += 2) {
+      float ox = vx + (ex - vx) * 0.16f - sinf(ang) * 0.075f * (float)q, oz = vz + (ez - vz) * 0.16f + cosf(ang) * 0.075f * (float)q;
+      th_gb_cyl(b, (t3_vec3){ ox, top, oz }, (t3_vec3){ ox, top + 0.07f, oz }, 0.018f, 7, 0x2a2420);
+      th_gb_cyl(b, (t3_vec3){ ox, top + 0.07f, oz }, (t3_vec3){ ox, top + 0.08f, oz }, 0.024f, 7, 0x3a322a);
+    }
+    /* its goods, part way along the pier */
+    float gx = vx + (ex - vx) * 0.55f, gz = vz + (ez - vz) * 0.55f;
+    int kind = s->harbour_kind[h];
+    for (int j = 0; j < 3; j++) {
+      int r = kind >= 2 ? kind - 2 : (h * 2 + k * 3 + j) % TH_RES; /* any good: a mixed pile */
+      float jx = gx + cosf(ang) * 0.06f * (float)(j - 1), jz = gz + sinf(ang) * 0.06f * (float)(j - 1);
+      float y0 = top + 0.02f;
+      switch (r) {
+      case TH_R_TIMBER: th_gb_cyl(b, (t3_vec3){ jx - sinf(ang) * 0.045f, y0 + 0.02f, jz + cosf(ang) * 0.045f }, (t3_vec3){ jx + sinf(ang) * 0.045f, y0 + 0.02f, jz - cosf(ang) * 0.045f }, 0.02f, 7, 0x7a5230); break;
+      case TH_R_CLAY: th_gb_box(b, (t3_vec3){ jx, y0 + 0.018f, jz }, (t3_vec3){ 0.028f, 0.018f, 0.022f }, -ang, 0xb8583a); break;
+      case TH_R_KELP: th_gb_box(b, (t3_vec3){ jx, y0 + 0.022f, jz }, (t3_vec3){ 0.026f, 0.022f, 0.026f }, -ang + 0.3f, 0x4e7a3a); break;
+      case TH_R_SALT: th_gb_dome(b, (t3_vec3){ jx, y0, jz }, 0.03f, 0.04f, 8, 0xf2ede0); break;
+      default: th_gb_prism(b, (t3_vec3){ jx, 0, jz }, 0.026f, 6, ang, y0, y0 + 0.05f, 0x5f636d, 0x3c3f47); break;
+      }
+    }
   }
   /* the landing the token lies on */
   th_gb_prism(b, (t3_vec3){ tx, 0, tz }, 0.46f, 10, 0, top - 0.02f, top + 0.015f, 0xa87a50, 0x6a4a2c);
@@ -283,34 +303,18 @@ static void build_harbour(const th_state *s, cw_node parent, int h) {
     float a = (float)i * 1.5708f + 0.785f;
     piles(b, tx + 0.36f * cosf(a), tz + 0.36f * sinf(a), top);
   }
+  /* the lamp post on the landing's seaward rim */
+  {
+    float lx = tx + dx * 0.4f, lz = tz + dz * 0.4f;
+    th_gb_cyl(b, (t3_vec3){ lx, top, lz }, (t3_vec3){ lx, top + 0.3f, lz }, 0.012f, 6, 0x2a2420);
+    th_gb_box(b, (t3_vec3){ lx, top + 0.33f, lz }, (t3_vec3){ 0.025f, 0.03f, 0.025f }, 0, 0xf4d58a);
+    th_gb_cone(b, (t3_vec3){ lx, top + 0.36f, lz }, 0.035f, 0.03f, 4, 0x2a2420);
+  }
   t3_material *m = own_material(0.85f);
   cw_node pier = th_mesh_node(parent, "Pier", th_gb_geometry(b), &m, 1, true);
   t3_release(m);
   th_gb_free(b);
   waterline_for(&SH.pier[h], pier, (t3_vec3){ tx, 0, tz }, 0.5f, 0.75f);
-  /* the rowboat, beside the landing, bow to the sea */
-  float side = (h & 1) ? 1.0f : -1.0f;
-  SH.boat_x[h] = tx + dx * 0.25f - dz * side * 0.62f, SH.boat_z[h] = tz + dz * 0.25f + dx * side * 0.62f;
-  SH.boat_yaw[h] = -atan2f(dz, dx) + 0.3f * side;
-  th_gb *bb = th_gb_new();
-  /* a double-ended rowboat: a painted hull from the gunwale down to the keel, a plank floor, two thwarts and an oar */
-  static const float OUT[7][2] = { { 0.25f, 0 }, { 0.12f, 0.085f }, { -0.1f, 0.085f }, { -0.22f, 0.035f }, { -0.22f, -0.035f }, { -0.1f, -0.085f }, { 0.12f, -0.085f } };
-  uint32_t paint = h % 3 == 0 ? 0x2f5f7a : h % 3 == 1 ? 0x8a3a2a : 0x3f6a3a;
-  for (int i = 0; i < 7; i++) {
-    const float *a = OUT[i], *c = OUT[(i + 1) % 7];
-    t3_vec3 ga = { a[0], 0.065f, a[1] }, gc = { c[0], 0.065f, c[1] }, ka = { a[0] * 0.8f, -0.01f, a[1] * 0.35f }, kc = { c[0] * 0.8f, -0.01f, c[1] * 0.35f };
-    th_gb_quad(bb, ka, kc, gc, ga, paint);
-    th_gb_quad(bb, (t3_vec3){ a[0], 0.072f, a[1] }, (t3_vec3){ c[0], 0.072f, c[1] }, gc, ga, 0xd8c8a0); /* the gunwale's rail */
-    th_gb_tri(bb, (t3_vec3){ 0, 0.025f, 0 }, (t3_vec3){ a[0] * 0.9f, 0.025f, a[1] * 0.85f }, (t3_vec3){ c[0] * 0.9f, 0.025f, c[1] * 0.85f }, 0x8a6a46);
-  }
-  th_gb_box(bb, (t3_vec3){ 0.06f, 0.05f, 0 }, (t3_vec3){ 0.025f, 0.006f, 0.08f }, 0, 0xa07c52);
-  th_gb_box(bb, (t3_vec3){ -0.1f, 0.05f, 0 }, (t3_vec3){ 0.025f, 0.006f, 0.078f }, 0, 0xa07c52);
-  th_gb_cyl(bb, (t3_vec3){ -0.06f, 0.06f, 0.02f }, (t3_vec3){ 0.17f, 0.065f, 0.05f }, 0.006f, 5, 0xc8a070);
-  m = own_material(0.7f);
-  SH.boat[h] = th_mesh_node(parent, "Boat", th_gb_geometry(bb), &m, 1, true);
-  t3_release(m);
-  th_gb_free(bb);
-  waterline_for(&SH.boat_wl[h], SH.boat[h], (t3_vec3){ SH.boat_x[h], 0, SH.boat_z[h] }, 0.15f, 0.3f);
 }
 
 void th_shore_init(cw_node world, cw_node water) {
@@ -347,12 +351,10 @@ void th_shore_build(const th_state *s, cw_node parent) {
     if (th_land(s, c)) th_cell_xz(c, &SH.land_x[SH.nland], &SH.land_z[SH.nland]), SH.nland++;
   for (int h = 0; h < TH_HARBOURS; h++) {
     if (SH.pier[h].wl) cw_waterline_free(SH.pier[h].wl), SH.pier[h].wl = NULL;
-    if (SH.boat_wl[h].wl) cw_waterline_free(SH.boat_wl[h].wl), SH.boat_wl[h].wl = NULL;
   }
   build_terrain(parent);
   build_rocks(s, parent);
   for (int h = 0; h < TH_HARBOURS; h++) build_harbour(s, parent, h);
-  SH.nboats = TH_HARBOURS;
   /* the waves: full on the open sea, easing down over the shallows; calm in the lee of the land and at the dock */
   cw_value sv;
   if (!cw_node_get_prop(SH.water, "size", &sv)) CW_FATAL("tideholm: the water has no size");
@@ -380,22 +382,14 @@ void th_shore_build(const th_state *s, cw_node parent) {
 void th_shore_tick(float dt) {
   if (!SH.built) return;
   SH.ticks++;
-  double t = cw_water_time(SH.water);
   cw_waterline_update(SH.dock.wl, SH.water, SH.dock.at, SH.dock.radius, dt);
-  for (int h = 0; h < SH.nboats; h++) {
-    if (SH.pier[h].wl) cw_waterline_update(SH.pier[h].wl, SH.water, SH.pier[h].at, SH.pier[h].radius, dt);
-    if (!cw_node_valid(SH.boat[h])) continue;
-    /* the boat rides the waves: its height, a little pitch and roll from the surface's tilt, a slow swing on its rope */
-    cw_water_sample w;
-    float x = SH.boat_x[h], z = SH.boat_z[h];
-    cw_water_sample_at(SH.water, x, z, t, &w);
-    float swing = 0.12f * sinf((float)SH.ticks * 0.013f + (float)h * 1.7f);
-    cw_node3d_set_position(SH.boat[h], (t3_vec3){ x, w.height - 0.03f, z });
-    cw_node3d_set_rotation(SH.boat[h], (t3_vec3){ w.normal.z * 0.9f, SH.boat_yaw[h] + swing, -w.normal.x * 0.9f });
-    cw_node3d_set_scale(SH.boat[h], (t3_vec3){ 1.6f, 1.6f, 1.6f });
-    SH.boat_wl[h].at = (t3_vec3){ x, w.height, z };
-    cw_waterline_update(SH.boat_wl[h].wl, SH.water, SH.boat_wl[h].at, 0.2f, dt);
-    /* now and then a drip off an oar beside it: a small ring, a little foam */
-    if ((SH.ticks + h * 97) % 260 == 0) cw_water_splash(SH.water, x + 0.12f * cosf((float)h), z + 0.12f * sinf((float)h), 0.12f, 0.004f, 0.18f);
+  for (int h = 0; h < TH_HARBOURS; h++) {
+    if (!SH.pier[h].wl) continue;
+    cw_waterline_update(SH.pier[h].wl, SH.water, SH.pier[h].at, SH.pier[h].radius, dt);
+    /* now and then a fish rises by the landing's piles: a small ring, a little foam */
+    if ((SH.ticks + h * 97) % 300 == 0) {
+      t3_vec3 p = SH.pier[h].at;
+      cw_water_splash(SH.water, p.x + 0.55f * cosf((float)h * 2.1f), p.z + 0.55f * sinf((float)h * 2.1f), 0.1f, 0.003f, 0.15f);
+    }
   }
 }

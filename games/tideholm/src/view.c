@@ -342,7 +342,7 @@ static void build_island(const th_state *s) {
       cw_node3d_set_position(TV.token[c], (t3_vec3){ x, LAND_TOP[t] + 0.016f, z });
     }
   }
-  /* the harbours' tokens, on their landings (shore.c builds the piers, piles and boats) */
+  /* the harbours' tokens, on their landings (shore.c builds the piers, piles and goods) */
   for (int h = 0; h < TH_HARBOURS; h++) {
     int e = s->harbour_edge[h], c0 = G->e_cell[e][0], land = th_land(s, c0) ? c0 : G->e_cell[e][1];
     float cx, cz, mx, mz, yaw;
