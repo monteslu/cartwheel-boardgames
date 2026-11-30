@@ -141,6 +141,8 @@ static void init(void *user) {
   rl_view_init(V.tree, V.world, V.cam, &V.g);
   cw_node_set(V.cam, "cull_layers", cw_val_int(3));
   cw_debug_i32("rl.players", &V.players);
+  cw_debug_f32("bk.seat_scale", &rl_seat_scale);
+  cw_debug_f32("bk.seat_cover", &rl_seat_cover);
   cw_debug_i32("rl.phase", &V.phase);
   cw_debug_i32("rl.round", &V.round);
   cw_debug_i32("rl.turn", &V.turn);

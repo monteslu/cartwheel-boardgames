@@ -436,6 +436,10 @@ void rl_view_start(void) {
     cw_vec2 h = rl_board_half(s->map);
     /* wide enough for the board and the job cards beside it (68.6 degrees across at a 42 degree field) */
     float w = 2 * h.x + 2.3f, d = w * 0.5f / 0.682f * 1.2f;
+    /* and deep enough that the far edge stays under the seat panels: the two-seat map is deeper for its width and
+     * ran up under them (its far edge no higher than the large map's, 42 degrees below the camera's level) */
+    float d_deep = 0.9004f * (1.05f + h.y) / (0.83f - 0.9004f * 0.56f);
+    if (d_deep > d) d = d_deep;
     t3_vec3 tgt = { 0.1f, 0, 1.05f };
     cw_node3d_set_position(RV.cam, (t3_vec3){ tgt.x, tgt.y + d * 0.83f, tgt.z + d * 0.56f });
     cw_node3d_look_at(RV.cam, tgt, (t3_vec3){ 0, 1, 0 });

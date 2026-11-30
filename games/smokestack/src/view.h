@@ -19,6 +19,7 @@ void rl_view_init(cw_tree *tree, cw_node world, cw_node cam, rl_game *g);
 void rl_view_start(void);                 /* a new match: the map, the board cleared */
 void rl_view_update(float dt);            /* per frame, after the ticks */
 void rl_view_hud(float dt, bool help, const char *const *seat_names); /* inside a cw_r2d pass */
+extern float rl_seat_scale, rl_seat_cover; /* hud.c: the seat panels' content scale (1 at four seats) and their share of the screen */
 void rl_view_help_page(cw_vec2 canvas);  /* the how-to-play card as the title page (no close prompt), in a cw_r2d pass */
 const rl_view_stats *rl_view_stats_get(void);
 

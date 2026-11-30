@@ -140,16 +140,36 @@ int rl_option_face(const rl_state *s, bk_move m) {
 }
 
 /* ── panels ── */
-static cw_rect panel_rect(int seat) {
+/* The seat panels share the strip above the board (left of the round and order): four sit side by side at the
+ * size they always had; at fewer seats bk_seat_areas tries a wider form with the panel's three rows in two, so a
+ * strip that cannot get taller still shows the names, money and points bigger. */
+#define RL_PANEL_WIDE_W 3.8f  /* the wide form in units of its own height-at-scale-1 (the four-seat panel height) */
+#define RL_PANEL_WIDE_H 0.72f
+static bk_seat_area PANEL[RL_MAX_PLAYERS];
+float rl_seat_scale, rl_seat_cover;
+static void layout_panels(void) {
   cw_vec2 sz = cw_r2d_canvas_size();
   int n = RV.g->players;
-  float w = sz.x * 0.19f, gap = sz.x * 0.008f, x0 = sz.x * 0.012f;
-  (void)n;
-  return cw_rect_make(x0 + (float)seat * (w + gap), sz.y * 0.015f, w, sz.y * 0.135f);
+  float w = sz.x * 0.19f, gap = sz.x * 0.008f, h = sz.y * 0.135f;
+  bk_seat_layout L = { .space = { sz.x * 0.012f, sz.y * 0.015f, 4 * w + 3 * gap, h }, .w = w, .h = h, .gap = gap, .arrange = BK_SEATS_ROW,
+                       .nshapes = 1, .shape = { { RL_PANEL_WIDE_W * h, RL_PANEL_WIDE_H * h } } };
+  rl_seat_scale = bk_seat_areas(&L, n, PANEL);
+  float cover = 0;
+  for (int i = 0; i < n; i++) cover += PANEL[i].r.w * PANEL[i].r.h;
+  rl_seat_cover = cover / (sz.x * sz.y);
+}
+static cw_rect panel_rect(int seat) {
+  const bk_rect *b = &PANEL[seat].r;
+  return cw_rect_make(b->x, b->y, b->w, b->h);
 }
 cw_rect rl_hud_panel_rect(int seat) { return panel_rect(seat); }
 cw_vec2 rl_hud_panel_point(int seat, int which) {
+  layout_panels();
   cw_rect r = panel_rect(seat);
+  if (PANEL[seat].shape) {
+    float q = r.h / RL_PANEL_WIDE_H;
+    return cw_v2(r.x + q * (which ? 1.45f : 0.45f), r.y + r.h + q * 0.25f);
+  }
   return cw_v2(r.x + r.w * (which ? 0.68f : 0.24f), r.y + r.h * 1.42f);
 }
 
@@ -173,18 +193,38 @@ static const char *phase_name(const rl_state *s) {
 static void draw_panels(const char *const *names) {
   const rl_state *s = rl_game_state(RV.g);
   int turn = bk_match_turn(RV.g->match);
+  layout_panels();
   for (int p = 0; p < s->players; p++) {
     cw_rect r = panel_rect(p);
-    float u = r.h;
+    bool wide = PANEL[p].shape != 0;
+    float u = wide ? r.h / RL_PANEL_WIDE_H : r.h; /* the content unit: the four-seat panel height times the scale */
     bool now = p == turn && !bk_match_over(RV.g->match);
     cw_r2d_round_rect(r, u * 0.12f, 6, cw_rgba(0.09f, 0.07f, 0.05f, now ? 0.9f : 0.72f));
     if (now) cw_r2d_round_rect_lines(r, u * 0.12f, u * 0.035f, 6, rgb(RL_SEAT_RGB[p], 1));
-    cw_r2d_rect(cw_rect_make(r.x + u * 0.08f, r.y + u * 0.14f, u * 0.06f, u * 0.72f), rgb(RL_SEAT_RGB[p], 1));
+    cw_r2d_rect(cw_rect_make(r.x + u * 0.08f, r.y + r.h * 0.11f, u * 0.06f, r.h * 0.78f), rgb(RL_SEAT_RGB[p], 1));
     char line[96];
     const bk_seat *st = &RV.g->seat[p];
-    snprintf(line, sizeof line, "%s%s", names[p], st->kind == BK_SEAT_CPU ? (st->level == 0 ? "  Easy" : st->level == 1 ? "  Normal" : "  Hard") : "");
-    text(r.x + u * 0.24f, r.y + u * 0.08f, u * 0.2f, rgb(RL_SEAT_RGB[p], 1), line, 0, 0);
     const rl_player *pl = &s->p[p];
+    snprintf(line, sizeof line, "%s%s", names[p], st->kind == BK_SEAT_CPU ? (st->level == 0 ? "  Easy" : st->level == 1 ? "  Normal" : "  Hard") : "");
+    if (wide) { /* two rows: name, shares and income; then money, points and the engine */
+      fit_text(r.x + u * 0.24f, r.y + u * 0.04f, u * 0.2f, u * 1.65f, rgb(RL_SEAT_RGB[p], 1), line, 0);
+      if (pl->shares) {
+        snprintf(line, sizeof line, "%d share%s", pl->shares, pl->shares > 1 ? "s" : "");
+        text(r.x + u * 1.98f, r.y + u * 0.065f, u * 0.16f, cw_hex(0xe0c8a0ff), line, 0, 0);
+      }
+      int net = rl_net_income(pl);
+      snprintf(line, sizeof line, "%s$%d a round", net < 0 ? "-" : "+", net < 0 ? -net : net);
+      text(r.x + r.w - u * 0.12f, r.y + u * 0.065f, u * 0.16f, net < 0 ? cw_hex(0xf08a7aff) : cw_hex(0xbcd9a4ff), line, 2, 0);
+      snprintf(line, sizeof line, "$%d", bk_counter_value(&RV.money[p]));
+      text(r.x + u * 0.24f, r.y + u * 0.28f, u * 0.32f, cw_hex(0xf2d27aff), line, 0, 0);
+      snprintf(line, sizeof line, "%d pts", bk_counter_value(&RV.points[p]));
+      text(r.x + u * 1.1f, r.y + u * 0.28f, u * 0.32f, cw_hex(0xf4efe4ff), line, 0, 0);
+      snprintf(line, sizeof line, "engine %d", pl->engine);
+      float ew = text(r.x + r.w - u * 0.12f, r.y + u * 0.38f, u * 0.17f, cw_hex(0xe8dcc0ff), line, 2, 0);
+      icon(RL_A_ENGINE, r.x + r.w - u * 0.12f - ew - u * 0.22f, r.y + u * 0.49f, u * 0.14f, rgb(RL_SEAT_RGB[p], 1));
+      continue;
+    }
+    text(r.x + u * 0.24f, r.y + u * 0.08f, u * 0.2f, rgb(RL_SEAT_RGB[p], 1), line, 0, 0);
     snprintf(line, sizeof line, "$%d", bk_counter_value(&RV.money[p]));
     text(r.x + u * 0.24f, r.y + u * 0.36f, u * 0.3f, cw_hex(0xf2d27aff), line, 0, 0);
     snprintf(line, sizeof line, "%d pts", bk_counter_value(&RV.points[p]));
