@@ -116,14 +116,14 @@ export function judgeWords(A, B, tag) {
 function routeSamples(map, W, H) {
   const KX = W / map.board.w, KZ = H / map.board.d, px = ([x, z]) => [(x + map.board.w / 2) * KX, (z + map.board.d / 2) * KZ];
   const out = [];
-  const add = (pts, name, keep) => { // a sample every 6 pixels of the line's length
+  const add = (pts, name, keep, sides = [1, -1]) => { // a sample every 6 pixels of the line's length; `sides`: where its map is
     let carry = 3;
     for (let i = 1; i < pts.length; i++) {
       const [ax, ay] = pts[i - 1], [bx, by] = pts[i], L = Math.hypot(bx - ax, by - ay);
       if (L < 1e-6) continue;
       for (let t = carry; t < L; t += 6) {
         const x = ax + ((bx - ax) * t) / L, y = ay + ((by - ay) * t) / L;
-        if (keep(x, y)) out.push({ name, x, y, nx: -(by - ay) / L, ny: (bx - ax) / L });
+        if (keep(x, y)) out.push({ name, x, y, nx: -(by - ay) / L, ny: (bx - ax) / L, sides });
         carry = t + 6 - L;
       }
       if (carry < 0) carry = 0;
@@ -136,8 +136,13 @@ function routeSamples(map, W, H) {
     const P = map.places;
     for (const l of map.lines) {
       const a = P[l.a], b = P[l.b], A = px([a.x, a.z]), B = px([b.x, b.z]), M = px(l.mid);
-      const inBlock = (x, y) => [a, b].some((p) => { const [cx, cy] = px([p.x, p.z]); return Math.abs(x - cx) < (p.w / 2) * KX + 14 && Math.abs(y - cy) < (p.h / 2) * KZ + 14; });
-      add([A, B], `${a.name}-${b.name}`, (x, y) => !inBlock(x, y) && Math.hypot(x - M[0], y - M[1]) > 34);
+      const inBlock = (x, y) => P.some((p) => { const [cx, cy] = px([p.x, p.z]); return Math.abs(x - cx) < (p.w / 2) * KX + 36 && Math.abs(y - cy) < (p.h / 2) * KZ + 36; }); // any plate, with room beside it
+      const keep = (x, y) => !inBlock(x, y) && Math.hypot(x - M[0], y - M[1]) > 34;
+      if (l.canal && l.rail) { // two lines side by side, 12 pixels each way (make-textures.mjs): each read against the map on its own outer side
+        const L = Math.hypot(B[0] - A[0], B[1] - A[1]), nx = -(B[1] - A[1]) / L, ny = (B[0] - A[0]) / L, o = (p, k) => [p[0] + nx * k, p[1] + ny * k];
+        add([o(A, 12), o(B, 12)], `${a.name}-${b.name} canal`, keep, [1]);
+        add([o(A, -12), o(B, -12)], `${a.name}-${b.name} railway`, keep, [-1]);
+      } else add([A, B], `${a.name}-${b.name}`, keep);
     }
   }
   return out;
@@ -147,13 +152,14 @@ export function judgeRoutes(img, map, inkShift = null) {
   const per = new Map();
   for (const s of routeSamples(map, w, h)) {
     let ink = Infinity;
-    for (let a = -9; a <= 9; a++) for (let b = -5; b <= 5; b++) ink = Math.min(ink, L(s.x + s.ny * a + s.nx * b, s.y - s.nx * a + s.ny * b)); // along the route (a dash and its gap) and across its casing
-    const side = [14, 18, 22].flatMap((o) => [L(s.x + s.nx * o, s.y + s.ny * o), L(s.x - s.nx * o, s.y - s.ny * o)]).filter((v) => !Number.isNaN(v));
+    for (let a = -9; a <= 9; a++) for (let b = -7; b <= 7; b++) ink = Math.min(ink, L(s.x + s.ny * a + s.nx * b, s.y - s.nx * a + s.ny * b)); // along the route (a dash and its gap) and across its casing
+    const side = [14, 18, 22].flatMap((o) => s.sides.map((k) => L(s.x + s.nx * o * k, s.y + s.ny * o * k))).filter((v) => !Number.isNaN(v));
     if (!side.length) continue;
-    const g = pct(side, 0.5); // the map beside it: the middle of six samples, 14 to 22 pixels out on both sides
+    const g = pct(side, 0.5); // the map beside it: the middle of the samples 14 to 22 pixels out on its map's side or sides
     const inkL = inkShift ? Math.min(1, g * inkShift) : ink;
     if (!per.has(s.name)) per.set(s.name, []);
     per.get(s.name).push(ratio(inkL, g));
+    if (process.env.MAPLEG_DEBUG === s.name) console.log(Math.round(s.x), Math.round(s.y), inkL.toFixed(3), g.toFixed(3), side.map((v) => v.toFixed(2)).join(" "));
   }
   if (process.env.MAPLEG_DEBUG) for (const [n, rs] of per) if (n === process.env.MAPLEG_DEBUG) console.log(rs.map((v) => v.toFixed(1)).join(" "));
   const rows = [...per].map(([name, rs]) => ({ name, n: rs.length, p10: pct(rs, 0.1), median: pct(rs, 0.5) }));
