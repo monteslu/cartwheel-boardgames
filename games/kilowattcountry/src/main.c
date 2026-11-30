@@ -184,6 +184,7 @@ static void init(void *user) {
   cw_shell_init(&d);
   kg_actions_init(&M.g);
   view_init(cw_scene_app_tree());
+  tips_init();
   cw_debug_i32("kc.ticks", &M.ticks);
   cw_debug_i32("kc.games_done", &M.games_done);
   cw_debug_i32("kc.view_stage", &view_stage);
@@ -218,6 +219,7 @@ static void init(void *user) {
   cw_debug_i32("kc.label_misread", &M.label_misread);
   cw_debug_field("kc.label_rect", M.label_rect, CW_DBG_I32, 8 * KC_NCITY);
   cw_debug_i32("kc.cursor", &M.cursor);
+  cw_debug_i32("kc.tip_focus", &kc_tip_focus); /* the thing the tooltip shows (a target, or 1024 + a HUD region), -1 none */
   cw_debug_i32("kc.map", &M.map_now);
   cw_debug_i32("kc.setup", &M.setup_now);
   cw_debug_i32("kc.map_picks", &M.map_picks);

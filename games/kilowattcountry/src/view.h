@@ -30,5 +30,15 @@ int view_label_misread(void);
  * in play): a debug field of 8 * KC_NCITY */
 void view_label_rects(int32_t *out);
 cw_node view_camera(void);
+/* for the tooltips (tips.c): a world point on the canvas, a company's HUD panel, a plant card on the table,
+ * the round line and the auction's focus card as drawn this frame (w 0: not drawn) */
+cw_vec2 view_to_screen(t3_vec3 p);
+cw_rect view_hud_panel(int seat, int players);
+t3_vec3 view_card_at(int plant); /* where its card is now (shown in the market, a tray or set aside) */
+cw_rect view_round_rect(void);
+cw_rect view_focus_rect(void);
+extern int32_t kc_tip_focus;              /* tips.c: the thing the tooltip shows (bk_tip_focus), -1 none */
+void tips_init(void);                     /* tips.c: after the game's actions */
+void tips_draw(const kg_game *g, float dt); /* tips.c: last in the HUD pass */
 
 #endif

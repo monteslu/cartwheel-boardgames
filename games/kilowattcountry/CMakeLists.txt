@@ -4,7 +4,7 @@
 #   kilowattcountry_test_rules   the rules, CPU games and their controls, headless (native only; tests/kilowattcountry-rules.mjs)
 #   kilowattcountry_cpu_bench    CPU level against CPU level over seeded games (native only)
 set(KC_RULES src/rules.c)
-set(KC_SRC src/main.c src/game.c src/view.c ${KC_RULES})
+set(KC_SRC src/main.c src/game.c src/view.c src/tips.c ${KC_RULES})
 set(KC_META TITLE "Kilowatt Country" DESCRIPTION "Bid on power plants, buy fuel as prices climb and wire up real cities on night maps of the United States, Europe and more, against friends or the computer." AUTHOR "Luis Montes")
 set(KC_ASSETS ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ART ${CMAKE_CURRENT_SOURCE_DIR}/art)
 set(KC_PROGRAMS PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/kilowattcountry.txt)

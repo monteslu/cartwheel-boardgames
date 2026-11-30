@@ -146,6 +146,20 @@ async function play(gpu, { control = '' } = {}) {
     await h.timeline([tap(at + 5, 'south')], at + 30);
     s = await untilMine();
     check(s.help === 0 && s.turn === 0 && s.phase === PH.auction, `${gpu}: card closed, Amber's turn in the auction (help ${s.help}, turn ${s.turn})`);
+    if (!control) {
+      /* the tooltip follows the pointer at rest: on an empty corner nothing (the control: the pad cursor's box would show if
+       * the pointer were ignored), on a plant in the market its words, at once */
+      const rest = async (x, y) => { await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: false }, h.session); await h.step(6); };
+      await rest(1279, 719);
+      let t = await st();
+      check(t.tip_focus === -1, `CONTROL ${gpu}: the pointer resting on an empty corner shows no tooltip (focus ${t.tip_focus}): caught`);
+      const i = t.cursor === 0 ? 1 : 0, shown0 = (await h.state())['bk.tip_shown'];
+      await rest(t.target_px[2 * i], t.target_px[2 * i + 1]);
+      t = await st();
+      const shown1 = (await h.state())['bk.tip_shown'];
+      check(t.tip_focus >= 0 && shown1 > shown0, `${gpu}: the pointer resting on target ${i} shows its tooltip (focus ${t.tip_focus}, shown frames ${shown0} to ${shown1})`);
+      await rest(1279, 719);
+    }
     const c0 = s.cursor, d0 = s.decisions;
     at = await h.now();
     await h.timeline([tap(at + 5, 'left')], at + 20);

@@ -47,5 +47,62 @@
     "fields": ["kc.games_done", "kc.decisions", "kc.cpu_moves", "kc.hash", "kc.kinds_used", "kc.pad_kinds"],
     "expect": { "kc.games_done": 1, "kc.kinds_used": 8 },
     "note": "a newcomer on one pad against CPU Easy, using only what the screen offers: the confirm press the setup card, the how-to-play card and every prompt name, every 20 frames, which begins on the map the setup card starts on (its cursor waits on Begin), closes the card and then takes whatever the cursor starts on (the suggested plant, bid, fuel row, count and city, or Done) each time; a full game ends inside the budget (every move legal by construction: the cursor only stands on legal choices) and the newcomer plays every kind of move at least once (open, pass, raise, drop out, scrap, fuel, done, build: kc.kinds_used 8). Control: the same presses on the back action, which only leaves a fuel count, so the person never opens an auction and no game ends"
+  },
+  {
+    "name": "kilowattcountry-tips",
+    "app": "kilowattcountry_auto",
+    "frames": 4000,
+    "env": {
+      "BK_TIP_SWEEP": "1",
+      "KILOWATTCOUNTRY_SEED": "5"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "KILOWATTCOUNTRY_SEED": "5",
+      "BK_TIP_DROP": "city"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_things",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "the tooltip sweep (bk_tip.h) through the self-playing cart: every lit choice (plants, fuel tracks, how-many chips, cities, the bid and pass plates) and every table thing (every plant card, the deck, the fuel tracks, every city and its name, the trays, the company panels, the round line) is described every frame, plant cards show their faces big, the pointer can rest on each, and every kind of the inventory is seen. Control: the cities lose their words, which must fail"
+  },
+  {
+    "name": "kilowattcountry-tips-zoom",
+    "app": "kilowattcountry_auto",
+    "frames": 900,
+    "env": {
+      "BK_TIP_SWEEP": "1",
+      "KILOWATTCOUNTRY_SEED": "5",
+      "BK_TIP_DROP_ZOOM": ""
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "KILOWATTCOUNTRY_SEED": "5",
+      "BK_TIP_DROP_ZOOM": "plant"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every plant card shows its face big in its tooltip. Control: the plants lose their close-up, which must fail"
   }
 ]

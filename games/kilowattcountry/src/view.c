@@ -717,6 +717,11 @@ static cw_vec2 to_screen(t3_vec3 p) {
   cw_vec2 sz = cw_r2d_canvas_size();
   return cw_camera3d_world_to_screen(V.camera, (cw_rect){ 0, 0, sz.x, sz.y }, p, NULL);
 }
+cw_vec2 view_to_screen(t3_vec3 p) { return to_screen(p); }
+static cw_rect round_r, focus_r; /* the round line and the auction's focus card as drawn this frame */
+cw_rect view_round_rect(void) { return round_r; }
+cw_rect view_focus_rect(void) { return focus_r; }
+t3_vec3 view_card_at(int plant) { return V.card_g[plant].pos; }
 /* a company's panel along the top of the HUD (canvas units) */
 /* four fill the width; fewer grow (bk_seat_areas) into the room down to the lines under them, text and all */
 static bk_seat_area hud_area(int seat, int players, cw_vec2 sz) {
@@ -741,6 +746,7 @@ static float hud_drop(int players, cw_vec2 sz) {
   }
   return fmaxf(0, b - 70 * sz.y / 720.0f);
 }
+cw_rect view_hud_panel(int seat, int players) { return hud_panel(seat, players, cw_r2d_canvas_size()); }
 /* where a company's money change shows: a badge on its panel's lower right corner, under the money; a second change
  * while the first still shows sits beside it, never on top */
 static cw_vec2 panel_point(int seat) {
@@ -1559,10 +1565,10 @@ static void hud_setup(const kg_game *g, cw_vec2 sz, float u) {
 }
 
 void view_hud(const kg_game *g, float dt) {
-  (void)dt;
   if (g->setup) {
     cw_vec2 sz = cw_r2d_canvas_size();
     hud_setup(g, sz, sz.y / 720.0f);
+    tips_draw(g, dt); /* the setup card is a menu: the tooltip goes */
     return;
   }
   if (!g->match) return;
@@ -1662,6 +1668,7 @@ void view_hud(const kg_game *g, float dt) {
         text(line, p.x, p.y - 10 * u, 15 * u, V.link_lit[l] ? rgba(0xffd080ff) : rgba(0xa8c4e4ff), CW_ALIGN_CENTER);
       }
   }
+  round_r = focus_r = (cw_rect){ 0 };
   view_stage = 12;
   /* the status block under the companies: the auction, what the cursor offers, the round */
   if (!g->help && !g->over) {
@@ -1679,6 +1686,7 @@ void view_hud(const kg_game *g, float dt) {
     }
     phase_line(s, line, sizeof line);
     text(line, 16 * u, 136 * u + drop * 0.6f, 15 * u, rgba(0xd4dce8ff), CW_ALIGN_LEFT); /* clear of the turn line and the market label under it */
+    round_r = (cw_rect){ 16 * u, 134 * u + drop * 0.6f, cw_font_measure(font(), line, &(cw_text_style){ .size = 15 * u }).width, 20 * u };
   }
   view_stage = 13;
   if (V.banner[0] && V.banner_t < 3.0f && !g->over) {
@@ -1707,18 +1715,13 @@ void view_hud(const kg_game *g, float dt) {
       text(line, q.x, q.y - 35 * u, 17 * u, c, CW_ALIGN_CENTER);
     }
   }
-  /* the focus card: the plant under the cursor (or up for auction), large, with its words */
+  /* the focus card: the plant up for auction, large, with its words (whatever the cursor is on has its tooltip) */
   if (!g->help && !g->over) {
-    int plant = -1;
-    int t = kg_cursor(g);
-    if (!kg_busy(g) && !g->dirty && g->turn >= 0 && t >= 0 && t < g->ntargets) {
-      if (g->target[t].kind == KG_T_PLANT) plant = s->market[g->target[t].value];
-      else if (g->target[t].kind == KG_T_OWN) plant = s->p[g->turn].plants[g->target[t].value];
-    }
-    if (plant < 0 && s->phase == KC_PH_AUCTION && s->auc_plant >= 0) plant = s->auc_plant;
+    int plant = s->phase == KC_PH_AUCTION ? s->auc_plant : -1;
     if (plant >= 0) {
       const kc_plant_def *d = &kc_plants[plant];
       float px = 14 * u, py = 300 * u, pw = 206 * u, ph = 300 * u;
+      focus_r = (cw_rect){ px, py, pw, ph };
       panel(px, py, pw, ph, 1);
       panel(px, py, pw, ph, 1);
       float cw2 = 150 * u, ch = 208 * u;
@@ -1819,6 +1822,7 @@ void view_hud(const kg_game *g, float dt) {
     }
     cw_prompt_text(font(), "{choose} back to the title", -1, cw_v2(sz.x * 0.5f, py + ph - 36 * u), 18 * u, cw_rgba(1, 0.95f, 0.85f, a), CW_ALIGN_CENTER);
   }
+  tips_draw(g, dt); /* the tooltip of the thing under the cursor or the pointer (tips.c) */
   if (g->help) view_help(sz, true);
 }
 
@@ -1829,5 +1833,6 @@ void view_help(cw_vec2 sz, bool close_prompt) {
   panel(px, py, pw, ph, 1);
   for (unsigned i = 0; i < sizeof HELP / sizeof HELP[0]; i++)
     text(HELP[i], px + 28 * u, py + (20 + i * 36) * u, (i ? 17 : 26) * u, i ? rgba(0xe8eef6ff) : rgba(0xffd890ff), CW_ALIGN_LEFT);
+  cw_prompt_text(font(), "{look} look closer at whatever the cursor or the pointer is on", -1, cw_v2(sz.x * 0.5f, py + ph - 64 * u), 17 * u, cw_rgba(0.91f, 0.93f, 0.96f, 1), CW_ALIGN_CENTER);
   if (close_prompt) cw_prompt_text(font(), "{choose} close", -1, cw_v2(sz.x * 0.5f, py + ph - 34 * u), 18 * u, cw_rgba(1, 0.95f, 0.85f, 1), CW_ALIGN_CENTER);
 }
