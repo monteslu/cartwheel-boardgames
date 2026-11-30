@@ -19,6 +19,7 @@
 
 #include "art.h"
 #include "boardkit/bk_card.h"
+#include "boardkit/bk_contrast.h"
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
 #include "match.h"
@@ -741,6 +742,7 @@ static cw_color rgba(float r, float g, float b, float a) { return (cw_color){ r,
 
 static void text(const char *s, float x, float y, float size, cw_color c, cw_text_align al) {
   cw_text_style st = { .size = size, .color = c, .align = CW_ALIGN_LEFT };
+  bk_text_outline(&st); /* it sits on the table: an outline it reads against (bk_contrast.h) */
   if (al != CW_ALIGN_LEFT) {
     cw_text_metrics tm = cw_font_measure(cw_ui_font_sans(), s, &(cw_text_style){ .size = size });
     x -= al == CW_ALIGN_CENTER ? tm.width * 0.5f : tm.width;
