@@ -34,5 +34,61 @@
     "name": "hoardwake-moves",
     "script": "tests/hoardwake-moves.mjs",
     "note": "every kind of move through the pad and through the pointer on two hot seats, each changing the rules state as it should; the title's pages; the match replays from its own recording to the same state and input hash. Controls: no seats switch starts no match; the pointer left out of the recording makes the replay differ"
+  },
+  {
+    "name": "hoardwake-tips",
+    "app": "hoardwake_auto",
+    "frames": 12000,
+    "env": {
+      "BK_TIP_SWEEP": "1",
+      "HOARDWAKE_SEED": "5"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "HOARDWAKE_SEED": "5",
+      "BK_TIP_DROP": "room"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_things",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "the tooltip sweep (bk_tip.h): through a CPU game every target and every table and HUD region (cards in the row, the reserve and the open hands, empty row places, rooms and the gate, plates, burglar panels, the dragon, its bag, the countdown, the treasures left, the pools, the warren deck) is described every frame, every card shows its face big, the pointer can rest on each, and every kind of the inventory is seen. Control: the rooms words removed must fail"
+  },
+  {
+    "name": "hoardwake-tips-zoom",
+    "app": "hoardwake_auto",
+    "frames": 2000,
+    "env": {
+      "BK_TIP_SWEEP": "1",
+      "HOARDWAKE_SEED": "5"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "HOARDWAKE_SEED": "5",
+      "BK_TIP_DROP_ZOOM": "card"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every card tooltip shows the card face big. Control: the cards close-up removed must fail"
   }
 ]

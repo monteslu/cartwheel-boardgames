@@ -4,7 +4,7 @@
 #   hoardwake_test_rules   the rules, every card's effect, full games and their controls, headless (native only; tests/hoardwake-rules.mjs)
 #   hoardwake_cpu_bench    CPU levels against each other over seeded games: wins per level (native only)
 set(HW_RULES src/rules.c src/warren.c)
-set(HW_SRC src/main.c src/game.c src/view.c src/board.c ${HW_RULES})
+set(HW_SRC src/main.c src/tips.c src/game.c src/view.c src/board.c ${HW_RULES})
 set(HW_META TITLE "Hoardwake" DESCRIPTION "Sneak into a sleeping dragon's warren, build your deck of thieves and tricks, grab a treasure and get out before the noise you make wakes it. Every cube of noise goes into the dragon's bag. Two to four burglars, or you against the computer." AUTHOR "Luis Montes")
 set(HW_ASSETS ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets)
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/art/art.json)

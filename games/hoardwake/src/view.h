@@ -15,5 +15,9 @@ void view_update(const hg_game *g, float dt);
 void view_hud(const hg_game *g, float dt);
 void view_help(const hg_game *g, cw_vec2 sz, bool close_prompt);
 int view_moving(void);
+/* for the tooltips (tips.c) */
+int view_focus_words(const hg_game *g, const hg_target *t, char title[64], char sub[96], char body[220]); /* the focus panel's words; its icon */
+const char *view_room_text(int room);      /* what a room is, in words */
+void view_paint_card(int card, cw_rect r); /* a card's face drawn big into r (canvas px) */
 
 #endif

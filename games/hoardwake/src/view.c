@@ -759,7 +759,7 @@ static int wrap(const char *src, float size, float w, char out[][96], int max) {
   return n;
 }
 
-static const char *room_kind_text(int r) {
+const char *view_room_text(int r) {
   switch (HW_ROOM[r].kind) {
   case RM_CRYSTAL: return "Crystal cave: walking stops here for the turn (a rune step still works).";
   case RM_SHOP: return "Shop: pay 7 gold for a key, a satchel or a crown.";
@@ -770,56 +770,62 @@ static const char *room_kind_text(int r) {
   }
 }
 
-/* the focus panel: the card, room or plate under the cursor, in full words */
-static void hud_focus(const hg_game *g) {
+/* a card, room or plate in full words: the focus panel and the tooltips (tips.c) say the same */
+int view_focus_words(const hg_game *g, const hg_target *t, char title[64], char sub[96], char body[220]) {
   const hw_state *s = &g->shown;
-  const hg_target *t = hg_cursor_target(g);
-  float x = LY_ROW_X - 8, y = LY_FOCUS_Y, w = 2 * LY_ROW_W + LY_ROW_GAP + 16, h = 712 - LY_FOCUS_Y;
-  panel(x, y, w, h, 1);
-  char title[64] = "", sub[96] = "", body[220] = "";
+  title[0] = sub[0] = body[0] = 0;
   int ic = -1;
   if (t && t->kind == TG_ROW && s->row[t->value] < 0) t = NULL;
   if (!t || g->over) {
-    snprintf(title, sizeof title, "Hoardwake");
-    snprintf(body, sizeof body, "Grab a treasure from the warren and get out through the gate before the dragon's wrath catches you.");
+    snprintf(title, 64, "Hoardwake");
+    snprintf(body, 220, "Grab a treasure from the warren and get out through the gate before the dragon's wrath catches you.");
   } else if (t->kind == TG_ROW || t->kind == TG_RES) {
     int c = t->kind == TG_ROW ? s->row[t->value] : t->value;
     const hw_card *d = &HW_CARD[c];
-    snprintf(title, sizeof title, "%s", d->name);
-    if (d->kind == K_MONSTER) snprintf(sub, sizeof sub, "%s, %d swords", kind_word(c), d->cost);
-    else snprintf(sub, sizeof sub, "%s, %d skill", kind_word(c), d->cost);
-    snprintf(body, sizeof body, "%s.%s%s", d->text, d->danger ? " Danger: one more cube each time the dragon wakes." : "",
+    snprintf(title, 64, "%s", d->name);
+    if (d->kind == K_MONSTER) snprintf(sub, 96, "%s, %d swords", kind_word(c), d->cost);
+    else snprintf(sub, 96, "%s, %d skill", kind_word(c), d->cost);
+    snprintf(body, 220, "%s.%s%s", d->text, d->danger ? " Danger: one more cube each time the dragon wakes." : "",
              d->mark ? " Coming into the row it wakes the dragon." : "");
     ic = d->kind == K_MONSTER ? ART_SKULL : d->kind == K_DEVICE ? ART_GEAR : ART_DRAW;
   } else if (t->kind == TG_ROOM) {
     int r = t->value, k = bk_move_field(t->move, 0), e = bk_move_field(t->move, 1);
     const hw_edge *d = &HW_EDGE[e];
-    if (r == HW_OUTSIDE) snprintf(title, sizeof title, "The gate");
-    else snprintf(title, sizeof title, "%s%s", HW_ROOM[r].name, HW_ROOM[r].deep ? " (depths)" : "");
+    if (r == HW_OUTSIDE) snprintf(title, 64, "The gate");
+    else snprintf(title, 64, "%s%s", HW_ROOM[r].name, HW_ROOM[r].deep ? " (depths)" : "");
     int hurt = d->fangs > s->sword ? d->fangs - s->sword : 0;
-    if (k == M_RUNE) snprintf(sub, sizeof sub, "A rune step: no boots, no fangs");
-    else snprintf(sub, sizeof sub, "%d boot%s%s%s", d->boots, d->boots > 1 ? "s" : "", d->fangs ? (hurt ? ", fangs: wounds you" : ", fangs: your swords pay") : "",
+    if (k == M_RUNE) snprintf(sub, 96, "A rune step: no boots, no fangs");
+    else snprintf(sub, 96, "%d boot%s%s%s", d->boots, d->boots > 1 ? "s" : "", d->fangs ? (hurt ? ", fangs: wounds you" : ", fangs: your swords pay") : "",
                   d->locked ? ", locked (your key opens it)" : "");
-    if (r == HW_OUTSIDE) snprintf(body, sizeof body, "Leave the warren with your treasure: safe, and 20 points for escaping.");
-    else if (HW_ROOM[r].kind == RM_TREASURE && s->treasure[r]) snprintf(body, sizeof body, "A treasure worth %d points lies here. %s", HW_ROOM[r].value, hurt ? "" : "");
-    else snprintf(body, sizeof body, "%s%s", room_kind_text(r), hurt ? (hurt > 1 ? " Walking in costs wounds." : " Walking in costs a wound.") : "");
+    if (r == HW_OUTSIDE) snprintf(body, 220, "Leave the warren with your treasure: safe, and 20 points for escaping.");
+    else if (HW_ROOM[r].kind == RM_TREASURE && s->treasure[r]) snprintf(body, 220, "A treasure worth %d points lies here. %s", HW_ROOM[r].value, hurt ? "" : "");
+    else snprintf(body, 220, "%s%s", view_room_text(r), hurt ? (hurt > 1 ? " Walking in costs wounds." : " Walking in costs a wound.") : "");
     ic = r == HW_OUTSIDE ? ART_GATE : HW_ROOM[r].kind == RM_CRYSTAL ? ART_CRYSTAL : HW_ROOM[r].kind == RM_SHOP ? ART_SHOP : HW_ROOM[r].kind == RM_TREASURE ? ART_GEM
          : HW_ROOM[r].kind == RM_PLAIN ? ART_FOOT : ART_CHEST;
   } else if (t->kind == TG_PLATE) {
     switch (t->value) {
-    case PL_END: snprintf(title, sizeof title, "End the turn"); snprintf(body, sizeof body, "Your played cards go to your discards, the row fills up, then you draw your next five, face up for all to see."); break;
-    case PL_TAKE: snprintf(title, sizeof title, "Take the treasure"); snprintf(body, sizeof body, "Worth %d points. The dragon grows angrier: it draws one more cube each time it wakes, sooner or later.", HW_ROOM[s->room[s->cur]].value); ic = ART_GEM; break;
-    case PL_KEY: snprintf(title, sizeof title, "Buy a key: 7 gold"); snprintf(body, sizeof body, "Opens every locked tunnel for you."); ic = ART_KEY; break;
-    case PL_SATCHEL: snprintf(title, sizeof title, "Buy a satchel: 7 gold"); snprintf(body, sizeof body, "Carry a second treasure."); ic = ART_SATCHEL; break;
-    case PL_CROWN: snprintf(title, sizeof title, "Buy a crown: 7 gold"); snprintf(body, sizeof body, "Worth %d points at the end (the first crown 10, then 9, then 8).", 10 - (3 - s->goods[G_CROWN])); ic = ART_CROWN; break;
-    case PL_DONE: snprintf(title, sizeof title, "Remove nothing more"); snprintf(body, sizeof body, "Keep the rest of your cards."); break;
+    case PL_END: snprintf(title, 64, "End the turn"); snprintf(body, 220, "Your played cards go to your discards, the row fills up, then you draw your next five, face up for all to see."); break;
+    case PL_TAKE: snprintf(title, 64, "Take the treasure"); snprintf(body, 220, "Worth %d points. The dragon grows angrier: it draws one more cube each time it wakes, sooner or later.", HW_ROOM[s->room[s->cur]].value); ic = ART_GEM; break;
+    case PL_KEY: snprintf(title, 64, "Buy a key: 7 gold"); snprintf(body, 220, "Opens every locked tunnel for you."); ic = ART_KEY; break;
+    case PL_SATCHEL: snprintf(title, 64, "Buy a satchel: 7 gold"); snprintf(body, 220, "Carry a second treasure."); ic = ART_SATCHEL; break;
+    case PL_CROWN: snprintf(title, 64, "Buy a crown: 7 gold"); snprintf(body, 220, "Worth %d points at the end (the first crown 10, then 9, then 8).", 10 - (3 - s->goods[G_CROWN])); ic = ART_CROWN; break;
+    case PL_DONE: snprintf(title, 64, "Remove nothing more"); snprintf(body, 220, "Keep the rest of your cards."); break;
     default: break;
     }
   } else if (t->kind == TG_TRASH) {
-    snprintf(title, sizeof title, "Remove %s", HW_CARD[t->value].name);
-    snprintf(body, sizeof body, "Gone from your deck for good, so your better cards come round more often. It gives: %s.", HW_CARD[t->value].text);
+    snprintf(title, 64, "Remove %s", HW_CARD[t->value].name);
+    snprintf(body, 220, "Gone from your deck for good, so your better cards come round more often. It gives: %s.", HW_CARD[t->value].text);
     ic = ART_REMOVE;
   }
+  return ic;
+}
+
+/* the focus panel: the card, room or plate under the cursor, in full words (its tooltip says the same, shorter) */
+static void hud_focus(const hg_game *g) {
+  float x = LY_ROW_X - 8, y = LY_FOCUS_Y, w = 2 * LY_ROW_W + LY_ROW_GAP + 16, h = 712 - LY_FOCUS_Y;
+  panel(x, y, w, h, 1);
+  char title[64], sub[96], body[220];
+  int ic = view_focus_words(g, hg_cursor_target(g), title, sub, body);
   float tx = x + 14;
   if (ic >= 0) icon(ic, x + 30, y + 26, 34, 1), tx = x + 54;
   text(title, tx, y + 10, 21, cw_hex(0xffe0a0ff), CW_ALIGN_LEFT);
@@ -1140,6 +1146,7 @@ void view_help(const hg_game *g, cw_vec2 sz, bool close_prompt) {
   panel(px, py, pw, ph, 1);
   for (unsigned i = 0; i < sizeof HELP / sizeof HELP[0]; i++)
     text(HELP[i], px + 28 * u, py + (18 + (float)i * 40) * u, (i ? 18 : 28) * u, i ? cw_hex(0xf0ead8ff) : cw_hex(0xffc870ff), CW_ALIGN_LEFT);
+  cw_prompt_text(font(), "Rest the cursor or the pointer on anything to read it;   {look} look closer", -1, cw_v2(px + 28 * u, py + (18 + 9 * 40) * u), 18 * u, cw_hex(0xf0ead8ff), CW_ALIGN_LEFT);
   static const int ICN[8] = { ART_SKILL, ART_SWORD, ART_BOOT, ART_NOISE, ART_FANG, ART_KEY, ART_CRYSTAL, ART_GEM };
   static const char *const LAB[8] = { "skill", "swords", "boots", "noise", "fangs", "key", "crystal", "treasure" };
   for (int i = 0; i < 8; i++) {
@@ -1210,4 +1217,12 @@ void view_hud(const hg_game *g, float dt) {
     bk_deltas_draw(&V.deltas, font(), 24);
   }
   if (g->help) view_help(g, sz, true);
+}
+
+/* a card's face drawn big into r (canvas px): the row's own painter, scaled (the tooltips' close-up) */
+void view_paint_card(int t, cw_rect r) {
+  cw_xform2d st = { r.w / LY_ROW_W, 0, 0, r.h / LY_ROW_H, r.x, r.y }, id = cw_xform2d_identity();
+  cw_r2d_set_transform(&st);
+  card_face(t, 0, 0, LY_ROW_W, LY_ROW_H, 1, false, true);
+  cw_r2d_set_transform(&id);
 }

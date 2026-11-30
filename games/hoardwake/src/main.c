@@ -33,6 +33,7 @@
 #include "cartwheel/ui.h"
 #include "game.h"
 #include "layout.h"
+#include "tips.h"
 #include "view.h"
 
 #ifndef HOARDWAKE_AUTOPILOT
@@ -172,6 +173,7 @@ static void init(void *user) {
   bk_title_desc(&d, &TITLE);
   cw_shell_init(&d);
   hg_actions_init(&M.g);
+  hw_tips_init(); /* after the game's own actions: adds look */
   view_init(cw_scene_app_tree(), &M.g);
   hg_set_canvas(&M.g, cw_v2(LY_CANVAS_W, LY_CANVAS_H));
   cw_debug_i32("hoardwake.ticks", &M.ticks);
@@ -307,6 +309,7 @@ static void render(void *user, double alpha) {
     view_hud(&M.g, 1.0f / 60.0f);
     cw_xform2d id = cw_xform2d_identity();
     cw_r2d_set_transform(&id);
+    hw_tips_draw(&M.g, 1.0f / 60.0f); /* last, in canvas px */
   }
   cw_r2d_end();
   cw_shell_draw();

@@ -26,6 +26,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { tipHover } from './lib/tiphover.mjs';
 
 const argv = process.argv.slice(2);
 if (!process.env.CW_GPU_SUITE_INNER) {
@@ -173,6 +174,7 @@ async function drive(gpu, { tag, env, inputs, maxDecisions = 1500, shots = true,
     if (s.help) { await press('south', 20); s = await settle(); }
     check(s.help === 0 && (s.mode === UI.ACT || s.mode === UI.TRASH), `${gpu} ${tag}: the match is open, the card closed (mode ${s.mode})`);
     await shot('1-start');
+    if (inputs.includes('pointer') && checks && !control) await tipHover(h, check, `${gpu} ${tag}: the dragon's panel`, 0.13, 0.715);
     let shotRoom = false, shotMid = false;
     for (let d = 0; d < maxDecisions && !s.over; d++) {
       s = await settle();
