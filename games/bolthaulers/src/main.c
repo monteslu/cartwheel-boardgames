@@ -30,6 +30,7 @@
 #include "cartwheel/ui.h"
 #include "game.h"
 #include "sound.h"
+#include "tips.h"
 #include "view.h"
 
 static const char *const SEAT_NAMES[4] = { "Kite", "Heron", "Gecko", "Finch" };
@@ -97,6 +98,8 @@ static struct {
       d_enabled[5], d_opt_kind[BH_MAX_OPTS], d_yard_kind[BH_YARD], d_hull_kinds, d_ghost_shown, d_flips, d_paydays, d_lost[4], d_tiles[4];
   int32_t target_px[2 * TG_COUNT];
 } V;
+
+static bh_tips_view TV; /* what the tooltips read this frame (tips.c) */
 
 /* ── helpers ── */
 
@@ -313,8 +316,9 @@ static void how_to_play(cw_vec2 sz, void *user) {
     "raiders shoot, moons and depots fill your holds. Open clamps cost you.",
     "PAYDAY after each of 3 rounds: finish place, tidiest hull, cargo sold,",
     "minus one credit per tile lost. Most credits after round 3 wins.",
+    "{look} look closer at anything the cursor is on",
   };
-  for (int i = 0; i < 8; i++)
+  for (int i = 0; i < 9; i++)
     cw_prompt_text(f, LINES[i], -1, cw_v2(sz.x * 0.5f, y + ts * (3.4f + 1.75f * (float)i)), ts * 0.78f, ink, CW_ALIGN_CENTER);
 }
 
@@ -582,6 +586,7 @@ static void init(void *user) {
     *acts[i] = cw_action_add(NAMES[i], 0.5f);
     cw_action_bind_text(*acts[i], BINDS[i]);
   }
+  tips_init(); /* the look action, after the game's own (on north: west turns the tile) */
   bh_game_init(&V.g, &act);
   V.tree = cw_scene_app_tree();
   V.world = cw_node_get(cw_tree_root(V.tree), "World");
@@ -1195,6 +1200,7 @@ static void seat_hud(int s, float ts) {
   const char *level = seat->kind == BK_SEAT_CPU ? (seat->level == 0 ? "CPU Easy" : seat->level == 1 ? "CPU Normal" : "CPU Hard") : seat->kind == BK_SEAT_HOT ? "Shared pad" : "";
   float w = ts * (V.players >= 4 ? 11.8f : 13.4f);
   cw_rect r = beside ? side : cw_rect_make(top.x - w * 0.5f, top.y, w, ts * 2.5f);
+  TV.panel[s] = r;
   panel(r, ts);
   if (bh_game_turn(&V.g) == s && !bh_game_over(&V.g)) cw_r2d_round_rect_lines(r, ts * 0.4f, ts * 0.12f, 8, col);
   cw_text_style nm = { .size = ts * 0.85f, .color = col, .own_backdrop = true };
@@ -1204,6 +1210,7 @@ static void seat_hud(int s, float ts) {
   /* credits, big, with the coin */
   float cx = beside ? r.x + ts * 0.85f : r.x + r.w - ts * 2.9f, cy = beside ? r.y + ts * 2.45f : r.y + ts * 0.62f;
   bh_icon(BH_ICON_COIN, cw_v2(cx, cy), ts * 0.9f, cw_hex(0xe3b43cff));
+  TV.credits[s] = cw_rect_make(cx - ts * 0.55f, cy - ts * 0.62f, ts * 2.7f, ts * 1.24f);
   snprintf(line, sizeof line, "%d", bk_counter_value(&V.credits[s]));
   cw_r2d_text(f, line, cw_v2(cx + ts * 0.6f, cy - ts * 0.57f), &(cw_text_style){ .size = ts * 1.05f, .color = CW_WHITE, .own_backdrop = true });
   /* the hull's figures, icon first */
@@ -1218,6 +1225,7 @@ static void seat_hud(int s, float ts) {
     float x = r.x + ts * 0.75f + (float)i * ts * (V.players >= 4 ? 2.15f : 2.45f), y = r.y + ts * 1.78f;
     if (beside) x = r.x + ts * (i % 2 ? 2.85f : 0.85f), y = r.y + ts * (3.75f + 1.3f * (float)(i / 2)); /* two to a row down the panel */
     bh_icon(icons[i], cw_v2(x, y), ts * 0.78f, ic[i]);
+    TV.fig[s][i] = cw_rect_make(x - ts * 0.45f, y - ts * 0.55f, beside ? ts * 1.9f : ts * (V.players >= 4 ? 2.05f : 2.35f), ts * 1.1f);
     snprintf(line, sizeof line, "%d", vals[i]);
     cw_r2d_text(f, line, cw_v2(x + ts * 0.52f, y - ts * 0.5f), &(cw_text_style){ .size = ts * 0.88f, .color = CW_WHITE, .own_backdrop = true });
   }
@@ -1248,19 +1256,9 @@ static void focus_panel(float ts) {
   int n = 0;
   const char *title = NULL;
   char tbuf[64];
-  int tg = turn >= 0 ? bk_select_target(V.g.sel, turn) : -1;
-  int design = -1;
-  if (st->phase == BH_P_PICK && tg >= TG_YARD && tg < TG_CELL && st->yard[tg - TG_YARD] != BH_NONE) design = st->yard[tg - TG_YARD];
-  if (st->phase == BH_P_PLACE) design = st->held;
-  if (design >= 0 && !view_busy()) {
-    title = bh_kind_name(bh_designs[design].kind);
-    bh_tile_help(design, lines[0], 96);
-    n = 1;
-    if (st->phase == BH_P_PICK && !bh_game_is_cpu(&V.g, turn)) {
-      bk_move mv[BK_MAX_MOVES];
-      if (!bh_place_options(st, st->seat, design, mv, BK_MAX_MOVES)) snprintf(lines[n++], 96, "It fits nowhere on your hull now.");
-    }
-  } else if (V.vs.card != BH_NONE || V.last_card >= 0) {
+  (void)st, (void)turn;
+  int design = -1; /* a tile's words are its tooltip's (tips.c): this panel keeps the route card's rules in view */
+  if (V.vs.card != BH_NONE || V.last_card >= 0) {
     int card = V.vs.card != BH_NONE ? V.vs.card : V.last_card;
     snprintf(tbuf, sizeof tbuf, "%s", bh_cards[card].name);
     title = tbuf;
@@ -1273,6 +1271,7 @@ static void focus_panel(float ts) {
   float hl[4], total = 0;
   for (int i = 0; i < n; i++) hl[i] = cw_font_measure(f, lines[i], &body).height, total += hl[i] + ts * 0.15f;
   cw_rect r = cw_rect_make(wide ? sz.x * 0.612f : sz.x - w - ts * 0.4f, sz.y * 0.29f, w, ts * 1.75f + total + ts * 0.3f);
+  TV.focus = r;
   panel(r, ts);
   cw_r2d_text(f, title, cw_v2(r.x + ts * 0.5f, r.y + ts * 0.3f), &(cw_text_style){ .size = ts * 0.95f, .color = cw_hex(0xf2d27aff), .own_backdrop = true });
   float y = r.y + ts * 1.6f;
@@ -1329,6 +1328,7 @@ static void hud(void) {
   cw_font f = cw_ui_font_sans();
   float ts = sz.y * 0.034f;
   const bh_state *st = bh_game_state(&V.g);
+  TV.key_on = TV.round_on = false, TV.focus = (cw_rect){ 0, 0, 0, 0 };
   for (int s = 0; s < V.players; s++) seat_hud(s, ts);
   seat_cover_measure(sz);
   labels(ts);
@@ -1340,7 +1340,9 @@ static void hud(void) {
   if (vs->phase != BH_P_OVER) {
     if (flight) snprintf(line, sizeof line, "Round %d of 3: flight, %d card%s to come", vs->round + 1, vs->cards_left, vs->cards_left == 1 ? "" : "s");
     else snprintf(line, sizeof line, "Round %d of 3: build", vs->round + 1);
-    cw_r2d_text(f, line, cw_v2(ts * 0.7f, ts * 0.5f), &(cw_text_style){ .size = ts * 0.9f, .color = CW_WHITE, .outline_width = ts * 0.08f });
+    cw_text_metrics rm = cw_r2d_text(f, line, cw_v2(ts * 0.7f, ts * 0.5f), &(cw_text_style){ .size = ts * 0.9f, .color = CW_WHITE, .outline_width = ts * 0.08f });
+    TV.round = cw_rect_make(ts * 0.5f, ts * 0.4f, rm.width + ts * 0.4f, ts * 1.1f), TV.round_on = true;
+    TV.key_on = true;
     /* the key to the hull figures under each crew's name */
     static const char *const KEY[5] = { "thrust", "firepower", "crew", "cargo space", "open clamps" };
     static const int KI[5] = { BH_ICON_THRUST, BH_ICON_FIRE, BH_ICON_CREW, BH_ICON_CARGO, BH_ICON_CLAMP };
@@ -1350,6 +1352,7 @@ static void hud(void) {
     for (int i = 0; i < 5; i++) {
       bh_icon(KI[i], cw_v2(kx, ky), ts * 0.7f, cw_hex(KC[i]));
       cw_text_metrics km = cw_r2d_text(f, KEY[i], cw_v2(kx + ts * 0.5f, ky - ts * 0.45f), &(cw_text_style){ .size = ts * 0.72f, .color = CW_WHITE, .own_backdrop = true });
+      TV.key[i] = cw_rect_make(kx - ts * 0.45f, ky - ts * 0.55f, km.width + ts * 1.1f, ts * 1.1f);
       kx += km.width + ts * 1.5f;
     }
   }
@@ -1393,11 +1396,28 @@ static void hud(void) {
   cw_prompt_text(f, buf, turn, at, ts * 0.85f, ink, CW_ALIGN_CENTER);
 }
 
+/* the tooltip: the seat to play's cursor (a person's), or the pointer */
+static void tips(float dt) {
+  TV.g = &V.g, TV.shown = shown(), TV.players = V.players, TV.busy = view_busy(), TV.names = SEAT_NAMES, TV.to_screen = to_screen;
+  const bh_state *st = &V.vs;
+  bool flight = st->phase == BH_P_DRAW || st->phase == BH_P_DECIDE || st->phase == BH_P_ROLL || V.payday;
+  TV.card = flight ? (st->card != BH_NONE ? st->card : V.last_card) : -1;
+  for (int s = 0; s < BK_MAX_SEATS; s++) TV.token[s] = cw_node3d_position(V.token[s]);
+  for (int i = 0; i < 3; i++) TV.plaque_on[i] = V.plaque_on[i], TV.plaque[i] = cw_node3d_position(V.plaque[i]);
+  for (int i = 0; i < BH_MAX_OPTS; i++) TV.opt_on[i] = V.opt_on[i], TV.opt[i] = cw_node3d_position(V.opt[i]);
+  tips_frame(&TV, dt);
+}
+
 static void render(void *user, double alpha) {
   (void)user, (void)alpha;
+  static double last;
+  double now = cw_time();
+  float dt = last > 0 ? (float)(now - last) : 0;
+  last = now;
   if (V.playing && (cw_shell_screen_now() == CW_SHELL_PLAY || cw_shell_screen_now() == CW_SHELL_PAUSE) && cw_shell_hud_shown() && !bk_hud_hidden()) {
     cw_r2d_begin(&(cw_r2d_pass_desc){ 0 });
     hud();
+    tips(dt);
     cw_r2d_end();
   }
   cw_shell_draw();

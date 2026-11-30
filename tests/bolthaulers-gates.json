@@ -1,5 +1,65 @@
 [
   {"name":"bolthaulers-cpu-game","app":"bolthaulers_auto","frames":7000,"env":{"BOLTHAULERS_FAST":"1","BOLTHAULERS_ONE_MATCH":"1"},"controlEnv":{"BOLTHAULERS_FAST":"1","BOLTHAULERS_ONE_MATCH":"1","BOLTHAULERS_SEED":"99"},"hosts":["native","romdev"],"webgpu":true,"maxGt16":0.01,"fields":["bh.finished","bh.winners","bh.credits","bh.moves","bh.cpu_moves","bh.knocks","bh.hash_lo","bh.hash_hi"],"expect":{"bh.finished":1},"note":"three computer crews (Hard, Normal, Easy) play all three rounds, every choice entered by pressing the pad's actions toward the lit target, to a legal winner; native and both romdev GPU hosts reach the same state hash, credits and knocks. Control: another seed (99) deals another game, which must end differently"},
   {"name":"bolthaulers-idle-seat","app":"bolthaulers","frames":900,"env":{"BOLTHAULERS_SEATS":"c1:p","BOLTHAULERS_FAST":"1","BOLTHAULERS_SEED":"4"},"controlEnv":{"BOLTHAULERS_SEATS":"p:c1","BOLTHAULERS_FAST":"1","BOLTHAULERS_SEED":"4"},"hosts":["native","romdev"],"webgpu":true,"maxGt16":0.01,"fields":["bh.turn","bh.cpu_moves","bh.pad_moves","bh.busy","bh.moves","bh.hash_lo"],"expect":{"bh.turn":1,"bh.cpu_moves":2,"bh.pad_moves":0,"bh.busy":0},"note":"a Normal crew builds first: it takes a tile and bolts it on without waiting on anyone, then the person's seat waits with the pad untouched. Control: the person sits first, the idle seat is to move and nothing is played (no CPU move)"},
-  {"name":"bolthaulers-play","script":"tests/bolthaulers-play.mjs","note":"a newcomer plays a whole game against an Easy crew with the pad alone and again with the pointer alone (romdev, GL and WebGPU), using only the targets the table lights; every kind of move goes through each input (take, bolt on, scrap, lock, charge, yes, no, moon), the pad also turns a tile and puts one back. Control: a table that never offers Scrap (BOLTHAULERS_TEST_HIDE=scrap) leaves the newcomer one kind short"}
+  {"name":"bolthaulers-play","script":"tests/bolthaulers-play.mjs","note":"a newcomer plays a whole game against an Easy crew with the pad alone and again with the pointer alone (romdev, GL and WebGPU), using only the targets the table lights; every kind of move goes through each input (take, bolt on, scrap, lock, charge, yes, no, moon), the pad also turns a tile and puts one back. Control: a table that never offers Scrap (BOLTHAULERS_TEST_HIDE=scrap) leaves the newcomer one kind short"},
+  {
+    "name": "bolthaulers-tips",
+    "app": "bolthaulers_auto",
+    "frames": 7000,
+    "env": {
+      "BOLTHAULERS_FAST": "1",
+      "BOLTHAULERS_ONE_MATCH": "1",
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BOLTHAULERS_FAST": "1",
+      "BOLTHAULERS_ONE_MATCH": "1",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "module"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "the tooltip sweep (bk_tip.h): through a whole CPU match (three builds and flights) every target (yard tiles, hull cells, the build plaques, the flight choices) and every HUD region (each crew's panel, credits and five hull figures, the key, the round, the route card, the haulers on the route strip) is described every frame, every tile and route card shows its face big, the pointer can rest on each, and every kind of the inventory is seen. Control: the bolted tiles' words removed must fail"
+  },
+  {
+    "name": "bolthaulers-tips-zoom",
+    "app": "bolthaulers_auto",
+    "frames": 1500,
+    "env": {
+      "BOLTHAULERS_FAST": "1",
+      "BOLTHAULERS_ONE_MATCH": "1",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": ""
+    },
+    "controlEnv": {
+      "BOLTHAULERS_FAST": "1",
+      "BOLTHAULERS_ONE_MATCH": "1",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": "module"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every tile's tooltip (yard and hulls) and the route card's show the face big. Control: the bolted tiles' close-up removed must fail"
+  }
 ]
