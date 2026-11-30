@@ -1,0 +1,68 @@
+/* Vinewright: the table's layout. See layout.h. */
+#include "layout.h"
+
+static ly_point P(float x, float z) { return (ly_point){ x, z }; }
+
+void ly_table_make(ly_table *t, int players) {
+  t->players = players;
+  float top = -LY_BOARD_H * 0.5f;
+  if (players <= 2) {
+    t->est[0] = P(-LY_SIDE - LY_EST_W, -LY_EST_H * 0.5f);
+    t->est[1] = P(LY_SIDE, -LY_EST_H * 0.5f);
+  } else {
+    t->est[0] = P(-LY_SIDE - LY_EST_W, top);
+    t->est[1] = P(LY_SIDE, top);
+    t->est[2] = P(LY_SIDE, top + LY_EST_H + 0.6f);
+    t->est[3] = P(-LY_SIDE - LY_EST_W, top + LY_EST_H + 0.6f);
+  }
+  t->min_x = -LY_SIDE - LY_EST_W;
+  t->max_x = LY_SIDE + LY_EST_W;
+  t->min_z = top;
+  t->max_z = -top;
+}
+
+ly_point ly_on_est(const ly_table *t, int seat, float x, float z) { return P(t->est[seat].x + x, t->est[seat].z + z); }
+
+ly_point ly_dawn(int row) { return P(-9.3f + 3.1f * (float)row, -12.5f); }
+
+static float col_centre(int action) { return action < VW_SUMMER_ACTIONS ? -5.6f : 5.6f; }
+static float row_z(int action) { int r = action < VW_SUMMER_ACTIONS ? action : action - VW_SUMMER_ACTIONS; return -8.6f + LY_ROW_H * (float)r; }
+
+ly_point ly_plaque(int a) { return P(col_centre(a) - 2.65f, row_z(a)); }
+ly_point ly_spot(int a, int place) { return P(col_centre(a) + 0.75f + 1.55f * (float)place, row_z(a)); }
+
+ly_point ly_deck(int d) {
+  static const float X[VW_DECKS] = { -8.9f, -6.1f, 6.1f, 8.9f };
+  return P(X[d], 11.6f);
+}
+ly_point ly_pass(void) { return P(0, 11.8f); }
+
+ly_point ly_tray(int i, int n) {
+  int per = n <= 4 ? n : n <= 12 ? 4 : 6;
+  int rows = (n + per - 1) / per, r = i / per, c = i % per;
+  int inrow = r == rows - 1 ? n - r * per : per;
+  float sp = per == 6 ? 3.2f : 4.2f;
+  return P(((float)c - (float)(inrow - 1) * 0.5f) * sp, -1.0f + ((float)r - (float)(rows - 1) * 0.5f) * 3.0f);
+}
+
+ly_point ly_field(const ly_table *t, int seat, int f) { return ly_on_est(t, seat, 0.35f + LY_FIELD_W * 0.5f + (float)f * (LY_FIELD_W + 0.3f), 0.35f + LY_FIELD_H * 0.5f); }
+
+ly_point ly_vine(const ly_table *t, int seat, int f, int i, int n) {
+  ly_point c = ly_field(t, seat, f);
+  (void)n;
+  return P(c.x + (i % 2 ? 1.05f : -1.05f), c.z - 2.0f + 1.3f * (float)(i / 2));
+}
+
+ly_point ly_grape(const ly_table *t, int seat, int colour, int i) { return ly_on_est(t, seat, 15.6f + 0.95f * (float)i, 0.95f + 1.15f * (float)colour); }
+ly_point ly_wine(const ly_table *t, int seat, int kind, int i) { return ly_on_est(t, seat, 15.6f + 0.95f * (float)i, 3.45f + 0.98f * (float)kind); }
+ly_point ly_struct(const ly_table *t, int seat, int st) { return ly_on_est(t, seat, 1.35f + 2.6f * (float)st, 8.0f); }
+ly_point ly_worker(const ly_table *t, int seat, int i) { return ly_on_est(t, seat, i < 5 ? 0.9f + 0.85f * (float)i : 5.5f, 9.85f); }
+ly_point ly_coins(const ly_table *t, int seat) { return ly_on_est(t, seat, 7.4f, 9.85f); }
+
+ly_point ly_card(const ly_table *t, int seat, int i, int n) {
+  float span = LY_EST_W - 1.6f, step = LY_CARD_W + 0.1f;
+  if (n > 1 && step * (float)(n - 1) > span - LY_CARD_W) step = (span - LY_CARD_W) / (float)(n - 1);
+  return ly_on_est(t, seat, 0.8f + LY_CARD_W * 0.5f + step * (float)i, 12.55f);
+}
+
+ly_point ly_plate(const ly_table *t, int seat) { return ly_on_est(t, seat, 9.6f, 8.95f); }

@@ -1,0 +1,23 @@
+# vinewright (title: Vinewright): grow a vineyard estate over the years, make wine and fill orders.
+#   vinewright             the game
+#   vinewright_auto        the self-playing cart (CPU seats on every seat, cart-smoke runs it)
+#   vinewright_rules_test  the rules, every visitor, the CPU levels and full CPU games headless (native only;
+#                          tests/vinewright-rules.mjs)
+set(VW_RULES src/rules.c src/cpu.c)
+set(VW_SRC src/main.c src/game.c src/view.c src/layout.c ${VW_RULES})
+set(VW_META TITLE "Vinewright" DESCRIPTION "Grow a hillside vineyard through the seasons: plant vines, build, harvest, make wine and fill orders, with visitors to help, against friends or the computer." AUTHOR "Luis Montes")
+set(VW_PROGRAMS PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/vinewright.txt)
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/main.c)
+  set(VW_ART)
+  if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/art/art.json)
+    set(VW_ART ART ${CMAKE_CURRENT_SOURCE_DIR}/art)
+  endif()
+  bk_add_app(vinewright SOURCES ${VW_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ${VW_ART} ${VW_PROGRAMS} ${VW_META})
+  bk_add_app(vinewright_auto SOURCES ${VW_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ${VW_PROGRAMS} ${VW_META})
+  target_compile_definitions(vinewright_auto PRIVATE VINEWRIGHT_AUTOPILOT=1)
+endif()
+if(NOT CW_CART)
+  add_executable(vinewright_rules_test tests/rules_test.c ${VW_RULES} ${BOARDKIT_RULES_SOURCES})
+  target_include_directories(vinewright_rules_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${BOARDKIT_DIR}/..)
+  target_link_libraries(vinewright_rules_test PRIVATE cartwheel m)
+endif()
