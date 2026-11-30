@@ -345,10 +345,17 @@ static const char *prompt_for(const bw_state *s) {
 
 /* ── the seat panels across the top ── */
 static cw_vec2 CANVAS = { 1920, 1080 }; /* the canvas as the last HUD pass saw it (deltas are placed outside a pass) */
+/* four fill the width; fewer grow (bk_seat_areas) down toward the price tags, their words with them (they size from
+ * the panel's height) */
 cw_rect bw_hud_panel_rect(int seat, int players) {
   cw_vec2 sz = CANVAS;
-  float gap = sz.x * 0.008f, w = (sz.x * 0.976f - gap * 3) / 4, x0 = sz.x * 0.5f - ((float)players * w + (float)(players - 1) * gap) * 0.5f;
-  return cw_rect_make(x0 + (float)seat * (w + gap), sz.y * 0.008f, w, sz.y * 0.142f);
+  float gap = sz.x * 0.008f, w = (sz.x * 0.976f - gap * 3) / 4;
+  bk_seat_layout L = { .space = { sz.x * 0.012f, sz.y * 0.008f, sz.x * 0.976f, sz.y * 0.17f }, .w = w, .h = sz.y * 0.142f, .gap = gap,
+                       .arrange = BK_SEATS_ROW, .align_x = 0.5f, .align_y = 0 };
+  bk_seat_area a[BW_MAX_P];
+  if (players < 1 || players > BW_MAX_P || seat < 0 || seat >= players || bk_seat_areas(&L, players, a) <= 0)
+    return cw_rect_make(0, sz.y * 0.008f, w, sz.y * 0.142f);
+  return cw_rect_make(a[seat].r.x, a[seat].r.y, a[seat].r.w, a[seat].r.h);
 }
 cw_vec2 bw_hud_panel_point(int seat) {
   const bw_state *s = bw_game_state(BV.g);
@@ -356,9 +363,34 @@ cw_vec2 bw_hud_panel_point(int seat) {
   return cw_v2(r.x + r.w * 0.8f, r.y + r.h * 1.15f);
 }
 
+/* the seat-area check (tests/seat-shots.mjs): the share of the screen the works cover, the smallest works scale, and
+ * the share the seat panels along the top cover */
+static float seat_cover, seat_scale, seat_hud_cover;
+static void seat_cover_measure(const bw_state *s, cw_vec2 sz) {
+  static bool registered;
+  if (!registered) {
+    cw_debug_f32("bk.seat_cover", &seat_cover);
+    cw_debug_f32("bk.seat_scale", &seat_scale);
+    cw_debug_f32("bk.seat_hud_cover", &seat_hud_cover);
+    registered = true;
+  }
+  seat_cover = seat_hud_cover = 0, seat_scale = 9;
+  for (int p = 0; p < s->players; p++) {
+    float k = ly_works_s(s->players, p), x0 = ly_works_x(s->players, p), x1 = x0 + LY_WORKS_W * k, z0 = LY_WORKS_Z0, z1 = z0 + LY_WORKS_D * k;
+    cw_vec2 q[4] = { bw_view_screen((t3_vec3){ x0, LY_TOP, z0 }), bw_view_screen((t3_vec3){ x1, LY_TOP, z0 }), bw_view_screen((t3_vec3){ x1, LY_TOP, z1 }), bw_view_screen((t3_vec3){ x0, LY_TOP, z1 }) };
+    float a2 = 0;
+    for (int i = 0; i < 4; i++) a2 += q[i].x * q[(i + 1) % 4].y - q[(i + 1) % 4].x * q[i].y;
+    seat_cover += fabsf(a2) * 0.5f / (sz.x * sz.y);
+    cw_rect r = bw_hud_panel_rect(p, s->players);
+    seat_hud_cover += r.w * r.h / (sz.x * sz.y);
+    seat_scale = fminf(seat_scale, k);
+  }
+}
+
 static void draw_panels(const char *const *names) {
   const bw_state *s = bw_game_state(BV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
+  seat_cover_measure(s, sz);
   int turn = bk_match_turn(BV.g->match);
   const float small = sz.y * 0.0215f;
   char line[96];

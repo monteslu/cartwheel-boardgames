@@ -371,8 +371,8 @@ void bw_tips_draw(float dt) {
   /* the person's own panel and the band's prompt stay clear */
   if (person) { /* and their works on the table */
     t3_vec3 a = ly_bay(n, turn, 0), b = ly_kept(n, turn, BW_KEEP - 1);
-    float x0 = ly_works_x(n, turn);
-    bk_tip_keepout(T.tip, project((t3_vec3){ x0 + LY_WORKS_W * 0.5f, LY_TOP, (a.z - ht + b.z + 0.45f) * 0.5f }, LY_WORKS_W * 0.5f, (b.z + 0.45f - (a.z - ht)) * 0.5f));
+    float x0 = ly_works_x(n, turn), ww = LY_WORKS_W * ly_works_s(n, turn); /* fewer seats: a grown works */
+    bk_tip_keepout(T.tip, project((t3_vec3){ x0 + ww * 0.5f, LY_TOP, (a.z - ht + b.z + 0.45f) * 0.5f }, ww * 0.5f, (b.z + 0.45f - (a.z - ht)) * 0.5f));
   }
   if (person) bk_tip_keepout(T.tip, bw_hud_panel_rect(turn, n));
   bk_tip_keepout(T.tip, cw_rect_make(sz.x * 0.25f, sz.y * 0.87f, sz.x * 0.5f, sz.y * 0.13f));

@@ -312,7 +312,11 @@ static void build_works(int players) {
     cw_node root = cw_node_new("Node3D", "Works");
     cw_node_add_child(BV.world, root);
     V.works[p] = root;
-    float x0 = ly_works_x(players, p), z0 = LY_WORKS_Z - 0.05f, w = LY_WORKS_W, dz = 5.85f;
+    /* built in the works' own units and placed (and, with fewer seats, grown) by its node */
+    float ws = ly_works_s(players, p);
+    cw_node3d_set_position(root, v3(ly_works_x(players, p), 0, LY_WORKS_Z0 * (1 - ws)));
+    cw_node3d_set_scale(root, v3(ws, 1, ws));
+    float x0 = 0, z0 = LY_WORKS_Z0, w = LY_WORKS_W, dz = LY_WORKS_D;
     bw_gb *b = bw_gb_new();
     bw_gb_box(b, v3(x0 + w * 0.5f, LY_TOP * 0.5f + 0.01f, z0 + dz * 0.5f), v3(w * 0.5f, LY_TOP * 0.5f, dz * 0.5f), 0, 0xc9c1b0);
     /* the trim */
@@ -323,7 +327,7 @@ static void build_works(int players) {
     bw_gb_box(b, v3(x0 + w - 0.04f, LY_TOP + 0.03f, z0 + dz * 0.5f), v3(0.04f, 0.03f, dz * 0.5f), 0, sc);
     /* the bays: darker squares with yellow corner marks; the paid bays striped */
     for (int bay = 0; bay < BW_BAYS; bay++) {
-      t3_vec3 c = ly_bay(players, p, bay);
+      t3_vec3 c = ly_bay_l(bay);
       bool paid = bay >= BW_PAID_BAY && bay < BW_FLOOR;
       uint32_t floor = bay >= BW_FLOOR ? 0xa9b4b8 : paid ? 0xb0a48c : 0xb3aa98;
       bw_gb_box(b, v3(c.x, LY_TOP + 0.004f, c.z), v3(0.68f, 0.004f, 0.68f), 0, floor);
@@ -334,7 +338,7 @@ static void build_works(int players) {
       }
     }
     /* the canteen: low walls, benches and a coffee urn */
-    t3_vec3 ct = ly_canteen(players, p);
+    t3_vec3 ct = ly_canteen_l();
     bw_gb_box(b, v3(ct.x, LY_TOP + 0.005f, ct.z), v3(0.68f, 0.005f, 0.68f), 0, 0xc9b48c);
     bw_gb_box(b, v3(ct.x, LY_TOP + 0.08f, ct.z - 0.68f), v3(0.7f, 0.08f, 0.02f), 0, 0xe6dcc6);
     bw_gb_box(b, v3(ct.x + 0.68f, LY_TOP + 0.08f, ct.z), v3(0.02f, 0.08f, 0.7f), 0, 0xe6dcc6);
@@ -346,7 +350,7 @@ static void build_works(int players) {
     for (int k = 0; k < 2; k++) {
       V.paid_plate[p][k] = bk_card_new(root, "PaidPlate", &(bk_card_desc){ .width = 1.15f, .height = 1.15f, .thickness = 0.015f, .corner = 0.08f,
                                                                            .front = BW_FACE_TILEBACK + 3, .back = -1, .face_px = 192 });
-      t3_vec3 c = ly_bay(players, p, BW_PAID_BAY + k);
+      t3_vec3 c = ly_bay_l(BW_PAID_BAY + k);
       cw_node3d_set_position(V.paid_plate[p][k], v3(c.x, LY_TOP + 0.015f, c.z));
     }
   }
@@ -581,7 +585,7 @@ static void sync_tiles(const bw_state *s, float dt) {
     for (int b = 0; b < BW_BAYS; b++)
       if (q->bay[b] >= 0) {
         tile_view *tv = &V.tile[(int)q->bay[b]];
-        place_piece(&tv->pc, ly_bay(n, p, b), 1, true);
+        place_piece(&tv->pc, ly_bay(n, p, b), ly_works_s(n, p), true);
         if (!tv->card_up) show(tv->model, true), tv->card_up = true;
       }
     for (int k = 0; k < BW_KEEP; k++)
@@ -589,7 +593,7 @@ static void sync_tiles(const bw_state *s, float dt) {
         tile_view *tv = &V.tile[(int)q->kept[k]];
         t3_vec3 at = ly_kept(n, p, k);
         at.y += 0.02f;
-        place_piece(&tv->pc, at, 0.66f, true);
+        place_piece(&tv->pc, at, 0.66f * ly_works_s(n, p), true);
         if (!tv->card_up) show(tv->model, true), tv->card_up = true;
       }
     for (int k = 0; k < 2; k++) show(V.paid_plate[p][k], !(q->opened & (1 << k)) && q->bay[BW_PAID_BAY + k] < 0);
@@ -597,8 +601,9 @@ static void sync_tiles(const bw_state *s, float dt) {
   if (s->phase == BW_PH_PLACE && s->to_place >= 0) { /* the tile in hand hovers over its works */
     tile_view *tv = &V.tile[s->to_place];
     t3_vec3 at = ly_bay(n, s->cur, 5);
-    at.x += 0.75f, at.y += 1.3f + 0.06f * sinf(V.now * 2.2f);
-    place_piece(&tv->pc, at, 1, true);
+    float ws = ly_works_s(n, s->cur);
+    at.x += 0.75f * ws, at.y += 1.3f + 0.06f * sinf(V.now * 2.2f);
+    place_piece(&tv->pc, at, ws, true);
     if (!tv->card_up) show(tv->model, true), tv->card_up = true;
   }
   for (int t = 0; t < BW_NTILE; t++) {
@@ -659,19 +664,20 @@ static void sync_crew(const bw_state *s, float dt) {
       piece *c = &V.crew[p][i];
       if (i >= total) { place_piece(c, v3(0, 0, 0), 1, false); continue; }
       t3_vec3 at;
+      float ws = p < n ? ly_works_s(n, p) : 1; /* crew at their works' scale */
       if (i < canteen) {
         t3_vec3 ct = ly_canteen(n, p);
-        at = v3(ct.x - 0.42f + 0.32f * (float)(i % 3), LY_TOP + 0.01f, ct.z - 0.36f + 0.34f * (float)(i / 3));
+        at = v3(ct.x + (-0.42f + 0.32f * (float)(i % 3)) * ws, LY_TOP + 0.01f, ct.z + (-0.36f + 0.34f * (float)(i / 3)) * ws);
       } else if (i < canteen + bid) {
         t3_vec3 bd = ly_badge(n, p);
         int k = i - canteen;
-        at = v3(bd.x - 0.25f + 0.25f * (float)(k % 3), LY_TOP + 0.14f, bd.z - 0.2f + 0.25f * (float)(k / 3));
+        at = v3(bd.x + (-0.25f + 0.25f * (float)(k % 3)) * ws, LY_TOP + 0.14f, bd.z + (-0.2f + 0.25f * (float)(k / 3)) * ws);
       } else if (i < canteen + bid + used) {
         at = ly_crew_spot(n, p, 8 - (i - canteen - bid)); /* busy: at the far end of the line */
-        at.z -= 0.18f;
+        at.z -= 0.18f * ws;
       } else
         at = ly_crew_spot(n, p, i - canteen - bid - used);
-      place_piece(c, at, 1, true);
+      place_piece(c, at, ws, true);
       if (step_piece(c, dt, 0.4f, 0.5f)) BV.stats.crew_moved++;
     }
   }
@@ -702,7 +708,10 @@ static void sync_tokens(const bw_state *s, float dt) {
       cw_node3d_set_rotation(o->node, v3(0, 0, 3.14159f)); /* face down */
     } else if (where[t]) {
       at[t].y += 0.05f;
-      place_piece(o, at[t], 1, true);
+      int on_works = -1; /* a seat's order tile at its works' scale */
+      for (int p = 0; p < n; p++)
+        if (s->p[p].tile == t || (!s->p[p].tile && s->p[p].old_tile == t)) on_works = p;
+      place_piece(o, at[t], on_works >= 0 ? ly_works_s(n, on_works) : 1, true);
       cw_node3d_set_rotation(o->node, v3(0, 0, 0));
     } else
       place_piece(o, v3(0, 0, 0), 1, false);
@@ -774,7 +783,7 @@ static void sync_targets(const bw_state *s) {
     show(V.hint[t], lit);
     if (!lit) continue;
     t3_vec3 p = g->tpos[t];
-    float r = t >= LY_T_KEPT0 && t < LY_T_OPT0 ? 0.78f : t < LY_T_COL0 ? 0.8f : 1.0f;
+    float r = (t >= LY_T_KEPT0 && t < LY_T_OPT0 ? 0.78f : t < LY_T_COL0 ? 0.8f : 1.0f) * (t >= LY_T_BAY0 ? ly_works_s(s->players, turn) : 1);
     cw_node3d_set_position(V.hint[t], v3(p.x, LY_TOP + 0.012f, p.z));
     cw_node3d_set_scale(V.hint[t], v3(r * sw, 1, r * sw));
     V.hint_mat[t]->color = bw_lin(BW_SEAT_RGB[turn]);
@@ -791,7 +800,7 @@ static void sync_targets(const bw_state *s) {
   if (!on) return;
   t3_vec3 at = g->tpos[tg];
   float bob = 0.05f * sinf(V.now * 2.2f);
-  float msz = tg < LY_T_COL0 ? 1.0f : tg >= LY_T_KEPT0 ? 1.0f : 1.55f;
+  float msz = (tg < LY_T_COL0 ? 1.0f : tg >= LY_T_KEPT0 ? 1.0f : 1.55f) * (tg >= LY_T_BAY0 ? ly_works_s(s->players, turn) : 1);
   cw_node_set(V.marker, "size", cw_val_vec3(msz, 0.012f, msz));
   cw_node3d_set_position(V.marker, v3(at.x, LY_TOP + 0.008f, at.z));
   cw_node_set(V.marker, "color", cw_val_color(tc.r, tc.g, tc.b, 1));
@@ -802,25 +811,29 @@ static void sync_targets(const bw_state *s) {
   bk_move m = g->tmove[tg];
   int k = bw_mv_kind(m), a = bw_mv_a(m), tile = -1;
   t3_vec3 gat = at;
-  if (k == BW_MV_PLACE) tile = s->to_place;
+  float gk = 1; /* a ghost on a works at the works' scale */
+  if (k == BW_MV_PLACE) tile = s->to_place, gk = ly_works_s(s->players, turn);
   else if (k == BW_MV_SETKEPT) {
     tile = s->p[turn].kept[a];
     for (int b = 0; b < BW_BAYS; b++)
       if (bw_bay_ok(s, turn, tile, b)) { gat = ly_bay(s->players, turn, b); break; }
+    gk = ly_works_s(s->players, turn);
   } else if (k == BW_MV_COLUMN) {
     tile = bw_column_top(s, a);
     gat = ly_market(s->nmarket);
   } else if (k == BW_MV_BUY) {
     tile = s->market[a];
     gat = ly_bay(s->players, turn, 5);
-    gat.x += 0.75f, gat.y += 1.3f;
+    gat.x += 0.75f * ly_works_s(s->players, turn), gat.y += 1.3f;
     for (int b = 0; b < BW_BAYS; b++)
       if (bw_bay_ok(s, turn, tile, b)) { gat = ly_bay(s->players, turn, b); break; }
+    gk = ly_works_s(s->players, turn);
   }
   if (tile >= 0) {
     int kind = BW_TILE[tile].kind;
     bk_card_set_front(V.ghost_card[kind], tile);
     cw_node3d_set_position(V.ghost[kind], v3(gat.x, gat.y + 0.05f, gat.z));
+    cw_node3d_set_scale(V.ghost[kind], v3(gk, gk, gk));
     show(V.ghost[kind], true);
     BV.stats.ghost_shown++;
   }
