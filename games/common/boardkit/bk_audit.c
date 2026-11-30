@@ -46,7 +46,9 @@ static struct {
   char json[AUDIT_BYTES];
 } A = { .checked_frame = -1 };
 
+static void face_reg(void);
 static void reg(void) {
+  face_reg(); /* both fields exist from the first draw, a game with no faces too */
   if (A.registered) return;
   A.registered = true;
   A.json[0] = 0;
@@ -140,7 +142,8 @@ typedef struct fill {
 } fill;
 typedef struct face_fail { uint64_t target; float ratio, need; cw_color fg, bg; char t[33]; char at[40]; } face_fail;
 static struct {
-  bool open;
+  bool open;  /* a face (a render target) is being painted: its texts are judged */
+  bool track; /* any pass is open: its fills are kept, for bk_ink_here */
   uint64_t target;
   bool cleared;
   cw_color clear;
@@ -182,12 +185,12 @@ static void face_reg(void) {
   static bool done;
   if (done) return;
   done = true;
-  F.json[0] = 0;
+  face_publish(); /* nothing painted yet: no faces */
   cw_debug_bytes("bk.faces", F.json, sizeof F.json);
 }
 
 static void add_fill(fill f) {
-  if (!F.open) return;
+  if (!F.track) return;
   if (F.nf == FILL_MAX) memmove(F.fills, F.fills + 1, sizeof(fill) * (FILL_MAX - 1)), F.nf--; /* keep the latest */
   if (A.has_xf) { /* a transformed fill: its bbox, an unknown ground unless a plain translate/scale */
     cw_vec2 a = xf_pt(f.x0, f.y0), b = xf_pt(f.x1, f.y1);
@@ -234,6 +237,14 @@ static bool ground_at(float x, float y, cw_color *out) {
   return true;
 }
 
+cw_color bk_ink_here(cw_color c, cw_vec2 at) {
+  cw_color g;
+  if (!F.track) return c;
+  cw_vec2 p = xf_pt(at.x, at.y);
+  if (!ground_at(p.x, p.y, &g)) return c;
+  return bk_readable(c, g);
+}
+
 static void face_text(float x, float y, float w, float h, float em, cw_color c, cw_color o, float ow, const char *s, const char *file,
                       int line) {
   if (!F.open || !s || !*s || w <= 0 || h <= 0 || c.a < 0.6f) return;
@@ -273,21 +284,21 @@ static void face_begin(const cw_r2d_pass_desc *d) {
 }
 
 void bk__audit_rect(cw_rect r, cw_color c) {
-  if (F.open) add_fill((fill){ .kind = 0, .x0 = r.x, .y0 = r.y, .x1 = r.x + r.w, .y1 = r.y + r.h, .c = c });
+  if (F.track) add_fill((fill){ .kind = 0, .x0 = r.x, .y0 = r.y, .x1 = r.x + r.w, .y1 = r.y + r.h, .c = c });
   cw_r2d_rect(r, c);
 }
 void bk__audit_round_rect(cw_rect r, float radius, int segments, cw_color c) {
-  if (F.open) add_fill((fill){ .kind = 0, .x0 = r.x, .y0 = r.y, .x1 = r.x + r.w, .y1 = r.y + r.h, .c = c });
+  if (F.track) add_fill((fill){ .kind = 0, .x0 = r.x, .y0 = r.y, .x1 = r.x + r.w, .y1 = r.y + r.h, .c = c });
   cw_r2d_round_rect(r, radius, segments, c);
 }
 void bk__audit_circle(cw_vec2 center, float radius, int segments, cw_color c) {
-  if (F.open)
+  if (F.track)
     add_fill((fill){ .kind = 1, .x0 = center.x - radius, .y0 = center.y - radius, .x1 = center.x + radius, .y1 = center.y + radius,
                      .cx = center.x, .cy = center.y, .r = radius, .c = c });
   cw_r2d_circle(center, radius, segments, c);
 }
 void bk__audit_polygon(const cw_vec2 *pts, int n, cw_color c) {
-  if (F.open && pts && n > 2) {
+  if (F.track && pts && n > 2) {
     fill f = { .kind = n <= POLY_MAX ? 2 : 0, .x0 = pts[0].x, .y0 = pts[0].y, .x1 = pts[0].x, .y1 = pts[0].y, .c = c };
     for (int i = 0; i < n; i++) {
       f.x0 = fminf(f.x0, pts[i].x), f.x1 = fmaxf(f.x1, pts[i].x), f.y0 = fminf(f.y0, pts[i].y), f.y1 = fmaxf(f.y1, pts[i].y);
@@ -299,7 +310,7 @@ void bk__audit_polygon(const cw_vec2 *pts, int n, cw_color c) {
   cw_r2d_polygon(pts, n, c);
 }
 void bk__audit_sprite(const cw_sprite *s) {
-  if (F.open && s) {
+  if (F.track && s) {
     cw_vec2 sc = { s->scale.x == 0 && s->scale.y == 0 ? 1 : s->scale.x, s->scale.x == 0 && s->scale.y == 0 ? 1 : s->scale.y };
     float w = (s->size.x ? s->size.x : s->src.w) * sc.x, h = (s->size.y ? s->size.y : s->src.h) * sc.y;
     float x = s->pos.x - w * s->pivot.x, y = s->pos.y - h * s->pivot.y;
@@ -311,7 +322,7 @@ void bk__audit_sprite(const cw_sprite *s) {
   cw_r2d_sprite(s);
 }
 void bk__audit_quad(cw_texture tex, const cw_vec2 pos[4], const cw_vec2 uv[4], cw_color c) {
-  if (F.open && pos) {
+  if (F.track && pos) {
     fill f = { .kind = 3, .x0 = pos[0].x, .y0 = pos[0].y, .x1 = pos[0].x, .y1 = pos[0].y, .c = c };
     for (int i = 1; i < 4; i++) f.x0 = fminf(f.x0, pos[i].x), f.x1 = fmaxf(f.x1, pos[i].x), f.y0 = fminf(f.y0, pos[i].y), f.y1 = fmaxf(f.y1, pos[i].y);
     add_fill(f);
@@ -320,9 +331,11 @@ void bk__audit_quad(cw_texture tex, const cw_vec2 pos[4], const cw_vec2 uv[4], c
 }
 
 void bk__audit_begin(const cw_r2d_pass_desc *d) {
+  reg();
   A.window = !d || CW_HANDLE_IS_NULL(d->target);
   A.has_xf = false;
   F.open = false;
+  F.track = true, F.nf = 0, F.cleared = d && d->clear, F.clear = d ? d->clear_color : (cw_color){ 0, 0, 0, 0 };
   if (!A.window) face_begin(d);
   if (A.window && on() && cw_frame_index() != A.frame) A.frame = cw_frame_index(), A.n = 0, A.dropped = 0;
   cw_r2d_begin(d);
@@ -332,6 +345,7 @@ void bk__audit_end(void) {
   cw_r2d_end();
   if (A.window && A.on) publish();
   if (F.open) face_publish(), F.open = false;
+  F.track = false;
   A.window = false;
 }
 

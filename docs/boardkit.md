@@ -32,7 +32,7 @@ so the engine's input recording, a replay and the input hash carry every move wh
 | `bk_view.h` | counters that count to their new value, "+3" score deltas that rise and fade, ghost previews (the mesh nodes' opacity), a die that tumbles onto the rolled face | `bk_counter_*`, `bk_deltas_*`, `bk_ghost_set`, `bk_die_throw_make`, `bk_die_pose`, `bk_die_node` |
 | `bk_card.h` | cards: faces drawn once by the game's painter into 2D render targets worn in 3D (`cw_target_texture3d`), rounded slabs as procedural meshes, flip and fan poses | `bk_cards_init`, `bk_card_new`, `bk_card_set_front`, `bk_card_flip_pose`, `bk_card_fan`, `bk_pose_approach` |
 | `bk_tip.h` | tooltips: whatever the pad cursor is on or the pointer rests on shows its words (title, lines) in a box beside it, a large close-up of a card's or tile's face above them, and a held look closer that enlarges it in the middle of the screen; the per-game sweep check | `bk_tip_new`, `bk_tip_region`, `bk_tip_keepout`, `bk_tip_draw`, `bk_tip_title` / `_line` / `_card`, `bk_card_paint_big` |
-| `bk_contrast.h` | readable text: the contrast rule (4.5:1 on what the text sits on, 3:1 from 42 px at 1080 lines), a colour made readable on a ground keeping its hue, the seats' colours made readable together and kept apart for colour blindness | `bk_ink_on`, `bk_seat_ink`, `bk_palette_ink`, `bk_readable`, `bk_contrast` |
+| `bk_contrast.h` | readable text: the contrast rule (4.5:1 on what the text sits on, 3:1 from 42 px at 1080 lines), a colour made readable on a ground keeping its hue, the seats' colours made readable together and kept apart for colour blindness | `bk_ink_on`, `bk_ink_here`, `bk_seat_ink`, `bk_palette_ink`, `bk_readable`, `bk_contrast` |
 | `bk_shell.h` | the lobby (seats as a pad, a hot seat, or a CPU at three levels, on the shell's join screen), the title's How to play and Credits pages, the test start in the menu tick | `bk_lobby_desc`, `bk_title_desc`, `bk_lobby_seats`, `bk_lobby_test_start`, `bk_seat_color`, `bk_credits_page` |
 
 ## Rules: a bk_game
@@ -194,14 +194,22 @@ couch. Text with its own outline (at least 8% of its size, mostly opaque) is rea
 helper passes each colour through `bk_ink_on(colour, ground, seat_colours, n)` with the colour of what the text sits
 on: a seat colour becomes that seat's ink (the same hue, lightened on a dark ground or darkened on a light one just far
 enough, and moved further where two seats would look alike with protanopia, deuteranopia or tritanopia), any other
-colour `bk_readable`; a colour that already reads is unchanged. Card faces painted into render targets keep their own
-colours.
+colour `bk_readable`; a colour that already reads is unchanged. Where the ground is something the same 2D pass
+painted (a chip under a number, a card face being painted), `bk_ink_here(colour, centre)` finds it itself: the kit
+sees the pass's fills, so a white number on a gold chip comes out dark.
 
 `node tests/contrast.mjs [game ...] [--gpu gl|webgpu]` checks it on rendered frames: each game's self-playing cart runs
 with four CPU seats through romdev, and at each sampled frame the kit's audit (`bk_audit.h`: `bk_add_app` includes it
 in every source, so each `cw_r2d_text` and `cw_prompt_text` notes its box, colour, outline and size in the debug
 field `bk.contrast` while the test switch `BK_CONTRAST_AUDIT=1` is set) says where each text was drawn; the frame says
-what it sits on. It fails on any text under the rule, naming the file and line that drew it. Its self-test and
+what it sits on. It fails on any text under the rule, naming the file and line that drew it. Text painted into a
+card or tile face (a render target) is judged where it is painted, against the fills under it (debug field
+`bk.faces`; a face text over painted art is counted, not judged). The scene is judged too, on the same moment with
+the HUD hidden (`BK_NO_HUD`), at native scale: the frame's mean CIE L* at least 30 (darker, a table and its pieces go
+murky), the spread of L* at least 14 (less, everything is one tone: grey on grey, brown on brown), and at least 4% of
+the 24 px tiles (at 1080 lines) holding something that meets its surround at 3:1, WCAG's contrast for graphical
+objects (fewer, the pieces blend into the board). Each sampled frame is also judged darkened and flattened toward its
+mean colour, and both of those must fail. Its self-test and
 `node tests/boardkit.mjs contrast` hold the controls that must fail (the blue seat's old ink on a dark band; a red
 and a green one colour for deuteranopia); `--expect-fail` with `BG_CART_DIR` set to carts built before a fix is the
 control on real frames.
