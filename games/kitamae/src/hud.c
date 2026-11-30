@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "boardkit/bk_card.h"
+#include "boardkit/bk_contrast.h"
 #include "cartwheel/debug.h"
 #include "cartwheel/prompt.h"
 #include "cartwheel/ui.h"
@@ -18,9 +19,20 @@ static cw_color rgb(uint32_t c, float a) {
   return k;
 }
 static bool DRY; /* measure only: the focus panel lays itself out once to know its height */
+/* what the HUD text being drawn sits on (bk_contrast.h): every colour the helpers draw is made readable on it, a seat
+ * colour as that seat's ink; card faces (no ground) keep their colours */
+static cw_color GROUND;
+static bool HAS_GROUND;
+static void on_ground(uint32_t rgb) { GROUND = cw_hex((rgb << 8) | 0xff), HAS_GROUND = true; }
+static cw_color ink_of(cw_color c) {
+  if (!HAS_GROUND) return c;
+  cw_color seats[KI_MAX_P];
+  for (int p = 0; p < KI_MAX_P; p++) seats[p] = cw_hex((KI_SEAT_RGB[p] << 8) | 0xff);
+  return bk_ink_on(c, GROUND, seats, KI_MAX_P);
+}
 static float text(float x, float y, float size, cw_color col, const char *s, int align, float outline) {
   cw_font f = cw_ui_font_sans();
-  cw_text_style st = { .size = size, .color = col, .outline_width = outline, .outline_color = cw_rgba(0.06f, 0.05f, 0.04f, 0.9f),
+  cw_text_style st = { .size = size, .color = ink_of(col), .outline_width = outline, .outline_color = cw_rgba(0.06f, 0.05f, 0.04f, 0.9f),
                        .fixed_size = true, .own_backdrop = true };
   cw_text_metrics m = cw_font_measure(f, s, &st);
   float at = align == 0 ? x : align == 1 ? x - m.width * 0.5f : x - m.width;
@@ -32,7 +44,7 @@ static float measure(float size, const char *s) {
   return cw_font_measure(cw_ui_font_sans(), s, &st).width;
 }
 static float wrap(float x, float y, float w, float size, cw_color col, const char *s) {
-  cw_text_style st = { .size = size, .color = col, .wrap_width = w, .align = CW_ALIGN_LEFT, .fixed_size = true, .own_backdrop = true };
+  cw_text_style st = { .size = size, .color = ink_of(col), .wrap_width = w, .align = CW_ALIGN_LEFT, .fixed_size = true, .own_backdrop = true };
   if (!DRY) cw_r2d_text(cw_ui_font_sans(), s, cw_v2(x, y), &st);
   return cw_font_measure(cw_ui_font_sans(), s, &st).height;
 }
@@ -146,6 +158,7 @@ static void plaque(float w, float h, const char *words, int icon, uint32_t icon_
 static const char *const BTN_WORDS[LY_BTNS] = { "End turn", "Start building", "Take coins" };
 static const int BTN_ICON[LY_BTNS] = { -1, -1, -1 }; /* (words alone: they read larger) */
 void ki_paint_face(int face, cw_vec2 px) {
+  HAS_GROUND = false; /* a card face keeps its own colours */
   float w = px.x, h = px.y;
   if (face >= KI_FACE_CARD0 && face < KI_FACE_CARD0 + KI_NCARD) { paint_card(face - KI_FACE_CARD0, w, h); return; }
   if (face == KI_FACE_CARD_BACK) { paint_back(w, h); return; }
@@ -206,6 +219,7 @@ cw_vec2 ki_hud_panel_point(int seat) {
 }
 
 static void draw_panels(const char *const *names) {
+  on_ground(0x231b15); /* the seat panels over the table */
   const ki_state *s = ki_game_state(KV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
   int turn = bk_match_turn(KV.g->match);
@@ -290,6 +304,7 @@ static void draw_panels(const char *const *names) {
 
 /* the last things that happened, newest first, under the left panels */
 static void draw_log(void) {
+  on_ground(0x2e2119); /* the log panel over the table */
   cw_vec2 sz = cw_r2d_canvas_size();
   const ki_state *s = ki_game_state(KV.g);
   if (KV.log_n == 0) return;
@@ -300,7 +315,7 @@ static void draw_log(void) {
   float fs = sz.y * 0.0205f, y = r.y + fs * 0.4f;
   for (int i = 0; i < KV.log_n && y < r.y + r.h - fs * 1.4f; i++) {
     const int k = (KV.log_head - 1 - i + KI_LOG) % KI_LOG;
-    cw_text_style st = { .size = fs, .color = rgb(KI_SEAT_RGB[KV.log_seat[k]], i == 0 ? 1.0f : 0.75f), .wrap_width = r.w - fs * 0.8f,
+    cw_text_style st = { .size = fs, .color = ink_of(rgb(KI_SEAT_RGB[KV.log_seat[k]], i == 0 ? 1.0f : 0.75f)), .wrap_width = r.w - fs * 0.8f,
                          .align = CW_ALIGN_LEFT, .fixed_size = true, .own_backdrop = true };
     float h = cw_font_measure(cw_ui_font_sans(), KV.log[k], &st).height;
     if (y + h > r.y + r.h - fs * 0.3f) break;
@@ -311,6 +326,7 @@ static void draw_log(void) {
 
 /* each discard pile's owner, under the pile */
 static void draw_pile_names(const char *const *names) {
+  on_ground(0x131211); /* the names' own dark outline */
   const ki_state *s = ki_game_state(KV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
   for (int p = 0; p < s->players; p++) {
@@ -461,6 +477,7 @@ static const char *phase_words(const ki_state *s, char *buf, size_t cap) {
 static float line_h(float size);
 static float fit(char *s, size_t cap, float size, float min_size, float max_w);
 static void draw_focus(const ki_state *s, int turn) {
+  on_ground(0xf5ebd1); /* the paper focus panel */
   if (turn < 0 || bk_match_over(KV.g->match)) return;
   int tg = bk_select_target(KV.g->sel, turn);
   if (tg < 0 || KV.g->tmove[tg] == BK_MOVE_NONE) return;
@@ -544,6 +561,7 @@ static void draw_focus(const ki_state *s, int turn) {
 
 /* the how-to-play card: over play (with its close prompt) and as the title page */
 static void draw_help(cw_vec2 sz, bool prompt) {
+  on_ground(0xf5ebd1); /* the paper card */
   cw_rect r = cw_rect_make(sz.x * 0.12f, sz.y * 0.07f, sz.x * 0.76f, sz.y * 0.86f);
   if (prompt) cw_r2d_rect(cw_rect_make(0, 0, sz.x, sz.y), cw_rgba(0, 0, 0, 0.4f));
   cw_r2d_round_rect(r, sz.y * 0.02f, 8, cw_rgba(0.96f, 0.92f, 0.82f, 1));
@@ -647,6 +665,7 @@ static void foot_pad(char *s, size_t cap) {
 }
 
 static void foot_draw(const ki_state *s, int turn, const char *const *names, cw_color ink) {
+  on_ground(0x1e1711); /* the bottom band */
   cw_vec2 sz = cw_r2d_canvas_size();
   cw_font f = cw_ui_font_sans();
   const float min_size = sz.y * 0.0205f, gap = sz.x * FOOT_GAP;
@@ -739,6 +758,7 @@ static void foot_draw(const ki_state *s, int turn, const char *const *names, cw_
 }
 
 static void draw_results(const char *const *names) {
+  on_ground(0x17130f); /* the results panel */
   const ki_state *s = ki_game_state(KV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
   cw_rect r = cw_rect_make(sz.x * 0.14f, sz.y * 0.22f, sz.x * 0.72f, sz.y * (0.2f + 0.075f * (float)s->players));
@@ -785,6 +805,10 @@ void ki_view_hud(float dt, bool help, const char *const *names) {
   foot_draw(s, turn, names, ink);
   if (bk_match_over(KV.g->match)) draw_results(names);
   if (help) draw_help(sz, true);
+  HAS_GROUND = false;
 }
 
-void ki_view_help_page(cw_vec2 canvas) { draw_help(canvas, false); }
+void ki_view_help_page(cw_vec2 canvas) {
+  draw_help(canvas, false);
+  HAS_GROUND = false;
+}

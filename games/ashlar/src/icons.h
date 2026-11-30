@@ -31,6 +31,10 @@ extern const uint32_t AS_KIND_RGB[7];
 extern const uint32_t AS_RES_RGB[7];
 cw_color as_rgb(uint32_t rgb, float a);
 float as_text(float x, float y, float size, cw_color col, const char *s, int align, float outline); /* align 0 left, 1 centre, 2 right */
+/* The ground the next as_text calls sit on (a HUD panel's colour): their colours are made readable there, a seat
+ * colour (seats[0..n-1]) as that seat's ink (bk_contrast.h). seats NULL: none (card faces keep their colours). */
+void as_text_ground(uint32_t rgb, const uint32_t *seats, int n);
+cw_color as_ink(cw_color c); /* a colour as as_text would draw it now */
 float as_measure(float size, const char *s);
 
 #endif

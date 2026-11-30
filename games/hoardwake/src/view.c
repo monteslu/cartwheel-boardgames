@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "board.h"
+#include "boardkit/bk_contrast.h"
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/audio.h"
@@ -81,6 +82,9 @@ static void text(const char *s, float x, float y, float size, cw_color c, cw_tex
   float w = al == CW_ALIGN_LEFT ? 0 : text_w(s, size);
   float ox = al == CW_ALIGN_CENTER ? w * 0.5f : al == CW_ALIGN_RIGHT ? w : 0;
   bool dark = c.r + c.g + c.b < 0.9f;
+  /* light text sits on the dark panels and bands (and its own dark outline): a seat colour there is that seat's
+   * readable ink, any other light colour made readable on the panels' dark (bk_contrast.h) */
+  if (!dark) c = bk_ink_on(c, cw_hex(0x1a1412ff), NULL, 0);
   cw_r2d_text(font(), s, cw_v2(x - ox, y), &(cw_text_style){ .size = size, .color = c, .outline_width = dark ? 0 : size * 0.1f,
                                                               .outline_color = cw_rgba(0.02f, 0.02f, 0.02f, 0.85f * c.a) });
 }

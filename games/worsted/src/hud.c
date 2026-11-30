@@ -8,6 +8,7 @@
 
 #include "boardkit/bk_card.h"
 #include "cartwheel/debug.h"
+#include "boardkit/bk_contrast.h"
 #include "cartwheel/prompt.h"
 #include "cartwheel/ui.h"
 #include "view_internal.h"
@@ -17,9 +18,20 @@ static cw_color rgb(uint32_t c, float a) {
   k.a = a;
   return k;
 }
+/* what the HUD text being drawn sits on (bk_contrast.h): every colour the helpers draw is made readable on it, a seat
+ * colour as that seat's ink; card faces (no ground) keep their colours */
+static cw_color GROUND;
+static bool HAS_GROUND;
+static void on_ground(uint32_t rgb) { GROUND = cw_hex((rgb << 8) | 0xff), HAS_GROUND = true; }
+static cw_color ink_of(cw_color c) {
+  if (!HAS_GROUND) return c;
+  cw_color seats[WO_MAX_P];
+  for (int p = 0; p < WO_MAX_P; p++) seats[p] = cw_hex((WO_SEAT_RGB[p] << 8) | 0xff);
+  return bk_ink_on(c, GROUND, seats, WO_MAX_P);
+}
 static float text(float x, float y, float size, cw_color col, const char *s, int align, float outline) {
   cw_font f = cw_ui_font_sans();
-  cw_text_style st = { .size = size, .color = col, .outline_width = outline, .outline_color = cw_rgba(0.08f, 0.06f, 0.04f, 0.9f),
+  cw_text_style st = { .size = size, .color = ink_of(col), .outline_width = outline, .outline_color = cw_rgba(0.08f, 0.06f, 0.04f, 0.9f),
                        .fixed_size = true, .own_backdrop = true };
   cw_text_metrics m = cw_font_measure(f, s, &st);
   float at = align == 0 ? x : align == 1 ? x - m.width * 0.5f : x - m.width;
@@ -31,7 +43,7 @@ static float measure(float size, const char *s) {
   return cw_font_measure(cw_ui_font_sans(), s, &st).width;
 }
 static void wrap(float x, float y, float w, float size, cw_color col, const char *s) {
-  cw_text_style st = { .size = size, .color = col, .wrap_width = w, .align = CW_ALIGN_LEFT, .fixed_size = true, .own_backdrop = true };
+  cw_text_style st = { .size = size, .color = ink_of(col), .wrap_width = w, .align = CW_ALIGN_LEFT, .fixed_size = true, .own_backdrop = true };
   cw_r2d_text(cw_ui_font_sans(), s, cw_v2(x, y), &st);
 }
 void wo_hud_icon(int cell, cw_vec2 centre, float size, cw_color tint) {
@@ -153,6 +165,7 @@ static void paint_market(int t, float w, float h) {
   }
 }
 void wo_paint_face(int face, cw_vec2 px) {
+  HAS_GROUND = false; /* its own colours */
   float w = px.x, h = px.y;
   if (face >= WO_FACE_CARD0 && face < WO_FACE_CARD0 + WO_NCARD) paint_card(face - WO_FACE_CARD0, w, h);
   else if (face >= WO_FACE_TILE0 && face < WO_FACE_GONE0) paint_tile((face - WO_FACE_TILE0) / 8, (face - WO_FACE_TILE0) % 8, w, h);
@@ -174,6 +187,7 @@ cw_vec2 wo_hud_panel_point(int seat) { /* beside the points, on the table just r
   return cw_v2(r.x + r.w + sz.y * 0.035f, r.y + sz.y * 0.03f);
 }
 static void draw_panels(void) {
+  on_ground(0x241a12);
   const wo_state *s = wo_game_state(WV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
   int turn = bk_match_over(WV.g->match) ? -1 : bk_match_turn(WV.g->match);
@@ -233,6 +247,7 @@ static void draw_panels(void) {
 
 /* ── names on the board, the tiles' levels ───────────────────────── */
 static void draw_labels(void) {
+  HAS_GROUND = false; /* its own colours */
   const wo_state *s = wo_game_state(WV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
   float size = sz.y * 0.0215f;
@@ -407,6 +422,7 @@ static void phase_words(const wo_state *s, char *buf, size_t cap) {
 
 /* ── the how-to-play card ─────────────────────────────────────────── */
 static void draw_help(cw_vec2 sz, bool prompt) {
+  on_ground(0xf2e6c9);
   cw_rect r = cw_rect_make(sz.x * 0.1f, sz.y * 0.05f, sz.x * 0.8f, sz.y * 0.9f);
   if (prompt) cw_r2d_rect(cw_rect_make(0, 0, sz.x, sz.y), cw_rgba(0, 0, 0, 0.45f));
   cw_r2d_round_rect(r, sz.y * 0.02f, 8, cw_rgba(0.95f, 0.9f, 0.79f, 1));
@@ -441,6 +457,7 @@ static void draw_help(cw_vec2 sz, bool prompt) {
 
 /* ── the era at the top, its change as a banner that swells and fades ── */
 static void draw_era(const wo_state *s) {
+  on_ground(0x261c13);
   cw_vec2 sz = cw_r2d_canvas_size();
   char line[128];
   int rounds = wo_rounds_for(s->players);
@@ -507,6 +524,7 @@ static void foot_pad(char *s, size_t cap) {
   s[len] = 0;
 }
 static void foot_draw(const wo_state *s, int turn) {
+  on_ground(0x1d1510);
   cw_vec2 sz = cw_r2d_canvas_size();
   cw_font f = cw_ui_font_sans();
   const float min_size = sz.y * 0.0206f;
@@ -521,7 +539,7 @@ static void foot_draw(const wo_state *s, int turn) {
     foot_pad(line, sizeof line);
     cw_color c = rgb(WO_SEAT_RGB[WV.event_seat], 1);
     float size = sz.y * 0.024f;
-    cw_text_style st = { .size = size, .color = c, .wrap_width = lw, .align = CW_ALIGN_LEFT, .fixed_size = true, .own_backdrop = true,
+    cw_text_style st = { .size = size, .color = ink_of(c), .wrap_width = lw, .align = CW_ALIGN_LEFT, .fixed_size = true, .own_backdrop = true,
                          .outline_width = sz.y * 0.0015f, .outline_color = cw_rgba(0, 0, 0, 0.8f) };
     cw_text_metrics m = cw_font_measure(f, line, &st);
     while (m.height > line_h(size) * 2.2f && size > min_size) {
@@ -580,6 +598,7 @@ static void foot_draw(const wo_state *s, int turn) {
 
 /* ── the focus panel: what the target under the cursor is, in full ── */
 static void draw_focus(const wo_state *s, int turn) {
+  on_ground(0x1f1711);
   if (turn < 0 || bk_match_over(WV.g->match)) return;
   int tg = bk_select_target(WV.g->sel, turn);
   if (tg < 0 || WV.g->tmove[tg] == BK_MOVE_NONE) return;
@@ -625,6 +644,7 @@ static void draw_focus(const wo_state *s, int turn) {
 }
 
 static void draw_results(void) {
+  on_ground(0x1c150e);
   const wo_state *s = wo_game_state(WV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
   cw_rect r = cw_rect_make(sz.x * 0.26f, sz.y * 0.2f, sz.x * 0.6f, sz.y * (0.2f + 0.075f * (float)s->players));
@@ -663,6 +683,10 @@ void wo_view_hud(float dt, bool help) {
   bk_deltas_draw(&WV.deltas, cw_ui_font_sans(), sz.y * 0.04f);
   if (bk_match_over(WV.g->match)) draw_results();
   if (help) draw_help(sz, true);
+  HAS_GROUND = false;
 }
 
-void wo_view_help_page(cw_vec2 canvas) { draw_help(canvas, false); }
+void wo_view_help_page(cw_vec2 canvas) {
+  draw_help(canvas, false);
+  HAS_GROUND = false;
+}

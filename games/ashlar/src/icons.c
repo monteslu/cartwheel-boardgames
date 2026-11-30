@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stdio.h>
 
+#include "boardkit/bk_contrast.h"
 #include "cards.h"
 #include "cartwheel/ui.h"
 
@@ -16,9 +17,21 @@ cw_color as_rgb(uint32_t c, float a) {
   return k;
 }
 
+/* what the HUD text being drawn sits on (as_text_ground): its colours are made readable there (bk_contrast.h) */
+static struct { bool on; cw_color ground; const uint32_t *seats; int n; } G;
+void as_text_ground(uint32_t rgb, const uint32_t *seats, int n) {
+  G.on = seats != NULL, G.ground = cw_hex((rgb << 8) | 0xff), G.seats = seats, G.n = n < 8 ? n : 8;
+}
+cw_color as_ink(cw_color c) {
+  if (!G.on) return c;
+  cw_color pal[8];
+  for (int p = 0; p < G.n; p++) pal[p] = cw_hex((G.seats[p] << 8) | 0xff);
+  return bk_ink_on(c, G.ground, pal, G.n);
+}
+
 float as_text(float x, float y, float size, cw_color col, const char *s, int align, float outline) {
   cw_font f = cw_ui_font_sans();
-  cw_text_style st = { .size = size, .color = col, .outline_width = outline, .outline_color = cw_rgba(0.06f, 0.05f, 0.04f, 0.92f),
+  cw_text_style st = { .size = size, .color = as_ink(col), .outline_width = outline, .outline_color = cw_rgba(0.06f, 0.05f, 0.04f, 0.92f),
                        .fixed_size = true, .own_backdrop = true };
   cw_text_metrics m = cw_font_measure(f, s, &st);
   float at = align == 0 ? x : align == 1 ? x - m.width * 0.5f : x - m.width;
