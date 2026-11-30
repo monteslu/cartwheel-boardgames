@@ -11,11 +11,11 @@ AUTO="$ROOT/build/cart-wgpu/carts/kitamae_auto.wasc"; GAME="$ROOT/build/cart-wgp
 mkdir -p "$OUT" "$ART" "$ROOT/docs/screenshots"
 if [ "${1:-}" = --shots-inner ]; then # (inside the GPU lock)
   s() { node "$ROOT/scripts/romdev-shot.mjs" "$@"; }
-  s "$AUTO" ${F1:-650} "$OUT/play-1.png" KITAMAE_SEED=5
-  s "$AUTO" ${F2:-1000} "$OUT/play-2.png" KITAMAE_SEED=9 KITAMAE_SEATS=c1,c2,c0,c1
+  s "$AUTO" ${F1:-800} "$OUT/play-1.png" KITAMAE_SEED=5
+  s "$AUTO" ${F2:-1400} "$OUT/play-2.png" KITAMAE_SEED=5 KITAMAE_SEATS=c1,c2,c0,c1
   s "$GAME" ${F3:-420} "$OUT/play-3.png" KITAMAE_SEED=3 KITAMAE_SEATS=p,c1 KITAMAE_HELP=0
   s "$AUTO" ${F4:-900} "$OUT/play-4.png" KITAMAE_SEED=5 KITAMAE_SEATS=c2,c0
-  s "$AUTO" ${FK:-1000} "$OUT/key-0.png" --size 3840x2160 KITAMAE_SEED=9 KITAMAE_SEATS=c1,c2,c0,c1 BK_NO_HUD=1
+  s "$AUTO" ${FK:-1400} "$OUT/key-0.png" --size 3840x2160 KITAMAE_SEED=5 KITAMAE_SEATS=c1,c2,c0,c1 BK_NO_HUD=1
   exit 0
 fi
 if [ "${1:-}" != --compose-only ]; then
