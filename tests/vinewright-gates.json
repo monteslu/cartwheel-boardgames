@@ -1,0 +1,13 @@
+[
+  {
+    "name": "vinewright-cpu-4p",
+    "note": "The self-playing cart: four computer seats (Hard, Normal, Normal, Easy) play a whole game by pressing the pad's actions, to the results, with the same year, points, moves and state natively and in the cart on GL and WebGPU. The control stops the same run before the last year ends.",
+    "app": "vinewright_auto",
+    "frames": 20000,
+    "hosts": ["native", "romdev"],
+    "webgpu": true,
+    "fields": ["game.over", "game.year", "game.score", "game.moves", "game.matches_done", "game.state_hash"],
+    "expect": { "game.over": 1, "game.matches_done": 1 },
+    "controlFrames": 3000
+  }
+]

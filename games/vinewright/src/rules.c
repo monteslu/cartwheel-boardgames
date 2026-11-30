@@ -990,7 +990,7 @@ void vw_init(vw_state *s, int players) {
   memset(s->dawn_seat, VW_NONE, sizeof s->dawn_seat);
   for (int i = 0; i < players; i++) {
     vw_player *pl = &s->p[i];
-    pl->coins = 3;
+    pl->coins = 4;
     pl->workers = 2;
     pl->dawn = VW_NONE;
     add_draw(s, i, D_VINE);
@@ -1021,6 +1021,35 @@ unsigned vw_winners(const vw_state *s) {
 
 static const float STRUCT_WORTH[VW_STRUCTS] = { 1.0f, 1.0f, 0.6f, 1.6f, 1.0f, 1.2f, 1.6f, 1.6f };
 
+/* how far along a player is toward an order (0..1): for each wine it wants, a wine in the cellar is all the way, grapes
+ * that make it now most of it, a planted field that grows it about half, vine cards toward it a little; a wine the
+ * cellar cannot keep yet counts less */
+static float order_progress(const vw_player *pl, int k) {
+  const vw_order_info *o = &vw_order[k];
+  int cap = cellar_cap(pl);
+  float sum = 0;
+  for (int i = 0; i < o->nwine; i++) {
+    int kind = o->kind[i], min = o->min[i];
+    float p = 0;
+    int red_best = 0, white_best = 0, field_red = 0, field_white = 0, field_both = 0;
+    for (int v = 9; v >= 1; v--) { if (!red_best && ((pl->red >> v) & 1u)) red_best = v; if (!white_best && ((pl->white >> v) & 1u)) white_best = v; }
+    for (int f = 0; f < VW_FIELDS; f++) {
+      int r = vw_field_red(pl, f), w = vw_field_white(pl, f);
+      if (r > field_red) field_red = r;
+      if (w > field_white) field_white = w;
+      if (r + w > field_both) field_both = r + w;
+    }
+    if (pl->wine[kind] >> min) p = 1.0f;
+    else if (kind == W_RED) p = red_best >= min ? 0.7f : field_red >= min - 1 ? 0.45f : field_red > 0 ? 0.2f : 0.05f;
+    else if (kind == W_WHITE) p = white_best >= min ? 0.7f : field_white >= min - 1 ? 0.45f : field_white > 0 ? 0.2f : 0.05f;
+    else if (kind == W_BLUSH) p = red_best + white_best >= min && red_best && white_best ? 0.6f : field_red && field_white && field_red + field_white >= min - 2 ? 0.35f : 0.05f;
+    else p = red_best && white_best ? 0.3f : field_red && field_white ? 0.2f : 0.03f;
+    if (p < 1.0f && min > cap) p *= 0.5f;
+    sum += p;
+  }
+  return sum / (float)o->nwine;
+}
+
 /* a player's standing in points: points now plus what the estate is likely to bring */
 static float worth(const vw_state *s, int seat) {
   const vw_player *pl = &s->p[seat];
@@ -1032,7 +1061,7 @@ static float worth(const vw_state *s, int seat) {
   if (E > 5) E = 5;
   float E3 = E > 3 ? 3 : E;
   float v = (float)pl->vp;
-  v += pl->coins <= 10 ? 0.25f * pl->coins : 2.5f + 0.08f * (pl->coins - 10);
+  v += pl->coins <= 6 ? 0.25f * pl->coins : 1.5f + 0.06f * (pl->coins - 6); /* coins past a few are worth little: spend them */
   v += pl->income * 0.22f * E;
   v += (pl->workers + pl->trained) * 0.8f * E3 + pl->temp * 0.2f;
   for (int st = 0; st < VW_STRUCTS; st++) if (owns(pl, st)) v += STRUCT_WORTH[st] * 0.4f * E3;
@@ -1047,11 +1076,9 @@ static float worth(const vw_state *s, int seat) {
   for (int k = 0; k < VW_ORDERS; k++) {
     if (!pl->orders[k]) continue;
     const vw_order_info *od = &vw_order[k];
-    float o = 0.3f * od->vp;
-    if (vw_can_fill(pl, k)) o += 0.6f * (float)od->vp + 0.2f * od->income * E;
-    else
-      for (int i = 0; i < od->nwine; i++)
-        if (pl->wine[od->kind[i]] >> od->min[i]) o += 0.25f * (float)od->vp / od->nwine;
+    float o = 0.25f * od->vp;
+    if (vw_can_fill(pl, k)) o += 0.65f * (float)od->vp + 0.2f * od->income * E;
+    else o += (0.6f * (float)od->vp + 0.15f * od->income * E) * order_progress(pl, k);
     v += o * (pl->orders[k] > 1 ? 1.3f : 1.0f);
   }
   for (int k = 0; k < VW_VINES; k++) v += pl->vines[k] * 0.15f * (float)(vw_vine[k].red + vw_vine[k].white + 1) * (E3 / 3);

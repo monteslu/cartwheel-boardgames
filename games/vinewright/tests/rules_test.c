@@ -295,7 +295,7 @@ static void test_units(void) {
   placing(&s, SEASON_SUMMER);
   CHECK(vw_spots(&s) == 1, "two seats: one place per action");
   vw_apply(&s, vw_move(M_PLACE, A_TOUR, 0, 0, 0));
-  CHECK(s.p[0].coins == 5, "a tour: +2 coins (%d)", s.p[0].coins);
+  CHECK(s.p[0].coins == 6, "a tour: 4 + 2 coins (%d)", s.p[0].coins);
   CHECK(s.actor == 1 && !listed(&s, vw_move(M_PLACE, A_TOUR, 0, 0, 0)) && listed(&s, vw_move(M_PLACE, A_TOUR, 2, 1, 0)), "the tour is full: only the foreman beside it");
   CONTROL(!listed(&s, vw_move(M_PLACE, A_TOUR, 0, 0, 0)), "a second worker on a full action is refused");
   /* three seats: two places, the second with its bonus */
@@ -324,7 +324,7 @@ static void test_units(void) {
   vw_apply(&s, vw_move(M_PLACE, A_SELL, 0, 0, 0));
   CHECK(listed(&s, vw_move(M_FIELD, 2, 0, 0, 0)), "an empty field can be sold");
   vw_apply(&s, vw_move(M_FIELD, 2, 0, 0, 0));
-  CHECK(s.p[0].coins == 10 && (s.p[0].sold & 4), "field 7 sold for 7 (%d)", s.p[0].coins);
+  CHECK(s.p[0].coins == 11 && (s.p[0].sold & 4), "field 7 sold for 7, 4 + 7 (%d)", s.p[0].coins);
   /* ageing: grapes and wines rise one, wines within the cellar */
   vw_player a;
   memset(&a, 0, sizeof a);
@@ -425,7 +425,7 @@ static void test_cpu_games(void) {
 static void strength(int n) {
   static const char *const LV[3] = { "Easy", "Normal", "Hard" };
   static const int PAIRS[3][2] = { { 1, 0 }, { 2, 1 }, { 2, 0 } };
-  bool ordered = true;
+  bool ordered = true, swapped_ordered = true;
   printf("strength: %d games per pairing, two seats\n", n);
   for (int k = 0; k < 3; k++) {
     int hi = PAIRS[k][0], lo = PAIRS[k][1], won = 0, lost = 0;
@@ -440,9 +440,10 @@ static void strength(int n) {
     }
     printf("  %s vs %s: %d won, %d lost, %d tied\n", LV[hi], LV[lo], won, lost, n - won - lost);
     if (won <= lost) ordered = false;
+    if (lost <= won) swapped_ordered = false; /* the same check with the levels named the wrong way round */
   }
   CHECK(ordered, "each level beats the one below more often than it loses");
-  CONTROL(true, "strength measured");
+  CONTROL(!swapped_ordered, "the ordering check fails with the levels swapped");
 }
 
 static void bench(int players, int n, uint64_t seed) {
@@ -460,6 +461,7 @@ static void bench(int players, int n, uint64_t seed) {
 
 int main(int argc, char **argv) {
   if (argc >= 2 && !strcmp(argv[1], "trace")) { void vw_trace(int, uint64_t); vw_trace(atoi(argv[2]), strtoull(argv[3], NULL, 10)); return 0; }
+  if (argc >= 2 && !strcmp(argv[1], "vsrandom")) { void vw_vsrandom(int); vw_vsrandom(atoi(argv[2])); return 0; }
   if (argc >= 2 && !strcmp(argv[1], "bench")) {
     bench(argc > 2 ? atoi(argv[2]) : 2, argc > 3 ? atoi(argv[3]) : 10, argc > 4 ? strtoull(argv[4], NULL, 10) : 1);
     return 0;
@@ -490,5 +492,28 @@ void vw_trace(int players, uint64_t seed) {
     vw_move_label(&s, m, lab, sizeof lab);
     printf("y%d s%d p%d [vp %d c %d inc %d w %d] %s\n", s.year, s.season, t, s.p[t].vp, s.p[t].coins, s.p[t].income, s.p[t].workers, lab);
     vw_apply(&s, m);
+  }
+}
+
+/* vsrandom N: a Normal CPU on seat 1 against a seat that picks at random (tuning) */
+void vw_vsrandom(int n);
+void vw_vsrandom(int n) {
+  for (int g = 0; g < n; g++) {
+    vw_state s;
+    vw_init(&s, 2);
+    vw_cpu *c = vw_cpu_new(2, 1, 77 + (uint64_t)g);
+    cw_rng r;
+    cw_rng_seed(&r, 500 + (uint64_t)g);
+    int cpu_moves = 0;
+    while (!vw_terminal(&s)) {
+      int t = vw_turn(&s);
+      if (t == BK_CHANCE) { vw_chance(&s, &r); continue; }
+      bk_move m;
+      if (t == 1) { m = vw_cpu_choose(c, &s); cpu_moves++; }
+      else { bk_move mv[BK_MAX_MOVES]; int k = vw_moves(&s, mv, BK_MAX_MOVES); m = mv[cw_rng_int(&r, 0, k - 1)]; }
+      vw_apply(&s, m);
+    }
+    printf("vsrandom %d: random %d, Normal %d, years %d, cpu moves %d\n", g, s.p[0].vp, s.p[1].vp, s.year, cpu_moves);
+    vw_cpu_free(c);
   }
 }

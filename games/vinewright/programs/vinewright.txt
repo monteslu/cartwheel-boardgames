@@ -132,3 +132,26 @@ standard+map+trans+l2401
 standard+map+trans+shadow+l2401+s100
 standard+trans+l2401
 standard+trans+shadow+l2401+s100
+# surveyed (tools/programs.mjs): 2 state(s) the runs drew
+physical+trans+shadow+cc+l2001+s100
+physical+trans+shadow+cc+l2001+s100+xplain
+# closure (tools/programs.mjs): 8 state(s), the surveyed materials in the environments surveyed for their class
+physical+trans+cc+l2401
+physical+trans+cc+l2401+xgi
+physical+trans+cc+l2401+xplain
+physical+trans+cc+l2401+xplain_gi
+physical+trans+shadow+cc+l2401+s100
+physical+trans+shadow+cc+l2401+s100+xgi
+physical+trans+shadow+cc+l2401+s100+xplain
+physical+trans+shadow+cc+l2401+s100+xplain_gi
+physical+trans+shadow+cc+l2001+s100
+physical+instbig+cc+l2001
+# closure (tools/programs.mjs): 8 state(s), the surveyed materials in the environments surveyed for their class
+physical+instbig+cc+l2401
+physical+instbig+cc+l2401+xgi
+physical+instbig+cc+l2401+xplain
+physical+instbig+cc+l2401+xplain_gi
+physical+instbig+shadow+cc+l2401+s100
+physical+instbig+shadow+cc+l2401+s100+xgi
+physical+instbig+shadow+cc+l2401+s100+xplain
+physical+instbig+shadow+cc+l2401+s100+xplain_gi

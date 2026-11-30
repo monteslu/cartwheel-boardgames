@@ -1,0 +1,13 @@
+Vinewright: credits and licences
+
+Inspired by Viticulture Essential Edition. Our own rules text, visitors (names, effects and wording), vine and order
+cards, board, structure names, art and layout; no component, art or text of the original is used.
+
+Code, rules and art: this repository (MIT, see LICENSE). The table, turf and soil textures are painted by
+games/vinewright/tools/make-textures.mjs; the board, every card face, the vines, buildings, bottles and workers are
+drawn by code in games/vinewright/src/view.c, and every sound is synthesised at load there (no audio files). The
+launcher art is made from the game's own frames by games/vinewright/tools/make-art.sh. No third-party art or audio is
+shipped.
+
+Font in the game: Fira Sans, the engine's built-in sans (cartwheel-engine), SIL Open Font License 1.1.
+Logo font (launcher art only, not in the cart): Cinzel, SIL Open Font License 1.1 (games/vinewright/tools/fonts).

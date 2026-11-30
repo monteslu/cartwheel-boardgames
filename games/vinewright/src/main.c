@@ -56,7 +56,7 @@ static struct {
   uint32_t state_hash, shown_hash;
   int32_t phase, lit, year, cursor;
   int32_t over_tick, matches_done;
-  int32_t ntargets, target_px[2 * 32], target_code[32]; /* the cursor's targets: canvas points (tests tap there) and what each is */
+  int32_t ntargets, target_px[2 * MG_MAX_TARGETS], target_code[MG_MAX_TARGETS]; /* the cursor's targets: canvas points (tests tap there) and what each is */
 } M;
 
 static void backdrop(cw_shell_screen screen, cw_vec2 canvas, void *user);
@@ -225,8 +225,8 @@ static void init(void *user) {
   cw_debug_i32("game.players", &M.players_dbg);
   cw_debug_i32("game.over_tick", &M.over_tick);
   cw_debug_i32("game.ntargets", &M.ntargets);
-  cw_debug_field("game.target_px", M.target_px, CW_DBG_I32, 64);
-  cw_debug_field("game.target_code", M.target_code, CW_DBG_I32, 32);
+  cw_debug_field("game.target_px", M.target_px, CW_DBG_I32, 2 * MG_MAX_TARGETS);
+  cw_debug_field("game.target_code", M.target_code, CW_DBG_I32, MG_MAX_TARGETS);
   cw_debug_i32("game.matches_done", &M.matches_done);
   cw_debug_i32("game.cursor", &M.cursor);
   /* a person's moves by type (rules.h M_WAKE..M_DECK), entered on the pad and by the pointer */
@@ -262,9 +262,9 @@ static void debug_fields(void) {
   M.ticks = M.g.ticks;
   M.players_dbg = M.g.players;
   M.state_hash = (uint32_t)bk_match_hash(M.g.match);
-  M.ntargets = M.g.ntargets < 32 ? M.g.ntargets : 32;
+  M.ntargets = M.g.ntargets;
   M.cursor = M.g.sel ? mg_cursor(&M.g) : -1;
-  for (int i = 0; i < 32; i++) {
+  for (int i = 0; i < MG_MAX_TARGETS; i++) {
     cw_vec2 q = i < M.ntargets ? cw_cursors_screen(bk_select_cursors(M.g.sel), M.g.turn, i) : (cw_vec2){ -1, -1 };
     M.target_px[2 * i] = (int32_t)(q.x + 0.5f), M.target_px[2 * i + 1] = (int32_t)(q.y + 0.5f);
     /* a move: type * 10000 + a * 100 + b; a vine card to plant: 20000 + kind; put back: 21000 */

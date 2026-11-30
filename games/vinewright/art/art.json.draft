@@ -1,0 +1,13 @@
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "background.jpg",
+  "logo": "logo.png",
+  "title": "title.jpg",
+  "screenshots": [
+    { "path": "shot-1.jpg", "label": "Four estates in their first summer: workers on the board's actions, vines just planted" },
+    { "path": "shot-2.jpg", "label": "Later years: vines heavy with fruit, grapes on the crush pads and wine in the cellars" },
+    { "path": "shot-3.jpg", "label": "Your turn: the chosen action ringed, a see-through worker shows where yours would go, and its panel says what it does" },
+    { "path": "shot-4.jpg", "label": "Two estates against each other: every hand of vines, orders and visitors lies face up" }
+  ]
+}

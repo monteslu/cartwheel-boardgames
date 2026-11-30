@@ -1,0 +1,170 @@
+[
+ {
+  "name": "vw-nb-1",
+  "app": "vinewright",
+  "frames": 30000,
+  "env": {
+   "VINEWRIGHT_SEATS": "p,c1",
+   "VINEWRIGHT_NEWCOMER": "1",
+   "VINEWRIGHT_FAST": "1",
+   "VINEWRIGHT_SEED": "1"
+  },
+  "hosts": [
+   "native"
+  ],
+  "fields": [
+   "game.over",
+   "game.year",
+   "game.newcomer_moves",
+   "game.moves",
+   "game.score",
+   "game.pad_types",
+   "game.over_tick",
+   "game.ticks"
+  ],
+  "expect": {
+   "game.over": 1
+  },
+  "controlFrames": 3000
+ },
+ {
+  "name": "vw-nb-2",
+  "app": "vinewright",
+  "frames": 30000,
+  "env": {
+   "VINEWRIGHT_SEATS": "p,c1",
+   "VINEWRIGHT_NEWCOMER": "1",
+   "VINEWRIGHT_FAST": "1",
+   "VINEWRIGHT_SEED": "2"
+  },
+  "hosts": [
+   "native"
+  ],
+  "fields": [
+   "game.over",
+   "game.year",
+   "game.newcomer_moves",
+   "game.moves",
+   "game.score",
+   "game.pad_types",
+   "game.over_tick",
+   "game.ticks"
+  ],
+  "expect": {
+   "game.over": 1
+  },
+  "controlFrames": 3000
+ },
+ {
+  "name": "vw-nb-3",
+  "app": "vinewright",
+  "frames": 30000,
+  "env": {
+   "VINEWRIGHT_SEATS": "p,c1",
+   "VINEWRIGHT_NEWCOMER": "1",
+   "VINEWRIGHT_FAST": "1",
+   "VINEWRIGHT_SEED": "3"
+  },
+  "hosts": [
+   "native"
+  ],
+  "fields": [
+   "game.over",
+   "game.year",
+   "game.newcomer_moves",
+   "game.moves",
+   "game.score",
+   "game.pad_types",
+   "game.over_tick",
+   "game.ticks"
+  ],
+  "expect": {
+   "game.over": 1
+  },
+  "controlFrames": 3000
+ },
+ {
+  "name": "vw-nb-4",
+  "app": "vinewright",
+  "frames": 30000,
+  "env": {
+   "VINEWRIGHT_SEATS": "p,c1",
+   "VINEWRIGHT_NEWCOMER": "1",
+   "VINEWRIGHT_FAST": "1",
+   "VINEWRIGHT_SEED": "4"
+  },
+  "hosts": [
+   "native"
+  ],
+  "fields": [
+   "game.over",
+   "game.year",
+   "game.newcomer_moves",
+   "game.moves",
+   "game.score",
+   "game.pad_types",
+   "game.over_tick",
+   "game.ticks"
+  ],
+  "expect": {
+   "game.over": 1
+  },
+  "controlFrames": 3000
+ },
+ {
+  "name": "vw-nb-5",
+  "app": "vinewright",
+  "frames": 30000,
+  "env": {
+   "VINEWRIGHT_SEATS": "p,c1",
+   "VINEWRIGHT_NEWCOMER": "1",
+   "VINEWRIGHT_FAST": "1",
+   "VINEWRIGHT_SEED": "5"
+  },
+  "hosts": [
+   "native"
+  ],
+  "fields": [
+   "game.over",
+   "game.year",
+   "game.newcomer_moves",
+   "game.moves",
+   "game.score",
+   "game.pad_types",
+   "game.over_tick",
+   "game.ticks"
+  ],
+  "expect": {
+   "game.over": 1
+  },
+  "controlFrames": 3000
+ },
+ {
+  "name": "vw-nb-6",
+  "app": "vinewright",
+  "frames": 30000,
+  "env": {
+   "VINEWRIGHT_SEATS": "p,c1",
+   "VINEWRIGHT_NEWCOMER": "1",
+   "VINEWRIGHT_FAST": "1",
+   "VINEWRIGHT_SEED": "6"
+  },
+  "hosts": [
+   "native"
+  ],
+  "fields": [
+   "game.over",
+   "game.year",
+   "game.newcomer_moves",
+   "game.moves",
+   "game.score",
+   "game.pad_types",
+   "game.over_tick",
+   "game.ticks"
+  ],
+  "expect": {
+   "game.over": 1
+  },
+  "controlFrames": 3000
+ }
+]
