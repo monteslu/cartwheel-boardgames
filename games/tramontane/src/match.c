@@ -7,6 +7,7 @@
 #include "boardkit/bk_cpu.h"
 #include "boardkit/bk_match.h"
 #include "cartwheel/core.h"
+#include "cartwheel/debug.h"
 
 #define OVER_WAIT 60      /* ticks before a finished game takes a confirm */
 #define AUTO_REMATCH 300  /* the self-playing build starts the next game after this many ticks */
@@ -120,7 +121,8 @@ void match_new_game(tm_match *m) {
   bk_match_free(g_bm);
   g_bm = bk_match_new(tramontane_bk_game(), &s, m->seed ^ ((uint64_t)m->games * 0x9e3779b97f4a7c15ull));
   memcpy(&m->st, bk_match_state(g_bm), sizeof m->st);
-  m->help = any_human(m) && m->games == 0; /* the card shows once a match (help brings it back) */
+  const char *hp = cw_test_env("TRAMONTANE_HELP"); /* 0: the card stays shut (screenshots) */
+  m->help = any_human(m) && m->games == 0 && !(hp && hp[0] == '0'); /* the card shows once a match (help brings it back) */
   m->over_ticks = 0;
   m->has_last = 0;
   m->last_move = 0;

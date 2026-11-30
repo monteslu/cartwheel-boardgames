@@ -44,5 +44,56 @@
     "expect": { "game.snd_kinds": 1019 },
     "controlEnv": { "TRAMONTANE_TEST_MUTE": "1" },
     "note": "the self-playing cart plays every sound its games make (game.snd_kinds, a bit per kind, games/tramontane/src/sound.h): cursor ticks, picks, confirms, sailing, ships landing, a ship taken, the winds changing hands, the turn bell and the end (no back, which CPUs never press). Control: the sound muted (TRAMONTANE_TEST_MUTE) plays none. tests/tramontane-sound.mjs hears the track"
+  },
+  {
+    "name": "tramontane-tips",
+    "app": "tramontane_auto",
+    "frames": 1000,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "ship"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "tooltips (bk_tip.h): through a full CPU game every wind card, ship (afloat or sunk), square, fleet panel, its ship marks and its wins have words every frame, the winds show their faces close up, the pointer can rest on each, and every kind of the inventory is seen. Control: the ships lose their words, which must fail"
+  },
+  {
+    "name": "tramontane-tips-zoom",
+    "app": "tramontane_auto",
+    "frames": 300,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": "wind"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every wind card tooltip shows its face close up. Control: the winds lose their close-up, which must fail"
   }
 ]

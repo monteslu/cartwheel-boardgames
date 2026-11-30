@@ -12,6 +12,7 @@
  *   TRAMONTANE_SEED=n      the match seed (default 2026)
  *   TRAMONTANE_NEWCOMER=1  a test player on Crimson's pad who uses only what the screen shows (=lost: the control)
  *   TRAMONTANE_TEST_NO_SHIPS=1  the ships hidden (the lead boat outline check takes the frame with and without them)
+ *   TRAMONTANE_HELP=0      the how-to-play card stays shut at the start (tooltip screenshots)
  * Debug state: game.* fields (turn, ply, result, phase, picks, wins, cpu_moves, stray, state_hash, ...). */
 #include <math.h>
 #include <stdio.h>
@@ -26,6 +27,7 @@
 #include "match.h"
 #include "rules.h"
 #include "sound.h"
+#include "tips.h"
 
 #include "cartwheel/core.h"
 #include "cartwheel/debug.h"
@@ -831,6 +833,8 @@ static void draw_help(cw_vec2 sz, bool in_play) {
     cw_r2d_text(cw_ui_font_sans(), buf, ((cw_vec2){ r.x + s * 1.2f, r.y + s * 3.0f + (float)line * s * 1.55f }), &st);
     t += len + (end ? 1 : 0);
   }
+  cw_prompt_text(cw_ui_font_sans(), "Point at anything, or move the cursor to it, for its meaning;  hold {look} to look closer", -1, (cw_vec2){ sz.x * 0.5f, r.y + s * 16.6f }, s * 0.85f,
+                 rgba(0.98f, 0.86f, 0.55f, 1), CW_ALIGN_CENTER);
   cw_prompt_text(cw_ui_font_sans(), in_play ? "{left|right} page    {confirm} play" : "{ui_left|ui_right} page", -1, (cw_vec2){ sz.x * 0.5f, r.y + r.h - s * 1.8f }, s * 0.95f,
                  rgba(1, 1, 1, 0.92f), CW_ALIGN_CENTER);
 }
@@ -889,6 +893,27 @@ static void draw_hud(void) {
   }
 }
 
+/* the tooltips: where things are this frame, for tips.c */
+static void draw_tips(bool on, float dt) {
+  cw_view3d views[1];
+  if (!on || cw_canvas_views3d(G.tree, views, 1) < 1) {
+    tm_tips_hide(dt);
+    return;
+  }
+  cw_vec2 sz = cw_r2d_canvas_size();
+  float s = sz.y * 0.026f;
+  static tm_tips_view v;
+  v.view = views[0];
+  v.pick_px = G.pick_px;
+  for (int c = 0; c < TM_CARDS; c++) v.card_at[c] = G.card_shown[c], v.card_face[c] = G.card_face[c];
+  for (int i = 0; i < SHIPS; i++) v.ship_at[i] = G.shown[i], v.ship_cell[i] = G.ship_cell[i];
+  v.panel[0] = (cw_rect){ s, s, s * 13.5f, s * 4.4f };
+  v.panel[1] = (cw_rect){ sz.x - s * 14.5f, s, s * 13.5f, s * 4.4f };
+  v.unit = s;
+  v.seat_label[0] = seat_label(0), v.seat_label[1] = seat_label(1);
+  tm_tips_draw(&G.m, &v, dt);
+}
+
 static void how_to_play(cw_vec2 canvas, void *user) {
   (void)user;
   draw_help(canvas, false);
@@ -932,6 +957,7 @@ static void render(void *user, double alpha) {
     draw_hud();
     if (G.m.help) draw_help(sz, true);
   }
+  draw_tips(play && cw_shell_hud_shown() && !bk_hud_hidden() && !G.m.help && G.m.phase != PH_OVER, fminf(dt, 0.1f));
   cw_r2d_end();
   cw_shell_draw();
 }
@@ -1060,6 +1086,7 @@ static void init(void *user) {
   cw_shell_init(&d);
   cw_input_pointer_channel(true);
   match_bind_actions(G.act);
+  tm_tips_init(G.act);
   build_scene();
   ts_sound_init();
   tm_state s;
