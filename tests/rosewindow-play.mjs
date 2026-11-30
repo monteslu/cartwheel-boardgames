@@ -201,8 +201,15 @@ async function play(gpu, { control = '' } = {}) {
     /* RW_PLAY_ANY_TOOL=1: the first tool off the cursor, whatever it does (a debugging aid: the take back checks then fail) */
     const tl = process.env.RW_PLAY_ANY_TOOL ? tools.find((i) => s.target_code[i] !== s.cursor) : tools.find((i) => undoable(s, i) && s.target_code[i] !== s.cursor) ?? tools.find((i) => undoable(s, i));
     check(tl !== undefined, `${gpu}: a tool that can be taken back is lit for seat 2 (kinds ${s.tool_kinds})`);
+    /* a hover alone (no press) on the tool card: its tooltip shows at once, picked by the pointer (bk_tip.h) */
+    const t0 = await h.state();
+    await call('input', { op: 'pointer', x: Math.round(s.target_px[2 * tl] * k), y: Math.round(s.target_px[2 * tl + 1] * k), left: false }, h.session);
+    await h.step(4);
+    const t1 = await h.state();
+    check(t1['bk.tip_pointer'] === 1 && t1['bk.tip_focus'] >= 0 && t1['bk.tip_shown'] > t0['bk.tip_shown'] && still(a, await st()),
+      `${gpu}: pointer: resting on a tool card shows its tooltip and changes no rules (focus ${t1['bk.tip_focus']}, by the pointer ${t1['bk.tip_pointer']}, frames shown ${t0['bk.tip_shown']} to ${t1['bk.tip_shown']})`);
     s = await tapTarget(s, tl, 12);
-    check(still(a, s) && s.plen === 0 && s.cursor === s.target_code[tl], `${gpu}: pointer: a first tap on a tool card aims at it (its card shows large)`);
+    check(still(a, s) && s.plen === 0 && s.cursor === s.target_code[tl], `${gpu}: pointer: a first tap on a tool card aims at it (its tooltip shows the card large)`);
     await shot('6-tool-focus');
     s = await tapTarget(s, tl, 20);
     s = await finish('pointer', a);

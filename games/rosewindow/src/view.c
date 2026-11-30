@@ -86,6 +86,9 @@ static struct {
 /* debug fields: the share of the screen the seats' windows cover, and each window's scale (tests/seat-shots.mjs) */
 static float seat_cover, seat_scale[BK_MAX_SEATS];
 
+/* where the HUD drew each seat's plate and each card's name this frame (the tooltips' pointer regions, tips.c) */
+static cw_rect PLATE_R[BK_MAX_SEATS], LABEL_R[6];
+
 /* ── helpers ─────────────────────────────────────────────────────────── */
 
 /* every picture here is colour (wood, cloth, glass, pips: albedo and emissive maps), said before its first load: a PNG
@@ -1203,6 +1206,8 @@ static void draw_help(cw_vec2 sz, bool prompt) {
     put_text(LINES[i], (cw_vec2){ r.x + 40 * u, y }, (cw_text_style){ .size = 19 * u, .color = ink, .wrap_width = r.w - 80 * u, .line_spacing = 1.12f });
     y += i == 1 ? 128 * u : 96 * u;
   }
+  cw_prompt_text(cw_ui_font_sans(), "Point at anything, or move the cursor onto it, to read what it is.    {look} look closer", -1,
+                 (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - (prompt ? 84 : 52) * u }, 19 * u, ink, CW_ALIGN_CENTER);
   if (prompt)
     cw_prompt_text(cw_ui_font_sans(), "{choose} play    {how_to_play} this card    {cards} every card, close up", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 44 * u }, 21 * u, ink,
                  CW_ALIGN_CENTER);
@@ -1347,7 +1352,6 @@ static void prompt_line(const mg_game *g, char *line, int cap) {
 }
 
 void view_hud(const mg_game *g, float dt) {
-  (void)dt;
   cw_vec2 sz = cw_r2d_canvas_size();
   float u = sz.y / 720.0f;
   const rw_state *s = mg_state(g);
@@ -1370,6 +1374,7 @@ void view_hud(const mg_game *g, float dt) {
     cw_vec2 b = view_project(ly_win_point(&g->lay, p, 0.5f * LY_WIN_W, 0.5f * LY_WIN_H + 0.05f, 0));
     float h = sz.y * 0.082f * g->lay.win_scale[p]; /* a grown window's plate (and its text) grows with it */
     cw_rect plate = { a.x, fminf(a.y + 4 * u, sz.y - h - 58 * u), b.x - a.x, h };
+    PLATE_R[p] = plate;
     bool turn = !g->over && p == g->turn && s->phase == RW_PHASE_DRAFT;
     cw_color sc = bk_seat_color(p);
     cw_r2d_round_rect(plate, h * 0.18f, 6, cw_rgba(0.08f, 0.05f, 0.03f, turn ? 0.92f : 0.82f));
@@ -1416,6 +1421,7 @@ void view_hud(const mg_game *g, float dt) {
       float lh = px22 * 1.2f, top = l.y - 6 * u - lh * (float)(lines + 1);
       const char *name = tool ? rw_tool_infos[s->tools[i]].name : rw_goal_infos[s->goals[i]].name;
       float wdt = r.x - l.x;
+      LABEL_R[k] = (cw_rect){ l.x, top - 4 * u, wdt, lh * (float)(lines + 1) + 6 * u };
       cw_r2d_round_rect((cw_rect){ l.x, top - 4 * u, wdt, lh * (float)(lines + 1) + 6 * u }, 8 * u, 6, cw_rgba(0.08f, 0.05f, 0.03f, 0.8f));
       put_text(name, (cw_vec2){ l.x + 3 * u, top },
                (cw_text_style){ .size = px22, .color = cw_rgba(1, 0.96f, 0.86f, 1), .wrap_width = wdt - 6 * u, .align = CW_ALIGN_CENTER, .line_spacing = 0.95f });
@@ -1468,18 +1474,6 @@ void view_hud(const mg_game *g, float dt) {
         cw_r2d_round_rect((cw_rect){ roundf(q.x - 64 * u), roundf(q.y - 34 * u), roundf(128 * u), roundf(30 * u) }, 8 * u, 6, cw_rgba(0.1f, 0.06f, 0.04f, 0.92f));
         text("take back", (cw_vec2){ q.x, q.y - 32 * u }, 22 * u, CW_WHITE, CW_ALIGN_CENTER);
       }
-    /* a tool under the cursor: its card shown large, with its picture, price and full words */
-    if (cur >= 0 && tg_kind(cur) == TG_TOOL && person) {
-      int t = tg_index(cur);
-      const rw_tool_info *ti = &rw_tool_infos[s->tools[t]];
-      cw_rect pn = { sz.x * 0.5f - 320 * u, sz.y - 222 * u, 640 * u, 160 * u }; /* above the prompts, clear of the card it explains */
-      card(pn);
-      icon_tool(s->tools[t], (cw_rect){ pn.x + 18 * u, pn.y + 18 * u, 160 * u, 124 * u });
-      cw_color ink = cw_rgba(0.12f, 0.08f, 0.05f, 1);
-      snprintf(line, sizeof line, "%s, costs %d", ti->name, rw_tool_cost(s, t));
-      put_text(line, (cw_vec2){ pn.x + 196 * u, pn.y + 16 * u }, (cw_text_style){ .size = 28 * u, .color = cw_rgba(0.45f, 0.28f, 0.06f, 1), .wrap_width = 420 * u });
-      put_text(ti->text, (cw_vec2){ pn.x + 196 * u, pn.y + 62 * u }, (cw_text_style){ .size = 24 * u, .color = ink, .wrap_width = 420 * u, .line_spacing = 1.05f });
-    }
   }
   if (g->cards) draw_cards(g, sz);
   /* setup: each offered window's plate under it: its name, how hard it is, and the favour it starts with */
@@ -1533,6 +1527,7 @@ void view_hud(const mg_game *g, float dt) {
   }
   if (g->help) draw_help(sz, true);
   if (g->over) draw_results(g, sz);
+  rw_tips_draw(g, dt, g->help || g->cards || g->over);
 }
 
 /* the title screens' table: a finished window glowing in the middle, a few dice beside it */
@@ -1604,3 +1599,11 @@ void view_attract(float dt) {
 }
 
 void view_help_page(cw_vec2 canvas) { draw_help(canvas, false); }
+
+/* ── for the tooltips (tips.c) ───────────────────────────────────────── */
+void view_icon_die(cw_vec2 c, float s, int value, int colour) { icon_die(c, s, value, colour); }
+void view_icon_swatch(cw_vec2 c, float s, int colour) { icon_swatch(c, s, colour); }
+cw_color view_glass(int colour) { return cw_hex(GLASS_HEX[colour]); }
+int view_card_face(bool goal, int kind) { return (goal ? FACE_GOAL : FACE_TOOL) + kind; }
+cw_rect view_plate_rect(int seat) { return PLATE_R[seat]; }
+cw_rect view_card_label_rect(int k) { return LABEL_R[k]; }

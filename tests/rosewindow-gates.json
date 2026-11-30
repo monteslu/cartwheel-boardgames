@@ -172,5 +172,57 @@
       "ROSEWINDOW_FAST": "1",
       "ROSEWINDOW_SEED": "3"
     }
+  },
+  {
+    "name": "rosewindow-tips",
+    "app": "rosewindow_auto",
+    "frames": 2400,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "bag"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "tooltips (bk_tip.h): through a four-seat CPU match (the frames offered, the draft, every round) every die, pane, window, frame, goal and tool card, the bell, the steps of a choice, the bag, favour, own colours, plates, the round track and the round have words every frame, every face kind shows its close-up, the pointer can rest on each, and every kind of the inventory is seen. Control: the bag loses its words, which must fail"
+  },
+  {
+    "name": "rosewindow-tips-zoom",
+    "app": "rosewindow_auto",
+    "frames": 900,
+    "env": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": ""
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": "goal"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every die, pane, window, offered frame, goal and tool card shows its face big in its tooltip. Control: the goal cards lose their close-up, which must fail"
   }
 ]
