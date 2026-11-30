@@ -439,10 +439,16 @@ static void show_regions(const kc_state *s) {
 }
 
 cw_node view_camera(void) { return V.camera; }
+/* the seat-area check (tests/seat-shots.mjs): the share of the screen the trays cover, the smallest tray scale, and the
+ * share the seat panels along the top cover */
+static float seat_cover, seat_scale, seat_hud_cover;
 
 void view_init(cw_tree *t) {
   memset(&V, 0, sizeof V);
   V.tree = t;
+  cw_debug_f32("bk.seat_cover", &seat_cover);
+  cw_debug_f32("bk.seat_scale", &seat_scale);
+  cw_debug_f32("bk.seat_hud_cover", &seat_hud_cover);
   V.world = cw_node_get(cw_tree_root(t), "World");
   if (!cw_node_valid(V.world)) V.world = cw_tree_root(t);
   V.camera = cw_node_get(V.world, "Camera");
@@ -657,27 +663,29 @@ void view_start(const kg_game *g) {
   int n = g->players;
   const kc_state *s = &g->shown;
   t3_material *felt = matte(0x14181c, 1.0f);
-  t3_geometry *tray_g = t3_box_geometry_new(LY_TRAY_W, 0.04f, LY_TRAY_D, 1, 1, 1);
-  t3_geometry *band_g = t3_box_geometry_new(LY_TRAY_W - 0.2f, 0.05f, 0.12f, 1, 1, 1);
   for (int i = 0; i < n; i++) {
     V.tray[i] = group(V.root, "Tray");
     t3_vec3 at = ly_tray(i, n);
+    float ts = ly_tray_s(i, n); /* fewer seats, a bigger tray and everything on it */
+    t3_geometry *tray_g = t3_box_geometry_new(LY_TRAY_W * ts, 0.04f, LY_TRAY_D * ts, 1, 1, 1);
+    t3_geometry *band_g = t3_box_geometry_new((LY_TRAY_W - 0.2f) * ts, 0.05f, 0.12f * ts, 1, 1, 1);
     cw_node tn = mesh_node(V.tray[i], "Felt", tray_g, felt, true, true);
     cw_node3d_set_position(tn, v3(at.x, 0.02f, at.z));
     t3_material *bm = matte(SEAT_HEX[i], 0.6f);
     cw_node bn = mesh_node(V.tray[i], "Band", band_g, bm, false, true);
-    cw_node3d_set_position(bn, v3(at.x, 0.03f, at.z - LY_TRAY_D * 0.5f + 0.1f));
+    cw_node3d_set_position(bn, v3(at.x, 0.03f, at.z + (-LY_TRAY_D * 0.5f + 0.1f) * ts));
+    t3_release(tray_g);
+    t3_release(band_g);
     t3_release(bm);
     for (int f = 0; f < KC_NFUEL; f++)
       for (int k = 0; k < STORE_SHOW; k++) {
         V.store[i][f][k] = fuel_node(V.root, "Stored", f);
+        cw_node3d_set_scale(V.store[i][f][k], v3(ts, ts, ts));
         show(V.store[i][f][k], false);
       }
     bk_counter_init(&V.money[i], s->p[i].money);
   }
   t3_release(felt);
-  t3_release(tray_g);
-  t3_release(band_g);
   apply_map();
   show_regions(s);
   for (int c = 0; c < KC_NCITY; c++) {
@@ -709,10 +717,28 @@ static cw_vec2 to_screen(t3_vec3 p) {
   return cw_camera3d_world_to_screen(V.camera, (cw_rect){ 0, 0, sz.x, sz.y }, p, NULL);
 }
 /* a company's panel along the top of the HUD (canvas units) */
+/* four fill the width; fewer grow (bk_seat_areas) into the room down to the lines under them, text and all */
+static bk_seat_area hud_area(int seat, int players, cw_vec2 sz) {
+  float u = sz.y / 720.0f;
+  bk_seat_layout L = { .space = { sz.x * 0.5f - 598 * u, 8 * u, 1196 * u, 72 * u }, .w = 290 * u, .h = 62 * u, .gap = 12 * u,
+                       .arrange = BK_SEATS_ROW, .align_x = 0.5f, .align_y = 0 };
+  bk_seat_area a[4];
+  if (players < 1 || players > 4 || seat < 0 || seat >= players || bk_seat_areas(&L, players, a) <= 0) return (bk_seat_area){ { 0, 8 * u, 290 * u, 62 * u }, 1 };
+  a[seat].r.x = 2 * floorf(a[seat].r.x * 0.5f);
+  return a[seat];
+}
 static cw_rect hud_panel(int seat, int players, cw_vec2 sz) {
-  float u = sz.y / 720.0f, w = 290 * u, h = 62 * u, gap = 12 * u, x0 = sz.x * 0.5f - (players * w + (players - 1) * gap) * 0.5f;
-  x0 = 2 * floorf(x0 * 0.5f);
-  return (cw_rect){ x0 + seat * (w + gap), 8 * u, w, h };
+  bk_rect r = hud_area(seat, players, sz).r;
+  return (cw_rect){ r.x, r.y, r.w, r.h };
+}
+/* how far the panels reach below their four-seat foot: the lines under them move down as far */
+static float hud_drop(int players, cw_vec2 sz) {
+  float b = 0;
+  for (int i = 0; i < players; i++) {
+    cw_rect r = hud_panel(i, players, sz);
+    b = fmaxf(b, r.y + r.h);
+  }
+  return fmaxf(0, b - 70 * sz.y / 720.0f);
 }
 /* where a company's money change shows: a badge on its panel's lower right corner, under the money; a second change
  * while the first still shows sits beside it, never on top */
@@ -757,7 +783,7 @@ static int store_spots(const kc_state *s, int seat, int fuel, t3_vec3 *out, int 
         int kind = kc_plants[p->plants[k]].kind;
         bool fits = pass == 0 ? kind == f : (kind == KC_K_HYBRID && (f == KC_WOOD || f == KC_OIL));
         while (fits && left > 0 && used[k] < caps[k]) {
-          if (f == fuel && n < cap) out[n++] = ly_card_fuel(ly_tray_card(seat, k, s->players), used[k]);
+          if (f == fuel && n < cap) out[n++] = ly_card_fuel(ly_tray_card(seat, k, s->players), used[k], ly_tray_s(seat, s->players));
           used[k]++, left--;
         }
       }
@@ -893,6 +919,7 @@ void view_update(const kg_game *g, float dt) {
     int where = s->loc[p];
     bool vis = true;
     float scale = 1.0f;
+    int own = -1; /* a tray's card: at its tray's scale once it is there */
     t3_vec3 to = ly_deck();
     if (where == KC_L_MARKET) {
       int slot = 0;
@@ -907,7 +934,8 @@ void view_update(const kg_game *g, float dt) {
         for (int j = 0; j < 3; j++)
           if (s->p[i].plants[j] == p) seat = i, k = j;
       if (seat < 0 && s->disc_new == p) seat = s->cur, k = 3;
-      to = k < 3 ? ly_tray_card(seat, k, n) : v3(ly_tray_x(seat, n), 1.2f, LY_TRAY_Z - 1.9f);
+      to = k < 3 ? ly_tray_card(seat, k, n) : v3(ly_tray_x(seat, n), 1.2f, ly_tray_z(seat, n) - 1.9f);
+      own = seat;
     } else if (where == KC_L_ASIDE) {
       to = ly_aside(aside++);
       scale = LY_ASIDE_SCALE;
@@ -927,6 +955,7 @@ void view_update(const kg_game *g, float dt) {
       t3_vec3 at = V.card_g[p].pos;
       if (where == KC_L_MARKET && s->auc_plant == p && !V.card_g[p].moving) at.y += 0.04f * sinf(V.time * 3);
       cw_node3d_set_position(V.card[p], at);
+      if (own >= 0) scale = ly_scale_at(at, own, n);
       cw_node3d_set_scale(V.card[p], v3(scale, 1, scale));
     }
   }
@@ -957,6 +986,8 @@ void view_update(const kg_game *g, float dt) {
     flying[fl->seat][fl->fuel]++;
     show(V.fly[i], fl->g.t >= 0);
     cw_node3d_set_position(V.fly[i], fl->g.pos);
+    float fs = ly_scale_at(fl->g.pos, fl->seat, n); /* the market's size leaving it, its tray's size landing */
+    cw_node3d_set_scale(V.fly[i], v3(fs, fs, fs));
   }
   for (int seat = 0; seat < n; seat++)
     for (int f = 0; f < KC_NFUEL; f++) {
@@ -1542,8 +1573,10 @@ void view_hud(const kg_game *g, float dt) {
   place_labels(s, sz); /* once per map and screen size; its check fields count from the first frame of play */
   /* the companies along the top: name, money, cities, turn order */
   for (int i = 0; i < n; i++) {
-    cw_rect pr = hud_panel(i, n, sz);
+    bk_seat_area pa = hud_area(i, n, sz);
+    cw_rect pr = { pa.r.x, pa.r.y, pa.r.w, pa.r.h };
     float x = pr.x, y = pr.y, w = pr.w, h = pr.h;
+    u = sz.y / 720.0f * pa.scale; /* this panel's unit */
     bool turn = !g->over && g->turn == i && !kg_busy(g);
     panel(x, y, w, h, 1);
     if (turn) cw_r2d_round_rect_lines((cw_rect){ x - 2 * u, y - 2 * u, w + 4 * u, h + 4 * u }, h * 0.2f, 3 * u, 6, rgba(SEAT_RGBA[i]));
@@ -1560,6 +1593,19 @@ void view_hud(const kg_game *g, float dt) {
       if (s->order[k] == i) ord = k;
     snprintf(line, sizeof line, "%d %s   plants light %d   %s in order", p->ncity, p->ncity == 1 ? "city" : "cities", kc_capacity(p), ordinal(ord));
     text(line, x + 12 * u, y + 36 * u, 15 * u, rgba(0xdce4ecff), CW_ALIGN_LEFT);
+  }
+  u = sz.y / 720.0f;
+  float drop = hud_drop(n, sz);
+  seat_hud_cover = 0;
+  for (int i = 0; i < n; i++) seat_hud_cover += hud_panel(i, n, sz).w * hud_panel(i, n, sz).h / (sz.x * sz.y);
+  seat_cover = 0, seat_scale = 9;
+  for (int i = 0; i < n; i++) {
+    float ts = ly_tray_s(i, n), hx = LY_TRAY_W * 0.5f * ts, hz = LY_TRAY_D * 0.5f * ts, x = ly_tray_x(i, n), z = ly_tray_z(i, n);
+    cw_vec2 q[4] = { to_screen(v3(x - hx, 0.04f, z - hz)), to_screen(v3(x + hx, 0.04f, z - hz)), to_screen(v3(x + hx, 0.04f, z + hz)), to_screen(v3(x - hx, 0.04f, z + hz)) };
+    float a2 = 0;
+    for (int k = 0; k < 4; k++) a2 += q[k].x * q[(k + 1) % 4].y - q[(k + 1) % 4].x * q[k].y;
+    seat_cover += fabsf(a2) * 0.5f / (sz.x * sz.y);
+    seat_scale = fminf(seat_scale, ts);
   }
   view_stage = 11;
   /* labels on the table: the market rows, the deck, the fuel tracks and their prices, the cities */
@@ -1628,30 +1674,32 @@ void view_hud(const kg_game *g, float dt) {
         }
       snprintf(line, sizeof line, "Auction for plant %d: high bid $%d by %s.   Still in: %s", kc_plants[s->auc_plant].number, s->auc_bid,
                kg_seat_name(s->auc_high), in);
-      text(line, sz.x * 0.5f, 77 * u, 19 * u, rgba(SEAT_RGBA[s->auc_high]), CW_ALIGN_CENTER); /* between the money badges and the turn line */
+      text(line, sz.x * 0.5f, 77 * u + drop, 19 * u, rgba(SEAT_RGBA[s->auc_high]), CW_ALIGN_CENTER); /* between the money badges and the turn line */
     }
     phase_line(s, line, sizeof line);
-    text(line, 16 * u, 136 * u, 15 * u, rgba(0xd4dce8ff), CW_ALIGN_LEFT);
+    text(line, 16 * u, 136 * u + drop * 0.6f, 15 * u, rgba(0xd4dce8ff), CW_ALIGN_LEFT); /* clear of the turn line and the market label under it */
   }
   view_stage = 13;
   if (V.banner[0] && V.banner_t < 3.0f && !g->over) {
     float a = clampf(V.banner_t * 2, 0, 1) * clampf((3.0f - V.banner_t) * 2.0f, 0, 1);
-    panel(sz.x * 0.5f - 400 * u, 160 * u, 800 * u, 40 * u, a);
-    text(V.banner, sz.x * 0.5f, 168 * u, 19 * u, cw_rgba(1, 0.9f, 0.7f, a), CW_ALIGN_CENTER);
+    panel(sz.x * 0.5f - 400 * u, 160 * u + drop, 800 * u, 40 * u, a);
+    text(V.banner, sz.x * 0.5f, 168 * u + drop, 19 * u, cw_rgba(1, 0.9f, 0.7f, a), CW_ALIGN_CENTER);
   }
-  /* payday: what each company lit and earned, over its own tray (the map stays clear to watch the lights) */
+  /* payday: what each company lit and earned, on its own tray (the map stays clear to watch the lights) */
   float pay_len = g->fast ? 2.5f : 5.0f;
   if (V.payday_t < pay_len && !g->over) {
     float a = clampf(V.payday_t * 2, 0, 1) * clampf((pay_len - V.payday_t) * 1.5f, 0, 1);
-    text("Power: the cities light up", sz.x * 0.5f, 150 * u, 22 * u, cw_rgba(1, 0.86f, 0.55f, a), CW_ALIGN_CENTER);
+    text("Power: the cities light up", sz.x * 0.5f, 150 * u + drop, 22 * u, cw_rgba(1, 0.86f, 0.55f, a), CW_ALIGN_CENTER);
     for (int i = 0; i < n; i++) {
       const kc_player *p = &V.payday.p[i];
       char line[96];
       snprintf(line, sizeof line, "lit %d of %d %s, earned $%d", p->powered, p->ncity, p->ncity == 1 ? "city" : "cities", p->earned);
-      cw_vec2 q = to_screen(v3(ly_tray_x(i, n), 0.1f, LY_TRAY_Z - LY_TRAY_D * 0.5f - 0.15f));
+      /* (four seats: over the tray's back edge as always; fewer seats' trays reach up to the map, so inside the front) */
+      float edge = n >= 4 ? -LY_TRAY_D * 0.5f - 0.15f : LY_TRAY_D * 0.5f - 0.05f;
+      cw_vec2 q = to_screen(v3(ly_tray_x(i, n), 0.1f, ly_tray_z(i, n) + edge * ly_tray_s(i, n)));
       /* as wide as the trays allow: neighbouring panels never touch */
       float w2 = 300 * u;
-      if (n > 1) w2 = fminf(w2, fabsf(to_screen(v3(ly_tray_x(1, n), 0.1f, LY_TRAY_Z)).x - to_screen(v3(ly_tray_x(0, n), 0.1f, LY_TRAY_Z)).x) - 12 * u);
+      if (n > 1) w2 = fminf(w2, fabsf(to_screen(v3(ly_tray_x(1, n), 0.1f, ly_tray_z(1, n))).x - to_screen(v3(ly_tray_x(0, n), 0.1f, ly_tray_z(0, n))).x) - 12 * u);
       panel(q.x - w2 * 0.5f, q.y - 40 * u, w2, 32 * u, a);
       cw_color c = rgba(SEAT_RGBA[i]);
       c.a = a;
@@ -1733,9 +1781,10 @@ void view_hud(const kg_game *g, float dt) {
     char info[220] = "";
     if (t >= 0 && t < g->ntargets) target_line(g, &g->target[t], info, sizeof info);
     snprintf(line, sizeof line, "%s%s %s", kg_seat_name(g->turn), human ? ", your turn:" : " is choosing:", info);
-    panel(sz.x * 0.5f - 500 * u, 100 * u, 1000 * u, 30 * u, 1);
-    cw_r2d_round_rect_lines((cw_rect){ sz.x * 0.5f - 500 * u, 100 * u, 1000 * u, 30 * u }, 5 * u, 2 * u, 6, rgba(SEAT_RGBA[g->turn]));
-    text(line, sz.x * 0.5f, 104 * u, 17 * u, rgba(0xf0f4faff), CW_ALIGN_CENTER);
+    float drop = hud_drop(g->players, sz); /* under the seat panels however tall they are */
+    panel(sz.x * 0.5f - 500 * u, 100 * u + drop, 1000 * u, 30 * u, 1);
+    cw_r2d_round_rect_lines((cw_rect){ sz.x * 0.5f - 500 * u, 100 * u + drop, 1000 * u, 30 * u }, 5 * u, 2 * u, 6, rgba(SEAT_RGBA[g->turn]));
+    text(line, sz.x * 0.5f, 104 * u + drop, 17 * u, rgba(0xf0f4faff), CW_ALIGN_CENTER);
     if (human) {
       const char *pr = g->mode == UI_COUNT ? "{left|right} how many    {choose} buy    {back} another fuel    {how_to_play} how to play"
                                            : "{left|right} {up|down} choose    {choose} confirm    {how_to_play} how to play";

@@ -1136,6 +1136,7 @@ static void text_c(cw_font f, const char *s, cw_vec2 at, float size, cw_color c)
 
 static void panel(cw_rect r, float ts) { cw_r2d_round_rect(r, ts * 0.4f, 8, cw_rgba(0.06f, 0.07f, 0.08f, 0.86f)); }
 
+static cw_rect side_panel(int s, float *ts);
 static void seat_cover_measure(cw_vec2 sz) {
   seat_cover = seat_hud_cover = 0, seat_scale = 9;
   for (int s = 0; s < V.players; s++) {
@@ -1146,12 +1147,42 @@ static void seat_cover_measure(cw_vec2 sz) {
     for (int i = 0; i < 4; i++) a2 += q[i].x * q[(i + 1) % 4].y - q[(i + 1) % 4].x * q[i].y;
     seat_cover += fabsf(a2) * 0.5f / (sz.x * sz.y);
     float ts = sz.y * 0.034f * k;
-    seat_hud_cover += ts * (V.players >= 4 ? 11.8f : 13.4f) * ts * 2.5f / (sz.x * sz.y);
+    if (bh_seat_panel_beside(V.players)) {
+      float t2 = sz.y * 0.034f;
+      cw_rect r = side_panel(s, &t2);
+      seat_hud_cover += r.w * r.h / (sz.x * sz.y);
+    } else
+      seat_hud_cover += ts * (V.players >= 4 ? 11.8f : 13.4f) * ts * 2.5f / (sz.x * sz.y);
     seat_scale = fminf(seat_scale, k);
   }
 }
+/* two seats: the seat's panel stands beside its board's outer edge (left of the left board, right of the right one),
+ * from the board's back edge down; its words at the board's scale, held to what the room beside the board allows (the
+ * board's edge leans outward toward the camera) */
+static cw_rect side_panel(int s, float *ts) {
+  float k = bh_board_scale(V.players, s), hx = (BH_W * BH_CELL + 0.3f) * 0.5f * k, hz = (BH_H * BH_CELL + 0.3f) * 0.5f * k;
+  t3_vec3 b = bh_board_pos(V.players, s);
+  float side = s == 0 ? -1.0f : 1.0f, ex = b.x + side * (hx + 0.05f);
+  cw_vec2 sz = cw_r2d_canvas_size(), top = to_screen((t3_vec3){ ex, 0, b.z - hz });
+  float t = *ts * k, w = 0, h = 0, x = 0;
+  for (int it = 0; it < 12; it++, t *= 0.94f) {
+    w = t * 5.0f, h = t * 7.9f;
+    float edge = top.x; /* the board's edge at the panel's foot */
+    for (float z = b.z - hz; z <= b.z + hz; z += 0.05f) {
+      cw_vec2 p = to_screen((t3_vec3){ ex, 0, z });
+      edge = p.x;
+      if (p.y >= top.y + h) break;
+    }
+    x = s == 0 ? edge - 10 - w : edge + 10;
+    if (x >= sz.x * 0.01f && x + w <= sz.x * 0.99f) break;
+  }
+  *ts = t;
+  return cw_rect_make(x, top.y, w, h);
+}
 static void seat_hud(int s, float ts) {
-  ts *= bh_board_scale(V.players, s); /* the panel and its words at its board's scale */
+  bool beside = bh_seat_panel_beside(V.players);
+  cw_rect side = beside ? side_panel(s, &ts) : (cw_rect){ 0 };
+  if (!beside) ts *= bh_board_scale(V.players, s); /* the panel and its words at its board's scale */
   cw_font f = cw_ui_font_sans();
   const bh_state *st = &V.vs;
   const bh_seat *p = &shown()->s[s];
@@ -1163,16 +1194,18 @@ static void seat_hud(int s, float ts) {
   snprintf(line, sizeof line, "%s", SEAT_NAMES[s]);
   const char *level = seat->kind == BK_SEAT_CPU ? (seat->level == 0 ? "CPU Easy" : seat->level == 1 ? "CPU Normal" : "CPU Hard") : seat->kind == BK_SEAT_HOT ? "Shared pad" : "";
   float w = ts * (V.players >= 4 ? 11.8f : 13.4f);
-  cw_rect r = cw_rect_make(top.x - w * 0.5f, top.y, w, ts * 2.5f);
+  cw_rect r = beside ? side : cw_rect_make(top.x - w * 0.5f, top.y, w, ts * 2.5f);
   panel(r, ts);
   if (bh_game_turn(&V.g) == s && !bh_game_over(&V.g)) cw_r2d_round_rect_lines(r, ts * 0.4f, ts * 0.12f, 8, col);
   cw_text_style nm = { .size = ts * 0.85f, .color = col, .own_backdrop = true };
   cw_text_metrics nmw = cw_r2d_text(f, line, cw_v2(r.x + ts * 0.4f, r.y + ts * 0.15f), &nm);
-  if (level[0]) cw_r2d_text(f, level, cw_v2(r.x + ts * 0.75f + nmw.width, r.y + ts * 0.35f), &(cw_text_style){ .size = ts * 0.62f, .color = cw_rgba(0.85f, 0.85f, 0.85f, 1), .own_backdrop = true });
+  cw_text_style lvs = { .size = ts * 0.62f, .color = cw_rgba(0.85f, 0.85f, 0.85f, 1), .own_backdrop = true };
+  if (level[0]) cw_r2d_text(f, level, beside ? cw_v2(r.x + ts * 0.4f, r.y + ts * 1.1f) : cw_v2(r.x + ts * 0.75f + nmw.width, r.y + ts * 0.35f), &lvs);
   /* credits, big, with the coin */
-  bh_icon(BH_ICON_COIN, cw_v2(r.x + r.w - ts * 2.9f, r.y + ts * 0.62f), ts * 0.9f, cw_hex(0xe3b43cff));
+  float cx = beside ? r.x + ts * 0.85f : r.x + r.w - ts * 2.9f, cy = beside ? r.y + ts * 2.45f : r.y + ts * 0.62f;
+  bh_icon(BH_ICON_COIN, cw_v2(cx, cy), ts * 0.9f, cw_hex(0xe3b43cff));
   snprintf(line, sizeof line, "%d", bk_counter_value(&V.credits[s]));
-  cw_r2d_text(f, line, cw_v2(r.x + r.w - ts * 2.3f, r.y + ts * 0.05f), &(cw_text_style){ .size = ts * 1.05f, .color = CW_WHITE, .own_backdrop = true });
+  cw_r2d_text(f, line, cw_v2(cx + ts * 0.6f, cy - ts * 0.57f), &(cw_text_style){ .size = ts * 1.05f, .color = CW_WHITE, .own_backdrop = true });
   /* the hull's figures, icon first */
   bh_stats h;
   bh_hull_stats(p, &h);
@@ -1183,6 +1216,7 @@ static void seat_hud(int s, float ts) {
   cw_color ic[5] = { cw_hex(0xf09a4aff), cw_hex(0xe06a6aff), cw_hex(0x8fd8dcff), cw_hex(0xd8b886ff), cw_hex(0xd8b04aff) };
   for (int i = 0; i < 5; i++) {
     float x = r.x + ts * 0.75f + (float)i * ts * (V.players >= 4 ? 2.15f : 2.45f), y = r.y + ts * 1.78f;
+    if (beside) x = r.x + ts * (i % 2 ? 2.85f : 0.85f), y = r.y + ts * (3.75f + 1.3f * (float)(i / 2)); /* two to a row down the panel */
     bh_icon(icons[i], cw_v2(x, y), ts * 0.78f, ic[i]);
     snprintf(line, sizeof line, "%d", vals[i]);
     cw_r2d_text(f, line, cw_v2(x + ts * 0.52f, y - ts * 0.5f), &(cw_text_style){ .size = ts * 0.88f, .color = CW_WHITE, .own_backdrop = true });

@@ -64,13 +64,18 @@ static inline t3_vec3 ly_kin_at_site(int site, int seat, int k, int players) {
 /* the seats' mats: in a row along the near edge. At four seats the row fills the table's width and each seat's held
  * cards fan past its mat's front edge; with two or three seats each mat (and everything on it) grows into the room the
  * missing mats used (bk_seat_areas), as far as the depth above the prompt line lets it, and the held cards stand in a
- * column at the mat's right instead (the depth that row took goes to the mat). */
+ * column at the mat's right instead (the depth that row took goes to the mat). Two seats (the camera a little closer,
+ * as it always was) stand apart at the table's two sides, clear of the prompt line in the middle, so they can reach
+ * further down the screen. */
 #define LY_ROOM_W4 18.25f    /* the four-seat row's width */
 #define LY_ROOM_W 22.0f      /* fewer seats: the table's width the screen shows at the mats' depth */
 #define LY_ROOM_Z0 5.05f     /* the mats' back edge: clear of the board and the line under it */
 #define LY_ROOM_D 4.4f       /* to the prompt line at the screen's foot, at the table camera */
 #define LY_ROOM_D4 4.7f      /* four seats: the mats and the card row past them, as before */
 #define LY_COL_W 1.05f       /* two or three seats: the held cards' column right of a mat */
+#define LY_ROOM2_X 3.4f      /* two seats: each side's room from here out (the prompt line between them) */
+#define LY_ROOM2_W 7.2f
+#define LY_ROOM2_D 4.45f     /* to the screen's foot at the two-seat camera */
 static inline bool ly_cards_beside(int players) { return players < 4; }
 typedef struct ly_seat_t { float x, z, s; } ly_seat_t;
 static inline ly_seat_t ly_seat(int seat, int players) {
@@ -82,7 +87,14 @@ static inline ly_seat_t ly_seat(int seat, int players) {
     bk_seat_layout L = { .space = { -0.5f * (side ? LY_ROOM_W : LY_ROOM_W4), LY_ROOM_Z0, side ? LY_ROOM_W : LY_ROOM_W4, side ? LY_ROOM_D : LY_ROOM_D4 }, .w = LY_MAT_W + (side ? LY_COL_W : 0),
                          .h = side ? LY_MAT_D : LY_ROOM_D4, .gap = 0.35f, .arrange = BK_SEATS_ROW, .align_x = 0.5f, .align_y = 0 };
     bk_seat_area a[4];
-    bk_seat_areas(&L, players, a);
+    if (players == 2) /* a side each: the left seat leans toward the middle from the left, the right one from the right */
+      for (int i = 0; i < 2; i++) {
+        L.space = (bk_rect){ i ? LY_ROOM2_X : -LY_ROOM2_X - LY_ROOM2_W, LY_ROOM_Z0, LY_ROOM2_W, LY_ROOM2_D };
+        L.align_x = i ? 0.0f : 1.0f;
+        bk_seat_areas(&L, 1, &a[i]);
+      }
+    else
+      bk_seat_areas(&L, players, a);
     for (int i = 0; i < players; i++)
       cache[players][i] = (ly_seat_t){ a[i].r.x + LY_MAT_W * 0.5f * a[i].scale, a[i].r.y + LY_MAT_D * 0.5f * a[i].scale, a[i].scale };
     done[players] = true;

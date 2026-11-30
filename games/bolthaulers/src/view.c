@@ -13,8 +13,10 @@
 /* ── layout ── */
 
 /* the boards' row: each board (4.5 by 3.3) with its seat panel under it (about 1 deep at the table camera), the back
- * edge under the plaques. Four seats sit closer (the camera is further back for them); fewer keep the gap their
- * panels need, across the width three boards fill, and two grow as far as the screen's foot lets them. */
+ * edge under the plaques. Four seats sit closer (the camera is further back for them); three keep the gap their
+ * panels need, across the width three boards fill. Two seats' panels stand beside their boards' outer edges instead
+ * (bh_seat_panel_beside), so the boards take the depth the panels used, down to the screen's foot. */
+bool bh_seat_panel_beside(int players) { return players == 2; }
 #define BOARD_W (BH_W * BH_CELL + 0.3f)
 #define BOARD_D (BH_H * BH_CELL + 0.3f)
 #define SEAT_D (BOARD_D + 1.03f)
@@ -27,7 +29,9 @@ static board_area board_at(int players, int seat) {
     bool four = players >= 4;
     float gap = four ? 0.25f : 0.9f, w = 3 * BOARD_W + 2 * gap;
     if (four) w = 4 * BOARD_W + 3 * gap;
-    bk_seat_layout L = { .space = { -0.5f * w, 2.55f - BOARD_D * 0.5f, w, 4.65f }, .w = BOARD_W, .h = SEAT_D, .gap = gap, .max_scale = four ? 1 : 0,
+    bool beside = bh_seat_panel_beside(players);
+    bk_seat_layout L = { .space = { -0.5f * w, 2.55f - BOARD_D * 0.5f, w, beside ? 4.3f : 4.65f }, .w = BOARD_W, .h = beside ? BOARD_D : SEAT_D, .gap = gap,
+                         .max_scale = four ? 1 : 0,
                          .arrange = BK_SEATS_ROW, .align_x = 0.5f, .align_y = 0 };
     bk_seat_area a[4];
     bk_seat_areas(&L, players, a);

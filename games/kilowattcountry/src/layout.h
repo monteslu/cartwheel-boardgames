@@ -3,6 +3,9 @@
 #ifndef KILOWATTCOUNTRY_LAYOUT_H
 #define KILOWATTCOUNTRY_LAYOUT_H
 
+#include <stdbool.h>
+
+#include "boardkit/bk_view.h"
 #include "rules.h"
 #include "three.h"
 
@@ -51,15 +54,48 @@ static inline t3_vec3 ly_fuel_cell(int f, int cell) {
   float w = f == KC_URANIUM ? LY_FUEL_W / 12.0f : LY_FUEL_W / 8.0f;
   return (t3_vec3){ LY_FUEL_X0 + (float)cell * w + w * 0.5f, 0.05f, ly_fuel_row_z(f) };
 }
-/* the players' trays along the near edge */
-static inline float ly_tray_x(int seat, int players) { return ((float)seat - (float)(players - 1) * 0.5f) * (LY_TRAY_W + 0.35f); }
-static inline t3_vec3 ly_tray(int seat, int players) { return (t3_vec3){ ly_tray_x(seat, players), LY_TRAY_Y, LY_TRAY_Z }; }
-static inline t3_vec3 ly_tray_card(int seat, int k, int players) {
-  return (t3_vec3){ ly_tray_x(seat, players) - 1.3f + (float)k * 1.3f, LY_TRAY_Y + 0.03f, LY_TRAY_Z - 0.15f };
+/* the players' trays along the near edge. At four seats the row fills the table's width; with fewer seats each tray
+ * (its plant cards and the fuel on them too) grows into the room the missing trays used (bk_seat_areas): up to the
+ * map's near edge and down to the prompt line, across the table's width the screen shows. */
+#define LY_ROOM4_X0 (-10.525f) /* four seats: the row as it always was */
+#define LY_ROOM4_Z0 3.8f
+#define LY_ROOM_X0 (-10.525f)  /* fewer seats: the same width (the focus card stands left of it) */
+#define LY_ROOM_Z0 3.0f        /* clear of the map's near edge (2.6) */
+#define LY_ROOM_Z1 6.5f        /* the prompt line at the screen's foot */
+typedef struct ly_seat_t { float x, z, s; } ly_seat_t;
+static inline ly_seat_t ly_seat(int seat, int players) {
+  static ly_seat_t cache[5][4];
+  static bool done[5];
+  if (players < 1 || players > 4 || seat < 0 || seat >= players) return (ly_seat_t){ 0, LY_TRAY_Z, 1 };
+  if (!done[players]) {
+    bool four = players >= 4;
+    float x0 = four ? LY_ROOM4_X0 : LY_ROOM_X0, z0 = four ? LY_ROOM4_Z0 : LY_ROOM_Z0;
+    bk_seat_layout L = { .space = { x0, z0, -2 * x0, LY_ROOM_Z1 - z0 }, .w = LY_TRAY_W, .h = LY_TRAY_D, .gap = 0.35f, .arrange = BK_SEATS_ROW,
+                         .align_x = 0.5f, .align_y = 0 };
+    bk_seat_area a[4];
+    bk_seat_areas(&L, players, a);
+    for (int i = 0; i < players; i++) cache[players][i] = (ly_seat_t){ a[i].r.x + a[i].r.w * 0.5f, a[i].r.y + a[i].r.h * 0.5f, a[i].scale };
+    done[players] = true;
+  }
+  return cache[players][seat];
 }
-/* fuel stored on a plant card: a row along the card's near edge */
-static inline t3_vec3 ly_card_fuel(t3_vec3 card, int i) {
-  return (t3_vec3){ card.x - 0.45f + (float)(i % 4) * 0.3f, card.y + 0.06f, card.z + 1.0f + (float)(i / 4) * 0.24f };
+static inline float ly_tray_s(int seat, int players) { return ly_seat(seat, players).s; }
+static inline float ly_tray_x(int seat, int players) { return ly_seat(seat, players).x; }
+static inline float ly_tray_z(int seat, int players) { return ly_seat(seat, players).z; }
+static inline t3_vec3 ly_tray(int seat, int players) { return (t3_vec3){ ly_tray_x(seat, players), LY_TRAY_Y, ly_tray_z(seat, players) }; }
+static inline t3_vec3 ly_tray_card(int seat, int k, int players) {
+  ly_seat_t m = ly_seat(seat, players);
+  return (t3_vec3){ m.x + (-1.3f + (float)k * 1.3f) * m.s, LY_TRAY_Y + 0.03f, m.z - 0.15f * m.s };
+}
+/* fuel stored on a plant card (at its tray's scale s): a row along the card's near edge */
+static inline t3_vec3 ly_card_fuel(t3_vec3 card, int i, float s) {
+  return (t3_vec3){ card.x + (-0.45f + (float)(i % 4) * 0.3f) * s, card.y + 0.06f * s, card.z + (1.0f + (float)(i / 4) * 0.24f) * s };
+}
+/* a piece's scale where it stands: its tray's scale on the trays, 1 on the map, eased between */
+static inline float ly_scale_at(t3_vec3 p, int seat, int players) {
+  float t = (p.z - 2.6f) / 0.8f;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  return 1 + (ly_tray_s(seat, players) - 1) * t;
 }
 
 #endif

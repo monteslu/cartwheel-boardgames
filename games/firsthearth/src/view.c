@@ -591,9 +591,9 @@ void view_start(const tg_game *g) {
   V.dice_n = 0;
   V.banner[0] = V.roll_text[0] = 0;
   bk_deltas_init(&V.deltas);
-  /* the camera: the whole board and the mats, from the near side; the same at every seat count, so the board keeps
-   * its place and size and fewer seats' room goes to their mats */
-  cw_node3d_set_position(V.camera, v3(0, 21.0f, 18.0f));
+  /* the camera: the whole board and the mats, from the near side (two seats a little closer, as always) */
+  float wide = n > 2 ? 1.0f : 0.92f;
+  cw_node3d_set_position(V.camera, v3(0, 21.0f * wide, 18.0f * wide));
   cw_node3d_look_at(V.camera, v3(0, 0, 2.4f), v3(0, 1, 0));
 }
 
@@ -1018,7 +1018,7 @@ static const char *const HELP[] = {
  * the person against CPUs gets the most room where the row lets it */
 static void hud_seats(const tg_game *g, cw_vec2 sz, bk_seat_area out[4]) {
   float u = sz.y / 720.0f;
-  bk_seat_layout L = { .space = { sz.x * 0.5f - 621 * u, 10 * u, 1242 * u, 84 * u }, .w = 300 * u, .h = 64 * u, .gap = 14 * u,
+  bk_seat_layout L = { .space = { sz.x * 0.5f - 621 * u, 10 * u, 1242 * u, g->players == 2 ? 64 * u : 84 * u }, .w = 300 * u, .h = 64 * u, .gap = 14 * u,
                        .arrange = BK_SEATS_ROW, .align_x = 0.5f, .align_y = 0 };
   int people = 0;
   for (int i = 0; i < g->players; i++) people += !tg_seat_cpu(g, i);
@@ -1040,7 +1040,8 @@ void view_hud(const tg_game *g, float dt) {
   const tr_state *s = &g->shown;
   int n = g->players;
   view_stage = 10;
-  /* seats along the top: four fill the width; fewer grow (bk_seat_areas) down to the board's top edge, text and all */
+  /* seats along the top: four fill the width; three grow (bk_seat_areas) down to the board's top edge, text and all; two keep
+   * their size (the two-seat camera brings the board up under them) */
   bk_seat_area pa[4];
   hud_seats(g, sz, pa);
   for (int i = 0; i < n; i++) {
@@ -1122,7 +1123,9 @@ void view_hud(const tg_game *g, float dt) {
     int deck = 0;
     for (int c = 0; c < TR_NCARDS; c++) deck += s->card_left[c];
     snprintf(line, sizeof line, "Round %d   cards left %d", s->round, deck);
-    text(line, 16 * u, sz.y - 34 * u, 17 * u, rgba(0xe8dcc4cc), CW_ALIGN_LEFT);
+    /* (two seats' mats reach the screen's foot at its sides: the line stands over the left mat instead) */
+    float ry = g->players == 2 ? to_screen(v3(0, 0, LY_ROOM_Z0)).y - 30 * u : sz.y - 34 * u;
+    text(line, 16 * u, ry, 17 * u, rgba(0xe8dcc4cc), CW_ALIGN_LEFT);
   }
   view_stage = 13;
   /* the roll line and the round banner, eased in and out */
