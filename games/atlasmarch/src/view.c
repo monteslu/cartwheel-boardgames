@@ -453,7 +453,7 @@ static void sync_table(float dt) {
   am_game *g = AV.g;
   int turn = bk_match_turn(g->match);
   bool over = bk_match_over(g->match);
-  float now = (float)cw_time();
+  float now = am_clock();
   bool person = turn >= 0 && !am_game_is_cpu(g, turn);
   /* the hand of the player to move: face up, picked cards lifted */
   for (int i = 0; i < LY_HAND; i++) {

@@ -442,7 +442,7 @@ static void draw_results(const char *const *names) {
 static void draw_battle(const am_state *s) {
   if (AV.dice_n == 0 || AV.die_t > 6.0f) return;
   cw_vec2 sz = cw_r2d_canvas_size();
-  cw_vec2 p = am_view_screen((t3_vec3){ -3.35f, LY_BOARD_Y, 4.35f });
+  cw_vec2 p = am_view_screen((t3_vec3){ -1.6f, LY_BOARD_Y, 3.7f });
   char line[96];
   if (s->rolls > 1) snprintf(line, sizeof line, "%d rolls: attack -%d, defence -%d", s->rolls, s->lost_a, s->lost_d);
   else snprintf(line, sizeof line, "attack -%d, defence -%d", s->lost_a, s->lost_d);
@@ -466,7 +466,7 @@ static void draw_focus(void) {
   cw_vec2 b = am_view_screen((t3_vec3){ c.x + hw, c.y - hh * sy, c.z + hh * cy });
   cw_vec2 sz = cw_r2d_canvas_size();
   cw_rect r = cw_rect_make(fminf(a.x, b.x), fminf(a.y, b.y), fabsf(b.x - a.x), fabsf(b.y - a.y));
-  float pulse = 0.75f + 0.25f * sinf((float)cw_time() * 3.0f);
+  float pulse = 0.75f + 0.25f * sinf(am_clock() * 3.0f);
   cw_r2d_round_rect_lines(r, sz.y * 0.008f, sz.y * 0.005f, 6, rgb(AM_SEAT_RGB[turn], pulse));
 }
 

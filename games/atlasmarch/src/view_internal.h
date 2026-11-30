@@ -67,6 +67,9 @@ typedef struct am_view_state {
 } am_view_state;
 
 extern am_view_state AV;
+/* the clock the swells and bobs run on: frames, not the wall clock, so every host draws a frame alike */
+#include "cartwheel/platform.h"
+static inline float am_clock(void) { return (float)cw_frame_index() / 60.0f; }
 extern const uint32_t AM_SEAT_RGB[AM_MAX_P + 1];
 extern const char *const AM_SEAT_NAMES[AM_MAX_P];
 

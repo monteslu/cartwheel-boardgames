@@ -13,7 +13,7 @@ mkdir -p "$OUT" "$ART" "$ROOT/docs/screenshots"
 if [ "${1:-}" = --shots-inner ]; then # (inside the GPU lock)
   s() { node "$ROOT/scripts/romdev-shot.mjs" "$@"; }
   s "$AUTO" ${F1:-3000} "$OUT/play-1.png" ATLASMARCH_SEED=5
-  s "$AUTO" ${F2:-1200} "$OUT/play-2.png" ATLASMARCH_SEED=9 ATLASMARCH_SEATS=c1,c2,c0,c1 ATLASMARCH_GOAL=1
+  s "$AUTO" ${F2:-700} "$OUT/play-2.png" ATLASMARCH_SEED=9 ATLASMARCH_SEATS=c1,c2,c0,c1 ATLASMARCH_GOAL=1
   s "$GAME" ${F3:-300} "$OUT/play-3.png" ATLASMARCH_SEED=3 ATLASMARCH_SEATS=p,c1,c2 ATLASMARCH_HELP=0
   s "$AUTO" ${F4:-2200} "$OUT/play-4.png" ATLASMARCH_SEED=5 ATLASMARCH_SEATS=c2,c0
   s "$AUTO" ${FK:-3000} "$OUT/key-0.png" --size 3840x2160 ATLASMARCH_SEED=5 BK_NO_HUD=1
