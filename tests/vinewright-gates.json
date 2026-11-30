@@ -147,7 +147,7 @@
   },
   {
     "name": "vinewright-idle-seat",
-    "note": "The newcomer game again with a second pad connected that belongs to no seat and presses buttons all game: it must change nothing and block nothing (the same moves and points as vinewright-newcomer). The control presses the same buttons on the newcomer's own pad, which changes the game.",
+    "note": "The newcomer game again with a second pad connected that belongs to no seat and presses buttons all game: it must change nothing and block nothing (the same moves and points as vinewright-newcomer). The control seats a second person on that pad (VINEWRIGHT_SEATS=p,p): the same presses then play that seat, which changes the game.",
     "app": "vinewright",
     "frames": 10000,
     "env": {
@@ -157,7 +157,12 @@
       "VINEWRIGHT_SEED": "6"
     },
     "input": "vinewright-idle-pad2.json",
-    "controlInput": "vinewright-idle-pad1.json",
+    "controlEnv": {
+      "VINEWRIGHT_SEATS": "p,p",
+      "VINEWRIGHT_NEWCOMER": "1",
+      "VINEWRIGHT_FAST": "1",
+      "VINEWRIGHT_SEED": "6"
+    },
     "hosts": [
       "native",
       "romdev"

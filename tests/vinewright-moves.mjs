@@ -147,6 +147,12 @@ async function match(seed) {
       if (!pick && moves.some((x) => x.type === M.BUILD) && need(M.UPROOT)) pick = moves.find((x) => x.type === M.BUILD && x.a === S_PLOUGH);
       if (!pick && need(M.DONE)) pick = moves.find((x) => x.type === M.DONE);
       if (!pick && need(M.PASS)) pick = moves.find((x) => x.type === M.PASS);
+      /* still needing wine made or an order filled: winter work. In summer pass early (workers kept for winter); in
+       * winter harvest so there are grapes */
+      if (!pick && s.phase === PH_PLACE && (need(M.MAKE) || need(M.FILL))) {
+        if (s.season === 1) pick = moves.find((x) => x.type === M.PASS);
+        else pick = moves.find((x) => x.type === M.PLACE && x.a === A.HARVEST) ?? moves.find((x) => x.type === M.PLACE && x.a === A.ORDER);
+      }
       pick ??= moves.find((x) => x.type !== M.PASS) ?? moves[0] ?? t[0];
       const type = pick.vine >= 0 ? M.PLANT : pick.type;
       if ((need(M.MAKE) === "pointer" || need(M.FILL) === "pointer") && process.env.VW_MOVES_DEBUG) console.log(`  y${s.year} season ${s.season} phase ${s.phase}: offered [${[...new Set(moves.map((x) => x.type === M.PLACE ? `p${x.a}` : x.type))].join(" ")}] picked ${pick.type === M.PLACE ? `p${pick.a}` : pick.type}`);

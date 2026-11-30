@@ -412,7 +412,7 @@ static void paint_dawn(float w, float h) {
 static void paint_board(float w, float h) {
   float u = h / LY_BOARD_H; /* px per table unit */
   cw_r2d_rect(cw_rect_make(0, 0, w, h), hexc(0xe9d9b4ff));
-  float ox = w * 0.5f, oz = h * 0.5f;
+  float ox = w * 0.5f, oz = h * 0.5f - 1.9f * u; /* the board card is centred at table z 1.9 */
   /* the seasons' columns */
   cw_r2d_round_rect(cw_rect_make(ox + (-11.0f) * u, oz + (-10.6f) * u, 10.8f * u, 15.6f * u), 0.4f * u, 8, hexc(0xf6dfa6ff));
   cw_r2d_round_rect(cw_rect_make(ox + (0.2f) * u, oz + (-10.6f) * u, 10.8f * u, 18.1f * u), 0.4f * u, 8, hexc(0xd5e2ecff));
@@ -614,9 +614,9 @@ void view_init(cw_tree *t) {
   /* the shared board: a walnut tray with the painted board on top */
   t3_material *walnut = physical(0x3a2416, 0.55f, 0);
   box_at(V.root, "BoardRim", LY_BOARD_W + 0.5f, 0.16f, LY_BOARD_H + 0.5f, walnut, v3(0, 0.08f, 0), true);
-  V.board = card(V.root, "Board", LY_BOARD_W, LY_BOARD_H - 4.4f, FACE_BOARD, -1, 1536);
-  cw_node3d_set_position(V.board, v3(0, BOARD_TOP - 0.02f, 2.2f));
-  cw_node dawn = card(V.root, "Dawn", 21.6f, 3.4f, FACE_DAWN, -1, 384);
+  V.board = card(V.root, "Board", LY_BOARD_W, LY_BOARD_H - 3.6f, FACE_BOARD, -1, 1536);
+  cw_node3d_set_position(V.board, v3(0, BOARD_TOP - 0.02f, 1.9f));
+  cw_node dawn = card(V.root, "Dawn", 21.6f, 3.2f, FACE_DAWN, -1, 384);
   cw_node3d_set_position(dawn, v3(0, BOARD_TOP - 0.02f, -12.5f));
   t3_release(walnut);
   for (int d = 0; d < VW_DECKS; d++) {
