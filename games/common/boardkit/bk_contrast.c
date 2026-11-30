@@ -33,7 +33,21 @@ cw_color bk_readable_ratio(cw_color c, cw_color bg, float ratio) {
   /* the way with more room: white on a dark ground, black on a light one */
   float lb = bk_luminance(bg), to = ratio_l(1, lb) >= ratio_l(0, lb) ? 1.0f : 0.0f;
   cw_color end = mix(c, 1, to);
-  if (bk_contrast(end, bg) < ratio) return end;
+  if (bk_contrast(end, bg) < ratio) {
+    /* dimmed text that even white or black cannot carry at its alpha: as dim as the rule allows, no dimmer */
+    if (end.a >= 1) return end;
+    float lo = end.a, hi = 1;
+    cw_color e = end;
+    e.a = 1;
+    if (bk_contrast(e, bg) < ratio) return e;
+    for (int i = 0; i < 20; i++) {
+      e.a = (lo + hi) * 0.5f;
+      if (bk_contrast(e, bg) >= ratio) hi = e.a;
+      else lo = e.a;
+    }
+    e.a = hi;
+    return e;
+  }
   float lo = 0, hi = 1;
   for (int i = 0; i < 24; i++) {
     float m = (lo + hi) * 0.5f;

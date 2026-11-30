@@ -62,7 +62,10 @@ int main(void) {
   cw_color gold = cw_hex(0xe6bc3cff), wood = cw_hex(0x1e1711ff), same = bk_readable(gold, wood);
   CHECK(same.r == gold.r && same.g == gold.g && same.b == gold.b, "a colour that already reads is left alone (gold on dark wood)");
   cw_color half = bk_readable((cw_color){ 0.23f, 0.42f, 0.85f, 0.5f }, wood);
-  CHECK(half.a == 0.5f, "bk_readable keeps the alpha");
+  CHECK(half.a == 0.5f || bk_contrast(half, wood) >= BK_READABLE_AIM - 0.01f, "bk_readable keeps the alpha where it can (%.2f)", (double)half.a);
+  cw_color faint = bk_readable((cw_color){ 0, 0, 0, 0.35f }, cw_hex(0xf2ede0ff));
+  CHECK(bk_contrast(faint, cw_hex(0xf2ede0ff)) >= BK_TEXT_CONTRAST, "a faint dark label on paper is made opaque enough to read: %.2f:1 at alpha %.2f",
+        (double)bk_contrast(faint, cw_hex(0xf2ede0ff)), (double)faint.a);
 
   cw_color blue = bk_seat_color(1), via = bk_ink_on(blue, wood, NULL, 0), direct = bk_seat_ink(1, wood);
   CHECK(via.r == direct.r && via.g == direct.g && via.b == direct.b, "bk_ink_on gives a seat colour its seat ink");

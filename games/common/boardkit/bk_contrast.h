@@ -42,7 +42,8 @@ cw_color bk_over(cw_color top, cw_color under);
 /* Contrast ratio 1..21 of text `fg` (its alpha blended over bg) on the opaque ground `bg`. */
 float bk_contrast(cw_color fg, cw_color bg);
 /* `c` with the same hue, moved toward white (bg dark) or black (bg light) just far enough to reach `ratio` on bg
- * (or as far as it goes: white or black). Unchanged when it already reaches it. Alpha kept. */
+ * (or as far as it goes: white or black, made more opaque when a dimmed colour cannot reach it at its alpha). Unchanged
+ * when it already reaches it. */
 cw_color bk_readable_ratio(cw_color c, cw_color bg, float ratio);
 /* bk_readable_ratio at BK_READABLE_AIM: the call a HUD makes for any coloured text. */
 cw_color bk_readable(cw_color c, cw_color bg);
