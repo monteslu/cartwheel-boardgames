@@ -83,5 +83,36 @@
       "MANDIBLE_SEATS": "-1,0",
       "MANDIBLE_NEWCOMER": "lost"
     }
+  },
+  {
+    "name": "mandible-tips",
+    "app": "mandible_auto",
+    "frames": 4000,
+    "env": {
+      "BK_TIP_SWEEP": "1",
+      "MANDIBLE_SEED": "5"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "MANDIBLE_SEED": "5",
+      "BK_TIP_DROP": "pressure"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_things",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "the tooltip sweep (bk_tip.h): through a CPU game every pick and every table and HUD region (pieces, tray stacks, the spaces on offer, the side panels, their tray counts and the Empress hexes) is described every frame, the pointer can rest on each, and every kind of the inventory is seen. No zoom gate: the pieces are carved models with no painted face. Control: the Empress hexes words removed must fail"
   }
 ]

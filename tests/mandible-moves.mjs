@@ -16,6 +16,7 @@ import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { tipHover } from './lib/tiphover.mjs';
 
 const argv = process.argv.slice(2);
 if (!process.env.CW_GPU_SUITE_INNER) {
@@ -62,6 +63,7 @@ async function run(gpu) {
     await h.step(60);
     let s = await g();
     check(s.phase === 1 && s.turn === 0, `${gpu}: a match of two people is in play, Ivory to move (phase ${s.phase}, turn ${s.turn})`);
+    await tipHover(h, check, `${gpu}: the Ebony panel`, 0.84, 0.09);
     const enter = async (how, kind) => {
       await h.command(`setup ${kind === PASS ? 'pass' : 'moves'}`);
       await h.step(10);

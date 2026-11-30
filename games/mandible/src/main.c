@@ -20,6 +20,7 @@
 #include "match.h"
 #include "rules.h"
 #include "sound.h"
+#include "tips.h"
 
 #include "cartwheel/core.h"
 #include "cartwheel/debug.h"
@@ -869,6 +870,8 @@ static void draw_help(cw_vec2 sz, bool in_play) {
     }
     t += len + (end ? 1 : 0);
   }
+  cw_prompt_text(cw_ui_font_sans(), "Rest the cursor or the pointer on anything to read it;   {look} look closer", -1, (cw_vec2){ sz.x * 0.5f, r.y + s * 13.2f }, s * 0.9f,
+                 rgba(0.93f, 0.90f, 0.83f, 1), CW_ALIGN_CENTER);
   /* on the title page the shell draws the way back: only the page turn is offered there */
   cw_prompt_text(cw_ui_font_sans(), in_play ? "{left|right} page    {confirm} play" : "{ui_left|ui_right} page", -1, (cw_vec2){ sz.x * 0.5f, r.y + r.h - s * 1.8f }, s * 0.95f,
                  rgba(1, 1, 1, 0.9f), CW_ALIGN_CENTER);
@@ -942,6 +945,49 @@ static void draw_hud(void) {
   }
 }
 
+/* where the tooltips' things are on the canvas this frame */
+static void tips(float dt) {
+  static md_tips_view v;
+  cw_view3d views[1];
+  if (cw_canvas_views3d(G.tree, views, 1) < 1) { md_tips_hide(dt); return; }
+  cw_rect vr = views[0].rect;
+  cw_node cam = views[0].camera;
+  sw_pick p[MAX_PICKS];
+  int n = match_picks(&G.m, p, MAX_PICKS);
+  for (int i = 0; i < n; i++) {
+    cw_vec2 q = cw_camera3d_world_to_screen(cam, vr, (t3_vec3){ p[i].x, pick_y(&p[i]), p[i].z }, NULL);
+    v.pick_px[2 * i] = q.x, v.pick_px[2 * i + 1] = q.y;
+  }
+  /* a hexagonal piece's box on the canvas: its top corners */
+  const sw_state *s = &G.m.st;
+  for (int id = 0; id < SW_PIECES; id++) {
+    t3_vec3 c = G.shown[id];
+    if (!s->p[id].placed) {
+      int top = hand_top_id(s, s->p[id].side, s->p[id].kind);
+      if (top >= 0) c = G.shown[top];
+    }
+    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+    for (int k = 0; k < 6; k++) {
+      float a = (float)k * 1.0472f;
+      cw_vec2 q = cw_camera3d_world_to_screen(cam, vr, (t3_vec3){ c.x + cosf(a) * ART_PIECE_RADIUS * 0.9f, c.y + ART_PIECE_HEIGHT, c.z + sinf(a) * ART_PIECE_RADIUS * 0.9f }, NULL);
+      x0 = fminf(x0, q.x), y0 = fminf(y0, q.y), x1 = fmaxf(x1, q.x), y1 = fmaxf(y1, q.y);
+    }
+    cw_rect r = { x0, y0, x1 - x0, y1 - y0 };
+    if (s->p[id].placed) v.piece_rect[id] = r;
+    else v.tray_rect[s->p[id].side][s->p[id].kind] = r;
+  }
+  /* the panels (draw_hud's layout) */
+  cw_vec2 sz = cw_r2d_canvas_size();
+  float u = sz.y * 0.026f;
+  for (int side = 0; side < 2; side++) {
+    float x = side ? sz.x - u * 20.5f : u, y = u, w = u * 19.5f;
+    v.panel[side] = (cw_rect){ x, y, w, u * 5.4f };
+    for (int k = 0; k < SW_KINDS; k++) v.panel_tray[side][k] = (cw_rect){ x + u * 1.5f + (float)k * u * 3.1f - u * 0.6f, y + u * 1.9f, u * 2.8f, u * 2.3f };
+    v.panel_pressure[side] = (cw_rect){ x + w - u * 3.5f, y + u * 1.4f, u * 3.0f, u * 3.0f };
+  }
+  md_tips_draw(&G.m, &v, dt);
+}
+
 /* the title's How to play page (bk_title): the card play opens, both pages */
 static void how_to_play(cw_vec2 canvas, void *user) {
   (void)user;
@@ -983,6 +1029,8 @@ static void render(void *user, double alpha) {
   if (play && cw_shell_hud_shown() && !bk_hud_hidden()) {
     draw_hud();
     if (G.m.help) draw_help(sz, true);
+    if (G.m.help) md_tips_hide(dt); /* the card covers the table */
+    else tips(dt);
   }
   cw_r2d_end();
   cw_shell_draw();
@@ -998,6 +1046,7 @@ static void init(void *user) {
   cw_shell_init(&d);
   cw_input_pointer_channel(true); /* clicks and taps go into the recording, the replay and the input hash */
   match_bind_actions(G.act);
+  md_tips_init(G.act); /* after the game's actions: adds look */
   build_scene();
   sound_init();
   for (int i = 0; i < SW_PIECES; i++) {
