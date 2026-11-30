@@ -30,6 +30,8 @@ int main(int argc, char **argv) {
   wo_cpu_cfg cfgA, cfgB;
   wo_cpu_game_make(&gA, &cfgA, la, players, wA);
   wo_cpu_game_make(&gB, &cfgB, lb, players, wB);
+  if (getenv("WO_KEEP_A")) cfgA.keep = atoi(getenv("WO_KEEP_A")); /* (experiments: A's actions kept per choice, nodes, depth) */
+  int nodesA = getenv("WO_NODES_A") ? atoi(getenv("WO_NODES_A")) : 0, depthA = getenv("WO_DEPTH_A") ? atoi(getenv("WO_DEPTH_A")) : 0;
   int quiet = getenv("WO_QUIET") != NULL;
   int wa = 0, wb = 0;
   long sa = 0, sb = 0;
@@ -47,6 +49,8 @@ int main(int argc, char **argv) {
       cw_search_options o;
       wo_cpu_options(lv[seat], players, &o);
       o.seed = bk_seed_mix(bk_seed_mix(seed0 + (uint64_t)gi, (uint64_t)seat), bk_match_hash(m));
+      if (seat == aseat && nodesA) o.max_nodes = nodesA;
+      if (seat == aseat && depthA) o.max_depth = depthA;
       cw_search *se = cw_search_new(seat == aseat ? &gA : &gB, &o);
       bk_move mv;
       if (!cw_search_run(se, bk_match_state(m), &mv)) CW_FATAL("bench: search refused");

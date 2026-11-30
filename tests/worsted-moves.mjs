@@ -98,8 +98,8 @@ export function effect(want, b, a, seat) {
   switch (want) {
   case K.build: return a.phase === PH.card && a.tiles[seat] >= b.tiles[seat];
   case K.link: return a.links[seat] === b.links[seat] + 1;
-  case K.sell: return a.flipped[seat] === b.flipped[seat] + 1 || a.phase === PH.sellm || a.era !== b.era;
-  case K.market: return a.flipped[seat] === b.flipped[seat] + 1 || a.era !== b.era;
+  case K.sell: return a.flipped[seat] > b.flipped[seat] || a.phase === PH.sellm || a.era !== b.era; /* (its beer may flip a brewery of yours too) */
+  case K.market: return a.flipped[seat] > b.flipped[seat] || a.era !== b.era;
   case K.develop: return b.phase === PH.act ? a.phase === PH.card : a.phase !== PH.dev2 || a.turn !== seat;
   case K.loan: return a.money[seat] === b.money[seat] + 30 && a.phase === PH.card;
   case K.scout:

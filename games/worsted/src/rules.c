@@ -972,8 +972,8 @@ uint64_t wo_hash(const wo_state *s) { return cw_hash_bytes(s, sizeof *s, 0); }
  * ends (flipped and likely to flip); and the money and income still to come, turned into points by the actions left
  * to spend them. The weights (WO_EVAL_DEFAULT) were tuned by self-play (tools/tune-cpu.mjs). */
 const float WO_EVAL_DEFAULT[WO_EVAL_N] = {
-  /* 0 carry: a flipped tile that stays */ 1.11f, /* 1 sell chance, market and beer */ 0.9f, /* 2 market, no beer */ 0.36f,
-  /* 3 no market */ 0.3f, /* 4 colliery chance, 1 left */ 0.45f, /* 5 per cube more */ 0.048f, /* 6 link future factor */ 1.5f,
+  /* 0 carry: a flipped tile that stays */ 1.665f, /* 1 sell chance, market and beer */ 0.9f, /* 2 market, no beer */ 0.54f,
+  /* 3 no market */ 0.45f, /* 4 colliery chance, 1 left */ 0.27f, /* 5 per cube more */ 0.072f, /* 6 link future factor */ 1.5f,
   /* 7 points per pound */ 0.195f, /* 8 points an action can make */ 2.7f, /* 9 cash short of 10, per pound */ 0.375f,
   /* 10 reach per place */ 0.18f, /* 11 reach per market */ 0.8f, /* 12 hand */ 0.15f, /* 13 income steps to levels */ 1.013f,
   /* 14 rivals' share */ 0.21f, /* 15 links unbuilt hope */ 2.25f, /* 16 ironworks chance */ 1.125f, /* 17 per cube */ 0.12f,
