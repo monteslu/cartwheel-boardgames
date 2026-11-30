@@ -51,6 +51,7 @@ and open one in any wasmcart player.
 | [Hoardwake](#hoardwake) | 1-4 | sneak into a dragon's warren, build a deck of thieves, grab a treasure and get out | playable |
 | [Atlas March](#atlas-march) | 1-4 | raise armies, roll the dice and take the world region by region | playable |
 | [Vinewright](#vinewright) | 2-4 | grow a hillside vineyard through the seasons, make wine and fill orders, every hand face up | playable |
+| [Tideholm](#tideholm) | 1-4 | settle a new island each game, build and trade with every hand face up | playable |
 
 <!-- One section per game, in the table's order. Template:
 ### <Title>
@@ -423,6 +424,18 @@ someone reaches 20 points is the last; the most points wins.
 - **Players:** 2-4, any mix of people and computer opponents at Easy, Normal or Hard; one person plays a Normal computer
 - **Folder:** `games/vinewright`
 - **Credits:** inspired by Viticulture Essential Edition
+
+### Tideholm
+
+![Players settling a new island of pinewoods, clay pits, kelp shallows, salt flats and basalt cliffs: hamlets and paths in each colour, the corsair's ship on a land, every hand face up on the left and the turn's plaques on the right](docs/screenshots/tideholm.jpg)
+Each game deals a new island. Roll two dice each turn: every land showing the number yields its card to the hamlets
+and towns on its corners. Spend timber, clay, kelp, salt and basalt on paths, hamlets, towns and charts, trade with the
+bank or offer a trade to another player, and keep the corsair off your lands. Every hand is face up. The first to ten
+points wins.
+
+- **Players:** 3-4, any mix of people and computer opponents; one or two people get Normal computer opponents to make three
+- **Folder:** `games/tideholm`
+- **Credits:** inspired by Catan
 
 ## For developers
 

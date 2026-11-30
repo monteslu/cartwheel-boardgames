@@ -1015,7 +1015,7 @@ float th_newcomer_bonus(const th_state *s, int seat, bk_move m, const bool done[
     int8_t vic[TH_MAX_PLAYERS];
     if (th_victims(s, seat, a, vic) >= 2) v += 60;
   }
-  if (k == TH_MV_BUY && done[TH_MV_BUY]) v += done[TH_MV_TOWN] ? (done[TH_MV_PICK] ? 0 : 40) : -20; /* a town first */
+  if (k == TH_MV_BUY && done[TH_MV_BUY] && !done[TH_MV_PICK]) v += done[TH_MV_TOWN] ? 90 : 15; /* a town first, then charts until one picks cards */
   if (k == TH_MV_BANK && !done[TH_MV_TOWN] && (th_mv_b(m) == TH_R_SALT || th_mv_b(m) == TH_R_BASALT) &&
       s->p[seat].res[th_mv_b(m)] < TH_COST_TOWN[th_mv_b(m)] && s->p[seat].hamlets_left < TH_HAMLETS &&
       s->p[seat].res[th_mv_a(m)] - th_ratio(s, seat, th_mv_a(m)) >= TH_COST_TOWN[th_mv_a(m)])

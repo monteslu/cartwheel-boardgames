@@ -405,7 +405,7 @@ static void draw_panels(void) {
     icon_path(bx, cy, u * 0.09f, lp ? cw_hex(0xf2c64aff) : rgb(TH_SEAT_RGB[p], 1));
     snprintf(line, sizeof line, "%d", pl->path_len);
     text(bx + u * 0.12f, cy - u * 0.11f, u * 0.19f, lp ? cw_hex(0xf2d27aff) : cw_hex(0xd8d0c0ff), line, 0, 0);
-    icon_ship(bx + u * 0.5f, cy, u * 0.085f);
+    for (int k = 0; k < 3; k++) icon_ship(bx + u * (0.4f + 0.09f * (float)k), cy + u * (0.04f - 0.04f * (float)k), u * 0.06f); /* the fleet: Privateers played */
     snprintf(line, sizeof line, "%d", pl->played_privateers);
     text(bx + u * 0.62f, cy - u * 0.11f, u * 0.19f, lf ? cw_hex(0xf2d27aff) : cw_hex(0xd8d0c0ff), line, 0, 0);
     if (lp) cw_r2d_round_rect_lines(cw_rect_make(bx - u * 0.14f, cy - u * 0.14f, u * 0.46f, u * 0.28f), u * 0.06f, u * 0.02f, 6, cw_hex(0xf2c64aff));

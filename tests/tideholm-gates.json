@@ -1,0 +1,119 @@
+[
+  {
+    "name": "tideholm-cpu-game",
+    "app": "tideholm_auto",
+    "frames": 1800,
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "th.games_done",
+      "th.decisions",
+      "th.cpu_moves",
+      "th.pad_moves",
+      "th.winner",
+      "th.vp",
+      "th.hash",
+      "th.first_over"
+    ],
+    "expect": {
+      "th.games_done": 1,
+      "th.pad_moves": 0
+    },
+    "note": "the self-playing cart: three CPUs (Normal, Hard, Easy) settle the island, roll, build, draw and play charts, trade with each other and the bank (every trade built on the trade table by pressing the pad's actions) until one reaches ten points (frame 1541); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
+  },
+  {
+    "name": "tideholm-cpu-game-4p",
+    "app": "tideholm_auto",
+    "frames": 3300,
+    "env": {
+      "TIDEHOLM_SEATS": "c1,c2,c0,c1"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "th.games_done",
+      "th.decisions",
+      "th.cpu_moves",
+      "th.pad_moves",
+      "th.winner",
+      "th.vp",
+      "th.hash",
+      "th.first_over"
+    ],
+    "expect": {
+      "th.games_done": 1,
+      "th.pad_moves": 0
+    },
+    "note": "four CPUs (Normal, Hard, Easy, Normal): a full four-player game ends with a legal winner (frame 2998), both GPU hosts agree. Control: the run one frame short differs"
+  },
+  {
+    "name": "tideholm-idle-seat",
+    "app": "tideholm",
+    "frames": 600,
+    "env": {
+      "TIDEHOLM_SEATS": "c1,p",
+      "TIDEHOLM_SEED": "7"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "controlEnv": {
+      "TIDEHOLM_SEATS": "p,c1",
+      "TIDEHOLM_SEED": "7"
+    },
+    "fields": [
+      "th.decisions",
+      "th.cpu_moves",
+      "th.turn",
+      "th.help"
+    ],
+    "expect": {
+      "th.decisions": 2,
+      "th.cpu_moves": 2,
+      "th.turn": 1,
+      "th.help": 1
+    },
+    "note": "a CPU (Normal) first and a person who never touches the pad (the how-to-play card still up; a third seat filled by a Normal CPU): the CPU places its hamlet and path under the card and the game waits for the person. Control: the person sits first instead, the idle seat is to place, and nothing is played (0 decisions)"
+  },
+  {
+    "name": "tideholm-newcomer",
+    "app": "tideholm",
+    "frames": 5100,
+    "env": {
+      "TIDEHOLM_SEATS": "p,c0,c0",
+      "TIDEHOLM_SEED": "30",
+      "TIDEHOLM_FAST": "1",
+      "TIDEHOLM_NEWCOMER": "1"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "input": "tideholm-newcomer.json",
+    "controlInput": "tideholm-newcomer-control.json",
+    "fields": [
+      "th.games_done",
+      "th.decisions",
+      "th.pad_moves",
+      "th.cpu_moves",
+      "th.kinds_missing",
+      "th.pad_kinds",
+      "th.hash",
+      "th.first_over"
+    ],
+    "expect": {
+      "th.games_done": 1,
+      "th.kinds_missing": 0
+    },
+    "note": "a newcomer on one pad against two Easy CPUs, using only what the screen offers: the confirm the how-to-play card and every prompt name, every 20 frames, which closes the card and then takes whatever the cursor starts on each time (the newcomer switch starts it on a kind of move not made yet; a trade walks the cursor through the trade table step by step); every move is legal by construction (only legal choices are lit). The game ends with a legal winner (frame 4841) and by then the newcomer has made every kind of move: hamlets, paths, a town, rolls, ending turns, drawing and playing charts, a bank trade, an offer, accepting and declining offers, giving back cards on a 7, moving the corsair, choosing whom it robs and picking cards (th.kinds_missing 0). Control: the same presses on the back action, which only closes the card and takes back a step of a turn, so no game is played"
+  }
+]

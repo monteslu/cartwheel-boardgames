@@ -481,7 +481,7 @@ static void sync_pieces(float dt) {
     th_vert_xz(v, &x, &z);
     if (t0 < 0.55f && TV.bld_t[v] >= 0.55f) TV.stats.buildings_landed++, th_sound_play(TH_SND_LAND, x / 9.0f, b == TH_B_TOWN ? 0.85f : 1.0f);
     float squash = u >= 1 ? 1 : 1 + 0.12f * sinf(u * (float)M_PI);
-    float sc = b == TH_B_TOWN ? 1.6f : 1.8f;
+    float sc = b == TH_B_TOWN ? 1.85f : 2.1f;
     cw_node3d_set_position(TV.bld[v], (t3_vec3){ x, vert_top(s, v) + 0.9f * (1 - ease_out_back(u)), z });
     cw_node3d_set_scale(TV.bld[v], (t3_vec3){ sc / sqrtf(squash), sc * squash, sc / sqrtf(squash) });
     cw_node3d_set_rotation(TV.bld[v], (t3_vec3){ 0, 0.3f * (float)((v % 3) - 1), 0 });
@@ -577,13 +577,13 @@ static void sync_cursor(void) {
       float x, z;
       th_vert_xz(a, &x, &z);
       cw_node3d_set_position(TV.ghost_hamlet[turn], (t3_vec3){ x, vert_top(s, a), z });
-      cw_node3d_set_scale(TV.ghost_hamlet[turn], (t3_vec3){ 1.85f, 1.85f, 1.85f });
+      cw_node3d_set_scale(TV.ghost_hamlet[turn], (t3_vec3){ 2.15f, 2.15f, 2.15f });
     } else if (k == TH_MV_TOWN) {
       ghost = 2;
       float x, z;
       th_vert_xz(a, &x, &z);
       cw_node3d_set_position(TV.ghost_town[turn], (t3_vec3){ x, vert_top(s, a) + 0.01f, z });
-      cw_node3d_set_scale(TV.ghost_town[turn], (t3_vec3){ 1.65f, 1.65f, 1.65f });
+      cw_node3d_set_scale(TV.ghost_town[turn], (t3_vec3){ 1.9f, 1.9f, 1.9f });
     } else if (k == TH_MV_PATH) {
       ghost = 3;
       float x, z, yaw;
