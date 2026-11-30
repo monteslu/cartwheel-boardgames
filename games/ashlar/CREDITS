@@ -10,3 +10,5 @@ files). The launcher art is made from the game's own frames by games/ashlar/tool
 audio is shipped.
 
 Font in the game: Fira Sans, the engine's built-in sans (cartwheel-engine), SIL Open Font License 1.1.
+
+Logo font (the launcher art only, not in the cart): Cinzel, SIL Open Font License 1.1 (games/ashlar/tools/fonts).
