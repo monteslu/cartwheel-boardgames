@@ -290,7 +290,7 @@ static void init(void *user) {
   cw_node3d_look_at(V.cam, (t3_vec3){ 0, 0, 0.75f }, (t3_vec3){ 0, 1, 0 });
   /* the table: a walnut slab and a green felt mat on it (2 cm apart: no shared plane) */
   mesh(V.world, "Table", "BOX", (t3_vec3){ 0, -0.22f, 0.4f }, (t3_vec3){ 13, 0.4f, 8.2f }, 0x3b2110ff, 0.5f);
-  cw_node felt = mesh(V.world, "Felt", "BOX", (t3_vec3){ 0, -0.01f, 0.4f }, (t3_vec3){ 12.2f, 0.02f, 7.4f }, 0x123d29ff, 0.95f);
+  cw_node felt = mesh(V.world, "Felt", "BOX", (t3_vec3){ 0, -0.01f, 0.4f }, (t3_vec3){ 12.2f, 0.02f, 7.4f }, 0x082618ff, 0.95f); /* deep enough that the pale cards stand off it at 3:1 */
   cw_node_set(felt, "receive_shadow", cw_val_bool(true));
   bk_cards_init(V.tree, paint, NULL);
   V.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = TIP_KINDS, .face_kinds = TIP_FACES });

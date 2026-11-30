@@ -53,6 +53,9 @@ jobs:
       # the contrast check's measurement on drawn frames (the rendered-frame check runs through romdev: tests/contrast.mjs)
       - name: Contrast self-test
         run: node tests/contrast.mjs --selftest
+      # Smalti's glass tiles: pattern, stand-off and colour-blind separation on the textures it ships
+      - name: Smalti tiles
+        run: node tests/smalti-tiles.mjs
       # each game's own headless rules tests where it has them (tests/<game>-rules.mjs), each with its controls
       - name: Game rules tests
         run: |
