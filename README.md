@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml/badge.svg)](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml)
 
-Twenty-one tabletop games for one shared screen, built with
+Twenty-two tabletop games for one shared screen, built with
 [cartwheel-engine](https://github.com/monteslu/cartwheel-engine). Every game:
 
 - plays on one screen with up to four people, even when they share a single gamepad;
@@ -43,6 +43,7 @@ and open one in any wasmcart player.
 | [Saltmark](#saltmark) | 1-4 | trade along the routes of the North Sea and the Baltic and open offices in real towns | playable |
 | [Cinder Run](#cinder-run) | 1-4 | race three cars down a road through the ash that falls away behind you | playable |
 | [Bottleworks](#bottleworks) | 1-4 | run a soda bottling works for five rounds while the power price climbs | playable |
+| [Ashlar](#ashlar) | 1-4 | draft cards from open hands over three ages, build a city-state and raise its wonder | playable |
 
 <!-- One section per game, in the table's order. Template:
 ### <Title>
@@ -310,6 +311,18 @@ and store, less the power you draw at a price that keeps rising; the last round 
 - **Players:** 2-4 works, any mix of people and computer opponents; one person plays a Normal computer works
 - **Folder:** `games/bottleworks`
 - **Credits:** inspired by Power Grid: Factory Manager
+
+### Ashlar
+
+![Four city-states late in the third age: their wonders rising stage by stage on stone plinths, cities of coloured cards in columns, and the hand of the seat choosing lifted face up in the middle of the table](docs/screenshots/ashlar.jpg)
+Over three ages, draft cards from hands that lie face up and pass round the table, one seat picking at a time. Build each
+card into your city with goods you make or buy from your neighbours, set it under your wonder to raise the next stage,
+or sell it for coins. Arms are compared with both neighbours after each age; the most points from buildings, wonder,
+coins, battles, trade, societies and learning wins.
+
+- **Players:** 3-4 (computer at Easy, Normal or Hard for any empty seat; with fewer than three people, Normal computer players fill the table)
+- **Folder:** `games/ashlar`
+- **Credits:** inspired by 7 Wonders
 
 ## For developers
 

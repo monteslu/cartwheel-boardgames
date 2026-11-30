@@ -105,10 +105,17 @@ static void layout_targets(as_game *g) {
       if (g->tmove[t] == BK_MOVE_NONE) continue;
       float v = as_move_value(s, g->tmove[t]);
       if (v > bv) bv = v, best = t;
-      if (g->newcomer && !g->cpu[turn] && fresh < 0) {
-        unsigned kinds = s->phase == AS_PH_PICK ? as_card_kinds(s, turn, t) : 1u << move_kind(s, g->tmove[t]);
-        for (int k = AS_KIND_BUILD; k < AS_KINDS_N; k++)
-          if ((kinds >> k & 1) && g->pad_kinds[k] + g->pointer_kinds[k] == 0 && !hidden(g, k, turn)) { fresh = t; break; }
+    }
+    if (g->newcomer && !g->cpu[turn]) { /* the rarest kind not made yet first: a chain, a trade, a stage, a build, a sale */
+      static const int ORDER[5] = { AS_KIND_CHAIN, AS_KIND_TRADE, AS_KIND_STAGE, AS_KIND_BUILD, AS_KIND_SELL };
+      for (int o = 0; o < 5 && fresh < 0; o++) {
+        int k = ORDER[o];
+        if (g->pad_kinds[k] + g->pointer_kinds[k] > 0 || hidden(g, k, turn)) continue;
+        for (int t = 0; t < LY_TARGETS && fresh < 0; t++) {
+          if (g->tmove[t] == BK_MOVE_NONE) continue;
+          unsigned kinds = s->phase == AS_PH_PICK ? as_card_kinds(s, turn, t) : 1u << move_kind(s, g->tmove[t]);
+          if (kinds >> k & 1) fresh = t;
+        }
       }
     }
     if (fresh >= 0) best = fresh;
@@ -196,6 +203,11 @@ void as_game_tick(as_game *g) {
     return;
   }
   int turn = bk_match_turn(g->match);
+  { /* test switch ASHLAR_PAUSE_AT=<age>:<pick>: play stops there (the launcher art's moments) */
+    const char *pa = cw_test_env("ASHLAR_PAUSE_AT");
+    const as_state *s = as_game_state(g);
+    if (pa && pa[0] && pa[1] == 0x3a && (s->age > pa[0] - 0x30 || (s->age == pa[0] - 0x30 && s->pick >= atoi(pa + 2)))) return;
+  }
   cw_shell_set_turn(turn); /* hot seats: the free pads drive the seat whose turn it is */
   if (g->targets_for != bk_match_log_next(g->match)) layout_targets(g);
   for (int p = 0; p < g->players; p++)

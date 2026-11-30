@@ -93,6 +93,7 @@ static float item_w(const item *t, float s) {
 static void paint_effect(int card, float x0, float x1, float cy, float size) {
   item it[AS_ITEMS];
   int n = effect_items(card, it);
+  if (n == 1) size *= 1.3f; /* one thing (points, a symbol, a good): as big as the band holds */
   float total = 0;
   for (int i = 0; i < n; i++) total += item_w(&it[i], size);
   float s = size * (total > x1 - x0 ? (x1 - x0) / total : 1.0f);
@@ -436,7 +437,7 @@ static void draw_foot(void) {
   float mid_w = sz.x * 0.5f, mx = sz.x * 0.5f;
   char line[256];
   if (bk_match_over(AV.g->match)) {
-    if (AV.g->over_ticks > 240) cw_prompt_text(f, "{ok} play again", -1, cw_v2(mx, top + sz.y * 0.05f), sz.y * 0.032f, ink, CW_ALIGN_CENTER);
+    if (AV.g->over_ticks > 240 && as_game_any_person(AV.g)) cw_prompt_text(f, "{ok} play again", -1, cw_v2(mx, top + sz.y * 0.05f), sz.y * 0.032f, ink, CW_ALIGN_CENTER);
     return;
   }
   if (turn < 0) return;

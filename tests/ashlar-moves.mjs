@@ -9,7 +9,8 @@
 // still lacking an input (as.slot_kinds), then that kind's plaque; the pad walks the d-pad toward the choice's point on
 // screen and confirms; the pointer taps to point and taps again to choose. Up to six matches until every kind has both.
 // CONTROLS that must fail: a tap away from every choice, confirm while the how-to-play card is up, and a match with
-// ASHLAR_TEST_HIDE=sell (the table never lights the sell plaque for a person), each run through the same check.
+// ASHLAR_TEST_HIDE=sell (the table never lights the sell plaque for a person; with no other play the person is stuck,
+// and the control stops there), each run through the same check.
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -99,7 +100,7 @@ async function match(seed, hide = '') {
       check(s.hash === b.hash && s.pointer_picks === b.pointer_picks, `${GPU} CONTROL: a tap away from every choice plays no move: caught`);
     }
     for (let guard = 0; s.winner < 0 && guard < 400 && (hide || !allDone()); guard++) {
-      if (!mine(s)) { s = await settle(s); continue; }
+      if (!mine(s)) { s = await settle(s, hide ? 900 : 9000); if (hide && !mine(s)) break; continue; }
       if (s.phase === ACT && s.tkind[9] === 4) sawSell.lit = true;
       if (hide && guard > 24) break;
       let pick = -1, kind = 0;
@@ -120,7 +121,7 @@ async function match(seed, hide = '') {
         if (ok) done[how].add(kind);
         if (ok && !need(kind)) await h.shot(join(OUT, `${GPU}-move-${kind}-${KIND[kind].replace(/ /g, '-')}.png`));
       } else if (!ok) check(false, `${GPU} seed ${seed}: ${KIND[kind]} (choice ${pick}) with the ${how} did not land (cursor ${last?.before.target} -> ${last?.after.target}, phase ${last?.before.phase} -> ${last?.after.phase})`);
-      s = await settle(await st());
+      s = await settle(await st(), hide ? 900 : 9000);
     }
   } finally {
     await h.close();

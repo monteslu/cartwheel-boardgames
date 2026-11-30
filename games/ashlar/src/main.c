@@ -9,7 +9,7 @@
  * than three seats are filled with Normal CPUs), ASHLAR_SEED=<n>, ASHLAR_FAST=1 (CPUs without pauses), ASHLAR_NEWCOMER=1
  * (a person's cursor starts on a kind of move not made yet), ASHLAR_TEST_HIDE=<kind> (the table never offers a person
  * that kind of move: the every-move test's control), ASHLAR_HELP=0 (no how-to-play card at the start),
- * ASHLAR_TEST_MUTE=1 (no sound: the sound check's control), ASHLAR_ONE_MATCH=1 (the self-playing cart stops after one
+ * ASHLAR_TEST_MUTE=1 (no sound: the sound check's control), ASHLAR_PAUSE_AT=<age>:<pick> (play stops there: the art's moments), ASHLAR_ONE_MATCH=1 (the self-playing cart stops after one
  * game), BK_NO_HUD=1 (the launcher art: the table alone). Debug command `replay`: replay the match so far from its own
  * input recording and compare the state (as.replay_match) and the input hash (as.replay_hash_match). */
 #include <math.h>
@@ -36,7 +36,7 @@ static struct {
   uint64_t start_seed;
   int32_t players, phase, age, pick, turn, first, score[AS_MAX_P], coins[AS_MAX_P], stages[AS_MAX_P], shields[AS_MAX_P], city[AS_MAX_P],
       civ[AS_MAX_P], hand[AS_MAX_P], decisions, undos, pointer_picks, pad_moves, cpu_moves, matches, games_done, winner, help, target,
-      target_kind, ntargets, last_kind, kinds_used, kinds_missing, first_over, sounds, sound_kinds;
+      target_kind, ntargets, last_kind, kinds_used, kinds_missing, banner, first_over, sounds, sound_kinds;
   int32_t slot_kinds[AS_HAND], tkind[LY_TARGETS], tpx[LY_TARGETS * 2], pad_kinds[AS_KINDS_N], pointer_kinds[AS_KINDS_N];
   int32_t cards_landed, stages_landed, ghost_shown, coins_flown, battles_shown, lifted_px_w, small_px_w;
   uint32_t hash;
@@ -152,7 +152,7 @@ static void init(void *user) {
   DBG_I("decisions", decisions), DBG_I("undos", undos), DBG_I("pointer_picks", pointer_picks), DBG_I("pad_moves", pad_moves);
   DBG_I("cpu_moves", cpu_moves), DBG_I("matches", matches), DBG_I("games_done", games_done), DBG_I("winner", winner), DBG_I("help", help);
   DBG_I("target", target), DBG_I("target_kind", target_kind), DBG_I("ntargets", ntargets), DBG_I("last_kind", last_kind);
-  DBG_I("kinds_used", kinds_used), DBG_I("kinds_missing", kinds_missing), DBG_I("first_over", first_over), DBG_I("sounds", sounds), DBG_I("sound_kinds", sound_kinds);
+  DBG_I("kinds_used", kinds_used), DBG_I("kinds_missing", kinds_missing), DBG_I("banner", banner), DBG_I("first_over", first_over), DBG_I("sounds", sounds), DBG_I("sound_kinds", sound_kinds);
   DBG_A("tkind", tkind, LY_TARGETS), DBG_A("slot_kinds", slot_kinds, AS_HAND), DBG_A("tpx", tpx, LY_TARGETS * 2), DBG_A("pad_kinds", pad_kinds, AS_KINDS_N);
   DBG_A("pointer_kinds", pointer_kinds, AS_KINDS_N);
   DBG_I("cards_landed", cards_landed), DBG_I("stages_landed", stages_landed), DBG_I("ghost_shown", ghost_shown);
@@ -237,6 +237,7 @@ static void update(void *user, double dt) {
   V.cards_landed = st->cards_landed, V.stages_landed = st->stages_landed, V.ghost_shown = st->ghost_shown;
   V.coins_flown = st->coins_flown, V.battles_shown = st->battles_shown, V.lifted_px_w = st->lifted_px_w, V.small_px_w = st->small_px_w;
   V.sounds = as_sound_count(), V.sound_kinds = as_sound_kinds();
+  V.banner = AV.banner_t > 0;
 }
 
 static void render(void *user, double alpha) {

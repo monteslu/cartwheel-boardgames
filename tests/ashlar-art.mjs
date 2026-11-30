@@ -37,16 +37,16 @@ async function open(app, env, width = 1920, height = 1080) {
 const shot = async (h, name) => { await h.shot(join(OUT, `${name}.png`)); console.log(`${name}: frame ${h.frame}`); };
 
 {
-  const { h, until } = await open('ashlar_auto', 'ASHLAR_SEED=5 ASHLAR_ONE_MATCH=1');
-  await until((s) => s.age === 2 && s.pick >= 3);
-  await h.step(40);
+  const { h, until } = await open('ashlar_auto', 'ASHLAR_SEED=5 ASHLAR_ONE_MATCH=1 ASHLAR_PAUSE_AT=2:3');
+  await until((s) => s.age === 2 && s.pick >= 3 && !s.banner);
+  await h.step(60);
   await shot(h, 'play-1');
   await h.close();
 }
 {
-  const { h, until } = await open('ashlar_auto', 'ASHLAR_SEED=9 ASHLAR_SEATS=c1,c2,c0,c1 ASHLAR_ONE_MATCH=1');
-  await until((s) => s.age === 3 && s.pick >= 4);
-  await h.step(40);
+  const { h, until } = await open('ashlar_auto', 'ASHLAR_SEED=9 ASHLAR_SEATS=c1,c2,c0,c1 ASHLAR_ONE_MATCH=1 ASHLAR_PAUSE_AT=3:4');
+  await until((s) => s.age === 3 && s.pick >= 4 && !s.banner);
+  await h.step(60);
   await shot(h, 'play-2');
   await h.close();
 }
@@ -61,6 +61,7 @@ const shot = async (h, name) => { await h.shot(join(OUT, `${name}.png`)); consol
     if (s.turn === 0 && (s.phase === 3 || s.phase === 4)) await tap('south', 40);
     else await h.step(30);
   }
+  await until((s) => !s.banner);
   await tap('right', 60);
   await shot(h, 'play-3');
   await tap('south', 70);
@@ -70,14 +71,15 @@ const shot = async (h, name) => { await h.shot(join(OUT, `${name}.png`)); consol
 {
   const { h, until } = await open('ashlar_auto', 'ASHLAR_SEED=5 ASHLAR_ONE_MATCH=1');
   await until((s) => s.games_done === 1);
-  await h.step(420);
+  await until((s) => !s.banner);
+  await h.step(60);
   await shot(h, 'play-5');
   await h.close();
 }
 {
-  const { h, until } = await open('ashlar_auto', 'ASHLAR_SEED=9 ASHLAR_SEATS=c1,c2,c0,c1 ASHLAR_ONE_MATCH=1 BK_NO_HUD=1', 3840, 2160);
-  await until((s) => s.age === 3 && s.pick >= 4);
-  await h.step(40);
+  const { h, until } = await open('ashlar_auto', 'ASHLAR_SEED=9 ASHLAR_SEATS=c1,c2,c0,c1 ASHLAR_ONE_MATCH=1 ASHLAR_PAUSE_AT=3:4 BK_NO_HUD=1', 3840, 2160);
+  await until((s) => s.age === 3 && s.pick >= 4 && !s.banner);
+  await h.step(60);
   await shot(h, 'key-0');
   await h.close();
 }

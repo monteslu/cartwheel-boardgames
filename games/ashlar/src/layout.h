@@ -52,7 +52,7 @@ static inline t3_vec3 ly_lifted(int i, int n) {
 /* (in a row: the card on the left, then build, raise and sell; the rest of the hand drops back behind) */
 static inline t3_vec3 ly_chosen(void) { return (t3_vec3){ -3.75f, 3.0f, 0.7f }; }
 static inline t3_vec3 ly_plaque(int i) { return (t3_vec3){ -1.35f + (float)i * 2.4f, 3.0f, 0.95f }; }
-static inline t3_vec3 ly_backed(int i, int n) { return (t3_vec3){ ((float)i - (float)(n - 1) * 0.5f) * 1.25f, 1.1f, -1.0f }; }
+static inline t3_vec3 ly_backed(int i, int n) { return (t3_vec3){ ((float)i - (float)(n - 1) * 0.5f) * 1.25f, 1.0f, -1.9f }; }
 #define LY_PLAQUE_W 2.2f
 #define LY_PLAQUE_H 0.86f
 /* the discard pile (face up, a little untidy) */
