@@ -10,8 +10,12 @@ kilns, pits, furnaces, breweries, boats and trains are built by code in games/wo
 synthesised at load by games/worsted/src/sound.c (no audio files). The launcher art is made from the game's own frames
 by games/worsted/tools/make-art.sh. No third-party art or audio is shipped.
 
-Map data: place positions and river courses are public facts (latitude and longitude rounded to 0.01 degree).
+Map data: place positions and river courses are public facts (latitude and longitude rounded to 0.01 degree). The moor,
+the dales and the vale are painted from the land's real height: the ETOPO 2022 15 arc-second global relief model
+(NOAA National Centers for Environmental Information, ncei.noaa.gov), public domain, pulled along with the places
+as the board's layout moved them.
 
 Font in the game: Fira Sans, the engine's built-in sans (cartwheel-engine), SIL Open Font License 1.1.
-Font in the logo (launcher art only, not in the cart): Alfa Slab One, SIL Open Font License 1.1
-(games/worsted/tools/fonts/AlfaSlabOne-OFL.txt).
+Font in the logo and the board's cartouche (baked into the board texture): Alfa Slab One, SIL Open Font License 1.1
+(games/worsted/tools/fonts/AlfaSlabOne-OFL.txt). The board's other words: Cinzel, SIL Open Font License 1.1
+(games/saltmark/tools/fonts/Cinzel-OFL.txt).

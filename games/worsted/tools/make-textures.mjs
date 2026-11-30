@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 // Worsted art: every texture the game loads, drawn here from the board (data/map.json, made by tools/gen-map.mjs),
-// shapes and noise (Node only, no other inputs).
+// ETOPO 2022's land height (games/common/geo/geo.mjs fetches it, checked by sha256), shapes and noise (Node only;
+// ImageMagick sets the board's words in Alfa Slab One, tools/fonts, and Cinzel, games/saltmark/tools/fonts).
 //
 //   node games/worsted/tools/make-textures.mjs      writes games/worsted/assets/textures/*.png
 //
-// board.png   the map: Pennine moor in the west, the vale to the east, the real rivers, the canals (water between
-//             towpaths) and railways (rails on sleepers) between the places, each town's block of build spaces with the
+// board.png   the map from the land's real height, shaded from the north-west: heather moor on the Pennine tops,
+//             walled pasture in the dales, hedged fields in the vale, woods on the steep valley sides, the towns' streets
+//             of stone terraces round their blocks, a compass rose and a cartouche; the real rivers, the canals (water
+//             between towpaths) and railways (rails on sleepers) between the places, each on a pale verge, each town's block of build spaces with the
 //             industries each takes, the brewing villages, the outside markets with their bonus (world x -8.2..8.2,
 //             z -6.2..6.2 on 2048 x 1549 pixels; src/layout.h uses the same numbers)
 // price.png   the price board: coal 1..7 and iron 1..5, two spaces a price
@@ -15,6 +18,8 @@ import { deflateSync } from 'node:zlib';
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadRelief, lineDistance } from '../../common/geo/geo.mjs';
+import { hillshade, blurGrid, smooth, drawText, compassRose, cartouche, tree } from '../../common/geo/mapart.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, '..', 'assets', 'textures');
@@ -190,56 +195,188 @@ const P = MAP.proj;
 const lonOf = (x) => P.lon0 + (x / KX - MAP.board.w / 2 - P.ox) / (P.kx * P.scale);
 const INK = 0x2e2218;
 
+// the relief grid (ETOPO 2022 at 15 arc-seconds), the fonts the map's words are set in
+const RELIEF = { lon: [-2.8, -0.4], lat: [53.0, 54.25], stride: 1, sha: 'e71a96cef4ccc46f61cce25d8937bf9e0119f6ed36745cfff86d472552822f0e' };
+const SLAB = join(HERE, 'fonts', 'AlfaSlabOne-Regular.ttf'), SERIF = join(HERE, '..', '..', 'saltmark', 'tools', 'fonts', 'Cinzel.ttf');
+const ramp = (stops, v) => {
+  if (v <= stops[0][0]) return hex(stops[0][1]);
+  for (let k = 1; k < stops.length; k++) if (v <= stops[k][0]) return mix(hex(stops[k - 1][1]), hex(stops[k][1]), (v - stops[k - 1][0]) / (stops[k][0] - stops[k - 1][0]));
+  return hex(stops[stops.length - 1][1]);
+};
+// the ground by height: the vale's fields, the dales' walled pasture, the moor's heather and the peat on the tops
+const GROUND = [[0, 0xd2cc8e], [40, 0xc6c684], [120, 0xbfbf7e], [200, 0xbfb67e], [250, 0xbea97e], [330, 0xb49a80], [430, 0xa68b76], [560, 0x9a806c]];
+// the board was laid out by hand from the real places (gen-map.mjs): each place sits where it is pushed to, and the
+// land between is pulled along with them (each place's shift, weighted by nearness, as the rivers are moved). The map
+// under a board point is the real ground at that point less the shift there.
+const SHIFTED = MAP.places.filter((p) => p.kind !== 'm');
+function realAt(x, z) {
+  let sx = 0, sz = 0, sw = 0;
+  for (const p of SHIFTED) {
+    const w = 1 / ((x - p.x) ** 2 + (z - p.z) ** 2 + 0.15);
+    sx += w * (p.x - p.x0), sz += w * (p.z - p.z0), sw += w;
+  }
+  const x0 = x - sx / sw, z0 = z - sz / sw;
+  return [P.lon0 + (x0 - P.ox) / (P.kx * P.scale), P.lat1 - (z0 - P.oz) / P.scale];
+}
+
 function board() {
   const img = image(BW, BH, [0, 0, 0, 1]);
-  // the land: the moor rises in the west (the Pennines, west of about 1.85 degrees west, and the Peak to the south-west),
-  // the vale lies low and green to the east; paper and noise over it all
+  const relief = loadRelief(RELIEF);
+  // height at every pixel through the layout's pull, softened (the grid is coarser than the board) with a little
+  // fine relief of our own so the shading reads as rough ground, not facets
+  let Z = new Float32Array(BW * BH);
   for (let y = 0; y < BH; y++)
     for (let x = 0; x < BW; x++) {
-      const u = x / BW, v = y / BH, n = fbm(x / 160, y / 160, 7, 5), g = fbm(x / 22, y / 22, 3, 3);
-      const lon = lonOf(x);
-      const moor = Math.max(0, Math.min(1, (-1.72 - lon) / 0.35 + (n - 0.5) * 1.2 + (v > 0.7 ? (v - 0.7) * 1.5 * Math.max(0, -1.4 - lon) * 3 : 0)));
-      let col = mix(hex(0xd8cfa4), hex(0xc6bf8a), n);           // the vale: pale meadow on paper
-      col = mix(col, mix(hex(0xa89a6c), hex(0x8f7e5a), g), moor * 0.85); // the moor: heather brown
-      col = mix(col, hex(0xb6a57a), Math.max(0, g - 0.6) * 0.5);
-      // the paper's age toward the edges
-      const e = Math.min(u, 1 - u, v, 1 - v);
-      col = mix(col, hex(0x9c7d52), Math.max(0, 0.06 - e) / 0.06 * 0.45);
-      img.px[(y * BW + x) * 4] = col[0], img.px[(y * BW + x) * 4 + 1] = col[1], img.px[(y * BW + x) * 4 + 2] = col[2], img.px[(y * BW + x) * 4 + 3] = 1;
+      const [lo, la] = realAt(x / KX - MAP.board.w / 2, y / KZ - MAP.board.d / 2);
+      Z[y * BW + x] = relief.at(lo, la);
     }
-  // hatching on the moor: short strokes (heather), sparse
-  for (let i = 0; i < 2600; i++) {
-    const x = hash2(i, 1, 41) * BW, y = hash2(i, 2, 41) * BH;
-    if (lonOf(x) > -1.8 + (hash2(i, 3, 41) - 0.5) * 0.15) continue;
-    line(img, x, y, x + 9, y - 4, 1.6, hex(0x5e4e36, 0.35));
-  }
-  // rivers: soft blue with a darker edge
-  for (const r of MAP.rivers) {
-    /* a smooth course through its points (Catmull-Rom), meandering a little */
-    const ctl = r.pts.map(([x, z]) => [wx(x), wz(z)]), pts = [];
-    for (let i = 0; i < ctl.length - 1; i++) {
-      const p0 = ctl[Math.max(0, i - 1)], p1 = ctl[i], p2 = ctl[i + 1], p3 = ctl[Math.min(ctl.length - 1, i + 2)];
-      for (let k = 0; k < 24; k++) {
-        const t = k / 24, t2 = t * t, t3 = t2 * t;
-        const q = [0, 1].map((d) => 0.5 * (2 * p1[d] + (-p0[d] + p2[d]) * t + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2 + (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * t3));
-        const L = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) || 1, w = Math.sin(t * Math.PI) * 14 * (fbm(i * 3.1 + t * 4, 5, 9, 2) - 0.5) * 2;
-        pts.push([q[0] - ((p2[1] - p1[1]) / L) * w, q[1] + ((p2[0] - p1[0]) / L) * w]);
+  Z = blurGrid(BW, BH, Z, 3, 3);
+  for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) Z[y * BW + x] += (fbm(x / 26, y / 26, 13, 4) - 0.5) * 14 * Math.min(1, Math.max(0.2, Z[y * BW + x] / 200));
+  const lit = hillshade(BW, BH, Z, 45, 45, 1.4);
+  // the rivers (moved with the places) as smooth meandering courses; the valley floor follows them
+  const riverPx = MAP.rivers.map((r) => {
+    const ctl = r.pts.map(([x, z]) => [wx(x), wz(z)]), pts = smooth(ctl, 24);
+    return pts.map((q, k) => {
+      const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const w = 12 * (fbm(k / 30, 5 + r.name.length, 9, 2) - 0.5) * 2 * Math.min(1, k / 20, (pts.length - 1 - k) / 20);
+      return [q[0] - ((b[1] - a[1]) / L) * w, q[1] + ((b[0] - a[0]) / L) * w];
+    });
+  });
+  const riverD = lineDistance(BW, BH, riverPx, 70);
+  // how far each pixel is from the game's own marks: lines, build spots, blocks and the names over them
+  const lineSegs = MAP.lines.map((l) => [[wx(MAP.places[l.a].x), wz(MAP.places[l.a].z)], [wx(MAP.places[l.b].x), wz(MAP.places[l.b].z)]]);
+  const clear = lineDistance(BW, BH, lineSegs, 70);
+  const blocks = MAP.places.map((p) => {
+    const lw = Math.max(p.w, p.name.length * 0.155 + 0.1);
+    return { p, b: [wx(p.x) - (p.w * KX) / 2 - 10, wz(p.z) - (p.h * KZ) / 2 - 10, wx(p.x) + (p.w * KX) / 2 + 10, wz(p.z) + (p.h * KZ) / 2 + 10],
+      label: [wx(p.x) - (lw * KX) / 2, wz(p.z) - (p.h * KZ) / 2 - 0.46 * KZ, wx(p.x) + (lw * KX) / 2, wz(p.z) - (p.h * KZ) / 2 + 4] };
+  });
+  const boxD = (x, y, b) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3]));
+  for (let y = 0; y < BH; y++)
+    for (let x = 0; x < BW; x++) {
+      const i = y * BW + x;
+      for (const { b, label } of blocks) clear[i] = Math.min(clear[i], boxD(x, y, b), boxD(x, y, label));
+      for (const l of MAP.lines) clear[i] = Math.min(clear[i], Math.max(0, Math.hypot(x - wx(l.mid[0]), y - wz(l.mid[1])) - 22));
+    }
+  // fields: rectangular enclosures, their lines turning slowly across the map; hedges in the vale, stone walls in the dales
+  // a patch of fields (a farm, a township's enclosure) is the nearest of seeds about 170 pixels apart; its fields lie in
+  // rows like courses of brick, turned its own way; the patch's own edge is a wall or a lane too
+  const patchOf = (x, y) => {
+    const G = 170, gi = Math.floor(x / G), gj = Math.floor(y / G);
+    let best = 1e9, second = 1e9, id = 0;
+    for (let a = -1; a <= 1; a++)
+      for (let b = -1; b <= 1; b++) {
+        const sx = (gi + a + 0.15 + hash2(gi + a, gj + b, 401) * 0.7) * G, sy = (gj + b + 0.15 + hash2(gi + a, gj + b, 403) * 0.7) * G;
+        const d = Math.hypot(x - sx, y - sy);
+        if (d < best) second = best, best = d, id = (gi + a) * 7919 + (gj + b);
+        else if (d < second) second = d;
       }
-    }
-    pts.push(ctl[ctl.length - 1]);
-    stroke(img, pts, 9, hex(0x4f7488, 0.35));
-    stroke(img, pts, 5.5, hex(0x88aec0, 0.95));
+    return { id, edge: (second - best) / 2 };
+  };
+  const field = (x, y, size, seed) => {
+    const pt = patchOf(x, y), ang = (hash2(pt.id, 1, seed) - 0.5) * 1.2, c = Math.cos(ang), sn = Math.sin(ang);
+    const sz = size * (0.8 + hash2(pt.id, 2, seed) * 0.5);
+    const u = (x * c + y * sn) / sz, v = (-x * sn + y * c) / (sz * 0.75);
+    const vi = Math.floor(v), uu = u + hash2(vi, pt.id, seed) * 7.3, ui = Math.floor(uu);
+    const fu = uu - ui, fv = v - vi, split = hash2(ui, vi, seed + 5) < 0.35;
+    let edge = Math.min(fu, 1 - fu) * sz, ev = Math.min(fv, 1 - fv) * sz * 0.75;
+    if (split) edge = Math.min(edge, Math.abs(fu - 0.5) * sz);
+    return { edge: Math.min(edge, ev, pt.edge), id: hash2(ui * 2 + (split && fu > 0.5 ? 1 : 0), vi * 31 + pt.id, seed + 2) };
+  };
+  // the built-up ground of each town: how far each pixel is from the nearest town's block, and that town's size
+  const townD = new Float32Array(BW * BH).fill(1e9), townN = new Uint8Array(BW * BH);
+  for (const { p, b } of blocks) {
+    if (p.kind === 'm') continue;
+    const n = p.kind === 'v' ? 1 : p.slots.length, R = 16 + 11 * n;
+    for (let y = Math.max(0, Math.floor(b[1] - R)); y < Math.min(BH, b[3] + R); y++)
+      for (let x = Math.max(0, Math.floor(b[0] - R)); x < Math.min(BW, b[2] + R); x++) {
+        const d = boxD(x, y, b) / R, i = y * BW + x;
+        if (d < townD[i]) townD[i] = d, townN[i] = n;
+      }
   }
-  // lines: canals (water between towpaths), railways (rails on sleepers); a line that can be both shows both, side by side
+  for (let y = 0; y < BH; y++)
+    for (let x = 0; x < BW; x++) {
+      const i = y * BW + x, h = Math.max(0, Z[i]), paper = 0.96 + 0.08 * fbm(x / 150, y / 150, 7, 5) + 0.03 * (fbm(x / 5, y / 5, 3, 2) - 0.5);
+      let col = ramp(GROUND, h + (fbm(x / 90, y / 90, 17, 3) - 0.5) * 60);
+      const moor = Math.max(0, Math.min(1, (h - 225) / 80)), quiet = Math.max(0, 1 - clear[i] / 40);
+      // heather and bilberry in patches on the moor, cotton-grass pale on the wet tops
+      if (moor > 0) {
+        const hn = fbm(x / 34, y / 34, 31, 4);
+        col = mix(col, hex(hn > 0.55 ? 0x9a7a80 : 0xb7a274), moor * 0.45 * Math.abs(hn - 0.5) * 2.2);
+        col = mix(col, hex(0x7d6a5a), moor * Math.max(0, fbm(x / 7, y / 7, 37, 2) - 0.58) * 1.4); // tussocks
+        col = shade(col, 1 + moor * (fbm(x / 2.5, y / 2.5, 39, 2) - 0.5) * 0.16);                // the heather's grain
+        if (hash2(x, y, 41) < 0.012 * moor) col = mix(col, hex(0x6e5866), 0.5);                // a darker sprig
+      }
+      // the field pattern under the moor line, quieter near the game's marks
+      if (moor < 1) {
+        const low = h < 45, f = field(x, y, low ? 46 : 36, low ? 51 : 57);
+        const tint = low ? [0xdccb86, 0xc2c884, 0xcdb27e, 0xb8c27c, 0xd8cf94][Math.floor(f.id * 5)] : [0xbcc27e, 0xb1b97a, 0xc6c28a, 0xc0b680][Math.floor(f.id * 4)];
+        col = mix(col, hex(tint), 0.38 * (1 - moor) * (1 - 0.5 * quiet));
+        const wall = Math.max(0, 1 - f.edge / (low ? 1.7 : 1.2)) * (1 - moor) * (1 - quiet);
+        if (wall > 0) col = mix(col, hex(low ? 0x6a7a42 : 0x857c6a), wall * (low ? 0.42 : 0.5));
+      }
+      // the town: streets and blocks of stone terraces, thinning out from the middle
+      if (townD[i] < 1 && moor < 1) {
+        const tf = field(x + 13, y + 7, 15, 61), keep = hash2(Math.floor(tf.id * 1e4), townN[i], 63) < 1.05 - townD[i] * 1.15;
+        if (keep && riverD[i] > 6) {
+          if (tf.edge < 1.3) col = mix(col, hex(0xe2d6b8), 0.5);              // the street
+          else if (tf.edge < 4.6) col = mix(col, hex(tf.id < 0.15 ? 0x93604c : 0x7a6c5c), 0.62 * (1 - 0.6 * Math.max(0, 1 - clear[i] / 8))); // the houses
+          else col = mix(col, hex(0xb9b088), 0.35);                          // yards and gardens
+        }
+      }
+      // the valley floors along the rivers: water-meadow green
+      const rd = riverD[i];
+      if (rd < 40) col = mix(col, hex(0xb2c98a), (1 - rd / 40) ** 1.5 * 0.45);
+      // relief light, eased near the game's marks
+      const k = 1 + Math.max(-0.3, Math.min(0.2, (lit[i] - 1) * 1.6)) * (1 - 0.6 * quiet);
+      col = shade(col, k);
+      col = mix(col, hex(0xefe6c8), quiet * 0.38);
+      const e = Math.min(x, y, BW - 1 - x, BH - 1 - y) / 150, v = e < 1 ? 0.9 + 0.1 * e : 1;
+      img.px[i * 4] = col[0] * paper * v, img.px[i * 4 + 1] = col[1] * paper * v, img.px[i * 4 + 2] = col[2] * paper * v, img.px[i * 4 + 3] = 1;
+    }
+  // woods in the cloughs: on the steep valley sides below the moor
+  for (let gy = 0; gy < BH; gy += 9)
+    for (let gx = 0; gx < BW; gx += 9) {
+      const x = Math.round(gx + hash2(gx, gy, 71) * 9), y = Math.round(gy + hash2(gx, gy, 73) * 9);
+      if (x < 30 || y < 30 || x >= BW - 30 || y >= BH - 30) continue;
+      const i = y * BW + x, h = Z[i];
+      if (clear[i] < 14 || riverD[i] < 9 || h > 300) continue;
+      const slope = Math.hypot(Z[i + 1] - Z[i - 1], Z[i + BW] - Z[i - BW]) / 90;
+      const dens = slope * 2.2 + (fbm(x / 80, y / 80, 77, 3) - 0.6) * 1.6;
+      if (hash2(gx, gy, 79) < dens) tree(img, x, y, 3.4 + hash2(gx, gy, 83), hex(0x45512e, 0.55), hex(0x86965a, 0.85));
+    }
+  // rivers: soft blue with a darker edge
+  for (const pts of riverPx) {
+    stroke(img, pts, 9, hex(0x4f7488, 0.35));
+    stroke(img, pts, 5.5, hex(0x7fa9c0, 0.95));
+  }
+  // the country named in quiet capitals, the compass rose on the moor north of Todmorden, the cartouche in the
+  // south-west (the Peak's edge, where no line runs)
+  const word = (t, x, z, px, kern) => drawText(img, t, SERIF, px, wx(x), wz(z), hex(0x4e3c2c, 0.5), { kerning: kern });
+  word('PENNINE MOORS', -3.72, 5.41, 22, 6);
+  word('VALE OF YORK', 1.8, -5.62, 22, 6);
+  const [cxr, cyr] = [wx(-6.9), wz(-2.6)];
+  compassRose(img, cxr, cyr, 50, hex(0x3a3024, 0.9), hex(0xefe3c2, 0.95), hex(0x8a2c22, 0.95));
+  {
+    const CX = wx(-5.85), CY = wz(4.0);
+    cartouche(img, CX, CY, 205, 78, hex(0x3a2414), hex(0xf1e6c6), hex(0x2f5d74));
+    drawText(img, 'THE WEST RIDING', SLAB, 31, CX, CY - 26, hex(0x3a2414), { kerning: 3 });
+    drawText(img, 'OF YORKSHIRE', SERIF, 17, CX, CY + 8, hex(0x5a3a22), { kerning: 4 });
+    drawText(img, 'CANALS AND RAILWAYS', SERIF, 13, CX, CY + 34, hex(0x2f5d74), { kerning: 3 });
+  }
+  // lines: canals (water between towpaths), railways (rails on sleepers); a line that can be both shows both, side by
+  // side; each on a pale verge so it reads before the fields and moor under it
   const drawCanal = (a, b) => {
-    stroke(img, [a, b], 16, hex(0x6d5a3c, 0.9));
-    stroke(img, [a, b], 10, hex(0x3d7896));
+    stroke(img, [a, b], 22, hex(0xf0e6c8, 0.45));
+    stroke(img, [a, b], 16, hex(0x45341f, 0.95));
+    stroke(img, [a, b], 10, hex(0x3a7594));
     stroke(img, [a, b], 3, hex(0x9cc6d8, 0.8));
   };
   const drawRail = (a, b) => {
+    stroke(img, [a, b], 22, hex(0xf0e6c8, 0.45));
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, nx = -uy, ny = ux;
-    for (let s = 6; s < L - 3; s += 11) { const x = a[0] + ux * s, y = a[1] + uy * s; line(img, x - nx * 8, y - ny * 8, x + nx * 8, y + ny * 8, 3.2, hex(0x4a3828, 0.9)); }
-    for (const o of [-4.5, 4.5]) line(img, a[0] + nx * o, a[1] + ny * o, b[0] + nx * o, b[1] + ny * o, 2.2, hex(0x2a2a2e));
+    for (let s = 6; s < L - 3; s += 11) { const x = a[0] + ux * s, y = a[1] + uy * s; line(img, x - nx * 8, y - ny * 8, x + nx * 8, y + ny * 8, 3.2, hex(0x4a3828, 0.92)); }
+    for (const o of [-4.5, 4.5]) line(img, a[0] + nx * o, a[1] + ny * o, b[0] + nx * o, b[1] + ny * o, 2.4, hex(0x24242a));
   };
   for (const l of MAP.lines) {
     const A = MAP.places[l.a], B = MAP.places[l.b];
@@ -294,20 +431,20 @@ function board() {
       }
     });
   }
-  // frame
-  for (const [inset, th] of [[10, 6], [22, 2]]) {
-    line(img, inset, inset, BW - inset, inset, th, hex(0x4a3420));
-    line(img, inset, BH - inset, BW - inset, BH - inset, th, hex(0x4a3420));
-    line(img, inset, inset, inset, BH - inset, th, hex(0x4a3420));
-    line(img, BW - inset, inset, BW - inset, BH - inset, th, hex(0x4a3420));
+  // the frame: a ruled edge round a band of moorland green, a square at each corner
+  const band = hex(0x4f5a3c), rule = hex(0x3a2a18);
+  for (let y = 0; y < BH; y++)
+    for (let x = 0; x < BW; x++) {
+      const e = Math.min(x, y, BW - 1 - x, BH - 1 - y);
+      if (e >= 12 && e < 22) blend(img, x, y, band, 0.92);
+    }
+  for (const [inset, th] of [[10, 4.5], [22, 2], [12, 1]]) {
+    line(img, inset, inset, BW - inset, inset, th, rule);
+    line(img, inset, BH - inset, BW - inset, BH - inset, th, rule);
+    line(img, inset, inset, inset, BH - inset, th, rule);
+    line(img, BW - inset, inset, BW - inset, BH - inset, th, rule);
   }
-  // a compass rose on the open moor north of Todmorden
-  const [cxr, cyr] = [wx(-6.9), wz(-2.6)];
-  ring(img, cxr, cyr, 40, 2, hex(0x3a3024, 0.7));
-  for (let k = 0; k < 8; k++) {
-    const a = (k * Math.PI) / 4 - Math.PI / 2, L = k % 2 ? 28 : 52, c = Math.cos(a), s = Math.sin(a);
-    poly(img, [[cxr + c * L, cyr + s * L], [cxr - s * 7, cyr + c * 7], [cxr + s * 7, cyr - c * 7]], hex(k === 0 ? 0x7a2a22 : 0x3a3024, 0.85));
-  }
+  for (const [x, y] of [[17, 17], [BW - 17, 17], [17, BH - 17], [BW - 17, BH - 17]]) { rbox(img, x, y, 11, 11, 1, rule); rbox(img, x, y, 6, 6, 1, hex(0xd8b060)); }
   writePng(join(OUT, 'board.png'), img, true);
 }
 
