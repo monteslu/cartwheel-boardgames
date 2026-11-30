@@ -20,4 +20,21 @@ void view_help_page(cw_vec2 canvas);
 /* how many quay lanterns are lit (tests) */
 int view_lanterns_lit(void);
 
+/* for the tooltips (tips.c): the table as drawn */
+cw_vec2 view_project(t3_vec3 p);
+const ly_table *view_layout(void);
+int view_role_face(int role);   /* the bk_card faces (the close-ups) */
+int view_plot_face(int kind);
+int view_building_face(int b);
+float view_boat_x(int boat);    /* a boat's sailing offset along x (0 moored) */
+cw_rect view_plate(int seat);   /* a seat's plate on the HUD this frame */
+cw_rect view_top_line(void);    /* the round's line at the top (w 0: not shown) */
+#define VIEW_BOARD_TOP 0.16f
+#define VIEW_SMALL_W 1.34f
+#define VIEW_GRAND_W 2.84f
+#define VIEW_ROLE_W 2.5f
+#define VIEW_ROLE_H 1.7f
+#define VIEW_MARKET_W 2.0f
+#define VIEW_MARKET_GW 2.9f
+
 #endif

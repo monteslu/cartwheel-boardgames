@@ -106,6 +106,7 @@ static struct {
   int ticks;
   cw_sound snd_knock, snd_chime, snd_coin, snd_horn, snd_turn;
   bool attract;
+  cw_rect plate[BK_MAX_SEATS], top_line; /* the HUD's plates and top line this frame (tooltip regions) */
   int warm; /* frames left of the warm-up: one of every piece drawn out of sight, so every draw state is surveyed and made */
 } V;
 
@@ -1449,7 +1450,7 @@ static void draw_help(cw_vec2 sz, bool prompt) {
     hs.size = floor_size(hs.size);
     y += cw_font_measure(cw_ui_font_sans(), HELP[i], &hs).height + 26 * u;
   }
-  if (prompt) cw_prompt_text(cw_ui_font_sans(), "{choose} play    {how_to_play} this card any time", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 44 * u }, 22 * u, ink,
+  cw_prompt_text(cw_ui_font_sans(), prompt ? "{choose} play    {how_to_play} this card any time    {look} look closer" : "{look} look closer at anything the cursor is on", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 44 * u }, 22 * u, ink,
                  CW_ALIGN_CENTER);
 }
 
@@ -1498,64 +1499,6 @@ static void draw_results(const mg_game *g, cw_vec2 sz) {
 }
 
 /* the card about what the cursor is on: its name, what it does, what it costs */
-static void draw_info(const mg_game *g, cw_vec2 sz) {
-  const mg_target *t = mg_cursor_target(g);
-  if (!t || mg_busy(g) || g->over || mg_seat_is_cpu(g, g->turn)) return;
-  const hb_state *s = &g->shown;
-  float u = sz.y / 720.0f;
-  char title[64] = "", body[160] = "", foot[96] = "";
-  if (t->kind == TG_GOOD) {
-    snprintf(title, sizeof title, "Load %s", hb_good_name[t->good]);
-    snprintf(body, sizeof body, "You have %d. Choose it, then the boat. A boat holds one good, and a good sails on one boat.", s->p[s->actor].goods[t->good]);
-  } else if (t->kind == TG_PUTBACK) {
-    snprintf(title, sizeof title, "Put it back");
-    snprintf(body, sizeof body, "Choose another good to load.");
-  } else {
-    bk_move m = t->move;
-    int a = hb_move_a(m), b = hb_move_b(m);
-    switch (hb_move_type(m)) {
-    case M_ROLE:
-      snprintf(title, sizeof title, "%s", hb_role_name[a]);
-      snprintf(body, sizeof body, "%s", hb_role_effect[a]);
-      if (s->role_coins[a]) snprintf(foot, sizeof foot, "%d coin%s waiting on it", s->role_coins[a], s->role_coins[a] == 1 ? "" : "s");
-      break;
-    case M_BUILD: case M_PLACE_BLD: case M_JETTY: {
-      int bb = hb_move_type(m) == M_JETTY ? B_JETTY : a;
-      snprintf(title, sizeof title, "%s", hb_bld[bb].name);
-      snprintf(body, sizeof body, "%s", hb_bld_effect[bb]);
-      if (hb_move_type(m) == M_BUILD)
-        snprintf(foot, sizeof foot, "you pay %d of your %d coins    worth %d lantern%s    %d worker%s", hb_build_cost(s, s->actor, bb), s->p[s->actor].coins,
-                 hb_bld[bb].value, hb_bld[bb].value == 1 ? "" : "s", hb_bld[bb].slots, hb_bld[bb].slots == 1 ? "" : "s");
-      else if (hb_move_type(m) == M_PLACE_BLD) snprintf(foot, sizeof foot, "a worker goes here (%d waiting)", s->p[s->actor].dock);
-      else snprintf(foot, sizeof foot, "ship every %s you have off your own jetty", hb_good_name[a]);
-      break;
-    }
-    case M_TAKE: snprintf(title, sizeof title, "Claim a %s", hb_plot_name[a]); snprintf(body, sizeof body, a == G_RICE ? "Grows rice with a worker on it; no workshop needed." : "Grows a crop with a worker on it; a staffed workshop turns it into goods."); break;
-    case M_STONE: snprintf(title, sizeof title, "Open a stone pit"); snprintf(body, sizeof body, "A staffed stone pit takes a coin off each building (more for bigger ones)."); break;
-    case M_SEED: snprintf(title, sizeof title, "Draw a hidden plot"); snprintf(body, sizeof body, "Your seed shed: a plot from the face-down pile, then claim as usual."); break;
-    case M_PASS: snprintf(title, sizeof title, "Pass"); snprintf(body, sizeof body, "Do nothing this time."); break;
-    case M_REARRANGE: snprintf(title, sizeof title, "Call everyone back"); snprintf(body, sizeof body, "Take every worker off your plots and buildings to place them all again."); break;
-    case M_PLACE_PLOT: snprintf(title, sizeof title, "Work a %s", hb_plot_name[a]); snprintf(body, sizeof body, "A worker goes to this plot (%d waiting).", s->p[s->actor].dock); break;
-    case M_EXTRA: snprintf(title, sizeof title, "One extra %s", hb_good_name[a]); snprintf(body, sizeof body, "The artisan's bonus: one more of a good you made."); break;
-    case M_SELL: snprintf(title, sizeof title, "Sell %s", hb_good_name[a]); snprintf(body, sizeof body, "The stall pays %d coin%s for it.", hb_sale_price(s, s->actor, a), hb_sale_price(s, s->actor, a) == 1 ? "" : "s"); break;
-    case M_LOAD: snprintf(title, sizeof title, "Boat %d", b + 1); snprintf(body, sizeof body, "Load %d %s here: a lantern each.", hb_load_amount(s, s->actor, a, b), hb_good_name[a]); break;
-    default: break;
-    }
-  }
-  if (!title[0]) return;
-  /* the focus panel: large, away from what it describes (over the water for the lower table, at the bottom for the
-   * upper rows) */
-  float w = 600 * u, h = 132 * u;
-  cw_vec2 at = project(v3(t->at.x, t->y, t->at.z));
-  float top = at.y > sz.y * 0.42f ? 48 * u : sz.y - h - 52 * u;
-  cw_rect r = { sz.x * 0.5f - w * 0.5f, top, w, h };
-  cw_r2d_round_rect(r, 12 * u, 8, cw_rgba(0.08f, 0.07f, 0.11f, 0.9f));
-  cw_r2d_round_rect_lines(r, 12 * u, 2 * u, 8, cw_rgba(0.95f, 0.72f, 0.36f, 0.9f));
-  put_text(title, (cw_vec2){ r.x + 18 * u, r.y + 8 * u }, (cw_text_style){ .size = 28 * u, .color = cw_rgba(1, 0.86f, 0.55f, 1) });
-  put_text(body, (cw_vec2){ r.x + 18 * u, r.y + 46 * u }, (cw_text_style){ .size = 20 * u, .color = cw_rgba(0.98f, 0.95f, 0.9f, 1), .wrap_width = w - 36 * u, .line_spacing = 1.0f });
-  if (foot[0]) put_text(foot, (cw_vec2){ r.x + 18 * u, r.y + h - 30 * u }, (cw_text_style){ .size = 17 * u, .color = cw_rgba(1, 0.8f, 0.5f, 1) });
-}
-
 static const char *phase_prompt(const hb_state *s, ui_mode mode) {
   switch (s->phase) {
   case PH_PICK: return "take a job";
@@ -1582,6 +1525,7 @@ void view_hud(const mg_game *g) {
     cw_vec2 a = project(v3(o.x, BOARD_TOP, o.z));
     cw_vec2 b = project(v3(o.x + 3.9f, BOARD_TOP, o.z + 2.2f));
     cw_rect plate = { a.x, a.y, b.x - a.x, 66 * u };
+    V.plate[i] = plate;
     cw_color sc = bk_seat_color(i);
     float glow = V.seat_glow[i];
     cw_r2d_round_rect(plate, 9 * u, 6, cw_rgba(0.07f, 0.06f, 0.09f, 0.82f + 0.15f * glow));
@@ -1711,10 +1655,12 @@ void view_hud(const mg_game *g) {
     text(pp->text, (cw_vec2){ at.x, at.y - 15 * u }, 28 * u, c, CW_ALIGN_CENTER);
   }
   /* the top line: the round, the supplies */
+  V.top_line = (cw_rect){ 0, 0, 0, 0 };
   if (!g->over) {
     snprintf(line, sizeof line, "Round %d    lanterns left %d    townsfolk left %d", s->round, s->lantern_supply > 0 ? s->lantern_supply : 0, s->folk_supply);
     float w = text_w(line, 18 * u) + 30 * u;
-    cw_r2d_round_rect((cw_rect){ sz.x * 0.5f - w * 0.5f, 4 * u, w, 30 * u }, 10 * u, 6, cw_rgba(0.06f, 0.05f, 0.09f, 0.7f));
+    V.top_line = (cw_rect){ sz.x * 0.5f - w * 0.5f, 4 * u, w, 30 * u };
+    cw_r2d_round_rect(V.top_line, 10 * u, 6, cw_rgba(0.06f, 0.05f, 0.09f, 0.7f));
     text(line, (cw_vec2){ sz.x * 0.5f, 8 * u }, 18 * u, cw_rgba(1, 0.9f, 0.72f, 1), CW_ALIGN_CENTER);
   }
   /* the prompt line */
@@ -1735,7 +1681,7 @@ void view_hud(const mg_game *g) {
       cw_prompt_text(cw_ui_font_sans(), line, mg_seat_is_cpu(g, seat) ? -1 : seat, (cw_vec2){ sz.x * 0.5f, y }, 21 * u, ink, CW_ALIGN_CENTER);
     }
   }
-  draw_info(g, sz);
+  /* what the cursor or the pointer is on: the tooltip (tips.c), drawn last in this pass */
   if (g->help) draw_help(sz, true);
   if (g->over) draw_results(g, sz);
 }
@@ -1773,3 +1719,13 @@ void view_attract(void) {
 }
 
 void view_help_page(cw_vec2 canvas) { draw_help(canvas, false); }
+
+/* ── for the tooltips (tips.c) ── */
+cw_vec2 view_project(t3_vec3 p) { return project(p); }
+const ly_table *view_layout(void) { return &V.lay; }
+int view_role_face(int role) { return FACE_ROLE + role; }
+int view_plot_face(int kind) { return FACE_PLOT + kind; }
+int view_building_face(int b) { return b; }
+float view_boat_x(int boat) { return V.boat_x[boat]; }
+cw_rect view_plate(int seat) { return V.plate[seat]; }
+cw_rect view_top_line(void) { return V.top_line; }

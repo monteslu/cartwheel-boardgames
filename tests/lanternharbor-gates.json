@@ -152,5 +152,57 @@
     "name": "lanternharbor-flash",
     "script": "tests/lanternharbor-flash.mjs",
     "note": "romdev, GL and WebGPU at High: twenty seconds of the self-playing cart over the moving sea, the planar reflection drawn, checked frame by frame against the photosensitive flash rules (the engine flash-check) held to 2 flashes a second, whose 8 Hz strobe control must fail; and the open water behind the title is lit, where the ripple grid size 0 of engines before v0.93 (control CW_TEST_WATER_RIPPLE_ZERO=1, which must fail) drew it black."
+  },
+  {
+    "name": "lanternharbor-tips",
+    "app": "lanternharbor_auto",
+    "frames": 3800,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "boat"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "the tooltip sweep (bk_tip.h): through a whole CPU game every choice (jobs, plots, buildings, goods, boats, the pass sign) and every HUD region (each seat's plate, coins, quay, goods, plots and town; the jobs, the open row, the stone pits, the hidden plots, the market, the boats, the ferry, the stall, the lanterns and the top line) is described every frame, every job, plot and building shows its face big, the pointer can rest on each, and every kind of the inventory is seen. Control: the boats' words removed must fail"
+  },
+  {
+    "name": "lanternharbor-tips-zoom",
+    "app": "lanternharbor_auto",
+    "frames": 600,
+    "env": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": ""
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": "building"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every job card, plot and building shows its face big in its tooltip. Control: the buildings' close-up removed must fail"
   }
 ]
