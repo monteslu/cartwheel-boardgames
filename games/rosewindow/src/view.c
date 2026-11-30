@@ -585,24 +585,24 @@ void view_init(cw_tree *t) {
   V.pip_mat->roughness = 0.4f;
   for (int c = 0; c < RW_COLOURS; c++) {
     t3_color g = glass_rgb(c);
-    /* the surface colour a little paler than the glass, so the depth tint (attenuation) carries the deep colour: thin
-     * corners read light, the body full */
-    t3_material *m = physical(glass_u24(c), 0.06f, 0);
-    m->color = (t3_color){ 0.55f + 0.45f * g.r, 0.55f + 0.45f * g.g, 0.55f + 0.45f * g.b };
-    m->transmission = 0.94f;
+    /* resin, not clear glass: most light passes through (transmission) and the rest lights the coloured body, so a die
+     * keeps its colour over the dark oak while what is behind it still shows; the depth tint (attenuation) deepens it
+     * where the path through is longest */
+    t3_material *m = physical(glass_u24(c), 0.1f, 0);
+    m->transmission = 0.7f;
     m->thickness = LY_DIE * 0.9f;
     m->attenuation_color = g;
-    m->attenuation_distance = 0.42f;
+    m->attenuation_distance = 0.9f;
     m->ior = 1.5f;
     m->clearcoat = 0.6f;
     m->clearcoat_roughness = 0.05f;
     t3_material_set_texture(m, T3_EMISSIVE_MAP, V.edge_tex);
     m->emissive = g;
-    m->emissive_intensity = 0.35f;
+    m->emissive_intensity = 0.18f;
     V.glass[c] = m;
     /* set in a window, lit from behind: the same glass, its edges glowing brighter (the pane's light through it) */
     t3_material *st = t3_material_clone(m);
-    st->emissive_intensity = 0.8f;
+    st->emissive_intensity = 0.45f;
     V.set[c] = st;
     /* the own-colour gem by each window: lit glass, glowing its colour */
     t3_material *l = physical(glass_u24(c), 0.12f, 0);
@@ -743,10 +743,10 @@ static void look_start(const char *sw) {
     t3_material *ms[3] = { V.glass[c], V.set[c], V.hi[c] };
     for (int k = 0; k < 3; k++) {
       t3_material *m = ms[k];
-      m->color = (t3_color){ 0.55f + 0.45f * g.r, 0.55f + 0.45f * g.g, 0.55f + 0.45f * g.b };
+      m->color = g;
       m->attenuation_color = g;
       if (k < 2) m->emissive = g;
-      if (V.look & LOOK_OPAQUE) m->transmission = 0, m->color = g;
+      if (V.look & LOOK_OPAQUE) m->transmission = 0;
       m->version++;
     }
   }

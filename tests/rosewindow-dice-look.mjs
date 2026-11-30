@@ -146,7 +146,7 @@ async function run(gpu, look) {
     const px = st['view.look_px'];
     if (!st['view.look'] || !Array.isArray(px)) throw new Error(`${gpu} ${look}: the look switch did not take (view.look ${st['view.look']})`);
     const scale = img.w / px[px.length - 2];
-    const res = { gpu, look, file, missing: st['cw.three.missing_states'] ?? 0, see: [], pip: [], pipBody: [], body: [] };
+    const res = { gpu, look, file, missing: st['cw.three.missing'] ?? -1, missingStates: st['cw.three.missing_states'], see: [], pip: [], pipBody: [], body: [] };
     for (let c = 0; c < 5; c++) {
       const fa = face(px, c, scale), fb = face(px, 5 + c, scale);
       if (fa.size < 20 || fb.size < 20) throw new Error(`${gpu} ${look}: die ${c}'s face is ${fa.size.toFixed(0)} px across: off screen?`);
@@ -197,7 +197,7 @@ for (const gpu of gpusArg()) {
       check(seeOk, `${gpu}: the background shows through every die (contrast across the white and black cards >= ${SEE_MIN})`);
       check(pipOk, `${gpu}: the white pips read on every colour (pip against its ring >= ${PIP_MIN})`);
       check(sepOk, `${gpu}: the colours stay apart in normal vision and the three colour blindnesses (CIEDE2000 >= ${SEP_MIN})`);
-      check(r.missing === 0, `${gpu}: every draw state has its program (missing ${r.missing})`);
+      check(r.missing === 0, `${gpu}: every draw state has its program (missing ${r.missing}${r.missing ? `: ${JSON.stringify(r.missingStates).slice(0, 300)}` : ''})`);
     }
     if (look === 'opaque') check(!seeOk, `${gpu}: CONTROL solid dice fail the see-through check`);
     if (look === 'norim') check(!pipOk, `${gpu}: CONTROL pips with no rim fail the pip check`);

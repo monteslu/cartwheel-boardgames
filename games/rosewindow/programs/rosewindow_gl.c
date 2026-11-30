@@ -4305,6 +4305,800 @@ static const t3_gen_attribute a_standard_map_rep_emap_shadow_l2001_s100_xplain_g
   { "position", "vec3", 2, false },
 };
 
+/* ── standard+map+rep+instbig+l2001+xgi ── */
+static const t3_bk_group_layout g_standard_map_rep_instbig_l2001_xgi_render = { "render", 0, 352, 0, NULL, 0, NULL, 0 };
+static const t3_bk_texture_layout t_standard_map_rep_instbig_l2001_xgi_object[] = {
+  { "nodeUniform5", 1, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "map", 0 },
+  { "nodeUniform15", 2, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "dfg_lut", 0 },
+  { "nodeUniform34", 3, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_CUBE, false, false, false, "ext.giProbeA", 0 },
+  { "nodeUniform38", 4, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_CUBE, false, false, false, "ext.giProbeB", 0 },
+  { "nodeUniform45", 5, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "ext.giGrid", 0 },
+};
+static const t3_bk_group_layout g_standard_map_rep_instbig_l2001_xgi_object = { "object", 1, 544, 0, t_standard_map_rep_instbig_l2001_xgi_object, 5, NULL, 0 };
+static const t3_bk_group_layout *const groups_standard_map_rep_instbig_l2001_xgi[] = { &g_standard_map_rep_instbig_l2001_xgi_render, &g_standard_map_rep_instbig_l2001_xgi_object };
+static const t3_gen_property p_standard_map_rep_instbig_l2001_xgi[] = {
+  { "material.color", 1, 0, 12, false },
+  { "material.opacity", 1, 68, 4, false },
+  { "material.emissive", 1, 128, 12, false },
+  { "material.emissiveIntensity", 1, 140, 4, false },
+  { "material.roughness", 1, 76, 4, false },
+  { "material.metalness", 1, 72, 4, false },
+  { "ambient.color", 0, 128, 12, false },
+  { "directional[0].color", 0, 144, 12, false },
+  { "directional[0].position", 0, 224, 12, false },
+  { "directional[0].targetPosition", 0, 240, 12, false },
+  { "directional[1].color", 0, 160, 12, false },
+  { "directional[1].position", 0, 256, 12, false },
+  { "directional[1].targetPosition", 0, 272, 12, false },
+  { "hemisphere[0].skyColor", 0, 176, 12, false },
+  { "hemisphere[0].groundColor", 0, 208, 12, false },
+  { "hemisphere[0].position", 0, 192, 12, false },
+  { "camera.matrixWorldInverse", 0, 64, 64, false },
+  { "object.matrixWorld", 1, 144, 64, false },
+  { "camera.worldMatrix", 0, 288, 64, false },
+  { "object.normalMatrix", 1, 80, 44, true },
+  { "ext.giA0", 1, 240, 16, false },
+  { "ext.giA1", 1, 224, 16, false },
+  { "ext.giA2", 1, 352, 16, false },
+  { "ext.giA3", 1, 368, 16, false },
+  { "ext.giB0", 1, 272, 16, false },
+  { "ext.giB1", 1, 256, 16, false },
+  { "ext.giB2", 1, 384, 16, false },
+  { "ext.giB3", 1, 400, 16, false },
+  { "ext.giGridMin", 1, 432, 16, false },
+  { "ext.giGridMax", 1, 464, 16, false },
+  { "ext.giGridRes", 1, 448, 16, false },
+  { "map.matrix", 1, 16, 44, true },
+  { "camera.projectionMatrix", 0, 0, 64, false },
+  { "map.flipY", 1, 64, 4, false },
+  { "dfg_lut.flipY", 1, 208, 4, false },
+  { "ext.giGrid.flipY", 1, 480, 4, false },
+  { "ext.giGrid.flipY#1", 1, 484, 4, false },
+  { "ext.giGrid.flipY#2", 1, 488, 4, false },
+  { "ext.giGrid.flipY#3", 1, 492, 4, false },
+  { "ext.giGrid.flipY#4", 1, 496, 4, false },
+  { "ext.giGrid.flipY#5", 1, 500, 4, false },
+  { "ext.giGrid.flipY#6", 1, 504, 4, false },
+  { "ext.giGrid.flipY#7", 1, 508, 4, false },
+  { "ext.giGrid.flipY#8", 1, 512, 4, false },
+  { "ext.giGrid.flipY#9", 1, 516, 4, false },
+  { "ext.giGrid.flipY#10", 1, 520, 4, false },
+  { "ext.giGrid.flipY#11", 1, 524, 4, false },
+  { "ext.giGrid.flipY#12", 1, 528, 4, false },
+  { "ext.giGrid.flipY#13", 1, 532, 4, false },
+};
+static const uint8_t kb_standard_map_rep_instbig_l2001_xgi[] = {0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x80, 0x3f };
+static const t3_gen_constant k_standard_map_rep_instbig_l2001_xgi[] = {
+  { 1, 288, 64, kb_standard_map_rep_instbig_l2001_xgi + 0 },
+  { 1, 416, 4, kb_standard_map_rep_instbig_l2001_xgi + 64 },
+};
+static const t3_gen_attribute a_standard_map_rep_instbig_l2001_xgi[] = {
+  { "position", "vec3", 0, false },
+  { "normal", "vec3", 1, false },
+  { "uv", "vec2", 2, false },
+  { "nodeAttribute0", "vec4", 3, false },
+  { "nodeAttribute1", "vec4", 4, false },
+  { "nodeAttribute2", "vec4", 5, false },
+  { "nodeAttribute3", "vec4", 6, false },
+};
+
+/* ── standard+map+rep+instbig+l2001+xplain ── */
+static const t3_bk_group_layout g_standard_map_rep_instbig_l2001_xplain_render = { "render", 0, 288, 0, NULL, 0, NULL, 0 };
+static const t3_bk_texture_layout t_standard_map_rep_instbig_l2001_xplain_object[] = {
+  { "nodeUniform5", 1, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "map", 0 },
+};
+static const t3_bk_group_layout g_standard_map_rep_instbig_l2001_xplain_object = { "object", 1, 208, 0, t_standard_map_rep_instbig_l2001_xplain_object, 1, NULL, 0 };
+static const t3_bk_group_layout *const groups_standard_map_rep_instbig_l2001_xplain[] = { &g_standard_map_rep_instbig_l2001_xplain_render, &g_standard_map_rep_instbig_l2001_xplain_object };
+static const t3_gen_property p_standard_map_rep_instbig_l2001_xplain[] = {
+  { "material.color", 1, 0, 12, false },
+  { "material.opacity", 1, 68, 4, false },
+  { "material.emissive", 1, 128, 12, false },
+  { "material.emissiveIntensity", 1, 140, 4, false },
+  { "material.roughness", 1, 76, 4, false },
+  { "material.metalness", 1, 72, 4, false },
+  { "ambient.color", 0, 128, 12, false },
+  { "directional[0].color", 0, 144, 12, false },
+  { "directional[0].position", 0, 224, 12, false },
+  { "directional[0].targetPosition", 0, 240, 12, false },
+  { "directional[1].color", 0, 160, 12, false },
+  { "directional[1].position", 0, 256, 12, false },
+  { "directional[1].targetPosition", 0, 272, 12, false },
+  { "hemisphere[0].skyColor", 0, 176, 12, false },
+  { "hemisphere[0].groundColor", 0, 208, 12, false },
+  { "hemisphere[0].position", 0, 192, 12, false },
+  { "camera.matrixWorldInverse", 0, 64, 64, false },
+  { "object.matrixWorld", 1, 144, 64, false },
+  { "object.normalMatrix", 1, 80, 44, true },
+  { "map.matrix", 1, 16, 44, true },
+  { "camera.projectionMatrix", 0, 0, 64, false },
+  { "map.flipY", 1, 64, 4, false },
+};
+static const t3_gen_attribute a_standard_map_rep_instbig_l2001_xplain[] = {
+  { "position", "vec3", 0, false },
+  { "normal", "vec3", 1, false },
+  { "uv", "vec2", 2, false },
+  { "nodeAttribute0", "vec4", 3, false },
+  { "nodeAttribute1", "vec4", 4, false },
+  { "nodeAttribute2", "vec4", 5, false },
+  { "nodeAttribute3", "vec4", 6, false },
+};
+
+/* ── standard+map+rep+instbig+l2001+xplain_gi ── */
+static const t3_bk_group_layout g_standard_map_rep_instbig_l2001_xplain_gi_render = { "render", 0, 352, 0, NULL, 0, NULL, 0 };
+static const t3_bk_texture_layout t_standard_map_rep_instbig_l2001_xplain_gi_object[] = {
+  { "nodeUniform5", 1, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "map", 0 },
+  { "nodeUniform32", 2, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_CUBE, false, false, false, "ext.giProbeA", 0 },
+  { "nodeUniform36", 3, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_CUBE, false, false, false, "ext.giProbeB", 0 },
+  { "nodeUniform43", 4, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "ext.giGrid", 0 },
+};
+static const t3_bk_group_layout g_standard_map_rep_instbig_l2001_xplain_gi_object = { "object", 1, 496, 0, t_standard_map_rep_instbig_l2001_xplain_gi_object, 4, NULL, 0 };
+static const t3_bk_group_layout *const groups_standard_map_rep_instbig_l2001_xplain_gi[] = { &g_standard_map_rep_instbig_l2001_xplain_gi_render, &g_standard_map_rep_instbig_l2001_xplain_gi_object };
+static const t3_gen_property p_standard_map_rep_instbig_l2001_xplain_gi[] = {
+  { "material.color", 1, 0, 12, false },
+  { "material.opacity", 1, 68, 4, false },
+  { "material.emissive", 1, 128, 12, false },
+  { "material.emissiveIntensity", 1, 140, 4, false },
+  { "material.roughness", 1, 76, 4, false },
+  { "material.metalness", 1, 72, 4, false },
+  { "ambient.color", 0, 128, 12, false },
+  { "directional[0].color", 0, 144, 12, false },
+  { "directional[0].position", 0, 224, 12, false },
+  { "directional[0].targetPosition", 0, 240, 12, false },
+  { "directional[1].color", 0, 160, 12, false },
+  { "directional[1].position", 0, 256, 12, false },
+  { "directional[1].targetPosition", 0, 272, 12, false },
+  { "hemisphere[0].skyColor", 0, 176, 12, false },
+  { "hemisphere[0].groundColor", 0, 208, 12, false },
+  { "hemisphere[0].position", 0, 192, 12, false },
+  { "camera.matrixWorldInverse", 0, 64, 64, false },
+  { "object.matrixWorld", 1, 144, 64, false },
+  { "camera.worldMatrix", 0, 288, 64, false },
+  { "object.normalMatrix", 1, 80, 44, true },
+  { "ext.giA0", 1, 224, 16, false },
+  { "ext.giA1", 1, 208, 16, false },
+  { "ext.giA2", 1, 336, 16, false },
+  { "ext.giA3", 1, 352, 16, false },
+  { "ext.giB0", 1, 256, 16, false },
+  { "ext.giB1", 1, 240, 16, false },
+  { "ext.giB2", 1, 368, 16, false },
+  { "ext.giB3", 1, 384, 16, false },
+  { "ext.giGridMin", 1, 416, 16, false },
+  { "ext.giGridMax", 1, 448, 16, false },
+  { "ext.giGridRes", 1, 432, 16, false },
+  { "map.matrix", 1, 16, 44, true },
+  { "camera.projectionMatrix", 0, 0, 64, false },
+  { "map.flipY", 1, 64, 4, false },
+  { "ext.giGrid.flipY", 1, 464, 4, false },
+  { "ext.giGrid.flipY#1", 1, 468, 4, false },
+  { "ext.giGrid.flipY#2", 1, 472, 4, false },
+  { "ext.giGrid.flipY#3", 1, 476, 4, false },
+  { "ext.giGrid.flipY#4", 1, 480, 4, false },
+  { "ext.giGrid.flipY#5", 1, 484, 4, false },
+};
+static const uint8_t kb_standard_map_rep_instbig_l2001_xplain_gi[] = {0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x80, 0x3f };
+static const t3_gen_constant k_standard_map_rep_instbig_l2001_xplain_gi[] = {
+  { 1, 272, 64, kb_standard_map_rep_instbig_l2001_xplain_gi + 0 },
+  { 1, 400, 4, kb_standard_map_rep_instbig_l2001_xplain_gi + 64 },
+};
+static const t3_gen_attribute a_standard_map_rep_instbig_l2001_xplain_gi[] = {
+  { "position", "vec3", 0, false },
+  { "normal", "vec3", 1, false },
+  { "uv", "vec2", 2, false },
+  { "nodeAttribute0", "vec4", 3, false },
+  { "nodeAttribute1", "vec4", 4, false },
+  { "nodeAttribute2", "vec4", 5, false },
+  { "nodeAttribute3", "vec4", 6, false },
+};
+
+/* ── standard+map+rep+instbig+shadow+l2001+s100+xgi ── */
+static const t3_bk_group_layout g_standard_map_rep_instbig_shadow_l2001_s100_xgi_render = { "render", 0, 464, 0, NULL, 0, NULL, 0 };
+static const t3_bk_texture_layout t_standard_map_rep_instbig_shadow_l2001_s100_xgi_object[] = {
+  { "nodeUniform5", 1, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "map", 0 },
+  { "nodeUniform15", 2, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "dfg_lut", 0 },
+  { "nodeUniform26", 3, T3_BK_SAMPLE_DEPTH, T3_BK_DIM_2D, false, false, false, "shadow:directional[0]", 0 },
+  { "nodeUniform47", 4, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_CUBE, false, false, false, "ext.giProbeA", 0 },
+  { "nodeUniform51", 5, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_CUBE, false, false, false, "ext.giProbeB", 0 },
+  { "nodeUniform58", 6, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "ext.giGrid", 0 },
+};
+static const t3_bk_group_layout g_standard_map_rep_instbig_shadow_l2001_s100_xgi_object = { "object", 1, 560, 0, t_standard_map_rep_instbig_shadow_l2001_s100_xgi_object, 6, NULL, 0 };
+static const t3_bk_group_layout *const groups_standard_map_rep_instbig_shadow_l2001_s100_xgi[] = { &g_standard_map_rep_instbig_shadow_l2001_s100_xgi_render, &g_standard_map_rep_instbig_shadow_l2001_s100_xgi_object };
+static const t3_gen_property p_standard_map_rep_instbig_shadow_l2001_s100_xgi[] = {
+  { "material.color", 1, 0, 12, false },
+  { "material.opacity", 1, 68, 4, false },
+  { "material.emissive", 1, 128, 12, false },
+  { "material.emissiveIntensity", 1, 140, 4, false },
+  { "material.roughness", 1, 76, 4, false },
+  { "material.metalness", 1, 72, 4, false },
+  { "ambient.color", 0, 128, 12, false },
+  { "directional[0].color", 0, 144, 12, false },
+  { "directional[0].position", 0, 224, 12, false },
+  { "directional[0].targetPosition", 0, 240, 12, false },
+  { "directional[1].color", 0, 160, 12, false },
+  { "directional[1].position", 0, 256, 12, false },
+  { "directional[1].targetPosition", 0, 272, 12, false },
+  { "hemisphere[0].skyColor", 0, 176, 12, false },
+  { "hemisphere[0].groundColor", 0, 208, 12, false },
+  { "hemisphere[0].position", 0, 192, 12, false },
+  { "directional[0].shadow.bias", 0, 356, 4, false },
+  { "directional[0].shadow.normalBias", 0, 352, 4, false },
+  { "directional[0].shadow.radius", 0, 368, 4, false },
+  { "directional[0].shadow.intensity", 0, 384, 4, false },
+  { "directional[0].shadow.mapSize", 0, 376, 8, false },
+  { "camera.matrixWorldInverse", 0, 64, 64, false },
+  { "object.matrixWorld", 1, 144, 64, false },
+  { "renderer.drawingBufferSize", 0, 360, 8, false },
+  { "camera.worldMatrix", 0, 400, 64, false },
+  { "object.normalMatrix", 1, 80, 44, true },
+  { "ext.giA0", 1, 256, 16, false },
+  { "ext.giA1", 1, 240, 16, false },
+  { "ext.giA2", 1, 368, 16, false },
+  { "ext.giA3", 1, 384, 16, false },
+  { "ext.giB0", 1, 288, 16, false },
+  { "ext.giB1", 1, 272, 16, false },
+  { "ext.giB2", 1, 400, 16, false },
+  { "ext.giB3", 1, 416, 16, false },
+  { "ext.giGridMin", 1, 448, 16, false },
+  { "ext.giGridMax", 1, 480, 16, false },
+  { "ext.giGridRes", 1, 464, 16, false },
+  { "map.matrix", 1, 16, 44, true },
+  { "camera.projectionMatrix", 0, 0, 64, false },
+  { "directional[0].shadow.matrix", 0, 288, 64, false },
+  { "map.flipY", 1, 64, 4, false },
+  { "dfg_lut.flipY", 1, 208, 4, false },
+  { "shadow:directional[0].flipY", 1, 212, 4, false },
+  { "shadow:directional[0].flipY#1", 1, 216, 4, false },
+  { "shadow:directional[0].flipY#2", 1, 220, 4, false },
+  { "shadow:directional[0].flipY#3", 1, 224, 4, false },
+  { "shadow:directional[0].flipY#4", 1, 228, 4, false },
+  { "ext.giGrid.flipY", 1, 496, 4, false },
+  { "ext.giGrid.flipY#1", 1, 500, 4, false },
+  { "ext.giGrid.flipY#2", 1, 504, 4, false },
+  { "ext.giGrid.flipY#3", 1, 508, 4, false },
+  { "ext.giGrid.flipY#4", 1, 512, 4, false },
+  { "ext.giGrid.flipY#5", 1, 516, 4, false },
+  { "ext.giGrid.flipY#6", 1, 520, 4, false },
+  { "ext.giGrid.flipY#7", 1, 524, 4, false },
+  { "ext.giGrid.flipY#8", 1, 528, 4, false },
+  { "ext.giGrid.flipY#9", 1, 532, 4, false },
+  { "ext.giGrid.flipY#10", 1, 536, 4, false },
+  { "ext.giGrid.flipY#11", 1, 540, 4, false },
+  { "ext.giGrid.flipY#12", 1, 544, 4, false },
+  { "ext.giGrid.flipY#13", 1, 548, 4, false },
+};
+static const uint8_t kb_standard_map_rep_instbig_shadow_l2001_s100_xgi[] = {0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x80, 0x3f };
+static const t3_gen_constant k_standard_map_rep_instbig_shadow_l2001_s100_xgi[] = {
+  { 1, 304, 64, kb_standard_map_rep_instbig_shadow_l2001_s100_xgi + 0 },
+  { 1, 432, 4, kb_standard_map_rep_instbig_shadow_l2001_s100_xgi + 64 },
+};
+static const t3_gen_attribute a_standard_map_rep_instbig_shadow_l2001_s100_xgi[] = {
+  { "position", "vec3", 0, false },
+  { "normal", "vec3", 1, false },
+  { "uv", "vec2", 2, false },
+  { "nodeAttribute0", "vec4", 3, false },
+  { "nodeAttribute1", "vec4", 4, false },
+  { "nodeAttribute2", "vec4", 5, false },
+  { "nodeAttribute3", "vec4", 6, false },
+};
+
+/* ── standard+map+rep+instbig+shadow+l2001+s100+xplain ── */
+static const t3_bk_group_layout g_standard_map_rep_instbig_shadow_l2001_s100_xplain_render = { "render", 0, 400, 0, NULL, 0, NULL, 0 };
+static const t3_bk_texture_layout t_standard_map_rep_instbig_shadow_l2001_s100_xplain_object[] = {
+  { "nodeUniform5", 1, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "map", 0 },
+  { "nodeUniform24", 2, T3_BK_SAMPLE_DEPTH, T3_BK_DIM_2D, false, false, false, "shadow:directional[0]", 0 },
+};
+static const t3_bk_group_layout g_standard_map_rep_instbig_shadow_l2001_s100_xplain_object = { "object", 1, 240, 0, t_standard_map_rep_instbig_shadow_l2001_s100_xplain_object, 2, NULL, 0 };
+static const t3_bk_group_layout *const groups_standard_map_rep_instbig_shadow_l2001_s100_xplain[] = { &g_standard_map_rep_instbig_shadow_l2001_s100_xplain_render, &g_standard_map_rep_instbig_shadow_l2001_s100_xplain_object };
+static const t3_gen_property p_standard_map_rep_instbig_shadow_l2001_s100_xplain[] = {
+  { "material.color", 1, 0, 12, false },
+  { "material.opacity", 1, 68, 4, false },
+  { "material.emissive", 1, 128, 12, false },
+  { "material.emissiveIntensity", 1, 140, 4, false },
+  { "material.roughness", 1, 76, 4, false },
+  { "material.metalness", 1, 72, 4, false },
+  { "ambient.color", 0, 128, 12, false },
+  { "directional[0].color", 0, 144, 12, false },
+  { "directional[0].position", 0, 224, 12, false },
+  { "directional[0].targetPosition", 0, 240, 12, false },
+  { "directional[1].color", 0, 160, 12, false },
+  { "directional[1].position", 0, 256, 12, false },
+  { "directional[1].targetPosition", 0, 272, 12, false },
+  { "hemisphere[0].skyColor", 0, 176, 12, false },
+  { "hemisphere[0].groundColor", 0, 208, 12, false },
+  { "hemisphere[0].position", 0, 192, 12, false },
+  { "directional[0].shadow.bias", 0, 356, 4, false },
+  { "directional[0].shadow.normalBias", 0, 352, 4, false },
+  { "directional[0].shadow.radius", 0, 368, 4, false },
+  { "directional[0].shadow.intensity", 0, 384, 4, false },
+  { "directional[0].shadow.mapSize", 0, 376, 8, false },
+  { "camera.matrixWorldInverse", 0, 64, 64, false },
+  { "object.matrixWorld", 1, 144, 64, false },
+  { "renderer.drawingBufferSize", 0, 360, 8, false },
+  { "object.normalMatrix", 1, 80, 44, true },
+  { "map.matrix", 1, 16, 44, true },
+  { "camera.projectionMatrix", 0, 0, 64, false },
+  { "directional[0].shadow.matrix", 0, 288, 64, false },
+  { "map.flipY", 1, 64, 4, false },
+  { "shadow:directional[0].flipY", 1, 208, 4, false },
+  { "shadow:directional[0].flipY#1", 1, 212, 4, false },
+  { "shadow:directional[0].flipY#2", 1, 216, 4, false },
+  { "shadow:directional[0].flipY#3", 1, 220, 4, false },
+  { "shadow:directional[0].flipY#4", 1, 224, 4, false },
+};
+static const t3_gen_attribute a_standard_map_rep_instbig_shadow_l2001_s100_xplain[] = {
+  { "position", "vec3", 0, false },
+  { "normal", "vec3", 1, false },
+  { "uv", "vec2", 2, false },
+  { "nodeAttribute0", "vec4", 3, false },
+  { "nodeAttribute1", "vec4", 4, false },
+  { "nodeAttribute2", "vec4", 5, false },
+  { "nodeAttribute3", "vec4", 6, false },
+};
+
+/* ── standard+map+rep+instbig+shadow+l2001+s100+xplain_gi ── */
+static const t3_bk_group_layout g_standard_map_rep_instbig_shadow_l2001_s100_xplain_gi_render = { "render", 0, 464, 0, NULL, 0, NULL, 0 };
+static const t3_bk_texture_layout t_standard_map_rep_instbig_shadow_l2001_s100_xplain_gi_object[] = {
+  { "nodeUniform5", 1, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "map", 0 },
+  { "nodeUniform24", 2, T3_BK_SAMPLE_DEPTH, T3_BK_DIM_2D, false, false, false, "shadow:directional[0]", 0 },
+  { "nodeUniform45", 3, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_CUBE, false, false, false, "ext.giProbeA", 0 },
+  { "nodeUniform49", 4, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_CUBE, false, false, false, "ext.giProbeB", 0 },
+  { "nodeUniform56", 5, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "ext.giGrid", 0 },
+};
+static const t3_bk_group_layout g_standard_map_rep_instbig_shadow_l2001_s100_xplain_gi_object = { "object", 1, 528, 0, t_standard_map_rep_instbig_shadow_l2001_s100_xplain_gi_object, 5, NULL, 0 };
+static const t3_bk_group_layout *const groups_standard_map_rep_instbig_shadow_l2001_s100_xplain_gi[] = { &g_standard_map_rep_instbig_shadow_l2001_s100_xplain_gi_render, &g_standard_map_rep_instbig_shadow_l2001_s100_xplain_gi_object };
+static const t3_gen_property p_standard_map_rep_instbig_shadow_l2001_s100_xplain_gi[] = {
+  { "material.color", 1, 0, 12, false },
+  { "material.opacity", 1, 68, 4, false },
+  { "material.emissive", 1, 128, 12, false },
+  { "material.emissiveIntensity", 1, 140, 4, false },
+  { "material.roughness", 1, 76, 4, false },
+  { "material.metalness", 1, 72, 4, false },
+  { "ambient.color", 0, 128, 12, false },
+  { "directional[0].color", 0, 144, 12, false },
+  { "directional[0].position", 0, 224, 12, false },
+  { "directional[0].targetPosition", 0, 240, 12, false },
+  { "directional[1].color", 0, 160, 12, false },
+  { "directional[1].position", 0, 256, 12, false },
+  { "directional[1].targetPosition", 0, 272, 12, false },
+  { "hemisphere[0].skyColor", 0, 176, 12, false },
+  { "hemisphere[0].groundColor", 0, 208, 12, false },
+  { "hemisphere[0].position", 0, 192, 12, false },
+  { "directional[0].shadow.bias", 0, 356, 4, false },
+  { "directional[0].shadow.normalBias", 0, 352, 4, false },
+  { "directional[0].shadow.radius", 0, 368, 4, false },
+  { "directional[0].shadow.intensity", 0, 384, 4, false },
+  { "directional[0].shadow.mapSize", 0, 376, 8, false },
+  { "camera.matrixWorldInverse", 0, 64, 64, false },
+  { "object.matrixWorld", 1, 144, 64, false },
+  { "renderer.drawingBufferSize", 0, 360, 8, false },
+  { "camera.worldMatrix", 0, 400, 64, false },
+  { "object.normalMatrix", 1, 80, 44, true },
+  { "ext.giA0", 1, 256, 16, false },
+  { "ext.giA1", 1, 240, 16, false },
+  { "ext.giA2", 1, 368, 16, false },
+  { "ext.giA3", 1, 384, 16, false },
+  { "ext.giB0", 1, 288, 16, false },
+  { "ext.giB1", 1, 272, 16, false },
+  { "ext.giB2", 1, 400, 16, false },
+  { "ext.giB3", 1, 416, 16, false },
+  { "ext.giGridMin", 1, 448, 16, false },
+  { "ext.giGridMax", 1, 480, 16, false },
+  { "ext.giGridRes", 1, 464, 16, false },
+  { "map.matrix", 1, 16, 44, true },
+  { "camera.projectionMatrix", 0, 0, 64, false },
+  { "directional[0].shadow.matrix", 0, 288, 64, false },
+  { "map.flipY", 1, 64, 4, false },
+  { "shadow:directional[0].flipY", 1, 208, 4, false },
+  { "shadow:directional[0].flipY#1", 1, 212, 4, false },
+  { "shadow:directional[0].flipY#2", 1, 216, 4, false },
+  { "shadow:directional[0].flipY#3", 1, 220, 4, false },
+  { "shadow:directional[0].flipY#4", 1, 224, 4, false },
+  { "ext.giGrid.flipY", 1, 496, 4, false },
+  { "ext.giGrid.flipY#1", 1, 500, 4, false },
+  { "ext.giGrid.flipY#2", 1, 504, 4, false },
+  { "ext.giGrid.flipY#3", 1, 508, 4, false },
+  { "ext.giGrid.flipY#4", 1, 512, 4, false },
+  { "ext.giGrid.flipY#5", 1, 516, 4, false },
+};
+static const uint8_t kb_standard_map_rep_instbig_shadow_l2001_s100_xplain_gi[] = {0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x80, 0x3f };
+static const t3_gen_constant k_standard_map_rep_instbig_shadow_l2001_s100_xplain_gi[] = {
+  { 1, 304, 64, kb_standard_map_rep_instbig_shadow_l2001_s100_xplain_gi + 0 },
+  { 1, 432, 4, kb_standard_map_rep_instbig_shadow_l2001_s100_xplain_gi + 64 },
+};
+static const t3_gen_attribute a_standard_map_rep_instbig_shadow_l2001_s100_xplain_gi[] = {
+  { "position", "vec3", 0, false },
+  { "normal", "vec3", 1, false },
+  { "uv", "vec2", 2, false },
+  { "nodeAttribute0", "vec4", 3, false },
+  { "nodeAttribute1", "vec4", 4, false },
+  { "nodeAttribute2", "vec4", 5, false },
+  { "nodeAttribute3", "vec4", 6, false },
+};
+
+/* ── standard+map+rep+l2001+xgi ── */
+static const t3_bk_group_layout g_standard_map_rep_l2001_xgi_render = { "render", 0, 352, 0, NULL, 0, NULL, 0 };
+static const t3_bk_texture_layout t_standard_map_rep_l2001_xgi_object[] = {
+  { "nodeUniform1", 1, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "map", 0 },
+  { "nodeUniform11", 2, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "dfg_lut", 0 },
+  { "nodeUniform30", 3, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_CUBE, false, false, false, "ext.giProbeA", 0 },
+  { "nodeUniform34", 4, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_CUBE, false, false, false, "ext.giProbeB", 0 },
+  { "nodeUniform41", 5, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "ext.giGrid", 0 },
+};
+static const t3_bk_group_layout g_standard_map_rep_l2001_xgi_object = { "object", 1, 544, 0, t_standard_map_rep_l2001_xgi_object, 5, NULL, 0 };
+static const t3_bk_group_layout *const groups_standard_map_rep_l2001_xgi[] = { &g_standard_map_rep_l2001_xgi_render, &g_standard_map_rep_l2001_xgi_object };
+static const t3_gen_property p_standard_map_rep_l2001_xgi[] = {
+  { "material.color", 1, 0, 12, false },
+  { "material.opacity", 1, 68, 4, false },
+  { "material.emissive", 1, 128, 12, false },
+  { "material.emissiveIntensity", 1, 140, 4, false },
+  { "material.roughness", 1, 76, 4, false },
+  { "material.metalness", 1, 72, 4, false },
+  { "ambient.color", 0, 128, 12, false },
+  { "directional[0].color", 0, 144, 12, false },
+  { "directional[0].position", 0, 224, 12, false },
+  { "directional[0].targetPosition", 0, 240, 12, false },
+  { "directional[1].color", 0, 160, 12, false },
+  { "directional[1].position", 0, 256, 12, false },
+  { "directional[1].targetPosition", 0, 272, 12, false },
+  { "hemisphere[0].skyColor", 0, 176, 12, false },
+  { "hemisphere[0].groundColor", 0, 208, 12, false },
+  { "hemisphere[0].position", 0, 192, 12, false },
+  { "camera.matrixWorldInverse", 0, 64, 64, false },
+  { "object.matrixWorld", 1, 144, 64, false },
+  { "camera.worldMatrix", 0, 288, 64, false },
+  { "object.normalMatrix", 1, 80, 44, true },
+  { "ext.giA0", 1, 240, 16, false },
+  { "ext.giA1", 1, 224, 16, false },
+  { "ext.giA2", 1, 352, 16, false },
+  { "ext.giA3", 1, 368, 16, false },
+  { "ext.giB0", 1, 272, 16, false },
+  { "ext.giB1", 1, 256, 16, false },
+  { "ext.giB2", 1, 384, 16, false },
+  { "ext.giB3", 1, 400, 16, false },
+  { "ext.giGridMin", 1, 432, 16, false },
+  { "ext.giGridMax", 1, 464, 16, false },
+  { "ext.giGridRes", 1, 448, 16, false },
+  { "map.matrix", 1, 16, 44, true },
+  { "camera.projectionMatrix", 0, 0, 64, false },
+  { "map.flipY", 1, 64, 4, false },
+  { "dfg_lut.flipY", 1, 208, 4, false },
+  { "ext.giGrid.flipY", 1, 480, 4, false },
+  { "ext.giGrid.flipY#1", 1, 484, 4, false },
+  { "ext.giGrid.flipY#2", 1, 488, 4, false },
+  { "ext.giGrid.flipY#3", 1, 492, 4, false },
+  { "ext.giGrid.flipY#4", 1, 496, 4, false },
+  { "ext.giGrid.flipY#5", 1, 500, 4, false },
+  { "ext.giGrid.flipY#6", 1, 504, 4, false },
+  { "ext.giGrid.flipY#7", 1, 508, 4, false },
+  { "ext.giGrid.flipY#8", 1, 512, 4, false },
+  { "ext.giGrid.flipY#9", 1, 516, 4, false },
+  { "ext.giGrid.flipY#10", 1, 520, 4, false },
+  { "ext.giGrid.flipY#11", 1, 524, 4, false },
+  { "ext.giGrid.flipY#12", 1, 528, 4, false },
+  { "ext.giGrid.flipY#13", 1, 532, 4, false },
+};
+static const uint8_t kb_standard_map_rep_l2001_xgi[] = {0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x80, 0x3f };
+static const t3_gen_constant k_standard_map_rep_l2001_xgi[] = {
+  { 1, 288, 64, kb_standard_map_rep_l2001_xgi + 0 },
+  { 1, 416, 4, kb_standard_map_rep_l2001_xgi + 64 },
+};
+static const t3_gen_attribute a_standard_map_rep_l2001_xgi[] = {
+  { "uv", "vec2", 0, false },
+  { "normal", "vec3", 1, false },
+  { "position", "vec3", 2, false },
+};
+
+/* ── standard+map+rep+l2001+xplain ── */
+static const t3_bk_group_layout g_standard_map_rep_l2001_xplain_render = { "render", 0, 288, 0, NULL, 0, NULL, 0 };
+static const t3_bk_texture_layout t_standard_map_rep_l2001_xplain_object[] = {
+  { "nodeUniform1", 1, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "map", 0 },
+};
+static const t3_bk_group_layout g_standard_map_rep_l2001_xplain_object = { "object", 1, 208, 0, t_standard_map_rep_l2001_xplain_object, 1, NULL, 0 };
+static const t3_bk_group_layout *const groups_standard_map_rep_l2001_xplain[] = { &g_standard_map_rep_l2001_xplain_render, &g_standard_map_rep_l2001_xplain_object };
+static const t3_gen_property p_standard_map_rep_l2001_xplain[] = {
+  { "material.color", 1, 0, 12, false },
+  { "material.opacity", 1, 68, 4, false },
+  { "material.emissive", 1, 128, 12, false },
+  { "material.emissiveIntensity", 1, 140, 4, false },
+  { "material.roughness", 1, 76, 4, false },
+  { "material.metalness", 1, 72, 4, false },
+  { "ambient.color", 0, 128, 12, false },
+  { "directional[0].color", 0, 144, 12, false },
+  { "directional[0].position", 0, 224, 12, false },
+  { "directional[0].targetPosition", 0, 240, 12, false },
+  { "directional[1].color", 0, 160, 12, false },
+  { "directional[1].position", 0, 256, 12, false },
+  { "directional[1].targetPosition", 0, 272, 12, false },
+  { "hemisphere[0].skyColor", 0, 176, 12, false },
+  { "hemisphere[0].groundColor", 0, 208, 12, false },
+  { "hemisphere[0].position", 0, 192, 12, false },
+  { "camera.matrixWorldInverse", 0, 64, 64, false },
+  { "object.matrixWorld", 1, 144, 64, false },
+  { "object.normalMatrix", 1, 80, 44, true },
+  { "map.matrix", 1, 16, 44, true },
+  { "camera.projectionMatrix", 0, 0, 64, false },
+  { "map.flipY", 1, 64, 4, false },
+};
+static const t3_gen_attribute a_standard_map_rep_l2001_xplain[] = {
+  { "uv", "vec2", 0, false },
+  { "normal", "vec3", 1, false },
+  { "position", "vec3", 2, false },
+};
+
+/* ── standard+map+rep+l2001+xplain_gi ── */
+static const t3_bk_group_layout g_standard_map_rep_l2001_xplain_gi_render = { "render", 0, 352, 0, NULL, 0, NULL, 0 };
+static const t3_bk_texture_layout t_standard_map_rep_l2001_xplain_gi_object[] = {
+  { "nodeUniform1", 1, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "map", 0 },
+  { "nodeUniform28", 2, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_CUBE, false, false, false, "ext.giProbeA", 0 },
+  { "nodeUniform32", 3, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_CUBE, false, false, false, "ext.giProbeB", 0 },
+  { "nodeUniform39", 4, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "ext.giGrid", 0 },
+};
+static const t3_bk_group_layout g_standard_map_rep_l2001_xplain_gi_object = { "object", 1, 496, 0, t_standard_map_rep_l2001_xplain_gi_object, 4, NULL, 0 };
+static const t3_bk_group_layout *const groups_standard_map_rep_l2001_xplain_gi[] = { &g_standard_map_rep_l2001_xplain_gi_render, &g_standard_map_rep_l2001_xplain_gi_object };
+static const t3_gen_property p_standard_map_rep_l2001_xplain_gi[] = {
+  { "material.color", 1, 0, 12, false },
+  { "material.opacity", 1, 68, 4, false },
+  { "material.emissive", 1, 128, 12, false },
+  { "material.emissiveIntensity", 1, 140, 4, false },
+  { "material.roughness", 1, 76, 4, false },
+  { "material.metalness", 1, 72, 4, false },
+  { "ambient.color", 0, 128, 12, false },
+  { "directional[0].color", 0, 144, 12, false },
+  { "directional[0].position", 0, 224, 12, false },
+  { "directional[0].targetPosition", 0, 240, 12, false },
+  { "directional[1].color", 0, 160, 12, false },
+  { "directional[1].position", 0, 256, 12, false },
+  { "directional[1].targetPosition", 0, 272, 12, false },
+  { "hemisphere[0].skyColor", 0, 176, 12, false },
+  { "hemisphere[0].groundColor", 0, 208, 12, false },
+  { "hemisphere[0].position", 0, 192, 12, false },
+  { "camera.matrixWorldInverse", 0, 64, 64, false },
+  { "object.matrixWorld", 1, 144, 64, false },
+  { "camera.worldMatrix", 0, 288, 64, false },
+  { "object.normalMatrix", 1, 80, 44, true },
+  { "ext.giA0", 1, 224, 16, false },
+  { "ext.giA1", 1, 208, 16, false },
+  { "ext.giA2", 1, 336, 16, false },
+  { "ext.giA3", 1, 352, 16, false },
+  { "ext.giB0", 1, 256, 16, false },
+  { "ext.giB1", 1, 240, 16, false },
+  { "ext.giB2", 1, 368, 16, false },
+  { "ext.giB3", 1, 384, 16, false },
+  { "ext.giGridMin", 1, 416, 16, false },
+  { "ext.giGridMax", 1, 448, 16, false },
+  { "ext.giGridRes", 1, 432, 16, false },
+  { "map.matrix", 1, 16, 44, true },
+  { "camera.projectionMatrix", 0, 0, 64, false },
+  { "map.flipY", 1, 64, 4, false },
+  { "ext.giGrid.flipY", 1, 464, 4, false },
+  { "ext.giGrid.flipY#1", 1, 468, 4, false },
+  { "ext.giGrid.flipY#2", 1, 472, 4, false },
+  { "ext.giGrid.flipY#3", 1, 476, 4, false },
+  { "ext.giGrid.flipY#4", 1, 480, 4, false },
+  { "ext.giGrid.flipY#5", 1, 484, 4, false },
+};
+static const uint8_t kb_standard_map_rep_l2001_xplain_gi[] = {0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x80, 0x3f };
+static const t3_gen_constant k_standard_map_rep_l2001_xplain_gi[] = {
+  { 1, 272, 64, kb_standard_map_rep_l2001_xplain_gi + 0 },
+  { 1, 400, 4, kb_standard_map_rep_l2001_xplain_gi + 64 },
+};
+static const t3_gen_attribute a_standard_map_rep_l2001_xplain_gi[] = {
+  { "uv", "vec2", 0, false },
+  { "normal", "vec3", 1, false },
+  { "position", "vec3", 2, false },
+};
+
+/* ── standard+map+rep+shadow+l2001+s100+xgi ── */
+static const t3_bk_group_layout g_standard_map_rep_shadow_l2001_s100_xgi_render = { "render", 0, 464, 0, NULL, 0, NULL, 0 };
+static const t3_bk_texture_layout t_standard_map_rep_shadow_l2001_s100_xgi_object[] = {
+  { "nodeUniform1", 1, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "map", 0 },
+  { "nodeUniform11", 2, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "dfg_lut", 0 },
+  { "nodeUniform22", 3, T3_BK_SAMPLE_DEPTH, T3_BK_DIM_2D, false, false, false, "shadow:directional[0]", 0 },
+  { "nodeUniform43", 4, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_CUBE, false, false, false, "ext.giProbeA", 0 },
+  { "nodeUniform47", 5, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_CUBE, false, false, false, "ext.giProbeB", 0 },
+  { "nodeUniform54", 6, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "ext.giGrid", 0 },
+};
+static const t3_bk_group_layout g_standard_map_rep_shadow_l2001_s100_xgi_object = { "object", 1, 560, 0, t_standard_map_rep_shadow_l2001_s100_xgi_object, 6, NULL, 0 };
+static const t3_bk_group_layout *const groups_standard_map_rep_shadow_l2001_s100_xgi[] = { &g_standard_map_rep_shadow_l2001_s100_xgi_render, &g_standard_map_rep_shadow_l2001_s100_xgi_object };
+static const t3_gen_property p_standard_map_rep_shadow_l2001_s100_xgi[] = {
+  { "material.color", 1, 0, 12, false },
+  { "material.opacity", 1, 68, 4, false },
+  { "material.emissive", 1, 128, 12, false },
+  { "material.emissiveIntensity", 1, 140, 4, false },
+  { "material.roughness", 1, 76, 4, false },
+  { "material.metalness", 1, 72, 4, false },
+  { "ambient.color", 0, 128, 12, false },
+  { "directional[0].color", 0, 144, 12, false },
+  { "directional[0].position", 0, 224, 12, false },
+  { "directional[0].targetPosition", 0, 240, 12, false },
+  { "directional[1].color", 0, 160, 12, false },
+  { "directional[1].position", 0, 256, 12, false },
+  { "directional[1].targetPosition", 0, 272, 12, false },
+  { "hemisphere[0].skyColor", 0, 176, 12, false },
+  { "hemisphere[0].groundColor", 0, 208, 12, false },
+  { "hemisphere[0].position", 0, 192, 12, false },
+  { "directional[0].shadow.bias", 0, 356, 4, false },
+  { "directional[0].shadow.normalBias", 0, 352, 4, false },
+  { "directional[0].shadow.radius", 0, 368, 4, false },
+  { "directional[0].shadow.intensity", 0, 384, 4, false },
+  { "directional[0].shadow.mapSize", 0, 376, 8, false },
+  { "camera.matrixWorldInverse", 0, 64, 64, false },
+  { "object.matrixWorld", 1, 144, 64, false },
+  { "renderer.drawingBufferSize", 0, 360, 8, false },
+  { "camera.worldMatrix", 0, 400, 64, false },
+  { "object.normalMatrix", 1, 80, 44, true },
+  { "ext.giA0", 1, 256, 16, false },
+  { "ext.giA1", 1, 240, 16, false },
+  { "ext.giA2", 1, 368, 16, false },
+  { "ext.giA3", 1, 384, 16, false },
+  { "ext.giB0", 1, 288, 16, false },
+  { "ext.giB1", 1, 272, 16, false },
+  { "ext.giB2", 1, 400, 16, false },
+  { "ext.giB3", 1, 416, 16, false },
+  { "ext.giGridMin", 1, 448, 16, false },
+  { "ext.giGridMax", 1, 480, 16, false },
+  { "ext.giGridRes", 1, 464, 16, false },
+  { "map.matrix", 1, 16, 44, true },
+  { "camera.projectionMatrix", 0, 0, 64, false },
+  { "directional[0].shadow.matrix", 0, 288, 64, false },
+  { "map.flipY", 1, 64, 4, false },
+  { "dfg_lut.flipY", 1, 208, 4, false },
+  { "shadow:directional[0].flipY", 1, 212, 4, false },
+  { "shadow:directional[0].flipY#1", 1, 216, 4, false },
+  { "shadow:directional[0].flipY#2", 1, 220, 4, false },
+  { "shadow:directional[0].flipY#3", 1, 224, 4, false },
+  { "shadow:directional[0].flipY#4", 1, 228, 4, false },
+  { "ext.giGrid.flipY", 1, 496, 4, false },
+  { "ext.giGrid.flipY#1", 1, 500, 4, false },
+  { "ext.giGrid.flipY#2", 1, 504, 4, false },
+  { "ext.giGrid.flipY#3", 1, 508, 4, false },
+  { "ext.giGrid.flipY#4", 1, 512, 4, false },
+  { "ext.giGrid.flipY#5", 1, 516, 4, false },
+  { "ext.giGrid.flipY#6", 1, 520, 4, false },
+  { "ext.giGrid.flipY#7", 1, 524, 4, false },
+  { "ext.giGrid.flipY#8", 1, 528, 4, false },
+  { "ext.giGrid.flipY#9", 1, 532, 4, false },
+  { "ext.giGrid.flipY#10", 1, 536, 4, false },
+  { "ext.giGrid.flipY#11", 1, 540, 4, false },
+  { "ext.giGrid.flipY#12", 1, 544, 4, false },
+  { "ext.giGrid.flipY#13", 1, 548, 4, false },
+};
+static const uint8_t kb_standard_map_rep_shadow_l2001_s100_xgi[] = {0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x80, 0x3f };
+static const t3_gen_constant k_standard_map_rep_shadow_l2001_s100_xgi[] = {
+  { 1, 304, 64, kb_standard_map_rep_shadow_l2001_s100_xgi + 0 },
+  { 1, 432, 4, kb_standard_map_rep_shadow_l2001_s100_xgi + 64 },
+};
+static const t3_gen_attribute a_standard_map_rep_shadow_l2001_s100_xgi[] = {
+  { "uv", "vec2", 0, false },
+  { "normal", "vec3", 1, false },
+  { "position", "vec3", 2, false },
+};
+
+/* ── standard+map+rep+shadow+l2001+s100+xplain ── */
+static const t3_bk_group_layout g_standard_map_rep_shadow_l2001_s100_xplain_render = { "render", 0, 400, 0, NULL, 0, NULL, 0 };
+static const t3_bk_texture_layout t_standard_map_rep_shadow_l2001_s100_xplain_object[] = {
+  { "nodeUniform1", 1, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "map", 0 },
+  { "nodeUniform20", 2, T3_BK_SAMPLE_DEPTH, T3_BK_DIM_2D, false, false, false, "shadow:directional[0]", 0 },
+};
+static const t3_bk_group_layout g_standard_map_rep_shadow_l2001_s100_xplain_object = { "object", 1, 240, 0, t_standard_map_rep_shadow_l2001_s100_xplain_object, 2, NULL, 0 };
+static const t3_bk_group_layout *const groups_standard_map_rep_shadow_l2001_s100_xplain[] = { &g_standard_map_rep_shadow_l2001_s100_xplain_render, &g_standard_map_rep_shadow_l2001_s100_xplain_object };
+static const t3_gen_property p_standard_map_rep_shadow_l2001_s100_xplain[] = {
+  { "material.color", 1, 0, 12, false },
+  { "material.opacity", 1, 68, 4, false },
+  { "material.emissive", 1, 128, 12, false },
+  { "material.emissiveIntensity", 1, 140, 4, false },
+  { "material.roughness", 1, 76, 4, false },
+  { "material.metalness", 1, 72, 4, false },
+  { "ambient.color", 0, 128, 12, false },
+  { "directional[0].color", 0, 144, 12, false },
+  { "directional[0].position", 0, 224, 12, false },
+  { "directional[0].targetPosition", 0, 240, 12, false },
+  { "directional[1].color", 0, 160, 12, false },
+  { "directional[1].position", 0, 256, 12, false },
+  { "directional[1].targetPosition", 0, 272, 12, false },
+  { "hemisphere[0].skyColor", 0, 176, 12, false },
+  { "hemisphere[0].groundColor", 0, 208, 12, false },
+  { "hemisphere[0].position", 0, 192, 12, false },
+  { "directional[0].shadow.bias", 0, 356, 4, false },
+  { "directional[0].shadow.normalBias", 0, 352, 4, false },
+  { "directional[0].shadow.radius", 0, 368, 4, false },
+  { "directional[0].shadow.intensity", 0, 384, 4, false },
+  { "directional[0].shadow.mapSize", 0, 376, 8, false },
+  { "camera.matrixWorldInverse", 0, 64, 64, false },
+  { "object.matrixWorld", 1, 144, 64, false },
+  { "renderer.drawingBufferSize", 0, 360, 8, false },
+  { "object.normalMatrix", 1, 80, 44, true },
+  { "map.matrix", 1, 16, 44, true },
+  { "camera.projectionMatrix", 0, 0, 64, false },
+  { "directional[0].shadow.matrix", 0, 288, 64, false },
+  { "map.flipY", 1, 64, 4, false },
+  { "shadow:directional[0].flipY", 1, 208, 4, false },
+  { "shadow:directional[0].flipY#1", 1, 212, 4, false },
+  { "shadow:directional[0].flipY#2", 1, 216, 4, false },
+  { "shadow:directional[0].flipY#3", 1, 220, 4, false },
+  { "shadow:directional[0].flipY#4", 1, 224, 4, false },
+};
+static const t3_gen_attribute a_standard_map_rep_shadow_l2001_s100_xplain[] = {
+  { "uv", "vec2", 0, false },
+  { "normal", "vec3", 1, false },
+  { "position", "vec3", 2, false },
+};
+
+/* ── standard+map+rep+shadow+l2001+s100+xplain_gi ── */
+static const t3_bk_group_layout g_standard_map_rep_shadow_l2001_s100_xplain_gi_render = { "render", 0, 464, 0, NULL, 0, NULL, 0 };
+static const t3_bk_texture_layout t_standard_map_rep_shadow_l2001_s100_xplain_gi_object[] = {
+  { "nodeUniform1", 1, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "map", 0 },
+  { "nodeUniform20", 2, T3_BK_SAMPLE_DEPTH, T3_BK_DIM_2D, false, false, false, "shadow:directional[0]", 0 },
+  { "nodeUniform41", 3, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_CUBE, false, false, false, "ext.giProbeA", 0 },
+  { "nodeUniform45", 4, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_CUBE, false, false, false, "ext.giProbeB", 0 },
+  { "nodeUniform52", 5, T3_BK_SAMPLE_FLOAT, T3_BK_DIM_2D, false, false, false, "ext.giGrid", 0 },
+};
+static const t3_bk_group_layout g_standard_map_rep_shadow_l2001_s100_xplain_gi_object = { "object", 1, 528, 0, t_standard_map_rep_shadow_l2001_s100_xplain_gi_object, 5, NULL, 0 };
+static const t3_bk_group_layout *const groups_standard_map_rep_shadow_l2001_s100_xplain_gi[] = { &g_standard_map_rep_shadow_l2001_s100_xplain_gi_render, &g_standard_map_rep_shadow_l2001_s100_xplain_gi_object };
+static const t3_gen_property p_standard_map_rep_shadow_l2001_s100_xplain_gi[] = {
+  { "material.color", 1, 0, 12, false },
+  { "material.opacity", 1, 68, 4, false },
+  { "material.emissive", 1, 128, 12, false },
+  { "material.emissiveIntensity", 1, 140, 4, false },
+  { "material.roughness", 1, 76, 4, false },
+  { "material.metalness", 1, 72, 4, false },
+  { "ambient.color", 0, 128, 12, false },
+  { "directional[0].color", 0, 144, 12, false },
+  { "directional[0].position", 0, 224, 12, false },
+  { "directional[0].targetPosition", 0, 240, 12, false },
+  { "directional[1].color", 0, 160, 12, false },
+  { "directional[1].position", 0, 256, 12, false },
+  { "directional[1].targetPosition", 0, 272, 12, false },
+  { "hemisphere[0].skyColor", 0, 176, 12, false },
+  { "hemisphere[0].groundColor", 0, 208, 12, false },
+  { "hemisphere[0].position", 0, 192, 12, false },
+  { "directional[0].shadow.bias", 0, 356, 4, false },
+  { "directional[0].shadow.normalBias", 0, 352, 4, false },
+  { "directional[0].shadow.radius", 0, 368, 4, false },
+  { "directional[0].shadow.intensity", 0, 384, 4, false },
+  { "directional[0].shadow.mapSize", 0, 376, 8, false },
+  { "camera.matrixWorldInverse", 0, 64, 64, false },
+  { "object.matrixWorld", 1, 144, 64, false },
+  { "renderer.drawingBufferSize", 0, 360, 8, false },
+  { "camera.worldMatrix", 0, 400, 64, false },
+  { "object.normalMatrix", 1, 80, 44, true },
+  { "ext.giA0", 1, 256, 16, false },
+  { "ext.giA1", 1, 240, 16, false },
+  { "ext.giA2", 1, 368, 16, false },
+  { "ext.giA3", 1, 384, 16, false },
+  { "ext.giB0", 1, 288, 16, false },
+  { "ext.giB1", 1, 272, 16, false },
+  { "ext.giB2", 1, 400, 16, false },
+  { "ext.giB3", 1, 416, 16, false },
+  { "ext.giGridMin", 1, 448, 16, false },
+  { "ext.giGridMax", 1, 480, 16, false },
+  { "ext.giGridRes", 1, 464, 16, false },
+  { "map.matrix", 1, 16, 44, true },
+  { "camera.projectionMatrix", 0, 0, 64, false },
+  { "directional[0].shadow.matrix", 0, 288, 64, false },
+  { "map.flipY", 1, 64, 4, false },
+  { "shadow:directional[0].flipY", 1, 208, 4, false },
+  { "shadow:directional[0].flipY#1", 1, 212, 4, false },
+  { "shadow:directional[0].flipY#2", 1, 216, 4, false },
+  { "shadow:directional[0].flipY#3", 1, 220, 4, false },
+  { "shadow:directional[0].flipY#4", 1, 224, 4, false },
+  { "ext.giGrid.flipY", 1, 496, 4, false },
+  { "ext.giGrid.flipY#1", 1, 500, 4, false },
+  { "ext.giGrid.flipY#2", 1, 504, 4, false },
+  { "ext.giGrid.flipY#3", 1, 508, 4, false },
+  { "ext.giGrid.flipY#4", 1, 512, 4, false },
+  { "ext.giGrid.flipY#5", 1, 516, 4, false },
+};
+static const uint8_t kb_standard_map_rep_shadow_l2001_s100_xplain_gi[] = {0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f, 0x00, 0x00, 0x80, 0x3f };
+static const t3_gen_constant k_standard_map_rep_shadow_l2001_s100_xplain_gi[] = {
+  { 1, 304, 64, kb_standard_map_rep_shadow_l2001_s100_xplain_gi + 0 },
+  { 1, 432, 4, kb_standard_map_rep_shadow_l2001_s100_xplain_gi + 64 },
+};
+static const t3_gen_attribute a_standard_map_rep_shadow_l2001_s100_xplain_gi[] = {
+  { "uv", "vec2", 0, false },
+  { "normal", "vec3", 1, false },
+  { "position", "vec3", 2, false },
+};
+
 /* ── standard+map+shadow+l2001+s100+xgi ── */
 static const t3_bk_group_layout g_standard_map_shadow_l2001_s100_xgi_render = { "render", 0, 464, 0, NULL, 0, NULL, 0 };
 static const t3_bk_texture_layout t_standard_map_shadow_l2001_s100_xgi_object[] = {
@@ -7901,6 +8695,18 @@ static const t3_gen_program programs[] = {
   { "standard+map+rep+emap+shadow+l2001+s100+xgi", T3_GEN_STANDARD, 133185ull, { 2, 0, 0, 1 }, "gi", T3_GEN_GL, groups_standard_map_rep_emap_shadow_l2001_s100_xgi, 2, p_standard_map_rep_emap_shadow_l2001_s100_xgi, 63, a_standard_map_rep_emap_shadow_l2001_s100_xgi, 3, k_standard_map_rep_emap_shadow_l2001_s100_xgi, 2, { 0, 0, 0 }, { 1, 0, 0 }, NULL, NULL, &text, 112, 113, 0 },
   { "standard+map+rep+emap+shadow+l2001+s100+xplain", T3_GEN_STANDARD, 133185ull, { 2, 0, 0, 1 }, "plain", T3_GEN_GL, groups_standard_map_rep_emap_shadow_l2001_s100_xplain, 2, p_standard_map_rep_emap_shadow_l2001_s100_xplain, 36, a_standard_map_rep_emap_shadow_l2001_s100_xplain, 3, NULL, 0, { 0, 0, 0 }, { 1, 0, 0 }, NULL, NULL, &text, 114, 115, 0 },
   { "standard+map+rep+emap+shadow+l2001+s100+xplain_gi", T3_GEN_STANDARD, 133185ull, { 2, 0, 0, 1 }, "plain_gi", T3_GEN_GL, groups_standard_map_rep_emap_shadow_l2001_s100_xplain_gi, 2, p_standard_map_rep_emap_shadow_l2001_s100_xplain_gi, 54, a_standard_map_rep_emap_shadow_l2001_s100_xplain_gi, 3, k_standard_map_rep_emap_shadow_l2001_s100_xplain_gi, 2, { 0, 0, 0 }, { 1, 0, 0 }, NULL, NULL, &text, 116, 117, 0 },
+  { "standard+map+rep+instbig+l2001+xgi", T3_GEN_STANDARD, 321ull, { 2, 0, 0, 1 }, "gi", T3_GEN_GL, groups_standard_map_rep_instbig_l2001_xgi, 2, p_standard_map_rep_instbig_l2001_xgi, 49, a_standard_map_rep_instbig_l2001_xgi, 7, k_standard_map_rep_instbig_l2001_xgi, 2, { 0, 0, 0 }, { 0, 0, 0 }, NULL, NULL, &text, 88, 89, 0 },
+  { "standard+map+rep+instbig+l2001+xplain", T3_GEN_STANDARD, 321ull, { 2, 0, 0, 1 }, "plain", T3_GEN_GL, groups_standard_map_rep_instbig_l2001_xplain, 2, p_standard_map_rep_instbig_l2001_xplain, 22, a_standard_map_rep_instbig_l2001_xplain, 7, NULL, 0, { 0, 0, 0 }, { 0, 0, 0 }, NULL, NULL, &text, 90, 91, 0 },
+  { "standard+map+rep+instbig+l2001+xplain_gi", T3_GEN_STANDARD, 321ull, { 2, 0, 0, 1 }, "plain_gi", T3_GEN_GL, groups_standard_map_rep_instbig_l2001_xplain_gi, 2, p_standard_map_rep_instbig_l2001_xplain_gi, 40, a_standard_map_rep_instbig_l2001_xplain_gi, 7, k_standard_map_rep_instbig_l2001_xplain_gi, 2, { 0, 0, 0 }, { 0, 0, 0 }, NULL, NULL, &text, 92, 93, 0 },
+  { "standard+map+rep+instbig+shadow+l2001+s100+xgi", T3_GEN_STANDARD, 131393ull, { 2, 0, 0, 1 }, "gi", T3_GEN_GL, groups_standard_map_rep_instbig_shadow_l2001_s100_xgi, 2, p_standard_map_rep_instbig_shadow_l2001_s100_xgi, 61, a_standard_map_rep_instbig_shadow_l2001_s100_xgi, 7, k_standard_map_rep_instbig_shadow_l2001_s100_xgi, 2, { 0, 0, 0 }, { 1, 0, 0 }, NULL, NULL, &text, 94, 95, 0 },
+  { "standard+map+rep+instbig+shadow+l2001+s100+xplain", T3_GEN_STANDARD, 131393ull, { 2, 0, 0, 1 }, "plain", T3_GEN_GL, groups_standard_map_rep_instbig_shadow_l2001_s100_xplain, 2, p_standard_map_rep_instbig_shadow_l2001_s100_xplain, 34, a_standard_map_rep_instbig_shadow_l2001_s100_xplain, 7, NULL, 0, { 0, 0, 0 }, { 1, 0, 0 }, NULL, NULL, &text, 96, 97, 0 },
+  { "standard+map+rep+instbig+shadow+l2001+s100+xplain_gi", T3_GEN_STANDARD, 131393ull, { 2, 0, 0, 1 }, "plain_gi", T3_GEN_GL, groups_standard_map_rep_instbig_shadow_l2001_s100_xplain_gi, 2, p_standard_map_rep_instbig_shadow_l2001_s100_xplain_gi, 52, a_standard_map_rep_instbig_shadow_l2001_s100_xplain_gi, 7, k_standard_map_rep_instbig_shadow_l2001_s100_xplain_gi, 2, { 0, 0, 0 }, { 1, 0, 0 }, NULL, NULL, &text, 98, 99, 0 },
+  { "standard+map+rep+l2001+xgi", T3_GEN_STANDARD, 65ull, { 2, 0, 0, 1 }, "gi", T3_GEN_GL, groups_standard_map_rep_l2001_xgi, 2, p_standard_map_rep_l2001_xgi, 49, a_standard_map_rep_l2001_xgi, 3, k_standard_map_rep_l2001_xgi, 2, { 0, 0, 0 }, { 0, 0, 0 }, NULL, NULL, &text, 100, 101, 0 },
+  { "standard+map+rep+l2001+xplain", T3_GEN_STANDARD, 65ull, { 2, 0, 0, 1 }, "plain", T3_GEN_GL, groups_standard_map_rep_l2001_xplain, 2, p_standard_map_rep_l2001_xplain, 22, a_standard_map_rep_l2001_xplain, 3, NULL, 0, { 0, 0, 0 }, { 0, 0, 0 }, NULL, NULL, &text, 102, 103, 0 },
+  { "standard+map+rep+l2001+xplain_gi", T3_GEN_STANDARD, 65ull, { 2, 0, 0, 1 }, "plain_gi", T3_GEN_GL, groups_standard_map_rep_l2001_xplain_gi, 2, p_standard_map_rep_l2001_xplain_gi, 40, a_standard_map_rep_l2001_xplain_gi, 3, k_standard_map_rep_l2001_xplain_gi, 2, { 0, 0, 0 }, { 0, 0, 0 }, NULL, NULL, &text, 104, 105, 0 },
+  { "standard+map+rep+shadow+l2001+s100+xgi", T3_GEN_STANDARD, 131137ull, { 2, 0, 0, 1 }, "gi", T3_GEN_GL, groups_standard_map_rep_shadow_l2001_s100_xgi, 2, p_standard_map_rep_shadow_l2001_s100_xgi, 61, a_standard_map_rep_shadow_l2001_s100_xgi, 3, k_standard_map_rep_shadow_l2001_s100_xgi, 2, { 0, 0, 0 }, { 1, 0, 0 }, NULL, NULL, &text, 118, 119, 0 },
+  { "standard+map+rep+shadow+l2001+s100+xplain", T3_GEN_STANDARD, 131137ull, { 2, 0, 0, 1 }, "plain", T3_GEN_GL, groups_standard_map_rep_shadow_l2001_s100_xplain, 2, p_standard_map_rep_shadow_l2001_s100_xplain, 34, a_standard_map_rep_shadow_l2001_s100_xplain, 3, NULL, 0, { 0, 0, 0 }, { 1, 0, 0 }, NULL, NULL, &text, 120, 121, 0 },
+  { "standard+map+rep+shadow+l2001+s100+xplain_gi", T3_GEN_STANDARD, 131137ull, { 2, 0, 0, 1 }, "plain_gi", T3_GEN_GL, groups_standard_map_rep_shadow_l2001_s100_xplain_gi, 2, p_standard_map_rep_shadow_l2001_s100_xplain_gi, 52, a_standard_map_rep_shadow_l2001_s100_xplain_gi, 3, k_standard_map_rep_shadow_l2001_s100_xplain_gi, 2, { 0, 0, 0 }, { 1, 0, 0 }, NULL, NULL, &text, 122, 123, 0 },
   { "standard+map+shadow+l2001+s100+xgi", T3_GEN_STANDARD, 131073ull, { 2, 0, 0, 1 }, "gi", T3_GEN_GL, groups_standard_map_shadow_l2001_s100_xgi, 2, p_standard_map_shadow_l2001_s100_xgi, 61, a_standard_map_shadow_l2001_s100_xgi, 3, k_standard_map_shadow_l2001_s100_xgi, 2, { 0, 0, 0 }, { 1, 0, 0 }, NULL, NULL, &text, 118, 119, 0 },
   { "standard+map+shadow+l2001+s100+xplain", T3_GEN_STANDARD, 131073ull, { 2, 0, 0, 1 }, "plain", T3_GEN_GL, groups_standard_map_shadow_l2001_s100_xplain, 2, p_standard_map_shadow_l2001_s100_xplain, 34, a_standard_map_shadow_l2001_s100_xplain, 3, NULL, 0, { 0, 0, 0 }, { 1, 0, 0 }, NULL, NULL, &text, 120, 121, 0 },
   { "standard+map+shadow+l2001+s100+xplain_gi", T3_GEN_STANDARD, 131073ull, { 2, 0, 0, 1 }, "plain_gi", T3_GEN_GL, groups_standard_map_shadow_l2001_s100_xplain_gi, 2, p_standard_map_shadow_l2001_s100_xplain_gi, 52, a_standard_map_shadow_l2001_s100_xplain_gi, 3, k_standard_map_shadow_l2001_s100_xplain_gi, 2, { 0, 0, 0 }, { 1, 0, 0 }, NULL, NULL, &text, 122, 123, 0 },
@@ -7914,4 +8720,4 @@ static const t3_gen_program programs[] = {
   { "standard+trans+emap+shadow+l2001+s100+xplain", T3_GEN_STANDARD, 133136ull, { 2, 0, 0, 1 }, "plain", T3_GEN_GL, groups_standard_trans_emap_shadow_l2001_s100_xplain, 2, p_standard_trans_emap_shadow_l2001_s100_xplain, 34, a_standard_trans_emap_shadow_l2001_s100_xplain, 3, NULL, 0, { 0, 0, 0 }, { 1, 0, 0 }, NULL, NULL, &text, 138, 139, 0 },
   { "standard+trans+emap+shadow+l2001+s100+xplain_gi", T3_GEN_STANDARD, 133136ull, { 2, 0, 0, 1 }, "plain_gi", T3_GEN_GL, groups_standard_trans_emap_shadow_l2001_s100_xplain_gi, 2, p_standard_trans_emap_shadow_l2001_s100_xplain_gi, 52, a_standard_trans_emap_shadow_l2001_s100_xplain_gi, 3, k_standard_trans_emap_shadow_l2001_s100_xplain_gi, 2, { 0, 0, 0 }, { 1, 0, 0 }, NULL, NULL, &text, 140, 141, 0 },
 };
-const t3_gen_table rosewindow_gl = { programs, 78 };
+const t3_gen_table rosewindow_gl = { programs, 90 };
