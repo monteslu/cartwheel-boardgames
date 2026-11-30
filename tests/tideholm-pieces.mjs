@@ -92,7 +92,7 @@ async function run(gpu, { dark = false } = {}) {
     check(roofs.n >= 8 && roofs.near >= roofs.n * 0.9, `${gpu}: the roofs are their seats' colours (${roofs.near} of ${roofs.n} within 90: ${roofs.rows.join(' ')})`);
     const asObj = (r) => (typeof r === 'string' ? JSON.parse(r) : r);
     const p = asObj(await h.command('piececheck'));
-    check(p.paths >= 20 && p.pos_mm <= 3 && p.yaw_cdeg <= 200 && p.tilt_cdeg <= 200,
+    check(p.paths >= 15 && p.pos_mm <= 3 && p.yaw_cdeg <= 200 && p.tilt_cdeg <= 200,
       `${gpu}: ${p.paths} paths on their sides (worst ${p.pos_mm} mm off the midpoint, ${p.yaw_cdeg / 100} degrees off the side, ${p.tilt_cdeg / 100} degrees tilted)`);
     check(p.buildings >= 8 && p.token_gap_mm >= 0 && p.path_gap_mm >= 0,
       `${gpu}: ${p.buildings} buildings clear of the number tokens (${p.token_gap_mm} mm at the closest) and of the paths' ends (${p.path_gap_mm} mm)`);

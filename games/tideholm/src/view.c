@@ -56,10 +56,10 @@ static cw_node prim(cw_node parent, const char *name, const char *kind, t3_vec3 
 
 /* the pieces' sizes: a hamlet's footprint (half 0.12 m before scale), a town's (0.17 m: its tower), a path's half length */
 #define HAMLET_SCALE 1.6f
-#define TOWN_SCALE 1.5f
+#define TOWN_SCALE 1.25f
 #define HAMLET_HALF 0.12f
 #define TOWN_HALF 0.17f
-#define PATH_HALF 0.24f
+#define PATH_HALF 0.2f
 #define TOKEN_R 0.29f
 static float cell_top(const th_state *s, int c) { return c >= 0 ? LAND_TOP[s->terrain[c]] : 0; }
 static float vert_top(const th_state *s, int v) {
@@ -177,9 +177,9 @@ static t3_geometry *town_geometry(void) {
 static t3_geometry *path_geometry(void) {
   th_gb *b = th_gb_new();
   th_gb_group(b, 0);
-  th_gb_box(b, (t3_vec3){ 0, 0.045f, 0 }, (t3_vec3){ 0.24f, 0.045f, 0.075f }, 0, 0xffffff);
+  th_gb_box(b, (t3_vec3){ 0, 0.045f, 0 }, (t3_vec3){ PATH_HALF, 0.045f, 0.075f }, 0, 0xffffff);
   th_gb_group(b, 1);
-  th_gb_box(b, (t3_vec3){ 0, 0.092f, 0 }, (t3_vec3){ 0.22f, 0.003f, 0.02f }, 0, 0xffffff);
+  th_gb_box(b, (t3_vec3){ 0, 0.092f, 0 }, (t3_vec3){ PATH_HALF - 0.02f, 0.003f, 0.02f }, 0, 0xffffff);
   t3_geometry *g = th_gb_geometry(b);
   th_gb_free(b);
   return g;
@@ -752,7 +752,17 @@ void th_view_piece_check(float nudge, int32_t out[7]) {
     for (int i = 0; i < 3; i++) {
       int e = G->v_edge[v][i];
       if (e < 0 || s->eowner[e] < 0) continue;
-      float g = 0.5f - PATH_HALF - half; /* the path ends PATH_HALF from its side's middle, half a side from the corner */
+      /* the path's end toward this corner, and how far the footprint (a square turned with the building) reaches along
+       * the side: their gap along it */
+      int o2 = G->e_v[e][0] == v ? G->e_v[e][1] : G->e_v[e][0];
+      float ox, oz;
+      th_vert_xz(o2, &ox, &oz);
+      float ddx = ox - vx, ddz = oz - vz, dd = sqrtf(ddx * ddx + ddz * ddz);
+      ddx /= dd, ddz /= dd;
+      float ex = vx + ddx * (dd * 0.5f - PATH_HALF), ez = vz + ddz * (dd * 0.5f - PATH_HALF);
+      float hl = (s->vbuild[v] == TH_B_TOWN ? TOWN_HALF : HAMLET_HALF);
+      float reach = hl * (fabsf(m[0] * ddx + m[2] * ddz) + fabsf(m[8] * ddx + m[10] * ddz));
+      float g = (ex - m[12]) * ddx + (ez - m[14]) * ddz - reach;
       if (g < pgap) pgap = g;
     }
     (void)vx, (void)vz;
