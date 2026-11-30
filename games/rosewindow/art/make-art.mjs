@@ -146,6 +146,47 @@ function pips() {
   writePng('pips_lit.png', W, H, inv);
 }
 
+// ── a pip: one disc, mapped -1..1 across. A white inlay with a thin dark rim, so the face value reads on every glass
+// colour, the pale amber too (pip.png). pip_norim.png is the same white disc with no rim: the look check's control.
+function pip() {
+  const N = 64;
+  for (const [name, rim] of [['pip.png', true], ['pip_norim.png', false]]) {
+    const px = new Float32Array(N * N * 4);
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        const u = (x + 0.5) / N * 2 - 1, v = (y + 0.5) / N * 2 - 1, r = Math.hypot(u, v);
+        /* the white: a soft dome, a touch darker toward its edge */
+        let t = 0.97 - 0.07 * smooth(0.2, 0.72, r) + 0.02 * (hash2(x, y, 7) - 0.5);
+        const o = (y * N + x) * 4;
+        let rgb = [255 * t, 255 * t * 0.985, 255 * t * 0.95];
+        if (rim) { /* the rim: warm near-black, from 0.7 of the radius out */
+          const k = smooth(0.66, 0.74, r);
+          rgb = rgb.map((c, i) => mix(c, [30, 22, 16][i], k));
+        }
+        px[o] = rgb[0]; px[o + 1] = rgb[1]; px[o + 2] = rgb[2]; px[o + 3] = 255;
+      }
+    writePng(name, N, N, px);
+  }
+}
+
+// ── glass edges: a 3 x 2 atlas (the die's face cells), dim in the middle of each face and bright toward its edges:
+// the dice's glow map, light caught inside the glass and carried to the edges as in a resin die ──
+function glassEdge() {
+  const C = 128, W = C * 3, H = C * 2, px = new Float32Array(W * H * 4);
+  for (let f = 0; f < 6; f++) {
+    const cx0 = (f % 3) * C, cy0 = Math.floor(f / 3) * C;
+    for (let y = 0; y < C; y++)
+      for (let x = 0; x < C; x++) {
+        const u = (x + 0.5) / C * 2 - 1, v = (y + 0.5) / C * 2 - 1;
+        const e = Math.max(Math.abs(u), Math.abs(v));
+        const t = 0.12 + 0.88 * smooth(0.62, 0.98, e) + 0.03 * (fbm(x / 9, y / 9, 3, 60 + f, 2) - 0.5);
+        const o = ((cy0 + y) * W + cx0 + x) * 4;
+        px[o] = px[o + 1] = px[o + 2] = 255 * clamp(t); px[o + 3] = 255;
+      }
+  }
+  writePng('glass_edge.png', W, H, px);
+}
+
 // ── panes: a 4 x 2 atlas. Cell 0 frosted clear glass, 1..6 frosted glass etched with that many pips (a number mark),
 // cell 7 streaky cathedral glass (tinted per colour mark by the mesh) ──
 function panes() {
@@ -194,5 +235,7 @@ function spill() {
 oak();
 runner();
 pips();
+pip();
+glassEdge();
 panes();
 spill();

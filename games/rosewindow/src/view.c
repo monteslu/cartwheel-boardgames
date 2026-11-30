@@ -11,6 +11,7 @@
 #include "boardkit/bk_view.h"
 #include "cartwheel/audio.h"
 #include "cartwheel/debug.h"
+#include "cartwheel/pick3d.h"
 #include "cartwheel/platform.h"
 #include "cartwheel/prompt.h"
 #include "cartwheel/render3d.h"
@@ -22,8 +23,13 @@
 #define NDICE (RW_COLOURS * RW_PER_COLOUR)
 #define TRACK_SCALE 0.72f
 
-/* the glass colours, in the rules' order: ruby, cobalt, amber, verdigris, violet */
-static const uint32_t GLASS_HEX[RW_COLOURS] = { 0xd0243cff, 0x2a5ce0ff, 0xf2a41eff, 0x1fae7aff, 0x8c3ad8ff };
+/* the glass colours, in the rules' order: ruby, cobalt, amber, verdigris, violet. Chosen to stay apart under the common
+ * colour blindnesses too (tests/rosewindow-dice-look.mjs measures them on the table): red, amber and green differ in
+ * lightness (deep ruby, mid green, pale amber), and blue and violet as well (deep cobalt, light violet). */
+static const uint32_t GLASS_HEX_SET[RW_COLOURS] = { 0xa80c24ff, 0x1838c8ff, 0xffcc30ff, 0x2aa868ff, 0xc47ff0ff };
+/* the colours before 2026-11-30 (blue and violet ran together for red-green colour blindness): the look check's control */
+static const uint32_t GLASS_HEX_OLD[RW_COLOURS] = { 0xd0243cff, 0x2a5ce0ff, 0xf2a41eff, 0x1fae7aff, 0x8c3ad8ff };
+static uint32_t GLASS_HEX[RW_COLOURS] = { 0xa80c24ff, 0x1838c8ff, 0xffcc30ff, 0x2aa868ff, 0xc47ff0ff };
 static t3_color glass_rgb(int c) {
   cw_color k = cw_hex(GLASS_HEX[c]);
   return (t3_color){ k.r, k.g, k.b };
@@ -60,9 +66,15 @@ typedef struct win_view {
 static struct {
   cw_tree *tree;
   cw_node world, camera, table_root;
-  t3_geometry *die_geo, *quad_geo;
-  t3_material *glass[RW_COLOURS], *lit[RW_COLOURS], *hi[RW_COLOURS], *ghost_mat[RW_COLOURS];
-  t3_texture *pips_tex, *pips_lit_tex, *panes_tex, *spill_tex, *oak_tex;
+  t3_geometry *die_geo, *cube_geo, *quad_geo;
+  /* a die's glass: on the table (glass), set in a window and lit from behind (set), under the cursor (hi); its pips
+   * (the die mesh's second group); the own-colour gems (lit) */
+  t3_material *glass[RW_COLOURS], *set[RW_COLOURS], *lit[RW_COLOURS], *hi[RW_COLOURS], *ghost_mat[RW_COLOURS], *pip_mat;
+  t3_texture *pips_tex, *pips_lit_tex, *panes_tex, *spill_tex, *oak_tex, *pip_tex, *pip_norim_tex, *edge_tex;
+  /* the look check (ROSEWINDOW_LOOK): a row of staged dice and the cards under them, their top faces on screen */
+  int look;            /* 0 off, else 1 + LOOK_* bits */
+  cw_node look_die[2 * RW_COLOURS], look_card[2 * RW_COLOURS];
+  float look_px[2 * RW_COLOURS * 8 + 2];
   die_view die[NDICE];
   win_view win[LY_WINDOWS];
   cw_node ghost[RW_COLOURS]; /* the preview die of each colour, see-through by mesh opacity */
@@ -121,6 +133,19 @@ static void node_material(cw_node n, t3_material *mat) {
   t3_retain(mat);
   t3_release(m->materials[0]);
   m->materials[0] = mat;
+}
+
+/* a die's node: its glass (material 0, swapped by node_material) and its pips (material 1) */
+static cw_node die_node(cw_node parent, const char *name, int colour) {
+  cw_node n = cw_node_new("MeshInstance3D", name);
+  cw_node_add_child(parent, n);
+  t3_material *ms[2] = { V.glass[colour], V.pip_mat };
+  t3_mesh *m = t3_mesh_new_multi(V.die_geo, ms, 2);
+  m->base.cast_shadow = true;
+  m->base.receive_shadow = true;
+  if (!cw_mesh3d_set_procedural(n, m)) CW_FATAL("rosewindow: could not attach the mesh of %s", name);
+  t3_release(m);
+  return n;
 }
 
 static t3_material *physical(uint32_t rgb, float rough, float metal) {
@@ -215,23 +240,69 @@ static t3_geometry *gb_finish(gb *b) {
   return g;
 }
 
-/* a die: a cube with each face's pips from cell f - 1 of the 3 x 2 atlas. Faces as the kit's dice: +Y 1, +X 2, +Z 3,
- * -Z 4, -X 5, -Y 6 (bk_view.h) */
+/* a die: a glass cube (each face cell f - 1 of a 3 x 2 atlas: the glow map's bright edges) and, with pips, its white
+ * pips as a second group (material 1): an inlay disc each, a hair proud of the face, white with a dark rim (pip.png)
+ * so the value reads on every colour of glass. Faces as the kit's dice: +Y 1, +X 2, +Z 3, -Z 4, -X 5, -Y 6 (bk_view.h) */
 static const t3_vec3 FACE_N[7] = { { 0, 0, 0 }, { 0, 1, 0 }, { 1, 0, 0 }, { 0, 0, 1 }, { 0, 0, -1 }, { -1, 0, 0 }, { 0, -1, 0 } };
-static t3_geometry *die_geometry(float size) {
+/* pip centres on a face (-1..1 of the half size, along the face's u and v), per value */
+static const int8_t DIE_PIPS[7][6][2] = {
+  { { 0 } }, { { 0, 0 } }, { { -1, -1 }, { 1, 1 } }, { { -1, -1 }, { 0, 0 }, { 1, 1 } },
+  { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }, { { -1, -1 }, { 1, -1 }, { 0, 0 }, { -1, 1 }, { 1, 1 } },
+  { { -1, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 }, { 1, 1 } },
+};
+#define PIP_AT 0.5f      /* a pip's offset from the face centre, in half sizes */
+#define PIP_R 0.19f      /* a pip's radius (rim included), in half sizes */
+static void face_axes(int f, t3_vec3 *u, t3_vec3 *v) {
+  t3_vec3 n = FACE_N[f];
+  *u = fabsf(n.y) > 0.5f ? (t3_vec3){ 1, 0, 0 } : (t3_vec3){ 0, 1, 0 };
+  *v = (t3_vec3){ n.y * u->z - n.z * u->y, n.z * u->x - n.x * u->z, n.x * u->y - n.y * u->x };
+}
+static t3_geometry *die_geometry(float size, bool pips) {
   gb b = { 0 };
   float h = size * 0.5f;
   for (int f = 1; f <= 6; f++) {
-    t3_vec3 n = FACE_N[f];
-    t3_vec3 u = fabsf(n.y) > 0.5f ? (t3_vec3){ 1, 0, 0 } : (t3_vec3){ 0, 1, 0 };
-    t3_vec3 v = { n.y * u.z - n.z * u.y, n.z * u.x - n.x * u.z, n.x * u.y - n.y * u.x };
+    t3_vec3 n = FACE_N[f], u, v;
+    face_axes(f, &u, &v);
     t3_vec3 o = { n.x * h, n.y * h, n.z * h };
 #define P(su, sv) (t3_vec3){ o.x + (u.x * (su) + v.x * (sv)) * h, o.y + (u.y * (su) + v.y * (sv)) * h, o.z + (u.z * (su) + v.z * (sv)) * h }
     float u0 = (float)((f - 1) % 3) / 3.0f, v0 = (float)((f - 1) / 3) / 2.0f;
     gb_quad(&b, P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), n, u0, v0, u0 + 1.0f / 3.0f, v0 + 0.5f);
 #undef P
   }
-  return gb_finish(&b);
+  int cube_idx = b.ni;
+  if (pips) {
+    enum { SEG = 20 };
+    float lift = size * 0.006f;
+    for (int f = 1; f <= 6; f++) {
+      t3_vec3 n = FACE_N[f], u, v;
+      face_axes(f, &u, &v);
+      for (int k = 0; k < f; k++) {
+        float cu = DIE_PIPS[f][k][0] * PIP_AT * h, cv = DIE_PIPS[f][k][1] * PIP_AT * h, r = PIP_R * h;
+        t3_vec3 c = { n.x * (h + lift) + u.x * cu + v.x * cv, n.y * (h + lift) + u.y * cu + v.y * cv, n.z * (h + lift) + u.z * cu + v.z * cv };
+        gb_grow(&b, SEG + 1, SEG * 3);
+        int s0 = b.nv;
+        for (int j = 0; j <= SEG; j++) { /* the centre, then the rim */
+          float a = j ? 6.2831853f * (float)(j - 1) / SEG : 0, ca = j ? cosf(a) : 0, sa = j ? sinf(a) : 0;
+          int o = b.nv++;
+          b.pos[o * 3] = c.x + (u.x * ca + v.x * sa) * r, b.pos[o * 3 + 1] = c.y + (u.y * ca + v.y * sa) * r, b.pos[o * 3 + 2] = c.z + (u.z * ca + v.z * sa) * r;
+          b.nrm[o * 3] = n.x, b.nrm[o * 3 + 1] = n.y, b.nrm[o * 3 + 2] = n.z;
+          b.uv[o * 2] = 0.5f + 0.5f * ca, b.uv[o * 2 + 1] = 0.5f + 0.5f * sa;
+        }
+        for (int j = 0; j < SEG; j++) { /* counter-clockwise seen from n (u x v = n) */
+          b.idx[b.ni++] = (uint16_t)s0;
+          b.idx[b.ni++] = (uint16_t)(s0 + 1 + j);
+          b.idx[b.ni++] = (uint16_t)(s0 + 1 + (j + 1) % SEG);
+        }
+      }
+    }
+  }
+  int total = b.ni;
+  t3_geometry *g = gb_finish(&b);
+  if (pips) {
+    t3_geometry_add_group(g, 0, cube_idx, 0);
+    t3_geometry_add_group(g, cube_idx, total - cube_idx, 1);
+  }
+  return g;
 }
 
 /* the rotation that brings face v up (+Y) */
@@ -297,18 +368,24 @@ enum { FACE_GOAL = 100, FACE_TOOL = 200 };
 
 /* ── icons: what a card does, as dice, colour swatches and a number (cards, the cards panel, the tool panel) ── */
 
-/* a die face: a rounded square (colour < 0: ivory with dark pips, else that glass with light pips) */
+/* a die face as the table shows it: a rounded square of glass (colour < 0: any colour, a smoky clear glass) with white
+ * pips, each ringed dark so it reads on the pale amber too */
 static void icon_die(cw_vec2 c, float s, int value, int colour) {
   static const int8_t PIP[7][6][2] = {
     { { 0 } }, { { 0, 0 } }, { { -1, -1 }, { 1, 1 } }, { { -1, -1 }, { 0, 0 }, { 1, 1 } },
     { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }, { { -1, -1 }, { 1, -1 }, { 0, 0 }, { -1, 1 }, { 1, 1 } },
     { { -1, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 }, { 1, 1 } },
   };
-  cw_color body = colour < 0 ? cw_hex(0xf4eee0ff) : cw_hex(GLASS_HEX[colour]);
-  cw_color pip = colour < 0 ? cw_hex(0x2b1d14ff) : cw_hex(0xfff8e8ff);
+  cw_color body = colour < 0 ? cw_hex(0x5e6672ff) : cw_hex(GLASS_HEX[colour]);
   cw_r2d_round_rect((cw_rect){ c.x - s * 0.5f, c.y - s * 0.5f, s, s }, s * 0.18f, 6, cw_hex(0x2b1d14ff));
   cw_r2d_round_rect((cw_rect){ c.x - s * 0.44f, c.y - s * 0.44f, s * 0.88f, s * 0.88f }, s * 0.14f, 6, body);
-  for (int k = 0; k < value && value <= 6; k++) cw_r2d_circle(cw_v2(c.x + PIP[value][k][0] * s * 0.24f, c.y + PIP[value][k][1] * s * 0.24f), s * 0.09f, 16, pip);
+  /* the glass's glint: a paler band across the upper left */
+  cw_r2d_round_rect((cw_rect){ c.x - s * 0.38f, c.y - s * 0.38f, s * 0.5f, s * 0.16f }, s * 0.08f, 6, cw_rgba(1, 1, 1, 0.22f));
+  for (int k = 0; k < value && value <= 6; k++) {
+    cw_vec2 at = cw_v2(c.x + PIP[value][k][0] * s * 0.24f, c.y + PIP[value][k][1] * s * 0.24f);
+    cw_r2d_circle(at, s * 0.105f, 16, cw_hex(0x1e1610ff));
+    cw_r2d_circle(at, s * 0.078f, 16, cw_hex(0xfbf8f0ff));
+  }
 }
 static void icon_swatch(cw_vec2 c, float s, int colour) {
   cw_r2d_round_rect((cw_rect){ c.x - s * 0.5f, c.y - s * 0.5f, s, s }, s * 0.12f, 6, cw_hex(0x2b1d14ff));
@@ -466,6 +543,9 @@ void view_init(cw_tree *t) {
   V.oak_tex->wrap_s = V.oak_tex->wrap_t = T3_REPEAT;
   V.pips_tex = texture("textures/pips.png");
   V.pips_lit_tex = texture("textures/pips_lit.png");
+  V.pip_tex = texture("textures/pip.png");
+  V.pip_norim_tex = texture("textures/pip_norim.png");
+  V.edge_tex = texture("textures/glass_edge.png");
   V.panes_tex = texture("textures/panes.png");
   V.spill_tex = texture("textures/spill.png");
 
@@ -493,25 +573,38 @@ void view_init(cw_tree *t) {
   t3_release(rg);
   t3_release(cloth);
 
-  /* glass dice: clear coloured glass (transmission) with frosted pips that catch the light */
-  V.die_geo = die_geometry(LY_DIE);
+  /* glass dice: coloured resin glass. Light passes through (transmission) and bends (ior, thickness): the table, a lit
+   * pane behind a set die, shows through, tinted deeper where the path through the glass is longer (attenuation), and
+   * the edges carry a soft glow of the die's own colour (the glow map: light caught in the glass). The pips are an
+   * opaque white inlay with a dark rim (the mesh's second material), the same on every colour, in the pool, on the
+   * windows and on the round track. */
+  V.die_geo = die_geometry(LY_DIE, true);
+  V.cube_geo = die_geometry(LY_DIE, false);
+  V.pip_mat = t3_mesh_standard_material_new(0xffffff);
+  t3_material_set_map(V.pip_mat, V.pip_tex);
+  V.pip_mat->roughness = 0.4f;
   for (int c = 0; c < RW_COLOURS; c++) {
     t3_color g = glass_rgb(c);
-    t3_material *m = physical(glass_u24(c), 0.02f, 0);
-    m->transmission = 1.0f;
-    m->thickness = 0.45f;
+    /* the surface colour a little paler than the glass, so the depth tint (attenuation) carries the deep colour: thin
+     * corners read light, the body full */
+    t3_material *m = physical(glass_u24(c), 0.06f, 0);
+    m->color = (t3_color){ 0.55f + 0.45f * g.r, 0.55f + 0.45f * g.g, 0.55f + 0.45f * g.b };
+    m->transmission = 0.94f;
+    m->thickness = LY_DIE * 0.9f;
     m->attenuation_color = g;
-    m->attenuation_distance = 1.4f;
-    m->roughness = 0.02f;
+    m->attenuation_distance = 0.42f;
     m->ior = 1.5f;
     m->clearcoat = 0.6f;
     m->clearcoat_roughness = 0.05f;
-    t3_material_set_texture(m, T3_EMISSIVE_MAP, V.pips_tex);
-    m->emissive = (t3_color){ 1.0f, 0.97f, 0.9f };
-    m->emissive_intensity = 0.6f;
-    m->attenuation_distance = 0.9f;
+    t3_material_set_texture(m, T3_EMISSIVE_MAP, V.edge_tex);
+    m->emissive = g;
+    m->emissive_intensity = 0.35f;
     V.glass[c] = m;
-    /* set in a window: lit from behind, the glass glows its own deep colour and the etched pips stand dark */
+    /* set in a window, lit from behind: the same glass, its edges glowing brighter (the pane's light through it) */
+    t3_material *st = t3_material_clone(m);
+    st->emissive_intensity = 0.8f;
+    V.set[c] = st;
+    /* the own-colour gem by each window: lit glass, glowing its colour */
     t3_material *l = physical(glass_u24(c), 0.12f, 0);
     l->clearcoat = 0.8f;
     l->clearcoat_roughness = 0.05f;
@@ -521,7 +614,7 @@ void view_init(cw_tree *t) {
     V.lit[c] = l;
     t3_material *h = t3_material_clone(m); /* under the cursor: warmer, gently lit */
     h->emissive = (t3_color){ g.r * 0.6f + 0.4f, g.g * 0.6f + 0.4f, g.b * 0.6f + 0.4f };
-    h->emissive_intensity = 1.2f;
+    h->emissive_intensity = 1.1f;
     V.hi[c] = h;
     t3_material *gh = t3_mesh_standard_material_new(glass_u24(c)); /* made see-through on its node (bk_ghost_set) */
     gh->emissive = g;
@@ -535,7 +628,7 @@ void view_init(cw_tree *t) {
     d->value = 1;
     char name[24];
     snprintf(name, sizeof name, "Die%d", i);
-    d->node = mesh_node(V.table_root, name, V.die_geo, V.glass[d->colour], true, true);
+    d->node = die_node(V.table_root, name, d->colour);
     d->rot = (t3_quat){ 0, 0, 0, 1 };
     d->scale = 1;
     show(d->node, false);
@@ -543,7 +636,7 @@ void view_init(cw_tree *t) {
   for (int c = 0; c < RW_COLOURS; c++) {
     char name[16];
     snprintf(name, sizeof name, "Ghost%d", c);
-    V.ghost[c] = mesh_node(V.table_root, name, V.die_geo, V.ghost_mat[c], false, false);
+    V.ghost[c] = mesh_node(V.table_root, name, V.cube_geo, V.ghost_mat[c], false, false);
     if (bk_ghost_set(V.ghost[c], 0.5f) != 1) CW_FATAL("rosewindow: the ghost die has not its one mesh");
     show(V.ghost[c], false);
   }
@@ -626,6 +719,95 @@ void view_init(cw_tree *t) {
   V.snd_chime = synth(2);
   V.snd_bell = synth(3);
   V.sound_ok = true;
+  cw_debug_i32("view.look", &V.look);
+  cw_debug_f32_array("view.look_px", V.look_px, 2 * RW_COLOURS * 8 + 2);
+}
+
+/* ── the look check (ROSEWINDOW_LOOK, tests/rosewindow-dice-look.mjs) ──────────────────────────────────
+ * A row of five staged dice, one per colour, showing 5 on the bare oak (the pips against the glass), and a row showing
+ * 1 each standing across the line between a white card and a black one (what shows through the glass). view.look_px
+ * holds each staged die's top face on the canvas (four corners, x y), then the canvas size. Words in the switch turn
+ * the controls on: "opaque" (no transmission: the dice painted solid), "norim" (the pips without their dark rim),
+ * "oldcolours" (the colours before 2026-11-30). */
+enum { LOOK_OPAQUE = 2, LOOK_NORIM = 4, LOOK_OLD = 8 };
+#define LOOK_X0 (-2.1f)
+#define LOOK_DX 1.05f
+#define LOOK_ZA (-2.45f)
+#define LOOK_ZB (-3.7f)
+
+static void look_start(const char *sw) {
+  V.look = 1 | (strstr(sw, "opaque") ? LOOK_OPAQUE : 0) | (strstr(sw, "norim") ? LOOK_NORIM : 0) | (strstr(sw, "oldcolours") ? LOOK_OLD : 0);
+  if (V.look & LOOK_OLD) memcpy(GLASS_HEX, GLASS_HEX_OLD, sizeof GLASS_HEX);
+  for (int c = 0; c < RW_COLOURS; c++) {
+    t3_color g = glass_rgb(c);
+    t3_material *ms[3] = { V.glass[c], V.set[c], V.hi[c] };
+    for (int k = 0; k < 3; k++) {
+      t3_material *m = ms[k];
+      m->color = (t3_color){ 0.55f + 0.45f * g.r, 0.55f + 0.45f * g.g, 0.55f + 0.45f * g.b };
+      m->attenuation_color = g;
+      if (k < 2) m->emissive = g;
+      if (V.look & LOOK_OPAQUE) m->transmission = 0, m->color = g;
+      m->version++;
+    }
+  }
+  if (V.look & LOOK_NORIM) {
+    t3_material_set_map(V.pip_mat, V.pip_norim_tex);
+    V.pip_mat->version++;
+  }
+  t3_material *white = t3_mesh_standard_material_new(0xffffff), *black = t3_mesh_standard_material_new(0x050505);
+  white->emissive = (t3_color){ 0.85f, 0.85f, 0.85f };
+  white->emissive_intensity = 1.0f;
+  for (int c = 0; c < RW_COLOURS; c++) {
+    float x = LOOK_X0 + LOOK_DX * (float)c;
+    for (int r = 0; r < 2; r++) {
+      V.look_die[r * RW_COLOURS + c] = die_node(V.table_root, "LookDie", c);
+      int v = r ? 1 : 5;
+      cw_node3d_set_position(V.look_die[r * RW_COLOURS + c], (t3_vec3){ x, LY_DIE * 0.5f, r ? LOOK_ZB : LOOK_ZA });
+      cw_node3d_set_quaternion(V.look_die[r * RW_COLOURS + c], face_up(v));
+    }
+    /* under the second row's die: white to its left, black to its right */
+    for (int k = 0; k < 2; k++) {
+      cw_node q = mesh_node(V.table_root, "LookCard", V.quad_geo, k ? black : white, false, false);
+      cw_node3d_set_position(q, (t3_vec3){ x + (k ? 0.25f : -0.25f), 0.004f, LOOK_ZB });
+      cw_node3d_set_scale(q, (t3_vec3){ 0.5f, 1, 0.9f });
+      V.look_card[k * RW_COLOURS + c] = q;
+    }
+  }
+  t3_release(white);
+  t3_release(black);
+}
+
+/* the staged dice's top faces on the canvas */
+static void look_project(void) {
+  cw_vec2 sz = cw_r2d_canvas_size();
+  float h = LY_DIE * 0.5f;
+  for (int r = 0; r < 2; r++)
+    for (int c = 0; c < RW_COLOURS; c++) {
+      int v = r ? 1 : 5;
+      t3_vec3 n = FACE_N[v], u, w;
+      face_axes(v, &u, &w);
+      t3_quat q = face_up(v);
+      t3_vec3 at = { LOOK_X0 + LOOK_DX * (float)c, LY_DIE * 0.5f, r ? LOOK_ZB : LOOK_ZA };
+      for (int k = 0; k < 4; k++) {
+        float su = (k == 1 || k == 2) ? 1.0f : -1.0f, sv = k >= 2 ? 1.0f : -1.0f;
+        t3_vec3 l = { (n.x + u.x * su + w.x * sv) * h, (n.y + u.y * su + w.y * sv) * h, (n.z + u.z * su + w.z * sv) * h };
+        t3_vec3 p = t3_vec3_apply_quat(l, q);
+        cw_vec2 s2 = cw_camera3d_world_to_screen(V.camera, (cw_rect){ 0, 0, sz.x, sz.y }, (t3_vec3){ at.x + p.x, at.y + p.y, at.z + p.z }, NULL);
+        V.look_px[(r * RW_COLOURS + c) * 8 + k * 2] = s2.x;
+        V.look_px[(r * RW_COLOURS + c) * 8 + k * 2 + 1] = s2.y;
+      }
+    }
+  V.look_px[2 * RW_COLOURS * 8] = sz.x;
+  V.look_px[2 * RW_COLOURS * 8 + 1] = sz.y;
+}
+
+static void look_frame(void) {
+  if (!V.look) {
+    const char *sw = cw_test_env("ROSEWINDOW_LOOK");
+    if (!sw || !*sw || !strcmp(sw, "0")) return;
+    look_start(sw);
+  }
+  look_project();
 }
 
 /* ── windows ─────────────────────────────────────────────────────────── */
@@ -954,6 +1136,7 @@ static bool die_is_target(const mg_game *g, const die_view *d, int id) {
 
 void view_frame(const mg_game *g, float dt) {
   V.time += dt;
+  look_frame();
   const rw_state *s = mg_state(g);
   /* windows appear as frames are chosen; the offered pair stands in the middle while someone chooses */
   for (int p = 0; p < g->players; p++)
@@ -996,7 +1179,7 @@ void view_frame(const mg_game *g, float dt) {
     cw_node3d_set_position(d->node, p);
     cw_node3d_set_quaternion(d->node, d->rot);
     cw_node3d_set_scale(d->node, (t3_vec3){ d->scale, d->scale, d->scale });
-    node_material(d->node, hi ? V.hi[d->colour] : (d->lit && d->mode == 0) ? V.lit[d->colour] : V.glass[d->colour]);
+    node_material(d->node, hi ? V.hi[d->colour] : (d->lit && d->mode == 0) ? V.set[d->colour] : V.glass[d->colour]);
   }
   /* panes light up (eased) once their die is set */
   V.lit_panes = 0;
@@ -1580,7 +1763,7 @@ void view_attract(float dt) {
     cw_node3d_set_position(d->node, d->pos);
     cw_node3d_set_quaternion(d->node, d->rot);
     cw_node3d_set_scale(d->node, (t3_vec3){ d->scale, d->scale, d->scale });
-    node_material(d->node, d->lit ? V.lit[d->colour] : V.glass[d->colour]);
+    node_material(d->node, d->lit ? V.set[d->colour] : V.glass[d->colour]);
   }
   win_view *wv = &V.win[0];
   for (int i = 0; i < RW_CELLS; i++) {
