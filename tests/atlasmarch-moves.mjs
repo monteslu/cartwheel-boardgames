@@ -9,7 +9,8 @@
 // (choose the goal, set a starting troop, name a capital, trade a set, keep the cards, set troops down, attack, roll
 // till it falls, stop, move in, fortify, end the turn), walks or taps its parts and checks that the rules state shows it
 // (a troop more on the board, a capital named, a set traded, the dice rolled, a region taken and filled, a move made, the
-// turn passed). Every kind must be played through each input. The goal is chosen on a second load, by the pointer.
+// turn passed). Every kind must be played through each input. The main game conquers the world (chosen by the pad); a
+// second load chooses capitals by the pointer and names capitals by the pad and the pointer.
 // CONTROL that must fail: ATLASMARCH_TEST_HIDE=blitz (the rules allow rolling till it falls but the table never offers
 // it): it is never played, by either input.
 import { mkdirSync } from 'node:fs';
@@ -92,11 +93,11 @@ export function weakestTo(s) {
 }
 
 /* play one move of `want` kind through `via`, part by part; returns false when the table offers no way to it now */
-export async function playKind(d, want, via) {
+export async function playKind(d, want, via, { goal = 'world' } = {}) {
   let s = await d.st();
   const go = async (i) => { const ok = await d.choose(i, via); s = await d.st(); return ok; };
   switch (want) {
-  case K.mode: { const p = plaque(s, s.players >= 3 ? BR.capitals : BR.world); return p >= 0 && go(p); }
+  case K.mode: { const p = plaque(s, goal === 'capitals' ? BR.capitals : BR.world); return p >= 0 && go(p); }
   case K.setup:
   case K.capital: { const t = lit(s, want); return t.length > 0 && go(t[t.length - 1]); }
   case K.keep: { const p = plaque(s, BR.keep); return p >= 0 && go(p); }
@@ -179,11 +180,11 @@ async function drive(gpu, { control = false, maxMoves = 900 } = {}) {
     let s = await d.st();
     if (s.help) { await d.press('south', 20); s = await d.st(); }
     check(s.help === 0 && s.phase === PH.mode, `${gpu}: the match is open, the card closed (phase ${s.phase})`);
-    const PREFER = [K.keep, K.trade, K.occupy, K.blitz, K.fortify, K.capital, K.mode, K.attack, K.stop, K.end, K.place, K.setup];
+    const PREFER = [K.keep, K.trade, K.occupy, K.blitz, K.fortify, K.mode, K.attack, K.stop, K.end, K.place, K.setup];
     for (let iter = 0; iter < maxMoves; iter++) {
       s = await d.st();
       if (s.winner >= 0 || s.turn < 0) break;
-      if (KIND.slice(1).every((_, i) => used.pad[i + 1] && used.pointer[i + 1])) break;
+      if (KIND.slice(1).every((_, i) => i + 1 === K.capital || (used.pad[i + 1] && used.pointer[i + 1]))) break;
       const off = offered(s);
       if (plaque(s, BR.blitz) >= 0) blitzOffered++;
       /* a kind still missing an input, else what keeps the game moving */
@@ -212,17 +213,31 @@ async function drive(gpu, { control = false, maxMoves = 900 } = {}) {
   } finally {
     await h.close();
   }
-  /* the goal by the pointer, on a load of its own */
+  /* the goal by the other input (capitals), on a load of its own; then the starting troops and the capitals, named by
+   * the pad and by the pointer */
   if (!control) {
     const h2 = await openCart('atlasmarch', { gpu, seed: 1, tag: `${gpu}-moves-goal` });
     try {
       const d2 = await driver(h2);
       await h2.command('env ATLASMARCH_SEATS=h,h,h ATLASMARCH_SEED=6 ATLASMARCH_FAST=1 ATLASMARCH_HELP=0');
       await h2.step(90);
-      const b = await d2.st();
-      if (await playKind(d2, K.mode, used.pointer[K.mode] ? 'pad' : 'pointer')) {
-        const a = await d2.st();
-        used[used.pointer[K.mode] ? 'pad' : 'pointer'][K.mode] = effect(K.mode, b, a) ? 1 : 0;
+      let s = await d2.st();
+      const via = used.pointer[K.mode] ? 'pad' : 'pointer';
+      if (await playKind(d2, K.mode, via, { goal: 'capitals' })) {
+        const a2 = await d2.st();
+        if (check(effect(K.mode, s, a2) && a2.goal === 1, `${gpu}: the goal by ${via}: capitals`)) used[via][K.mode]++;
+      }
+      for (let n = 0; n < 200; n++) {
+        s = await d2.st();
+        if (s.phase !== PH.setup) break;
+        await d2.press('south', 6); /* (the suggestion: a starting troop) */
+      }
+      for (const v of ['pad', 'pointer']) {
+        s = await d2.st();
+        if (s.phase !== PH.capital) break;
+        const ok = await playKind(d2, K.capital, v);
+        const a2 = await d2.st();
+        if (check(ok && effect(K.capital, s, a2) && a2[`${v}_kinds`][K.capital] >= 1, `${gpu}: a capital named by ${v} (seat ${s.turn})`)) used[v][K.capital]++;
       }
     } finally {
       await h2.close();

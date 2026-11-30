@@ -3,6 +3,7 @@
 [![CI](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml/badge.svg)](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml)
 
 Twenty-seven tabletop games for one shared screen, built with
+Twenty-six tabletop games for one shared screen, built with
 Twenty-three tabletop games for one shared screen, built with
 [cartwheel-engine](https://github.com/monteslu/cartwheel-engine). Every game:
 
@@ -50,6 +51,7 @@ and open one in any wasmcart player.
 | [Lampline](#lampline) | 1-4 | lay rail between real cities on six maps, every hand and ticket face up | playable |
 | [Kitamae](#kitamae) | 1-4 | play cards to send porters and boats across Edo-period Japan and build in real towns | playable |
 | [Hoardwake](#hoardwake) | 1-4 | sneak into a dragon's warren, build a deck of thieves, grab a treasure and get out | playable |
+| [Atlas March](#atlas-march) | 1-4 | raise armies, roll the dice and take the world region by region | playable |
 
 <!-- One section per game, in the table's order. Template:
 ### <Title>
@@ -395,6 +397,20 @@ out with nothing. Most points wins, from treasures, gold, cards, caches and crow
 - **Players:** 2-4 burglars, any mix of people and computer opponents (one person plays against 1 to 3 computer burglars); hands lie face up
 - **Folder:** `games/hoardwake`
 - **Credits:** inspired by Clank!: A Deck-Building Adventure
+
+### Atlas March
+
+![Three armies at war on a map of the real world: wooden troops with their counts on every region, the hand of the player to move face up in the South Pacific, the dice in their tray and the plaques under the map](docs/screenshots/atlasmarch.jpg)
+Each turn raise troops from the regions and whole continents you hold, trade sets of cards for more, then attack your
+neighbours with the dice: up to three for the attacker, two for the defender, highest against highest. Take a region
+and earn a card; end with one move of troops through your own land. Every hand of cards lies face up. Put every rival
+out of the game, or play capitals, the shorter game: hold your own capital and take every rival's.
+
+- **Players:** 2-4, any mix of people and computer opponents (Easy, Normal or Hard); with two, a neutral army holds a
+  third of the map; one person plays a Normal computer opponent
+- **Map:** 42 regions of our own in six continents, from real geography (coastlines and countries from Natural Earth)
+- **Folder:** `games/atlasmarch`
+- **Credits:** inspired by Risk
 
 ## For developers
 

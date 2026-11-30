@@ -47,7 +47,7 @@ async function game(gpu, seats, seed, { control = false } = {}) {
       /* a newcomer stops attacking after a while even when the suggestion would go on */
       if (!want && s.phase === PH.attack && s.stage === 0 && attacks > 12 && s.took > 0) want = K.stop;
       const before = s.decisions;
-      if (want) await playKind(d, want, 'pad');
+      if (want) await playKind(d, want, 'pad', { goal: seats.length >= 3 ? 'capitals' : 'world' });
       else await d.press('south', 8);
       const a = await d.st();
       if (a.decisions > before) {

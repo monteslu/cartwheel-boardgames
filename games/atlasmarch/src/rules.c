@@ -749,24 +749,26 @@ static float player_value(const am_state *s, int p, int level) {
     }
   }
   v += 3.0f * inc;
-  if (level >= 2) {
+  if (level >= 1) {
     /* the front: each region against the strongest rival stack next to it, a bounded worry (a region facing a huge
      * stack is lost either way, it is worth no more than a region) */
     for (int t = 0; t < AM_NTERR; t++) {
       if (s->owner[t] != p || (s->phase == AM_PH_OCCUPY && t == s->occ_to)) continue;
+      bool cap = s->goal == AM_GOAL_CAPITALS && s->capital[p] == t;
+      if (level < 2 && !cap) continue; /* (Normal minds its capital only) */
       int press = 0;
       for (int u = 0; u < AM_NTERR; u++)
         if (am_adjacent(t, u) && s->owner[u] != p && s->owner[u] != AM_NEUTRAL && s->owner[u] >= 0 && s->troops[u] - 1 > press) press = s->troops[u] - 1;
       if (!press) continue;
       float w = (am_holds_continent(s, p, AM_TERRS[t].cont) ? 1.0f : 0.4f);
-      if (s->goal == AM_GOAL_CAPITALS && s->capital[p] == t) w = 3.0f;
+      if (cap) w = 3.0f;
       float gap = (float)(press - s->troops[t]);
       if (gap > 0) v -= w * (gap * 0.3f < 3.0f ? gap * 0.3f : 3.0f);
       else v += w * 0.1f * (-gap < 5.0f ? -gap : 5.0f);
     }
     /* where the next attack can come from (the player to move, setting troops down): the best odds against a weak
      * rival region next door, more for one in a continent being taken */
-    if (p == s->cur && (s->phase == AM_PH_PLACE || s->phase == AM_PH_TRADE)) {
+    if (level >= 2 && p == s->cur && (s->phase == AM_PH_PLACE || s->phase == AM_PH_TRADE)) {
       float best = 0;
       for (int t = 0; t < AM_NTERR; t++) {
         if (s->owner[t] != p) continue;
@@ -792,6 +794,13 @@ static float player_value(const am_state *s, int p, int level) {
   if (am_hand_has_set(s->hand[p])) v += 0.3f * (float)am_set_value(s->sets_traded);
   /* a player down to a few regions is near the end (and their cards near another's hand) */
   if (regions < 8) v -= 0.7f * (float)((8 - regions) * (8 - regions)) * (1.0f + 0.15f * (float)cards);
+  if (s->goal == AM_GOAL_CAPITALS && level >= 1 && s->capital[p] < 0) {
+    /* a capital to come: one strong stack to name (setting the starting troops down) */
+    int most = 0;
+    for (int t = 0; t < AM_NTERR; t++)
+      if (s->owner[t] == p && s->troops[t] > most) most = s->troops[t];
+    v += 0.6f * (float)most;
+  }
   if (s->goal == AM_GOAL_CAPITALS) {
     v += 30.0f * (float)am_capitals_held(s, p);
     if (s->capital[p] >= 0 && s->owner[s->capital[p]] != p) v -= 25.0f;

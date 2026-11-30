@@ -76,6 +76,10 @@ int main(int argc, char **argv) {
     else wb++;
     rounds += st->round;
     fprintf(stderr, "game %d: winner seat %d (level %d) round %d\n", gi, w, lv[w], st->round);
+    if (getenv("AM_CAPS"))
+      for (int q = 0; q < players; q++)
+        fprintf(stderr, "   seat %d capital %s owner %d troops %d, regions %d\n", q, st->capital[q] >= 0 ? AM_TERRS[st->capital[q]].name : "-",
+                st->capital[q] >= 0 ? st->owner[st->capital[q]] : -1, st->capital[q] >= 0 ? st->troops[st->capital[q]] : 0, am_regions_of(st, q));
     bk_match_free(m);
   }
   for (int l = 0; l < 3; l++)
