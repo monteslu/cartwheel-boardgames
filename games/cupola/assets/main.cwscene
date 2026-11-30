@@ -5,10 +5,10 @@
 [node name="Env" parent="." type="WorldEnvironment"]
 background = color(0.46, 0.70, 0.93, 1)
 ambient_color = color(0.92, 0.95, 1, 1)
-ambient_energy = 0.24
+ambient_energy = 0.15
 sky_color = color(0.62, 0.78, 0.98, 1)
 ground_color = color(0.62, 0.54, 0.40, 1)
-hemi_energy = 0.55
+hemi_energy = 0.4
 
 [node name="Post" parent="." type="PostProcess"]
 tonemap = ACES_FILMIC

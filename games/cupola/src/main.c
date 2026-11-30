@@ -21,6 +21,7 @@
 #include <string.h>
 
 #include "art.h"
+#include "boardkit/bk_contrast.h"
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
 #include "game.h"
@@ -1103,6 +1104,7 @@ static void render(void *user, double alpha) {
   bool play = cw_shell_screen_now() == CW_SHELL_PLAY || cw_shell_screen_now() == CW_SHELL_PAUSE;
   if (V.playing && play && cw_shell_hud_shown() && !bk_hud_hidden()) {
     cw_r2d_begin(&(cw_r2d_pass_desc){ .clear = false });
+    bk_hud_ground(cw_hex(0x8fb4c4ff), NULL, 0); /* the panels lie on the bright sea and hill: their words lifted for it (bk_contrast.h) */
     draw_hud();
     if (V.g.help && !V.g.setup) draw_help(cw_r2d_canvas_size(), true);
     cw_r2d_end();

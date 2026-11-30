@@ -4,7 +4,7 @@
 
 [node name="Env" parent="." type="WorldEnvironment"]
 background = color(0.13, 0.1, 0.08, 1)
-ambient_energy = 0.85
+ambient_energy = 1.1
 hemi_energy = 0.9
 
 [node name="Sun" parent="." type="DirectionalLight3D"]
