@@ -119,8 +119,11 @@ void am_paint_face(int face, cw_vec2 px) {
 /* ── seat panels ───────────────────────────────────────────────────── */
 static cw_rect panel_rect(int seat, int players) {
   cw_vec2 sz = cw_r2d_canvas_size();
-  float gap = sz.x * 0.008f, w = (sz.x * 0.976f - gap * 3) / 4, x0 = sz.x * 0.012f + (float)(4 - players) * (w + gap) * 0.5f;
-  return cw_rect_make(x0 + (float)seat * (w + gap), sz.y * 0.008f, w, sz.y * 0.118f);
+  /* the whole width goes to the players there: fewer players, wider and a little taller panels (bigger words and cards) */
+  int n = players < 2 ? 2 : players;
+  float gap = sz.x * 0.008f, w = (sz.x * 0.976f - gap * (float)(n - 1)) / (float)n;
+  float h = sz.y * (n == 2 ? 0.138f : n == 3 ? 0.128f : 0.118f);
+  return cw_rect_make(sz.x * 0.012f + (float)seat * (w + gap), sz.y * 0.008f, w, h);
 }
 cw_vec2 am_hud_panel_point(int seat) {
   cw_rect r = panel_rect(seat, am_game_state(AV.g)->players);
@@ -130,7 +133,7 @@ static void draw_panels(const char *const *names) {
   const am_state *s = am_game_state(AV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
   int turn = bk_match_turn(AV.g->match);
-  const float small = sz.y * 0.021f;
+  const float small = fmaxf(sz.y * 0.021f, panel_rect(0, s->players).h * 0.178f);
   for (int p = 0; p < s->players; p++) {
     cw_rect r = panel_rect(p, s->players);
     float u = r.h;
