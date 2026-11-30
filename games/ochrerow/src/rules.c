@@ -453,7 +453,12 @@ void or_label(const void *state, bk_move m, char *buf, size_t cap, void *user) {
     snprintf(buf, cap, "swap %s for %s", w1, w2);
     break;
   }
-  case OR_MV_TAKE: snprintf(buf, cap, a ? "take the trade card %d along, leaving %d cube%s" : "take the first trade card", a + 1, a, a == 1 ? "" : "s"); break;
+  case OR_MV_TAKE: {
+    static const char *const NTH[OR_ROW] = {"first", "second", "third", "fourth", "fifth", "sixth"};
+    if (a) snprintf(buf, cap, "take the %s trade card, leaving %d cube%s", NTH[a < OR_ROW ? a : OR_ROW - 1], a, a == 1 ? "" : "s");
+    else snprintf(buf, cap, "take the first trade card");
+    break;
+  }
   case OR_MV_CLAIM: {
     int comm = st->crow[a] == OR_NONE ? -1 : st->crow[a];
     snprintf(buf, cap, "claim a commission for %d points", comm >= 0 ? or_comm_of(comm)->points : 0);

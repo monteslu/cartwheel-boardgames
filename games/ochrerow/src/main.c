@@ -1070,7 +1070,8 @@ static void hud_focus(const or_state *st, float u, cw_vec2 cs) {
     if (tr->kind == OR_GATHER) { snprintf(l1, sizeof l1, "Gather: add these pigments to your chest"); icons = tr->out; }
     else if (tr->kind == OR_REFINE) snprintf(l1, sizeof l1, "Refine: raise up to %d cubes one grade each (a cube may rise twice)", tr->steps);
     else { snprintf(l1, sizeof l1, "Swap, once or as often as you can pay:"); icons = tr->in, icons2 = tr->out, arrow = "for"; }
-    if (slot > 0) snprintf(l2, sizeof l2, "Take it: leave one cube on each of the %d card%s before it", slot, slot == 1 ? "" : "s");
+    if (slot == 1) snprintf(l2, sizeof l2, "Take it: leave one cube on the card before it");
+    else if (slot > 1) snprintf(l2, sizeof l2, "Take it: leave one cube on each of the %d cards before it", slot);
     else if (slot == 0) snprintf(l2, sizeof l2, "The first card is free to take");
     if (slot >= 0) {
       const uint8_t *on = st->row_goods[slot];
