@@ -122,6 +122,7 @@ void as_view_init(cw_tree *tree, cw_node world, cw_node cam, as_game *g) {
   memset(&AV, 0, sizeof AV);
   AV.tree = tree, AV.world = world, AV.cam = cam, AV.g = g;
   bk_cards_init(tree, paint, NULL);
+  as_tips_init();
   as_sound_init();
   /* the table: dark walnut, a deep blue cloth on it, and each seat's quarter a cloth of its own */
   box_node(world, "Table", v3(0, -0.32f, 0.2f), v3(17, 0.3f, 10.5f), 0x6a4428, 0.62f, false);

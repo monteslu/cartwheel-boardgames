@@ -256,6 +256,7 @@ void as_card_words(int card, char *buf, size_t cap) {
 }
 
 static const char *civ_name(const as_state *s, int p) { return s->p[p].civ >= 0 ? AS_CIV[s->p[p].civ].name : AS_SEAT_NAMES[p]; }
+const char *as_civ_name(const as_state *s, int p) { return civ_name(s, p); }
 
 void as_event_words(const as_state *s, char *buf, size_t cap) {
   int p = s->last_seat;
@@ -295,7 +296,53 @@ static int chain_source_held(const as_state *s, int p, int card) {
   return 0;
 }
 
+/* what building a card would cost the seat to move, in words (the foot and the tooltips say the same) */
+void as_build_words(const as_state *s, int p, int card, char *buf, size_t cap) {
+  as_pay pay;
+  bool fr, for_n = as_neutral_turn(s) && p == s->cur;
+  bool ok = as_can_build(s, p, card, &pay, &fr);
+  if (as_has(s, p, card))
+    snprintf(buf, cap, "Build: %s already %s one. Raise %s wonder with it or sell it", for_n ? "the neutral city" : "you", for_n ? "has" : "have", for_n ? "its" : "your");
+  else {
+    char b[160];
+    pay_words(s, p, &pay, ok, fr, chain_source_held(s, p, card), b, sizeof b);
+    snprintf(buf, cap, "Build: %s", b);
+  }
+}
+/* what the next stage gives and costs */
+void as_stage_gain(const as_stage *sg, char *buf, size_t cap) {
+  if (sg->vp) snprintf(buf, cap, "%d points", sg->vp);
+  else if (sg->shields) snprintf(buf, cap, "%d shields", sg->shields);
+  else if (sg->coins) snprintf(buf, cap, "%d coins", sg->coins);
+  else if (sg->power == AS_P_ANY_RAW) snprintf(buf, cap, "any raw good each turn");
+  else if (sg->power == AS_P_SYM_WILD) snprintf(buf, cap, "a learning symbol of your choice");
+  else if (sg->power == AS_P_TRADE_RAW) snprintf(buf, cap, "raw goods from both neighbours for 1 coin");
+  else snprintf(buf, cap, "crafted goods from both neighbours for 1 coin");
+}
+void as_sell_words(const as_state *s, char *buf, size_t cap) {
+  snprintf(buf, cap, as_neutral_turn(s) ? "Sell: it can do nothing else with this card; it goes to the discard pile, the neutral city takes 3 coins"
+                                        : "Sell: the card goes to the discard pile, you take 3 coins");
+}
+void as_stage_words(const as_state *s, int p, char *buf, size_t cap) {
+  const as_player *pl = &s->p[p];
+  buf[0] = 0;
+  if (pl->stages >= 3 || pl->civ < 0) return;
+  as_pay pay;
+  bool ok = as_can_stage(s, p, &pay);
+  char b[160], gain[80];
+  pay_words(s, p, &pay, ok, false, 0, b, sizeof b);
+  as_stage_gain(&AS_CIV[pl->civ].stage[pl->stages], gain, sizeof gain);
+  snprintf(buf, cap, "Stage %d gives %s. %s", pl->stages + 1, gain, b);
+}
+
 /* ── seat panels ─────────────────────────────────────────────────────── */
+static cw_rect PART[AS_MAX_P][AS_PARTS]; /* where each part of a panel was drawn (the tooltips) */
+cw_rect as_hud_part(int seat, int part) { return PART[seat][part]; }
+cw_rect as_hud_age_rect(int which) {
+  cw_vec2 sz = cw_r2d_canvas_size();
+  float w = sz.x * 0.34f, h = sz.y * 0.098f, x = (sz.x - w) * 0.5f, y = sz.y * 0.008f;
+  return which ? cw_rect_make(x + w * 0.33f, y + h * 0.4f, w * 0.66f, h * 0.58f) : cw_rect_make(x, y, w, h);
+}
 static cw_rect panel_rect(int seat) {
   cw_vec2 sz = cw_r2d_canvas_size();
   float w = sz.x * 0.215f, h = sz.y * 0.118f;
@@ -334,18 +381,23 @@ static void draw_panels(void) {
     /* points, big, on the right */
     snprintf(line, sizeof line, "%d", bk_counter_value(&AV.points[p]));
     float pw = as_text(r.x + r.w - u * 0.06f, r.y + u * 0.0f, u * 0.27f, cw_hex(0xf6e6b8ff), line, 2, 0);
+    PART[p][AS_PART_PANEL] = r;
+    PART[p][AS_PART_POINTS] = cw_rect_make(r.x + r.w - u * 0.06f - pw - u * 0.3f, r.y, pw + u * 0.36f, u * 0.34f);
     as_icon(AS_IC_VP, cw_v2(r.x + r.w - u * 0.06f - pw - u * 0.15f, r.y + u * 0.16f), u * 0.22f, 1);
     /* coins, shields, the wonder, learning */
-    float y = r.y + u * 0.44f, x = r.x + u * 0.28f, is = u * 0.24f;
+    float y = r.y + u * 0.44f, x = r.x + u * 0.28f, is = u * 0.24f, x0 = x - is * 0.55f;
     as_icon(AS_IC_COIN, cw_v2(x, y), is, 1);
     snprintf(line, sizeof line, "%d", bk_counter_value(&AV.coins[p]));
     x += is * 0.62f + as_text(x + is * 0.62f, y - is * 0.48f, u * 0.22f, CW_WHITE, line, 0, 0) + u * 0.18f;
+    PART[p][AS_PART_COINS] = cw_rect_make(x0, y - is * 0.6f, x - u * 0.09f - x0, is * 1.2f), x0 = x - is * 0.55f;
     as_icon(AS_IC_SHIELD, cw_v2(x, y), is, 1);
     snprintf(line, sizeof line, "%d", as_shields(s, p));
     x += is * 0.62f + as_text(x + is * 0.62f, y - is * 0.48f, u * 0.22f, CW_WHITE, line, 0, 0) + u * 0.18f;
+    PART[p][AS_PART_SHIELDS] = cw_rect_make(x0, y - is * 0.6f, x - u * 0.09f - x0, is * 1.2f), x0 = x - is * 0.55f;
     as_icon(AS_IC_STAGE, cw_v2(x, y), is, 1);
     snprintf(line, sizeof line, "%d/3", pl->stages);
     x += is * 0.62f + as_text(x + is * 0.62f, y - is * 0.48f, u * 0.22f, CW_WHITE, line, 0, 0) + u * 0.18f;
+    PART[p][AS_PART_STAGES] = cw_rect_make(x0, y - is * 0.6f, x - u * 0.09f - x0, is * 1.2f), x0 = x - is * 0.55f;
     for (int k = 0; k < AS_SYMS; k++) {
       int n = as_sym_count(s, p, k);
       as_icon(AS_IC_SYM0 + k, cw_v2(x, y), is * 0.9f, n ? 1.0f : 0.35f);
@@ -354,12 +406,14 @@ static void draw_panels(void) {
     }
     int wild = as_sym_wild(s, p);
     if (wild) as_icon(AS_IC_WILD, cw_v2(x + is * 0.3f, y), is * 0.9f, 1);
+    PART[p][AS_PART_LEARNING] = cw_rect_make(x0, y - is * 0.6f, (wild ? x + is * 0.8f : x) - x0, is * 1.2f);
     /* goods made: each good with its count, then each choice */
     int fixed[AS_RES], nc;
     uint8_t masks[AS_CITY + 4];
     as_production(s, p, fixed, &nc, masks, false);
     y = r.y + u * 0.79f, x = r.x + u * 0.28f;
     float gs = u * 0.24f;
+    x0 = x - gs * 0.6f;
     for (int g = 0; g < AS_RES; g++) {
       if (!fixed[g]) continue;
       as_icon(AS_IC_RES0 + g, cw_v2(x, y), gs, 1);
@@ -377,6 +431,7 @@ static void draw_panels(void) {
         if (masks[i] >> g & 1) as_icon(AS_IC_RES0 + g, cw_v2(x, y), gs * 0.8f, 1), x += gs * 0.85f;
       x += gs * 0.45f;
     }
+    PART[p][AS_PART_GOODS] = cw_rect_make(x0, y - gs * 0.6f, fmaxf(x, x0 + gs * 1.2f) - x0, gs * 1.2f);
   }
 }
 
@@ -473,36 +528,10 @@ static void draw_foot(void) {
     float ws = fit_size(line, sz.y * 0.026f, min_size, mid_w);
     as_text(mx - mid_w * 0.5f, top + sz.y * 0.05f, ws, cw_hex(0xf4e7c8ff), line, 0, 0);
     /* the second line: the cost of the choice under the cursor */
-    as_pay pay;
-    bool fr;
     char pw[320] = "";
-    if (s->phase == AS_PH_PICK || hover == LY_T_BUILD) {
-      bool ok = as_can_build(s, city, card, &pay, &fr);
-      if (as_has(s, city, card)) snprintf(pw, sizeof pw, "Build: %s already %s one. Raise %s wonder with it or sell it", for_n ? "the neutral city" : "you", for_n ? "has" : "have", for_n ? "its" : "your");
-      else {
-        char b[160];
-        pay_words(s, city, &pay, ok, fr, chain_source_held(s, city, card), b, sizeof b);
-        snprintf(pw, sizeof pw, "Build: %s", b);
-      }
-    } else if (hover == LY_T_STAGE) {
-      bool ok = as_can_stage(s, city, &pay);
-      char b[160];
-      pay_words(s, city, &pay, ok, false, 0, b, sizeof b);
-      if (pl->stages < 3) {
-        const as_stage *sg = &AS_CIV[pl->civ].stage[pl->stages];
-        char gain[80];
-        if (sg->vp) snprintf(gain, sizeof gain, "%d points", sg->vp);
-        else if (sg->shields) snprintf(gain, sizeof gain, "%d shields", sg->shields);
-        else if (sg->coins) snprintf(gain, sizeof gain, "%d coins", sg->coins);
-        else if (sg->power == AS_P_ANY_RAW) snprintf(gain, sizeof gain, "any raw good each turn");
-        else if (sg->power == AS_P_SYM_WILD) snprintf(gain, sizeof gain, "a learning symbol of your choice");
-        else if (sg->power == AS_P_TRADE_RAW) snprintf(gain, sizeof gain, "raw goods from both neighbours for 1 coin");
-        else snprintf(gain, sizeof gain, "crafted goods from both neighbours for 1 coin");
-        snprintf(pw, sizeof pw, "Stage %d gives %s. %s", pl->stages + 1, gain, b);
-      }
-    } else if (hover == LY_T_SELL)
-      snprintf(pw, sizeof pw, for_n ? "Sell: it can do nothing else with this card; it goes to the discard pile, the neutral city takes 3 coins"
-                                    : "Sell: the card goes to the discard pile, you take 3 coins");
+    if (s->phase == AS_PH_PICK || hover == LY_T_BUILD) as_build_words(s, city, card, pw, sizeof pw);
+    else if (hover == LY_T_STAGE) as_stage_words(s, city, pw, sizeof pw);
+    else if (hover == LY_T_SELL) as_sell_words(s, pw, sizeof pw);
     if (pw[0]) {
       float ps = fit_size(pw, sz.y * 0.025f, min_size, mid_w);
       as_text(mx - mid_w * 0.5f, top + sz.y * 0.087f, ps, cw_hex(0xe6d29aff), pw, 0, 0);
@@ -576,6 +605,8 @@ static void draw_help(cw_vec2 sz, bool prompt) {
     /* each point starts under the last one's words (the two-player card has one point more, in slightly smaller type) */
     y += wrap_text(r.x + sz.x * 0.045f, y, r.w - sz.x * 0.08f, sz.y * (two ? 0.0265f : 0.029f), ink, LINES[i], 0) + sz.y * (two ? 0.016f : 0.024f);
   }
+  cw_prompt_text(cw_ui_font_sans(), "Point at anything, or move the cursor to it, for its meaning;  hold {look} to look closer", -1, cw_v2(sz.x * 0.5f, r.y + sz.y * 0.72f),
+                 sz.y * 0.027f, cw_rgba(0.5f, 0.2f, 0.12f, 1), CW_ALIGN_CENTER);
   if (prompt) cw_prompt_text(cw_ui_font_sans(), "{ok} start playing", -1, cw_v2(sz.x * 0.5f, r.y + r.h - sz.y * 0.055f), sz.y * 0.032f, ink, CW_ALIGN_CENTER);
 }
 
@@ -612,7 +643,6 @@ static void draw_results(void) {
 }
 
 void as_view_hud(float dt, bool help) {
-  (void)dt;
   if (!AV.g->match) return;
   cw_vec2 sz = cw_r2d_canvas_size();
   draw_panels();
@@ -621,6 +651,7 @@ void as_view_hud(float dt, bool help) {
   bk_deltas_draw(&AV.deltas, cw_ui_font_sans(), sz.y * 0.04f);
   draw_battles();
   if (bk_match_over(AV.g->match)) draw_results();
+  as_tips_draw(dt, help || AV.banner_t > 0);
   if (help) draw_help(sz, true);
   as_text_ground(0, NULL, 0);
 }

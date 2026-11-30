@@ -17,6 +17,7 @@ import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openCart, call, ROOT } from './lib/romdev.mjs';
+import { tipHover } from './lib/tiphover.mjs';
 
 const argv = process.argv.slice(2);
 if (!process.env.CW_GPU_SUITE_INNER) {
@@ -102,6 +103,8 @@ async function match(seed, hide = '', seats = 'p,c0,c0') {
       await point(30, 400, 12);
       s = await st();
       check(s.hash === b.hash && s.pointer_picks === b.pointer_picks, `${GPU} CONTROL: a tap away from every choice plays no move: caught`);
+      await tipHover(h, check, `${GPU}: the second seat's panel`, 0.1, 0.06);
+      s = await st();
     }
     const TB = s.t_build; /* the first plaque's target: the hand's slots come before it */
     for (let guard = 0; s.winner < 0 && guard < 400 && (hide || !allDone(want)); guard++) {

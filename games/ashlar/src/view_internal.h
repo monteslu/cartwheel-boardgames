@@ -63,5 +63,16 @@ void as_paint_face(int face, cw_vec2 px);            /* hud.c */
 cw_vec2 as_hud_panel_point(int seat);                /* hud.c: where a seat's numbers show */
 void as_event_words(const as_state *s, char *buf, size_t cap); /* hud.c */
 void as_card_words(int card, char *buf, size_t cap);           /* hud.c: what a card does, in words */
+const char *as_civ_name(const as_state *s, int p);             /* hud.c: a seat's city-state (its seat name before the deal) */
+void as_build_words(const as_state *s, int p, int card, char *buf, size_t cap); /* hud.c: what building it would cost */
+void as_stage_words(const as_state *s, int p, char *buf, size_t cap);           /* hud.c: what the next stage gives and costs */
+void as_sell_words(const as_state *s, char *buf, size_t cap);                   /* hud.c: what selling the chosen card does */
+void as_stage_gain(const as_stage *sg, char *buf, size_t cap);                 /* hud.c: what a stage gives */
+/* hud.c: where a panel's parts were drawn this frame, and the age bar (0) and its pick order (1) */
+enum { AS_PART_PANEL, AS_PART_POINTS, AS_PART_COINS, AS_PART_SHIELDS, AS_PART_STAGES, AS_PART_LEARNING, AS_PART_GOODS, AS_PARTS };
+cw_rect as_hud_part(int seat, int part);
+cw_rect as_hud_age_rect(int which);
+void as_tips_init(void);                 /* tips.c: the tooltips (after the game's actions) */
+void as_tips_draw(float dt, bool covered); /* tips.c: in the HUD pass, last */
 
 #endif

@@ -6,7 +6,7 @@
 #   ashlar_cpu_bench    CPU level against CPU level over seeded games (native only)
 set(ASHLAR_RULES src/rules.c src/cards.c)
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/main.c)
-  set(ASHLAR_SRC src/main.c src/game.c src/view.c src/hud.c src/geom.c src/monument.c src/icons.c src/sound.c ${ASHLAR_RULES})
+  set(ASHLAR_SRC src/main.c src/game.c src/view.c src/hud.c src/geom.c src/monument.c src/icons.c src/sound.c src/tips.c ${ASHLAR_RULES})
   set(ASHLAR_META TITLE "Ashlar" DESCRIPTION "Lead a city-state through three ages: draft cards from open hands, build your city with goods of your own or bought from your neighbours, raise your wonder stage by stage, and outdo your neighbours in arms and learning, against friends or the computer." AUTHOR "Luis Montes")
   set(ASHLAR_ASSETS ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets)
   set(ASHLAR_ART)
