@@ -61,6 +61,7 @@ extern const uint32_t SM_SEAT_RGB[SM_MAX_P];
 extern const char *const SM_SEAT_NAMES[SM_MAX_P];
 
 void sm_paint_face(int face, cw_vec2 px);
+cw_rect sm_hud_part_rect(int seat, int part);       /* hud.c: a part of it: an ability (0..4), traders (5), offices (6) */
 cw_rect sm_hud_panel_rect(int seat);                 /* hud.c: a seat's panel on the canvas */
 void sm_tips_init(void);                            /* tips.c: the tooltips (after the game's actions) */
 void sm_tips_draw(float dt, bool covered);          /* tips.c: in the HUD pass, last (covered: a card over the table) */           /* hud.c */

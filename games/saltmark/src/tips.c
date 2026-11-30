@@ -335,14 +335,9 @@ void sm_tips_draw(float dt, bool covered) {
   for (int k = 0; k < SM_NPOST; k++) bk_tip_region(TIP, R_POST0 + k, around(ly_post(k), 11 * u));
   /* the seat panels: the whole panel first, then its parts (the later wins under the pointer) */
   for (int p = 0; p < s->players; p++) {
-    cw_rect r = sm_hud_panel_rect(p);
-    float h = r.h, cw = (r.w - h * 0.17f) / 5.0f;
     int base = R_SEAT0 + p * R_SEAT_FIELDS;
-    bk_tip_region(TIP, base, r);
-    for (int a = 0; a < SM_ABILITIES; a++)
-      bk_tip_region(TIP, base + 1 + a, cw_rect_make(r.x + h * 0.13f + cw * (float)a, r.y + h * 0.28f, cw, h * 0.4f));
-    bk_tip_region(TIP, base + 6, cw_rect_make(r.x + h * 0.12f, r.y + h * 0.7f, r.w * 0.58f - h * 0.12f, h * 0.28f));
-    bk_tip_region(TIP, base + 7, cw_rect_make(r.x + r.w * 0.58f, r.y + h * 0.7f, r.w * 0.42f, h * 0.28f));
+    bk_tip_region(TIP, base, sm_hud_panel_rect(p));
+    for (int k = 0; k <= SM_ABILITIES + 1; k++) bk_tip_region(TIP, base + 1 + k, sm_hud_part_rect(p, k)); /* in either of the panel's forms */
   }
   if (SV.foot[2] > 0) bk_tip_region(TIP, R_ROUND, cw_rect_make(SV.foot[0], SV.foot[1], SV.foot[2], SV.foot[3]));
   int turn = bk_match_turn(SV.g->match);

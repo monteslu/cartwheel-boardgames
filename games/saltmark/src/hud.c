@@ -61,39 +61,81 @@ void sm_paint_face(int face, cw_vec2 px) {
 }
 
 /* ── panels ─────────────────────────────────────────────────────────── */
-cw_rect sm_hud_panel_rect(int seat) {
+/* The panels share the strip above the map: four side by side at the size they always had; at fewer seats
+ * bk_seat_areas tries a wider form with the traders line beside the name, so a strip that cannot get taller still
+ * shows the abilities, points and traders bigger. */
+#define SM_PANEL_WIDE_W 4.3f /* the wide form in units of the four-seat panel height */
+#define SM_PANEL_WIDE_H 0.74f
+static bk_seat_area PANEL[SM_MAX_P];
+float sm_seat_scale, sm_seat_cover;
+static void layout_panels(void) {
   cw_vec2 sz = cw_r2d_canvas_size();
-  float gap = sz.x * 0.008f, w = (sz.x * 0.976f - gap * 3) / 4, x0 = sz.x * 0.012f;
-  return cw_rect_make(x0 + (float)seat * (w + gap), sz.y * 0.008f, w, sz.y * 0.152f);
+  float gap = sz.x * 0.008f, w = (sz.x * 0.976f - gap * 3) / 4, h = sz.y * 0.152f;
+  bk_seat_layout L = { .space = { sz.x * 0.012f, sz.y * 0.008f, sz.x * 0.976f, h }, .w = w, .h = h, .gap = gap, .arrange = BK_SEATS_ROW,
+                       .nshapes = 1, .shape = { { SM_PANEL_WIDE_W * h, SM_PANEL_WIDE_H * h } } };
+  int n = sm_game_state(SV.g)->players;
+  sm_seat_scale = bk_seat_areas(&L, n, PANEL);
+  float cover = 0;
+  for (int i = 0; i < n; i++) cover += PANEL[i].r.w * PANEL[i].r.h;
+  sm_seat_cover = cover / (sz.x * sz.y);
+}
+static cw_rect panel_rect(int seat) {
+  const bk_rect *b = &PANEL[seat].r;
+  return cw_rect_make(b->x, b->y, b->w, b->h);
+}
+/* the content unit: the four-seat panel height times the seat's scale */
+static float panel_unit(int seat) { return PANEL[seat].shape ? PANEL[seat].r.h / SM_PANEL_WIDE_H : PANEL[seat].r.h; }
+cw_rect sm_hud_panel_rect(int seat) {
+  layout_panels();
+  return panel_rect(seat);
+}
+cw_rect sm_hud_part_rect(int seat, int part) {
+  layout_panels();
+  cw_rect r = panel_rect(seat);
+  bool wide = PANEL[seat].shape != 0;
+  float u = panel_unit(seat), ay = wide ? u * 0.02f : 0, cw = (r.w - u * 0.17f) / 5.0f;
+  if (part < SM_ABILITIES) return cw_rect_make(r.x + u * 0.13f + cw * (float)part, r.y + ay + u * 0.28f, cw, u * 0.4f);
+  if (!wide) /* traders under the abilities: ready and at home, then offices */
+    return part == SM_ABILITIES ? cw_rect_make(r.x + u * 0.12f, r.y + u * 0.7f, r.w * 0.58f - u * 0.12f, u * 0.28f)
+                                : cw_rect_make(r.x + r.w * 0.58f, r.y + u * 0.7f, r.w * 0.42f, u * 0.28f);
+  /* the wide form: beside the name, between it and the points (draw_panels shrinks the words to that room) */
+  float left = r.x + u * 1.47f, right = r.x + r.w - u * 0.75f, mid = left + (right - left) * 0.68f;
+  return part == SM_ABILITIES ? cw_rect_make(left, r.y + u * 0.03f, mid - left, u * 0.22f) : cw_rect_make(mid, r.y + u * 0.03f, right - mid, u * 0.22f);
 }
 cw_vec2 sm_hud_panel_point(int seat) {
-  cw_rect r = sm_hud_panel_rect(seat);
+  layout_panels();
+  cw_rect r = panel_rect(seat);
+  if (PANEL[seat].shape) return cw_v2(r.x + r.w - panel_unit(seat) * 0.3f, r.y + r.h + panel_unit(seat) * 0.12f);
   return cw_v2(r.x + r.w * 0.86f, r.y + r.h * 1.12f);
 }
 
 static void draw_panels(const char *const *names) {
   const sm_state *s = sm_game_state(SV.g);
-  cw_vec2 sz = cw_r2d_canvas_size();
   int turn = bk_match_turn(SV.g->match);
-  /* no word smaller than 22 px at 1080p */
-  const float small = sz.y * 0.0205f;
+  layout_panels();
   for (int p = 0; p < s->players; p++) {
-    cw_rect r = sm_hud_panel_rect(p);
-    float u = r.h;
+    cw_rect r = panel_rect(p);
+    bool wide = PANEL[p].shape != 0;
+    float u = panel_unit(p);
+    /* no word smaller than 22 px at 1080p (0.135 of the four-seat panel height) */
+    float small = u * 0.135f;
     bool now = p == turn && !bk_match_over(SV.g->match);
     cw_r2d_round_rect(r, u * 0.08f, 6, cw_rgba(0.1f, 0.075f, 0.05f, now ? 0.92f : 0.8f));
     if (now) cw_r2d_round_rect_lines(r, u * 0.08f, u * 0.025f, 6, rgb(SM_SEAT_RGB[p], 1));
-    cw_r2d_rect(cw_rect_make(r.x + u * 0.05f, r.y + u * 0.1f, u * 0.04f, u * 0.8f), rgb(SM_SEAT_RGB[p], 1));
+    cw_r2d_rect(cw_rect_make(r.x + u * 0.05f, r.y + r.h * 0.1f, u * 0.04f, r.h * 0.8f), rgb(SM_SEAT_RGB[p], 1));
     const sm_player *pl = &s->p[p];
     char line[96];
     const bk_seat *st = &SV.g->seat[p];
     /* the name and the points */
     snprintf(line, sizeof line, "%s%s", names[p], st->kind == BK_SEAT_CPU ? (st->level == 0 ? "  Easy" : st->level == 1 ? "  Normal" : "  Hard") : "");
-    text(r.x + u * 0.15f, r.y + u * 0.04f, u * 0.165f, rgb(SM_SEAT_RGB[p], 1), line, 0, u * 0.01f);
+    float ns = u * 0.165f, nw = measure(ns, line);
+    if (wide && nw > u * 1.2f) ns *= u * 1.2f / nw;
+    text(r.x + u * 0.15f, r.y + u * 0.04f, ns, rgb(SM_SEAT_RGB[p], 1), line, 0, u * 0.01f);
     snprintf(line, sizeof line, "%d", bk_counter_value(&SV.points[p]));
     float pw = text(r.x + r.w - u * 0.06f, r.y - u * 0.01f, u * 0.25f, cw_hex(0xf6e6b8ff), line, 2, 0);
     sm_hud_icon(7, cw_v2(r.x + r.w - u * 0.06f - pw - u * 0.12f, r.y + u * 0.15f), u * 0.18f, CW_WHITE);
     /* abilities: five columns, each an emblem and its value over its name */
+    float ay = wide ? u * 0.02f : 0; /* the wide form's row sits a little lower under the name line */
     float cw = (r.w - u * 0.17f) / 5.0f;
     for (int a = 0; a < SM_ABILITIES; a++) {
       float cx = r.x + u * 0.13f + cw * ((float)a + 0.5f);
@@ -104,23 +146,30 @@ static void draw_panels(const char *const *names) {
       else if (a == SM_AB_NETWORK) snprintf(line, sizeof line, "x%d", v);
       else snprintf(line, sizeof line, "%d", v);
       float vw = measure(u * 0.2f, line), iw = u * 0.18f, gap = u * 0.04f, x0 = cx - (iw + gap + vw) * 0.5f;
-      sm_hud_icon(a, cw_v2(x0 + iw * 0.5f, r.y + u * 0.42f), iw, top ? cw_hex(0xffd860ff) : cw_hex(0xe8dcc0ff));
-      text(x0 + iw + gap, r.y + u * 0.3f, u * 0.2f, c, line, 0, 0);
-      text(cx, r.y + u * 0.535f, small, top ? cw_hex(0xffd860ff) : cw_hex(0xcfc2a4ff), SM_AB_NAMES[a], 1, 0);
+      sm_hud_icon(a, cw_v2(x0 + iw * 0.5f, r.y + ay + u * 0.42f), iw, top ? cw_hex(0xffd860ff) : cw_hex(0xe8dcc0ff));
+      text(x0 + iw + gap, r.y + ay + u * 0.3f, u * 0.2f, c, line, 0, 0);
+      text(cx, r.y + ay + u * 0.535f, small, top ? cw_hex(0xffd860ff) : cw_hex(0xcfc2a4ff), SM_AB_NAMES[a], 1, 0);
       if (a > 0) /* a hairline between the columns, so each name reads as its own */
-        cw_r2d_rect(cw_rect_make(cx - cw * 0.5f, r.y + u * 0.3f, u * 0.008f, u * 0.4f), cw_rgba(0.85f, 0.75f, 0.55f, 0.35f));
+        cw_r2d_rect(cw_rect_make(cx - cw * 0.5f, r.y + ay + u * 0.3f, u * 0.008f, u * 0.4f), cw_rgba(0.85f, 0.75f, 0.55f, 0.35f));
     }
-    /* traders ready, at home, offices */
-    float y = r.y + u * 0.75f;
-    sm_hud_icon(5, cw_v2(r.x + u * 0.23f, y + small * 0.62f), small * 1.1f, rgb(SM_SEAT_RGB[p], 1));
-    snprintf(line, sizeof line, "%d ready", pl->supply);
-    float w1 = text(r.x + u * 0.33f, y, small, CW_WHITE, line, 0, 0);
-    snprintf(line, sizeof line, "%d at home", pl->reserve);
-    float w2 = text(r.x + u * 0.33f + w1 + u * 0.14f, y, small, cw_hex(0xd8ccb0ff), line, 0, 0);
-    float ox = r.x + u * 0.33f + w1 + w2 + u * 0.3f;
+    /* traders ready, at home, offices: under the abilities, or beside the name in the wide form */
+    char l1[24], l2[24], l3[24];
+    snprintf(l1, sizeof l1, "%d ready", pl->supply);
+    snprintf(l2, sizeof l2, "%d at home", pl->reserve);
+    snprintf(l3, sizeof l3, "%d office%s", sm_offices(s, p), sm_offices(s, p) == 1 ? "" : "s");
+    float x = r.x + u * 0.33f, y = r.y + u * 0.75f;
+    if (wide) { /* between the name and the points, shrunk to the room it has */
+      float left = r.x + u * 0.15f + u * 1.2f + u * 0.12f, right = r.x + r.w - u * 0.06f - pw - u * 0.3f;
+      float need = small * 0.8f + measure(small, l1) + u * 0.14f + measure(small, l2) + u * 0.3f + small * 0.8f + measure(small, l3);
+      if (need > right - left) small *= (right - left) / need;
+      x = left + small * 0.8f, y = r.y + u * 0.06f;
+    }
+    sm_hud_icon(5, cw_v2(x - u * 0.1f * small / (u * 0.135f), y + small * 0.62f), small * 1.1f, rgb(SM_SEAT_RGB[p], 1));
+    float w1 = text(x, y, small, CW_WHITE, l1, 0, 0);
+    float w2 = text(x + w1 + u * 0.14f, y, small, cw_hex(0xd8ccb0ff), l2, 0, 0);
+    float ox = x + w1 + w2 + u * 0.3f;
     sm_hud_icon(6, cw_v2(ox, y + small * 0.55f), small * 1.1f, rgb(SM_SEAT_RGB[p], 1));
-    snprintf(line, sizeof line, "%d office%s", sm_offices(s, p), sm_offices(s, p) == 1 ? "" : "s");
-    text(ox + small * 0.8f, y, small, CW_WHITE, line, 0, 0);
+    text(ox + small * 0.8f, y, small, CW_WHITE, l3, 0, 0);
   }
 }
 
