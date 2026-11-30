@@ -1,0 +1,17 @@
+Kitamae: credits and licences
+
+Inspired by Concordia. Our own rules text, card names and wording, map, town choice, province grouping, patron names,
+art and layout; no component, art or text of the original is used.
+
+Code, rules and art: this repository (MIT, see LICENSE). The map is laid out by games/kitamae/tools/gen-map.mjs (real
+towns at their real places, roads and sea lanes of our own choosing) and painted by
+games/kitamae/tools/make-textures.mjs, which also draws every icon; the cards, travellers, houses, seals and the castle
+are drawn and built by code in games/kitamae/src, and every sound is synthesised at load by games/kitamae/src/sound.c
+(no audio files). The launcher art is made from the game's own frames by games/kitamae/tools/make-art.sh. No
+third-party art or audio is shipped.
+
+Map data: coastlines from Natural Earth (naturalearthdata.com), public domain. Town positions are public facts
+(latitude and longitude rounded to 0.01 degree). Province names are the historical names of the regions.
+
+Font in the game: Fira Sans, the engine's built-in sans (cartwheel-engine), SIL Open Font License 1.1.
+Font of the logo (not in the cart): Oswald, SIL Open Font License 1.1 (games/kitamae/tools/fonts/Oswald-OFL.txt).

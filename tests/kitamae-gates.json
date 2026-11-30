@@ -1,0 +1,155 @@
+[
+  {
+    "name": "kitamae-cpu-game",
+    "app": "kitamae_auto",
+    "frames": 2700,
+    "env": {
+      "KITAMAE_SEED": "5"
+    },
+    "controlEnv": {
+      "KITAMAE_SEED": "6"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "ki.games_done",
+      "ki.decisions",
+      "ki.cpu_moves",
+      "ki.pad_moves",
+      "ki.winner",
+      "ki.score",
+      "ki.hash"
+    ],
+    "expect": {
+      "ki.games_done": 1,
+      "ki.pad_moves": 0
+    },
+    "note": "the self-playing cart: three CPUs (Normal, Hard, Easy), every choice entered by pressing the pad's actions toward the lit card, spot, traveller, town, seal or plaque; a full game ends with a legal winner inside the frame budget, and both GPU hosts reach the same state hash and scores. Control: another seed (6) plays another game, which must end differently"
+  },
+  {
+    "name": "kitamae-cpu-game-4p",
+    "app": "kitamae_auto",
+    "frames": 3200,
+    "env": {
+      "KITAMAE_SEATS": "c1,c2,c0,c1",
+      "KITAMAE_SEED": "5"
+    },
+    "controlEnv": {
+      "KITAMAE_SEATS": "c1,c2,c0,c1",
+      "KITAMAE_SEED": "6"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "ki.games_done",
+      "ki.decisions",
+      "ki.cpu_moves",
+      "ki.pad_moves",
+      "ki.winner",
+      "ki.score",
+      "ki.hash"
+    ],
+    "expect": {
+      "ki.games_done": 1,
+      "ki.pad_moves": 0
+    },
+    "note": "four CPUs (Normal, Hard, Easy, Normal): a full four-player game ends with a legal winner and both GPU hosts agree. Control: another seed plays another game, which must end differently"
+  },
+  {
+    "name": "kitamae-cpu-game-2p",
+    "app": "kitamae_auto",
+    "frames": 2400,
+    "env": {
+      "KITAMAE_SEATS": "c2,c0",
+      "KITAMAE_SEED": "5"
+    },
+    "controlEnv": {
+      "KITAMAE_SEATS": "c2,c0",
+      "KITAMAE_SEED": "6"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "ki.games_done",
+      "ki.decisions",
+      "ki.cpu_moves",
+      "ki.pad_moves",
+      "ki.winner",
+      "ki.score",
+      "ki.hash"
+    ],
+    "expect": {
+      "ki.games_done": 1,
+      "ki.pad_moves": 0
+    },
+    "note": "two CPUs (Hard, Easy): a full two-player game ends with a legal winner and both GPU hosts agree. Control: another seed plays another game, which must end differently"
+  },
+  {
+    "name": "kitamae-idle-seat",
+    "app": "kitamae",
+    "frames": 900,
+    "env": {
+      "KITAMAE_SEATS": "c1,p",
+      "KITAMAE_SEED": "7"
+    },
+    "controlEnv": {
+      "KITAMAE_SEATS": "p,c1",
+      "KITAMAE_SEED": "7"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "ki.decisions",
+      "ki.cpu_moves",
+      "ki.turn",
+      "ki.help",
+      "ki.turns"
+    ],
+    "expect": {
+      "ki.turn": 1,
+      "ki.help": 1,
+      "ki.turns": 1
+    },
+    "note": "a CPU (Normal) first and a person who never touches the pad (the how-to-play card still up): the CPU plays its whole first turn under the card and the game waits for the person. Control: the person sits first instead, the idle seat is to move, and nothing is played (0 turns)"
+  },
+  {
+    "name": "kitamae-newcomer",
+    "app": "kitamae",
+    "frames": 12000,
+    "input": "kitamae-newcomer.json",
+    "controlInput": "kitamae-newcomer-control.json",
+    "env": {
+      "KITAMAE_SEATS": "p,c0",
+      "KITAMAE_SEED": "11",
+      "KITAMAE_FAST": "1"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "ki.games_done",
+      "ki.decisions",
+      "ki.pad_moves",
+      "ki.cpu_moves",
+      "ki.hash"
+    ],
+    "expect": {
+      "ki.games_done": 1
+    },
+    "note": "a newcomer on one pad against CPU Easy, pressing only the confirm the how-to-play card and every prompt name, every 20 frames: it closes the card and then takes whatever the cursor starts on (the lit choice the table suggests) each time; a full game ends inside the budget (every move legal by construction: the cursor only stands on lit, legal choices). The pad-only bot that plays every kind of move is tests/kitamae-newcomer.mjs. Control: the same presses on the back action, which only takes a move back, so no game is played"
+  }
+]

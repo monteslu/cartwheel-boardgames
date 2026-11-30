@@ -27,3 +27,4 @@ ashlar
 ochrerow
 worsted
 lampline
+kitamae
