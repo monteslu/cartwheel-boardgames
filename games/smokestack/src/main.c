@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boardkit/bk_shell.h"
 #include "cartwheel/debug.h"
 #include "cartwheel/platform.h"
 #include "cartwheel/prompt.h"
@@ -235,7 +236,7 @@ static void render(void *user, double alpha) {
   float dt = last > 0 ? (float)(now - last) : 0;
   last = now;
   const char *clean = cw_test_env("SMOKESTACK_CLEAN"); /* the launcher art: the table alone */
-  if (V.playing && !(clean && clean[0] == '1') && (cw_shell_screen_now() == CW_SHELL_PLAY || cw_shell_screen_now() == CW_SHELL_PAUSE) && cw_shell_hud_shown()) {
+  if (V.playing && !(clean && clean[0] == '1') && (cw_shell_screen_now() == CW_SHELL_PLAY || cw_shell_screen_now() == CW_SHELL_PAUSE) && cw_shell_hud_shown() && !bk_hud_hidden()) {
     cw_r2d_begin(&(cw_r2d_pass_desc){ 0 });
     rl_view_hud(dt, V.g.help_open, SEAT_NAMES);
     cw_r2d_end();

@@ -777,7 +777,7 @@ static void render(void *u, double alpha) {
       if (d->st == CRK_BOARD) fastest = fmaxf(fastest, hypotf(d->vx, d->vy));
     }
   sound_slide(fastest);
-  if (G.in_match && cw_shell_hud_shown() && !cw_test_env("CRK_NO_HUD")) hud(); /* CRK_NO_HUD: the art script's clean frames */
+  if (G.in_match && cw_shell_hud_shown() && !bk_hud_hidden() && !cw_test_env("CRK_NO_HUD")) hud(); /* CRK_NO_HUD: the art script's clean frames */
   cw_shell_draw();
 }
 

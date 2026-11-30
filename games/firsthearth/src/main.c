@@ -260,7 +260,7 @@ static void render(void *user, double alpha) {
   (void)user, (void)alpha;
   cw_r2d_begin(&(cw_r2d_pass_desc){ .clear = false });
   M.stage = 5;
-  if (M.started && cw_shell_hud_shown() && !cw_test_env("FIRSTHEARTH_NO_HUD")) view_hud(&M.g, 1.0f / 60.0f);
+  if (M.started && cw_shell_hud_shown() && !bk_hud_hidden() && !cw_test_env("FIRSTHEARTH_NO_HUD")) view_hud(&M.g, 1.0f / 60.0f);
   M.stage = 6;
   cw_r2d_end();
   cw_shell_draw();

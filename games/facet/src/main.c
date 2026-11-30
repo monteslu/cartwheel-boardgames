@@ -1691,7 +1691,7 @@ static void render(void *user, double alpha) {
   }
   gm_trace_bake_step();
   const char *nohud = cw_test_env("FACET_NO_HUD"); /* the art script's key frames: the table alone */
-  if (V.in_match && cw_shell_hud_shown() && !(nohud && *nohud)) hud(dt);
+  if (V.in_match && cw_shell_hud_shown() && !bk_hud_hidden() && !(nohud && *nohud)) hud(dt);
   if (V.g.match && V.canvas.x > 0 && (V.g.view.rect.w != V.canvas.x || V.g.view.rect.h != V.canvas.y)) {
     V.g.view = (cw_view3d){V.cam, cw_rect_make(0, 0, V.canvas.x, V.canvas.y)};
     V.g.have_view = true;
