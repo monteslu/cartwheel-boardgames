@@ -3,7 +3,7 @@
 #   smalti_auto        the self-playing cart (CPU seats on every seat, cart-smoke runs it)
 #   smalti_rules_test  the rules, the CPU levels and full CPU games headless (native only; tests/smalti-rules.mjs)
 set(MS_RULES src/rules.c src/cpu.c)
-set(MS_SRC src/main.c src/game.c src/view.c src/layout.c ${MS_RULES})
+set(MS_SRC src/main.c src/game.c src/view.c src/layout.c src/tips.c ${MS_RULES})
 set(MS_META TITLE "Smalti" DESCRIPTION "Draft coloured glass and set it into a Venetian mosaic, against friends or the computer." AUTHOR "Luis Montes")
 set(MS_PROGRAMS PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/smalti.txt)
 bk_add_app(smalti SOURCES ${MS_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ART ${CMAKE_CURRENT_SOURCE_DIR}/art ${MS_PROGRAMS} ${MS_META})

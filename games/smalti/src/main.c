@@ -27,6 +27,7 @@
 #include "boardkit/bk_shell.h"
 #include "cartwheel/pick3d.h"
 #include "game.h"
+#include "tips.h"
 #include "view.h"
 
 typedef struct save_data {
@@ -202,6 +203,7 @@ static void init(void *user) {
   cw_shell_init(&d);
   cw_input_pointer_channel(true); /* pointer picks go into the recording, the replay and the input hash */
   mg_actions_init(&M.g);
+  tips_init(&M.g); /* the look action, after the game's own */
   view_init(cw_scene_app_tree());
   cw_debug_i32("game.turn", &M.turn);
   cw_debug_i32("game.round", &M.round);
@@ -384,6 +386,10 @@ static void render(void *user, double alpha) {
   cw_r2d_begin(&(cw_r2d_pass_desc){ .clear = false });
   if (M.in_match && M.g.match && cw_shell_hud_shown() && !bk_hud_hidden()) {
     view_hud(&M.g);
+    static double last;
+    double now = cw_time();
+    tips_frame(&M.g, last > 0 ? (float)(now - last) : 0);
+    last = now;
   }
   cw_r2d_end();
   cw_shell_draw();

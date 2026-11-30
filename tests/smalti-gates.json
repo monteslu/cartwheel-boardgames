@@ -105,5 +105,57 @@
       "game.newcomer_kinds": 4,
       "game.help_opens": 0
     }
+  },
+  {
+    "name": "smalti-tips",
+    "app": "smalti_auto",
+    "frames": 3200,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "cell"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "the tooltip sweep (bk_tip.h): through a whole four-seat CPU game every target (groups to take, rows and the strip to place on) and every HUD region (each board's plate, staging rows, strip and mosaic cells, the trays, the centre, every loose tile, the roundel, the round) is described every frame, each plate shows its board big, the pointer can rest on each, and every kind of the inventory is seen. Control: the mosaic cells' words removed must fail"
+  },
+  {
+    "name": "smalti-tips-zoom",
+    "app": "smalti_auto",
+    "frames": 600,
+    "env": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": ""
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": "seat"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every seat plate's tooltip shows that seat's board big. Control: the close-up removed must fail"
   }
 ]

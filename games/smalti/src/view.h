@@ -25,4 +25,17 @@ void view_attract(void);
 /* sounds: the shell's effects bus */
 void view_sound_init(void);
 
+
+/* for the tooltips (tips.c): the table as drawn */
+typedef struct view_loose { int colour, src; t3_vec3 pos; } view_loose; /* a tile in a tray (src its tray) or the centre (MS_CENTRE) */
+cw_vec2 view_project(t3_vec3 p);
+const ly_table *view_layout(void);
+cw_color view_glass(int colour);
+cw_rect view_plate(int seat);   /* a seat's plate on the HUD this frame (view_hud sets it) */
+t3_vec3 view_marker(void);      /* the gilded roundel */
+int view_loose_tiles(view_loose *out, int cap);
+#define VIEW_BOARD_TOP 0.22f
+#define VIEW_TRAY_TOP 0.16f
+#define VIEW_POOL_TOP 0.07f
+
 #endif

@@ -87,6 +87,7 @@ static struct {
   cw_res res[24];
   int nres;
   bool attract; /* the title screens' mosaic panel is laid out */
+  cw_rect plate[BK_MAX_SEATS]; /* each seat's plate on the HUD (its tooltip region) */
 } V;
 
 /* debug fields: the share of the screen the seats' boards cover, and each board's scale (tests/seat-shots.mjs) */
@@ -868,8 +869,11 @@ static void draw_help(cw_vec2 sz, bool in_play) {
     y += 96 * u;
   }
   if (in_play) /* on the title the shell draws the way back */
-    cw_prompt_text(cw_ui_font_sans(), "{choose} play    {how_to_play} this card any time", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 46 * u },
+    cw_prompt_text(cw_ui_font_sans(), "{choose} play    {how_to_play} this card any time    {look} look closer", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 46 * u },
                  22 * u, ink, CW_ALIGN_CENTER);
+  else
+    cw_prompt_text(cw_ui_font_sans(), "{look} look closer at anything the cursor is on", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 46 * u }, 22 * u, ink,
+                   CW_ALIGN_CENTER);
 }
 
 static void draw_results(const mg_game *g, cw_vec2 sz) {
@@ -957,6 +961,7 @@ void view_hud(const mg_game *g) {
     /* never below the text floor (render2d.h: 1.67% of the canvas height): the smallest line is 0.25 of the plate */
     float h = fmaxf(b.y - a.y, sz.y * 0.072f * bs);
     cw_rect plate = { a.x, a.y, fmaxf(b.x - a.x, h * 1.62f), h };
+    V.plate[s] = plate;
     char line[48];
     cw_color sc = bk_seat_color(s);
     float glow = V.glow[s];
@@ -1106,4 +1111,20 @@ void view_attract(void) {
   }
   cw_node3d_set_position(V.marker, V.marker_pos);
   for (int i = 0; i < 12; i++) cw_node_set(V.ghost_nodes[i], "visible", cw_val_bool(false));
+}
+
+/* ── for the tooltips (tips.c) ── */
+cw_vec2 view_project(t3_vec3 p) { return project(p); }
+const ly_table *view_layout(void) { return &V.lay; }
+cw_color view_glass(int colour) { return cw_hex(GLASS_HEX[colour]); }
+cw_rect view_plate(int seat) { return V.plate[seat]; }
+t3_vec3 view_marker(void) { return V.marker_pos; }
+int view_loose_tiles(view_loose *out, int cap) {
+  int n = 0;
+  for (int i = 0; i < NTILES && n < cap; i++) {
+    const tile_view *tv = &V.tile[i];
+    if (tv->moving || !tv->visible || (tv->at.kind != SL_TRAY && tv->at.kind != SL_POOL)) continue;
+    out[n++] = (view_loose){ tv->colour, tv->at.kind == SL_POOL ? MS_CENTRE : tv->at.a, tv->pos };
+  }
+  return n;
 }
