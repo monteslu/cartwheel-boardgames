@@ -108,12 +108,14 @@ async function match(seed) {
       if (s.help) { await press('south', 12); s = await st(); }
       s = await settle(s);
     }
+    let tradedOn = -1; /* the turn a trade was last tried: once a turn (with nothing to trade the table only opens and closes) */
     for (let guard = 0; !s.over && guard < 900 && !allDone(); guard++) {
       if (!mine(s)) { s = await settle(s); continue; }
       const t = lit(s);
       const cur = t.find((x) => x.i === s.target);
       const tradeHow = need(8) ?? need(9);
-      if (s.trade_open || (tradeHow && t.some((x) => x.kind === TRADE) && !(cur && cur.kind < 100 && need(cur.kind)))) {
+      if (s.trade_open || (tradeHow && tradedOn !== s.turns && t.some((x) => x.kind === TRADE) && !(cur && cur.kind < 100 && need(cur.kind)))) {
+        tradedOn = s.turns;
         /* a trade through the trade table: open it, then confirm each step the cursor is walked to, with one input */
         const how = tradeHow ?? 'pad', before = s;
         if (!s.trade_open) {
