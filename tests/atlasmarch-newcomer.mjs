@@ -29,7 +29,7 @@ const PREFER = [K.mode, K.capital, K.keep, K.trade, K.occupy, K.blitz, K.attack,
 async function game(gpu, seats, seed, { control = false } = {}) {
   const h = await openCart('atlasmarch', { gpu, seed: 1, tag: `${gpu}-newcomer-${seats.length}${control ? '-control' : ''}` });
   const d = await driver(h);
-  const tried = new Set();
+  const tried = new Set(), failedAt = {};
   let s;
   try {
     await h.command(`env ATLASMARCH_SEATS=${seats.join(',')} ATLASMARCH_SEED=${seed} ATLASMARCH_FAST=1${control ? ' ATLASMARCH_TEST_HIDE=keep' : ''}`);
@@ -42,13 +42,15 @@ async function game(gpu, seats, seed, { control = false } = {}) {
       if (s.winner >= 0) break;
       if (s.turn !== 0 || s.ntargets === 0) { await h.step(30); continue; }
       const off = offered(s);
-      let want = PREFER.find((kd) => off.has(kd) && !tried.has(kd) && !(kd === K.stop && s.took === 0) && !(kd === K.end && off.has(K.fortify)));
+      let want = PREFER.find((kd) => off.has(kd) && !tried.has(kd) && failedAt[kd] !== s.decisions && !(kd === K.stop && s.took === 0) && !(kd === K.end && off.has(K.fortify)));
       if (s.phase === PH.attack && s.stage === 0) attacks++;
       /* a newcomer stops attacking after a while even when the suggestion would go on */
       if (!want && s.phase === PH.attack && s.stage === 0 && attacks > 12 && s.took > 0) want = K.stop;
       const before = s.decisions;
-      if (want) await playKind(d, want, 'pad', { goal: seats.length >= 3 ? 'capitals' : 'world' });
-      else await d.press('south', 8);
+      let ok = false;
+      if (want) ok = await playKind(d, want, 'pad', { goal: seats.length >= 3 ? 'capitals' : 'world' });
+      if (want && !ok) failedAt[want] = (await d.st()).decisions;
+      if (!want || (!ok && (await d.st()).decisions === before)) await d.press('south', 8);
       const a = await d.st();
       if (a.decisions > before) {
         moves++;
