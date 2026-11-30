@@ -76,7 +76,13 @@ int bk_ghost_apply(cw_node root, float opacity, cw_color tint);
  * An area keeps its own shape (w by h at scale 1, the size it had at four seats) and grows evenly. The areas sit
  * in a grid of rows: one row (ROW), one column (COLUMN), a given number of columns (cols), or the arrangement
  * that gives the smallest seat the biggest scale (AUTO). A weight above 1 gives a seat more room than the
- * others (the person at the pad against a CPU); seats a row cannot grow taller give their room to the rest. */
+ * others (the person at the pad against a CPU); seats a row cannot grow taller give their room to the rest.
+ *
+ * A tableau whose content reflows (a hand in two columns or four, tickets beside the cards or under them) can name
+ * up to three other shapes it takes at the same content size (shape[k]: w by h when its content is at scale 1).
+ * Every shape is tried and the one whose smallest seat grows biggest wins (a tie: the one covering more); every
+ * seat takes that shape, out[i].shape says which (0: w by h, k: shape[k - 1]) and out[i].scale is the scale of the
+ * content, so a strip under a board that cannot grow taller still grows its content by laying it out wider. */
 typedef struct bk_rect { float x, y, w, h; } bk_rect;
 enum { BK_SEATS_AUTO, BK_SEATS_ROW, BK_SEATS_COLUMN };
 typedef struct bk_seat_layout {
@@ -88,8 +94,10 @@ typedef struct bk_seat_layout {
   int cols;               /* columns of the grid (0: from arrange) */
   float weight[4];        /* each seat's share (0 reads as 1) */
   float align_x, align_y; /* where the areas sit in room they do not fill: 0 left/top, 0.5 centre, 1 right/bottom */
+  int nshapes;            /* other shapes the content reflows into (0..3) */
+  struct { float w, h; } shape[3];
 } bk_seat_layout;
-typedef struct bk_seat_area { bk_rect r; float scale; } bk_seat_area;
+typedef struct bk_seat_area { bk_rect r; float scale; int shape; } bk_seat_area;
 /* out[0..n-1] in seat order, filled row by row; returns the smallest seat's scale (0: no room, or n out of 1..4).
  * No two areas overlap and every area lies inside space. */
 float bk_seat_areas(const bk_seat_layout *L, int n, bk_seat_area out[]);

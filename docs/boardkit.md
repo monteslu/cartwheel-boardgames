@@ -128,7 +128,10 @@ gate control `CW_TEST_POINTER_UNRECORDED=1` leaves the pointer out of a recordin
   whose smallest seat is biggest), `cols`, `gap`, `max_scale`, `align_x/y`, and `weight[seat]` above 1 for a seat that
   should get more room (the person against CPUs). Draw each tableau at its rectangle and scale everything on it
   with it: cards, pieces and the text on them (the legibility rule). Units are the caller's: canvas pixels, or table
-  units with y read as z. `bk_seat_areas_cover` says how much of the room the areas use.
+  units with y read as z. `bk_seat_areas_cover` says how much of the room the areas use. A tableau whose content reflows
+  (a hand in two columns or four) names up to three other shapes at the same content size (`shape[]`, `nshapes`): the
+  kit tries each and `out[i].shape` says which won, so a strip under a board that cannot grow taller still grows its
+  content by laying it out wider.
 - Dice: `bk_die_throw_make(from, to, face, seed)` and `bk_die_pose(throw, t, ...)` each frame; the die tumbles
   and lands on the face the rules rolled. Seed the throw from the log entry's hash so a replay throws alike.
 - Cards: `bk_cards_init(tree, paint, user)` once; the painter draws a face id with `cw_r2d_*` in face pixels and

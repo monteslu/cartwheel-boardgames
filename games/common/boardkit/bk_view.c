@@ -304,7 +304,29 @@ static float grid_place(const bk_seat_layout *L, int n, int cols, bk_seat_area o
   }
   return smallest;
 }
+static float seat_areas_one(const bk_seat_layout *L, int n, bk_seat_area out[]);
 float bk_seat_areas(const bk_seat_layout *L, int n, bk_seat_area out[]) {
+  float best_s = seat_areas_one(L, n, out);
+  if (best_s <= 0 || L->nshapes <= 0) {
+    for (int i = 0; i < n && i < 4; i++) out[i].shape = 0;
+    return best_s;
+  }
+  /* other shapes of the same content: the one whose smallest seat is biggest, a tie to the one covering more */
+  float best_cover = bk_seat_areas_cover(L, n, out);
+  for (int i = 0; i < n; i++) out[i].shape = 0;
+  for (int k = 0; k < L->nshapes && k < 3; k++) {
+    bk_seat_layout M = *L;
+    M.w = L->shape[k].w, M.h = L->shape[k].h, M.nshapes = 0;
+    bk_seat_area cur[4];
+    float s = seat_areas_one(&M, n, cur), cover = s > 0 ? bk_seat_areas_cover(&M, n, cur) : 0;
+    if (s > best_s * 1.0001f || (s >= best_s * 0.9999f && cover > best_cover)) {
+      best_s = s, best_cover = cover;
+      for (int i = 0; i < n; i++) out[i] = cur[i], out[i].shape = k + 1;
+    }
+  }
+  return best_s;
+}
+static float seat_areas_one(const bk_seat_layout *L, int n, bk_seat_area out[]) {
   if (n < 1 || n > 4 || L->w <= 0 || L->h <= 0 || L->space.w <= 0 || L->space.h <= 0) return 0;
   int cols = L->cols > 0 ? (L->cols < n ? L->cols : n) : L->arrange == BK_SEATS_ROW ? n : L->arrange == BK_SEATS_COLUMN ? 1 : 0;
   if (cols) return grid_place(L, n, cols, out);

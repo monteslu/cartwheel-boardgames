@@ -6,6 +6,8 @@
  * and in the usual table shapes two seats are clearly bigger than four (at least 1.3 times). A heavier seat (the
  * person against a CPU) gets more room than the others when the row is short of width.
  *
+ * A strip under a board that cannot grow taller grows its content by reflowing into a wider shape (shape[k]).
+ *
  * CONTROLS that must fail: the four fixed seat slots games used before (each seat in its quadrant whatever the
  * count) fail the "two seats are bigger" check; an area moved onto its neighbour fails the overlap check. */
 #include <math.h>
@@ -88,6 +90,23 @@ int main(void) {
   bk_seat_area ap[4];
   bk_seat_areas(&pw, 2, ap);
   CHECK(ap[0].scale > 1.3f * ap[1].scale && broken(&pw, 2, ap) == 0, "the person's seat (weight 1.5) gets %.2f times the other's size", ap[0].scale / ap[1].scale);
+  /* a strip under a board, as tall at two seats as at four: the content grows by taking a wider, flatter shape */
+  bk_seat_layout strip = { .space = { 0, 912, 1920, 160 }, .w = 466, .h = 160, .gap = 10, .arrange = BK_SEATS_ROW, .align_x = 0.5f, .align_y = 1,
+                           .nshapes = 2, .shape = { { 700, 120 }, { 560, 139 } } };
+  bk_seat_area st[4];
+  int sbad = 0;
+  float st_s[5] = { 0 };
+  for (int n = 4; n >= 1; n--) {
+    st_s[n] = bk_seat_areas(&strip, n, st);
+    for (int i = 0; i < n; i++) {
+      float sw = st[i].shape ? strip.shape[st[i].shape - 1].w : strip.w, sh = st[i].shape ? strip.shape[st[i].shape - 1].h : strip.h;
+      sbad += !inside(&strip.space, &st[i].r) || st[i].shape != st[0].shape || fabsf(st[i].r.w - sw * st[i].scale) > 1e-3f * sw || fabsf(st[i].r.h - sh * st[i].scale) > 1e-3f * sh;
+      for (int j = 0; j < i; j++) sbad += overlap(&st[i].r, &st[j].r);
+    }
+  }
+  bk_seat_areas(&strip, 2, st);
+  CHECK(sbad == 0 && st_s[2] >= 1.3f * st_s[4] && st_s[3] > st_s[4] && st[0].shape == 1 && st_s[4] >= 0.999f,
+        "a strip under the board: content at two seats %.0f%% and three %.0f%% of four, in the wider shape", 100 * st_s[2] / st_s[4], 100 * st_s[3] / st_s[4]);
   bk_seat_layout none = side;
   CHECK(bk_seat_areas(&none, 0, a4) == 0 && bk_seat_areas(&none, 5, a4) == 0, "no seats or five seats: no layout");
 
@@ -100,6 +119,10 @@ int main(void) {
   }
   CONTROL(!(fixed[0].scale >= 1.3f * s4 && broken(&side, 2, fixed) == 0) && broken(&side, 2, fixed) == 0,
           "fixed four-seat slots at two seats fail the bigger-tableau check");
+  /* CONTROL: the same strip with no other shape cannot grow at two seats */
+  bk_seat_layout flat = strip;
+  flat.nshapes = 0;
+  CONTROL(!(bk_seat_areas(&flat, 2, st) >= 1.3f * bk_seat_areas(&flat, 4, st)), "a strip that cannot reflow fails the bigger-content check");
   /* CONTROL: an area moved onto its neighbour is caught */
   bk_seat_area moved[4];
   bk_seat_areas(&side, 3, moved);
