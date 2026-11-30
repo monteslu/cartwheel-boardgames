@@ -173,7 +173,7 @@ void ki_game_start(ki_game *g, uint64_t seed, bool fast) {
     if (g->seat[s].kind == BK_SEAT_CPU) {
       cw_search_options o;
       ki_cpu_options(g->seat[s].level, &o);
-      g->cpu[s] = bk_cpu_new(&KI_RULES[n], &(bk_cpu_desc){ .level = g->seat[s].level, .kind = CW_SEARCH_MCTS, .options = &o,
+      g->cpu[s] = bk_cpu_new(&KI_CPU_RULES[n], &(bk_cpu_desc){ .level = g->seat[s].level, .kind = CW_SEARCH_MCTS, .options = &o,
                                                           .next_press = enter_move, .user = g, .seed = bk_seed_mix(seed, (uint64_t)s),
                                                           .think_ticks = fast ? 1 : 0, .press_gap = fast ? 1 : 0,
                                                           .units_per_tick = fast ? 400000 : 3500 });

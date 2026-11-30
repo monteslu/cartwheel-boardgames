@@ -26,22 +26,21 @@ static const int8_t POOL[4][KI_GOODS] = { { 2, 2, 1, 1, 1 }, { 2, 1, 2, 1, 1 }, 
 /* costs: timber, rice, iron, sake, silk */
 const ki_card_def KI_CARD[KI_NCARD] = {
   START_HAND, START_HAND, START_HAND, START_HAND,
+  /* the market cost one good each (a maker two: its own and timber); decks of 8, 7, 6 and 5 cards */
   /* tier 1 */
-  C(BUILDER, TOWN, 1, 0, 0, 1, 0, 0), C(STEWARD, PROVINCE, 1, 0, 1, 0, 0, 0), C(MERCHANT, TRADE, 1, 1, 0, 0, 0, 0),
-  C(SETTLER, ROAD, 1, 0, 1, 0, 0, 0), C(FARMER, CRAFT, 1, 0, 1, 0, 0, 0), C(FORESTER, CRAFT, 1, 1, 0, 0, 0, 0),
-  C(AGENT, TOWN, 1, 0, 0, 0, 0, 1), C(ENVOY, TRADE, 1, 0, 0, 0, 1, 0),
+  C(BUILDER, TOWN, 1, 0, 0, 1, 0, 0), C(STEWARD, PROVINCE, 1, 0, 0, 0, 1, 0), C(MERCHANT, TRADE, 1, 0, 0, 0, 1, 0),
+  C(SETTLER, ROAD, 1, 0, 1, 0, 0, 0), C(ENVOY, PROVINCE, 1, 0, 0, 1, 0, 0), C(FORESTER, CRAFT, 1, 0, 1, 0, 0, 0),
+  C(FARMER, CRAFT, 1, 1, 1, 0, 0, 0), C(SMITH, CRAFT, 1, 1, 0, 1, 0, 0),
   /* tier 2 */
-  C(BUILDER, PROVINCE, 2, 0, 1, 1, 0, 0), C(STEWARD, TRADE, 2, 0, 1, 0, 1, 0), C(MERCHANT, ROAD, 2, 0, 0, 1, 0, 0),
-  C(SMITH, CRAFT, 2, 0, 1, 1, 0, 0), C(SETTLER, TRADE, 2, 0, 1, 1, 0, 0), C(BROKER, COIN, 2, 0, 0, 0, 1, 0),
-  C(MAGISTRATE, TOWN, 2, 0, 0, 1, 0, 0), C(ENVOY, ROAD, 2, 0, 0, 0, 0, 1),
+  C(BUILDER, TOWN, 2, 0, 0, 1, 0, 0), C(STEWARD, PROVINCE, 2, 0, 0, 0, 1, 0), C(MERCHANT, TRADE, 2, 0, 0, 0, 1, 0),
+  C(SETTLER, ROAD, 2, 0, 1, 0, 0, 0), C(AGENT, TOWN, 2, 0, 0, 0, 0, 1), C(BREWER, CRAFT, 2, 1, 0, 0, 1, 0),
+  C(WEAVER, CRAFT, 2, 1, 0, 0, 0, 1),
   /* tier 3 */
-  C(BUILDER, ROAD, 3, 0, 0, 1, 0, 1), C(STEWARD, TOWN, 3, 0, 1, 0, 0, 1), C(BREWER, CRAFT, 3, 0, 1, 0, 1, 0),
-  C(AGENT, PROVINCE, 3, 0, 0, 0, 0, 1), C(MERCHANT, COIN, 3, 0, 0, 0, 1, 0), C(SETTLER, PROVINCE, 3, 0, 1, 1, 0, 0),
-  C(ENVOY, TRADE, 3, 0, 0, 0, 1, 1),
+  C(BUILDER, TOWN, 3, 0, 0, 1, 0, 0), C(STEWARD, PROVINCE, 3, 0, 0, 0, 1, 0), C(MERCHANT, COIN, 3, 0, 0, 0, 1, 0),
+  C(SETTLER, ROAD, 3, 0, 1, 0, 0, 0), C(ENVOY, PROVINCE, 3, 0, 1, 0, 0, 0), C(AGENT, TOWN, 3, 0, 0, 0, 0, 1),
   /* tier 4 */
-  C(WEAVER, CRAFT, 4, 0, 0, 1, 0, 1), C(BUILDER, TOWN, 4, 0, 0, 1, 1, 0), C(STEWARD, ROAD, 4, 0, 1, 0, 1, 0),
-  C(BROKER, TOWN, 4, 0, 0, 1, 0, 1), C(MERCHANT, PROVINCE, 4, 0, 1, 0, 0, 1), C(SETTLER, TRADE, 4, 0, 1, 1, 0, 0),
-  C(MAGISTRATE, PROVINCE, 4, 0, 0, 1, 0, 0),
+  C(BUILDER, TRADE, 4, 0, 0, 1, 0, 0), C(STEWARD, COIN, 4, 0, 0, 0, 1, 0), C(SETTLER, ROAD, 4, 0, 1, 0, 0, 0),
+  C(ENVOY, TRADE, 4, 0, 0, 1, 0, 0), C(AGENT, TOWN, 4, 0, 0, 0, 0, 1),
 };
 #undef C
 
@@ -273,7 +272,8 @@ void ki_setup(ki_state *s, int players) {
   s->last_kind = 0, s->last_seat = -1;
 }
 
-int ki_rounds_for(int players) { return players <= 2 ? 40 : players == 3 ? 34 : 30; }
+/* a safety cap far above any real game (the measured CPU games end on their own well before it) */
+int ki_rounds_for(int players) { (void)players; return 100; }
 int ki_round(const ki_state *s) { return s->turns / s->players + 1; }
 int ki_turn(const ki_state *s) {
   if (s->phase == KI_PH_OVER) return -1;
@@ -755,6 +755,18 @@ static void apply_cb(void *st, bk_move m, void *u) {
 static int turn_cb(const void *st, void *u) { (void)u; return ki_turn(st); }
 static bool terminal(const void *st, void *u) { (void)u; return ((const ki_state *)st)->phase == KI_PH_OVER; }
 
+/* towns next to a traveller of the seat where it has no house yet */
+static int reachable_towns(const ki_state *s, int i, int8_t *out) {
+  int n = 0;
+  for (int t = 1; t < KI_NTOWN; t++) {
+    if (ki_has_house(s, t, i)) continue;
+    for (int k = 0; k < KI_TRAVELLERS; k++) {
+      int l = s->p[i].loc[k];
+      if (l >= 0 && l < KI_NLINK && (KI_LINKS[l].a == t || KI_LINKS[l].b == t)) { out[n++] = (int8_t)t; break; }
+    }
+  }
+  return n;
+}
 /* ── evaluation ────────────────────────────────────────────────────── */
 /* how far the game has run, 0..1: cards bought out of the market's and the houses toward fifteen */
 static float progress(const ki_state *s) {
@@ -764,28 +776,26 @@ static float progress(const ki_state *s) {
   for (int q = 0; q < s->players; q++) f = fmaxf(f, (float)s->p[q].houses / KI_MAX_HOUSES);
   return fmaxf(f, (float)s->turns / (float)(s->rounds * s->players));
 }
+/* a seat's expected final score: the count now, and what its means are worth while the game lasts. Houses are the
+ * engine (each makes goods every time its province works, and every card's patron grows with them); coins and goods
+ * are worth what they build or buy, and at the end only what the Coin patron counts. */
+/* the evaluation's weights (a constant table; the CPU bench may try others) */
+ki_eval_weights KI_EVAL = { .coin = 0.08f, .timber = 0.3f, .house = 4.0f, .card = 6.0f, .reach = 0.4f };
 static float seat_value(const ki_state *s, int i, float left) {
   const ki_player *p = &s->p[i];
   ki_breakdown b = ki_score(s, i);
   float v = (float)b.total;
-  /* means to more points while the game lasts: coins and goods buy houses and cards, travellers out reach towns */
-  int gv = 0;
-  for (int g = 0; g < KI_GOODS; g++) gv += p->goods[g] * KI_PRICE[g];
-  v += left * (0.12f * (float)p->money + 0.1f * (float)gv);
-  v += left * 1.6f * (float)p->houses;
+  /* (a house is worth more than the coins and goods it takes, so building always gains) */
+  float means = KI_EVAL.coin * (float)p->money;
+  for (int g = 0; g < KI_GOODS; g++) means += (float)p->goods[g] * (KI_EVAL.coin * (float)KI_PRICE[g] + (g == KI_TIMBER ? KI_EVAL.timber : 0.0f));
+  v += left * means;
+  v += (0.5f + KI_EVAL.house * left) * (float)p->houses;
   int cards = 0;
   for (int c = 0; c < KI_NCARD; c++) cards += s->where[c] == KI_W_HAND + i || s->where[c] == KI_W_DISCARD + i;
-  v += left * 8.0f * (float)(cards - KI_START_CARDS);
-  /* reach: towns next to a traveller of ours where we could still build */
-  int reach = 0;
-  for (int t = 1; t < KI_NTOWN; t++) {
-    if (ki_has_house(s, t, i)) continue;
-    for (int k = 0; k < KI_TRAVELLERS; k++) {
-      int l = p->loc[k];
-      if (l >= 0 && l < KI_NLINK && (KI_LINKS[l].a == t || KI_LINKS[l].b == t)) { reach++; break; }
-    }
-  }
-  v += left * 0.5f * (float)(reach < 6 ? reach : 6);
+  v += (0.5f + KI_EVAL.card * left) * (float)(cards - KI_START_CARDS);
+  int8_t towns[KI_NTOWN];
+  int reach = reachable_towns(s, i, towns);
+  v += left * KI_EVAL.reach * (float)(reach < 8 ? reach : 8);
   return v;
 }
 static void evaluate(const void *st, float *score, void *u) {
@@ -815,6 +825,67 @@ static float build_value(const ki_state *s, int me, int t) {
   }
   return v - 0.4f * (float)ki_houses_in(s, t);
 }
+/* the towns a seat could build in on its next Builder (next to a link its travellers can reach with the steps it
+ * would have), and the goods those houses take, cheapest towns first (at most three) */
+static int build_targets(const ki_state *s, int seat, int8_t *out, int need[KI_GOODS]) {
+  bool near[KI_NTOWN] = { false };
+  int steps = ki_on_board(s, seat);
+  for (int i = 0; i < KI_TRAVELLERS; i++) {
+    int l = s->p[seat].loc[i];
+    if (l == KI_LOC_STORE) continue;
+    if (l >= 0 && l < KI_NLINK) near[KI_LINKS[l].a] = near[KI_LINKS[l].b] = true;
+    int dist[KI_NLINK];
+    travel(s, seat, i, dist);
+    for (int k = 0; k < KI_NLINK; k++)
+      if (dist[k] >= 1 && dist[k] <= steps) near[KI_LINKS[k].a] = near[KI_LINKS[k].b] = true;
+  }
+  int n = 0, cost[KI_NTOWN];
+  for (int t = 1; t < KI_NTOWN; t++) {
+    if (!near[t] || ki_has_house(s, t, seat) || s->good[t] < 0) continue;
+    int g[KI_GOODS];
+    int c = ki_build_cost(s, t, g), k = n++;
+    while (k > 0 && cost[k - 1] > c) cost[k] = cost[k - 1], out[k] = out[k - 1], k--;
+    cost[k] = c, out[k] = (int8_t)t;
+  }
+  if (n > 3) n = 3;
+  if (n > KI_MAX_HOUSES - s->p[seat].houses) n = KI_MAX_HOUSES - s->p[seat].houses;
+  for (int g = 0; g < KI_GOODS; g++) need[g] = 0;
+  for (int k = 0; k < n; k++) {
+    int g[KI_GOODS];
+    ki_build_cost(s, out[k], g);
+    for (int q = 0; q < KI_GOODS; q++) need[q] += g[q];
+  }
+  /* the market's cheapest card too, without its slot's extra (an Agent's price) and with it (a Broker's) */
+  int best = -1, bn = 99;
+  for (int k = 0; k < KI_MARKET; k++) {
+    if (s->market[k] < 0) continue;
+    int g[KI_GOODS], t = 0;
+    ki_card_cost(s, k, true, g);
+    for (int q = 0; q < KI_GOODS; q++) t += g[q];
+    if (t < bn) bn = t, best = k;
+  }
+  if (best >= 0) {
+    int g[KI_GOODS];
+    ki_card_cost(s, best, true, g);
+    for (int q = 0; q < KI_GOODS; q++) need[q] += g[q];
+  }
+  return n;
+}
+static int affordable_now(const ki_state *s, int seat, const int8_t *towns, int n) {
+  int money = s->p[seat].money, goods[KI_GOODS], built = 0;
+  for (int g = 0; g < KI_GOODS; g++) goods[g] = s->p[seat].goods[g];
+  for (int k = 0; k < n; k++) {
+    int need[KI_GOODS];
+    int c = ki_build_cost(s, towns[k], need);
+    bool ok = c <= money;
+    for (int g = 0; g < KI_GOODS; g++) ok &= goods[g] >= need[g];
+    if (!ok) continue;
+    money -= c, built++;
+    for (int g = 0; g < KI_GOODS; g++) goods[g] -= need[g];
+  }
+  return built;
+}
+
 float ki_move_value(const ki_state *s, bk_move m) {
   board_init();
   int k = ki_mv_kind(m), a = ki_mv_a(m), me = ki_turn(s);
@@ -827,14 +898,10 @@ float ki_move_value(const ki_state *s, bk_move m) {
     for (int c = 0; c < KI_NCARD; c++) disc += s->where[c] == KI_W_DISCARD + me;
     switch (type) {
     case KI_C_BUILDER: {
-      float v = 1.0f;
-      for (int t = 1; t < KI_NTOWN; t++) {
-        if (ki_has_house(s, t, me) || t == KI_CAPITAL) continue;
-        int goods[KI_GOODS];
-        int coins = ki_build_cost(s, t, goods);
-        if (p->money >= coins && has_goods(p, goods)) { v += 0.8f; }
-      }
-      return fminf(v, 5.0f);
+      /* worth it when houses within reach can be paid for */
+      int8_t towns[KI_NTOWN];
+      int need[KI_GOODS], n = build_targets(s, me, towns, need), ok = affordable_now(s, me, towns, n);
+      return ok ? 3.0f + 0.8f * (float)ok : 0.3f;
     }
     case KI_C_STEWARD: {
       float best = 0;
@@ -846,8 +913,21 @@ float ki_move_value(const ki_state *s, bk_move m) {
       }
       return fmaxf(best, 0.3f * (float)ki_prov_coins(s));
     }
-    case KI_C_MERCHANT: return 1.5f + (p->money < 5 ? 1.0f : 0);
-    case KI_C_ENVOY: return 1.2f;
+    case KI_C_MERCHANT: {
+      int8_t towns[KI_NTOWN];
+      int need[KI_GOODS], n = build_targets(s, me, towns, need), short_ = 0;
+      for (int g = 0; g < KI_GOODS; g++) short_ += need[g] > p->goods[g] ? need[g] - p->goods[g] : 0;
+      (void)n;
+      return short_ && p->money >= 3 ? 2.6f + 0.3f * (float)short_ : p->money < 4 ? 2.0f : 1.0f;
+    }
+    case KI_C_ENVOY: {
+      float best = 0;
+      for (int q = 0; q < s->players; q++) {
+        int top = q == me ? -1 : ki_discard_top(s, q);
+        if (top >= 0 && KI_CARD[top].type != KI_C_ENVOY) best = fmaxf(best, ki_move_value(s, ki_mv(KI_MV_PLAY, top, 0)));
+      }
+      return best - 0.2f;
+    }
     case KI_C_BROKER:
     case KI_C_AGENT: {
       int n = 0;
@@ -857,9 +937,19 @@ float ki_move_value(const ki_state *s, bk_move m) {
         ki_card_cost(s, sl, type == KI_C_BROKER, goods);
         n += has_goods(p, goods);
       }
-      return n ? 2.5f + 0.3f * (float)n : 0.2f;
+      return n ? 3.4f + 0.4f * (float)(n < 4 ? n : 4) : 0.2f;
     }
-    case KI_C_MAGISTRATE: return disc >= 4 ? 3.0f + 0.2f * (float)disc : disc >= 2 ? 0.8f : 0.1f;
+    case KI_C_MAGISTRATE: {
+      /* back when the cards that build and buy are spent */
+      bool spent = false, held = false;
+      for (int c = 0; c < KI_NCARD; c++) {
+        int t = KI_CARD[c].type;
+        if (t != KI_C_BUILDER && t != KI_C_BROKER) continue;
+        if (s->where[c] == KI_W_DISCARD + me) spent = true;
+        if (s->where[c] == KI_W_HAND + me) held = true;
+      }
+      return spent && !held ? 3.2f + 0.1f * (float)disc : disc >= 5 ? 1.5f : 0.1f;
+    }
     case KI_C_SETTLER: return p->goods[KI_RICE] && p->goods[KI_IRON] ? 2.0f : 1.4f;
     default: {
       int g = type - KI_C_FORESTER, n = 0;
@@ -885,13 +975,16 @@ float ki_move_value(const ki_state *s, bk_move m) {
     for (int e = 0; e < 2; e++) {
       int t = ends[e];
       if (t == KI_CAPITAL || ki_has_house(s, t, me)) continue;
-      v += 1.0f + 0.25f * (float)s->good[t] - 0.3f * (float)ki_houses_in(s, t);
+      int g[KI_GOODS];
+      int c = ki_build_cost(s, t, g);
+      bool can = c <= p->money && has_goods(p, g);
+      v += 1.0f + (can ? 1.5f : 0.0f) + 0.15f * (float)s->good[t] - 0.3f * (float)ki_houses_in(s, t);
     }
     return v - 0.3f * (float)ki_steps_to(s, me, s->lifted, a);
   }
   case KI_MV_BUILDNOW: return 0.5f;
-  case KI_MV_BUILD: return build_value(s, me, a);
-  case KI_MV_DONE: return -0.5f;
+  case KI_MV_BUILD: return 4.0f + build_value(s, me, a);
+  case KI_MV_DONE: return 0.0f;
   case KI_MV_PROD: {
     float v = 0.4f * (float)(s->prov_bonus[a] + 1) * (s->chief == me ? 2 : 1);
     for (int i = 0; i < B.prov_n[a]; i++) {
@@ -902,15 +995,26 @@ float ki_move_value(const ki_state *s, bk_move m) {
     return v;
   }
   case KI_MV_COINS: return s->phase == KI_PH_STEWARD ? 0.35f * (float)ki_prov_coins(s) : 0.3f * (float)(5 + ki_on_board(s, me));
-  case KI_MV_BUY: return p->goods[a] == 0 ? 1.0f - 0.1f * (float)a : -0.2f;
-  case KI_MV_SELL: return p->goods[a] >= 3 ? 0.8f : p->money < 4 ? 0.4f : -0.5f;
-  case KI_MV_COPY: {
+  case KI_MV_BUY: { /* what the next houses take */
+    int8_t towns[KI_NTOWN];
+    int need[KI_GOODS];
+    build_targets(s, me, towns, need);
+    return p->goods[a] < need[a] ? 2.6f - 0.1f * (float)a : -1.0f;
+  }
+  case KI_MV_SELL: { /* what they do not take, when coins are short */
+    int8_t towns[KI_NTOWN];
+    int need[KI_GOODS];
+    build_targets(s, me, towns, need);
+    return p->goods[a] > need[a] && (p->money < 10 || p->goods[a] > need[a] + 1) ? 1.0f + 0.1f * (float)a : -1.0f;
+  }
+  case KI_MV_COPY: { /* worth what playing that card would be */
     int top = ki_discard_top(s, a);
-    return top >= 0 && KI_CARD[top].type == KI_C_BUILDER ? 2.0f : 1.0f;
+    return top >= 0 ? ki_move_value(s, ki_mv(KI_MV_PLAY, top, 0)) : 0.0f;
   }
   case KI_MV_CARD: {
-    int c = s->market[a];
-    float v = 2.0f - 0.1f * (float)a;
+    int c = s->market[a], left_n = ki_deck_left(s);
+    for (int k = 0; k < KI_MARKET; k++) left_n += s->market[k] >= 0;
+    float v = 2.5f - 0.1f * (float)a + (left_n <= 4 ? 1.5f : 0.0f);
     if (c >= 0) {
       int pt = KI_CARD[c].patron;
       v += 0.25f * (float)ki_patron_value(s, me, pt, c);
@@ -937,9 +1041,32 @@ static bk_move playout(const void *st, const bk_move *mv, int n, cw_rng *rng, vo
 
 uint64_t ki_hash(const ki_state *s) { return cw_hash_bytes(s, sizeof *s, 0); }
 
+/* the CPU's list: the cards to play (and which province, card or pile: its best two) are searched; the steps of an
+ * action (moving, building, trading, hiring) follow the rules' own heuristic, one move each, so the search looks
+ * further ahead over whole turns */
+static int moves_cpu(const void *st, bk_move *out, int cap, void *u) {
+  const ki_state *s = st;
+  int n = moves_cb(st, out, cap, u);
+  int keep = s->phase == KI_PH_PLAY ? n : s->phase == KI_PH_BUYCARD || s->phase == KI_PH_STEWARD || s->phase == KI_PH_ENVOY ? 2 : 1;
+  if (n <= keep) return n;
+  float v[BK_MAX_MOVES];
+  for (int i = 0; i < n; i++) v[i] = ki_move_value(s, out[i]);
+  for (int k = 0; k < keep; k++) { /* the best ones to the front, in order */
+    int b = k;
+    for (int i = k + 1; i < n; i++) if (v[i] > v[b]) b = i;
+    bk_move tm = out[k]; out[k] = out[b]; out[b] = tm;
+    float tv = v[k]; v[k] = v[b]; v[b] = tv;
+  }
+  return keep;
+}
+
 #define KI_GAME(n) { .players = n, .state_size = sizeof(ki_state), .moves = moves_cb, .apply = apply_cb, .turn = turn_cb, \
                      .terminal = terminal, .evaluate = evaluate, .priority = priority, .playout = playout, .outcomes = outcomes_cb }
 const bk_game KI_RULES[KI_MAX_P + 1] = { KI_GAME(2), KI_GAME(2), KI_GAME(2), KI_GAME(3), KI_GAME(4) };
+#undef KI_GAME
+#define KI_GAME(n) { .players = n, .state_size = sizeof(ki_state), .moves = moves_cpu, .apply = apply_cb, .turn = turn_cb, \
+                     .terminal = terminal, .evaluate = evaluate, .priority = priority, .playout = playout, .outcomes = outcomes_cb }
+const bk_game KI_CPU_RULES[KI_MAX_P + 1] = { KI_GAME(2), KI_GAME(2), KI_GAME(2), KI_GAME(3), KI_GAME(4) };
 
 void ki_move_label(const void *st, bk_move m, char *buf, size_t cap, void *user) {
   (void)user;
@@ -967,6 +1094,6 @@ void ki_move_label(const void *st, bk_move m, char *buf, size_t cap, void *user)
 
 void ki_cpu_options(int level, cw_search_options *o) {
   cw_search_level_options(level, CW_SEARCH_MCTS, o);
-  o->playout_depth = 16;
+  o->playout_depth = 24;
   o->reward_scale = 4.0f;
 }

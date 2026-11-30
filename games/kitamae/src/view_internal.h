@@ -88,6 +88,7 @@ typedef struct ki_view_state {
 
 extern ki_view_state KV;
 extern const uint32_t KI_SEAT_RGB[KI_MAX_P];
+extern const uint32_t KI_SEAT_TEXT_RGB[KI_MAX_P];
 extern const char *const KI_SEAT_NAMES[KI_MAX_P];
 extern const uint32_t KI_GOOD_RGB[KI_GOODS];
 extern const uint32_t KI_PATRON_RGB[KI_PATRONS];

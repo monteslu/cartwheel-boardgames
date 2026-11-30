@@ -28,8 +28,8 @@
  *   - Forester, Farmer, Smith, Brewer, Weaver: every house of yours in a town of that good makes one more.
  * A storehouse holds twelve things: goods and the travellers not yet hired. What does not fit is lost.
  * The game ends when someone builds their fifteenth house or buys the market's last card: they take the bonus card
- * (7 points) and everyone else has one more turn. It ends at the latest after the last round (40 rounds with two
- * players, 34 with three, 30 with four), with no bonus card: a limit of ours, so no game drags on.
+ * (7 points) and everyone else has one more turn. A safety cap of ours ends it, with no bonus card, after round
+ * 100, far beyond any real game (the measured CPU games all end on their own long before it).
  *
  * Final score: every card you own (hand and discard) scores for its patron:
  *   Coin: one point per 10 coins of coins and goods (goods at their price); Town: one per house outside timber towns;
@@ -57,7 +57,7 @@
 #define KI_STORE 12
 #define KI_MARKET 7
 #define KI_START_CARDS 7
-#define KI_MARKET_CARDS 30
+#define KI_MARKET_CARDS 26
 #define KI_NCARD (KI_MAX_P * KI_START_CARDS + KI_MARKET_CARDS)
 #define KI_TIERS 4
 #define KI_BONUS_POINTS 7
@@ -147,6 +147,7 @@ typedef struct ki_state {
 } ki_state;
 
 extern const bk_game KI_RULES[KI_MAX_P + 1]; /* by player count (2..4) */
+extern const bk_game KI_CPU_RULES[KI_MAX_P + 1]; /* the same, the steps inside an action left to the heuristic (search) */
 
 extern const char *const KI_GOOD_NAMES[KI_GOODS];
 extern const char *const KI_PATRON_NAMES[KI_PATRONS];
@@ -195,6 +196,8 @@ int ki_final_score(const ki_state *s, int seat);
 /* a heuristic value of a move for the mover (cursor start, playouts) */
 float ki_move_value(const ki_state *s, bk_move m);
 void ki_move_label(const void *state, bk_move m, char *buf, size_t cap, void *user);
+typedef struct ki_eval_weights { float coin, timber, house, card, reach; } ki_eval_weights;
+extern ki_eval_weights KI_EVAL;
 /* the CPU level 0..2 as search options */
 void ki_cpu_options(int level, cw_search_options *o);
 

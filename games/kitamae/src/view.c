@@ -19,6 +19,8 @@ ki_view_state KV;
 static struct { int turn, cursor, laid_for; bool over; } SNDW;
 
 const uint32_t KI_SEAT_RGB[KI_MAX_P] = { 0xd8402c, 0x3a6ad8, 0x2f9a4c, 0xe8a020 };
+/* the seats' colours for words on the dark panels and band: lighter, at least 4.5:1 against them (WCAG AA) */
+const uint32_t KI_SEAT_TEXT_RGB[KI_MAX_P] = { 0xff8a70, 0x9ab8ff, 0x72d890, 0xf5c450 };
 const char *const KI_SEAT_NAMES[KI_MAX_P] = { "Vermilion", "Indigo", "Pine", "Gold" };
 const uint32_t KI_GOOD_RGB[KI_GOODS] = { 0x9a6a3a, 0xe0c068, 0x7f8c98, 0xc8d8e0, 0xc0507a };
 const uint32_t KI_PATRON_RGB[KI_PATRONS] = { 0xd9a520, 0xb8402e, 0x4f8a3c, 0x2f6fa8, 0x8a5a2b, 0x7a4a9a };
@@ -595,7 +597,7 @@ static void sync_scores(float dt) {
     if (sc != KV.points[p].target) {
       int d = sc - KV.points[p].target;
       bk_counter_set(&KV.points[p], sc);
-      if (d) bk_deltas_add(&KV.deltas, ki_hud_panel_point(p), d, cw_hex((KI_SEAT_RGB[p] << 8) | 0xff));
+      if (d) bk_deltas_add(&KV.deltas, ki_hud_panel_point(p), d, cw_hex((KI_SEAT_TEXT_RGB[p] << 8) | 0xff));
     }
     if (s->p[p].money != KV.money[p].target) {
       if (s->p[p].money > KV.money[p].target) ki_sound_play(KI_SND_COIN, 0.4f, 1);

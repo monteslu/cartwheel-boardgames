@@ -211,9 +211,16 @@ void ki_paint_face(int face, cw_vec2 px) {
 #define COL_X 0.006f
 #define COL_W 0.122f
 #define PANEL_H 0.236f
+/* how many seats share a seat's column: the space of a missing seat goes to the one that is there */
+static int column_seats(int seat) {
+  int players = ki_game_state(KV.g)->players;
+  return seat % 2 ? (players >= 4 ? 2 : 1) : (players >= 3 ? 2 : 1);
+}
+static float panel_scale(int seat) { return column_seats(seat) == 1 ? 1.15f : 1.0f; }
 static cw_rect panel_rect(int seat) {
   cw_vec2 sz = cw_r2d_canvas_size();
   float x = (seat % 2) ? sz.x * (1 - COL_X - COL_W) : sz.x * COL_X;
+  if (column_seats(seat) == 1) return cw_rect_make(x, sz.y * 0.008f, sz.x * COL_W, sz.y * (2 * PANEL_H + 0.008f));
   return cw_rect_make(x, sz.y * (0.008f + (PANEL_H + 0.008f) * (float)(seat / 2)), sz.x * COL_W, sz.y * PANEL_H);
 }
 cw_vec2 ki_hud_panel_point(int seat) {
@@ -226,10 +233,10 @@ static void draw_panels(const char *const *names) {
   const ki_state *s = ki_game_state(KV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
   int turn = bk_match_turn(KV.g->match);
-  const float small = sz.y * 0.0205f; /* no word smaller than 22 px at 1080p */
   for (int p = 0; p < s->players; p++) {
+    const float small = sz.y * 0.0205f * panel_scale(p); /* no word smaller than 22 px at 1080p; larger when the seat has its column alone */
     cw_rect r = panel_rect(p);
-    float u = sz.y * 0.1f; /* a unit: a tenth of the screen's height */
+    float u = sz.y * 0.1f * panel_scale(p); /* a unit: a tenth of the screen's height */
     bool over = bk_match_over(KV.g->match);
     bool now = !over && (p == turn || (turn < 0 && p == s->cur));
     cw_r2d_round_rect(r, u * 0.08f, 6, cw_rgba(0.08f, 0.07f, 0.06f, now ? 0.94f : 0.84f));
@@ -240,7 +247,7 @@ static void draw_panels(const char *const *names) {
     const bk_seat *st = &KV.g->seat[p];
     float x0 = r.x + u * 0.12f, x1 = r.x + r.w - u * 0.08f, y = r.y + u * 0.06f;
     /* the name and the level; the points big on the right */
-    text(x0, y, small * 1.2f, rgb(KI_SEAT_RGB[p], 1), names[p], 0, u * 0.01f);
+    text(x0, y, small * 1.2f, rgb(KI_SEAT_TEXT_RGB[p], 1), names[p], 0, u * 0.01f);
     snprintf(line, sizeof line, "%d", bk_counter_value(&KV.points[p]));
     float pw = text(x1, y - small * 0.15f, small * 1.55f, cw_hex(0xf6e6b8ff), line, 2, 0);
     ki_hud_icon(KI_ICON_POINTS, cw_v2(x1 - pw - small * 0.75f, y + small * 0.7f), small * 1.15f, cw_hex(0xf3d890ff));
@@ -269,7 +276,9 @@ static void draw_panels(const char *const *names) {
     snprintf(line, sizeof line, "%d", on_b);
     text(x + ic + u * 0.02f, y, small, CW_WHITE, line, 0, 0);
     snprintf(line, sizeof line, "store %d/12", ki_store_used(s, p));
-    text(x1, y, small, ki_store_room(s, p) == 0 ? cw_hex(0xff9a7aff) : cw_hex(0xd0c4a8ff), line, 2, 0);
+    bool alone = column_seats(p) == 1; /* a tall panel: the store on a row of its own */
+    if (alone) y += small * 1.4f;
+    text(alone ? x0 : x1, y, small, ki_store_room(s, p) == 0 ? cw_hex(0xff9a7aff) : cw_hex(0xd0c4a8ff), line, alone ? 0 : 2, 0);
     /* goods: an icon over its count, five across */
     y += small * 1.45f;
     float gw = (x1 - x0) / 5;
@@ -311,7 +320,8 @@ static void draw_log(void) {
   cw_vec2 sz = cw_r2d_canvas_size();
   const ki_state *s = ki_game_state(KV.g);
   if (KV.log_n == 0) return;
-  float top = sz.y * (0.008f + (PANEL_H + 0.008f) * (float)((s->players + 1) / 2)) + sz.y * 0.004f;
+  (void)s;
+  float top = sz.y * (0.008f + (PANEL_H + 0.008f) * 2) + sz.y * 0.004f;
   cw_rect r = cw_rect_make(sz.x * COL_X, top, sz.x * COL_W, sz.y * 0.862f - top);
   if (r.h < sz.y * 0.08f) return;
   cw_r2d_round_rect(r, sz.y * 0.008f, 6, cw_rgba(0.08f, 0.07f, 0.06f, 0.72f));
@@ -334,7 +344,7 @@ static void draw_pile_names(const char *const *names) {
   cw_vec2 sz = cw_r2d_canvas_size();
   for (int p = 0; p < s->players; p++) {
     cw_vec2 c = ki_view_screen((t3_vec3){ KI_PILE_X[p], LY_BOARD_Y, KI_PILE_Z + KI_CARD_H * 0.5f + 0.2f });
-    text(c.x, c.y - sz.y * 0.012f, sz.y * 0.0215f, rgb(KI_SEAT_RGB[p], 1), names[p], 1, sz.y * 0.003f);
+    text(c.x, c.y - sz.y * 0.012f, sz.y * 0.0215f, rgb(KI_SEAT_TEXT_RGB[p], 1), names[p], 1, sz.y * 0.003f);
   }
 }
 
@@ -493,8 +503,8 @@ static void draw_focus(const ki_state *s, int turn) {
   if (card < 0 && town < 0 && prov < 0) return;
   cw_vec2 sz = cw_r2d_canvas_size();
   const ki_state *st0 = s;
-  float top = sz.y * (0.008f + (PANEL_H + 0.008f) * (float)(st0->players / 2)) + sz.y * 0.004f;
-  if (st0->players <= 2) top = sz.y * (0.008f + PANEL_H + 0.012f);
+  (void)st0;
+  float top = sz.y * (0.008f + (PANEL_H + 0.008f) * 2) + sz.y * 0.004f;
   cw_rect r = cw_rect_make(sz.x * (1 - COL_X - COL_W), top, sz.x * COL_W, sz.y * 0.862f - top);
   float used = r.h;
   for (int pass = 0; pass < 2; pass++) {
@@ -578,7 +588,7 @@ static void draw_help(cw_vec2 sz, bool prompt) {
     "Each turn, play one card from your hand (everyone's hand is shown) and do what it says. Builders move your porters on roads and boats on sea lanes, then build houses in towns next to them.",
     "Houses cost coins and goods. Stewards make a province's houses produce goods; Merchants trade goods for coins; Brokers and Agents buy new cards from the market.",
     "Played cards pile up: a Magistrate takes them all back into your hand. Settlers hire more travellers into Osaka or your towns.",
-    "The game ends when someone builds a fifteenth house or buys the market's last card: they take 7 points and everyone else has one more turn. At the latest it ends after the last round.",
+    "The game ends when someone builds a fifteenth house or buys the market's last card: they take 7 points and everyone else has one more turn.",
     "Every card you own scores for its patron, shown on its top band: Coin, Town, Province, Trade, Road or Craft. Spread out, make many goods and gather cards of the patrons you are strongest in.",
   };
   float y = r.y + sz.y * 0.1f;
@@ -678,7 +688,7 @@ static void foot_draw(const ki_state *s, int turn, const char *const *names, cw_
   memset(KV.foot, 0, sizeof KV.foot);
   KV.foot[KI_FOOT_BOXES * 4 + 2] = sz.x, KV.foot[KI_FOOT_BOXES * 4 + 3] = sz.y;
   char line[256];
-  snprintf(line, sizeof line, "Round %d of %d", ki_round(s) > s->rounds ? s->rounds : ki_round(s), s->rounds);
+  snprintf(line, sizeof line, "Round %d", ki_round(s) > s->rounds ? s->rounds : ki_round(s));
   float lw = text(sz.x * 0.015f, sz.y * 0.88f, sz.y * 0.03f, cw_hex(0xf6e6b8ff), line, 0, 0);
   foot_box(0, sz.x * 0.015f, sz.y * 0.88f, lw, line_h(sz.y * 0.03f));
   if (s->end_by >= 0) snprintf(line, sizeof line, "last turns: %d left", s->final_left);
@@ -707,7 +717,7 @@ static void foot_draw(const ki_state *s, int turn, const char *const *names, cw_
     phase_words(s, line, sizeof line);
     foot_pad(line, sizeof line);
     float ps = fit(line, sizeof line, sz.y * 0.027f, min_size, 2 * half);
-    row_w[0] = text(sz.x * 0.5f, sz.y * ROW_Y[0], ps, rgb(KI_SEAT_RGB[turn], 1), line, 1, sz.y * 0.002f), row_h[0] = line_h(ps);
+    row_w[0] = text(sz.x * 0.5f, sz.y * ROW_Y[0], ps, rgb(KI_SEAT_TEXT_RGB[turn], 1), line, 1, sz.y * 0.002f), row_h[0] = line_h(ps);
     int tg = bk_select_target(KV.g->sel, turn);
     bk_move m = tg >= 0 ? KV.g->tmove[tg] : BK_MOVE_NONE;
     if (m != BK_MOVE_NONE) {
@@ -719,7 +729,7 @@ static void foot_draw(const ki_state *s, int turn, const char *const *names, cw_
     if (cpu) {
       snprintf(line, sizeof line, "%s is thinking", names[turn]);
       float ts = fit(line, sizeof line, sz.y * 0.028f, min_size, 2 * half);
-      row_w[2] = text(sz.x * 0.5f, sz.y * ROW_Y[2], ts, rgb(KI_SEAT_RGB[turn], 1), line, 1, 0), row_h[2] = line_h(ts);
+      row_w[2] = text(sz.x * 0.5f, sz.y * ROW_Y[2], ts, rgb(KI_SEAT_TEXT_RGB[turn], 1), line, 1, 0), row_h[2] = line_h(ts);
     } else {
       const char *pr = prompt_for(s);
       float ps2 = sz.y * 0.028f;
@@ -756,7 +766,7 @@ static void foot_draw(const ki_state *s, int turn, const char *const *names, cw_
   int used = 0;
   for (int i = 0; i < nl; i++)
     if (lines[i][0]) {
-      float w = text(right, top + lh * (float)i, size, rgb(KI_SEAT_RGB[KV.event_seat], 1), lines[i], 2, sz.y * 0.002f);
+      float w = text(right, top + lh * (float)i, size, rgb(KI_SEAT_TEXT_RGB[KV.event_seat], 1), lines[i], 2, sz.y * 0.002f);
       foot_box(5 + i, right - w, top + lh * (float)i, w, line_h(size));
       used = i + 1;
     }
@@ -774,7 +784,7 @@ static void draw_results(const char *const *names) {
   ki_standing(s, o);
   char line[96];
   snprintf(line, sizeof line, "%s wins", names[o[0]]);
-  text(sz.x * 0.5f, r.y + sz.y * 0.022f, sz.y * 0.055f, rgb(KI_SEAT_RGB[o[0]], 1), line, 1, 0);
+  text(sz.x * 0.5f, r.y + sz.y * 0.022f, sz.y * 0.055f, rgb(KI_SEAT_TEXT_RGB[o[0]], 1), line, 1, 0);
   static const char *const COLS[8] = { "Coin", "Town", "Province", "Trade", "Road", "Craft", "bonus", "total" };
   for (int c = 0; c < 8; c++) {
     float cx = r.x + r.w * (0.3f + 0.093f * (float)c);
@@ -784,7 +794,7 @@ static void draw_results(const char *const *names) {
   for (int k = 0; k < s->players; k++) {
     int p = o[k];
     float y = r.y + sz.y * (0.165f + 0.075f * (float)k);
-    text(r.x + r.w * 0.04f, y, sz.y * 0.036f, rgb(KI_SEAT_RGB[p], 1), names[p], 0, 0);
+    text(r.x + r.w * 0.04f, y, sz.y * 0.036f, rgb(KI_SEAT_TEXT_RGB[p], 1), names[p], 0, 0);
     ki_breakdown b = ki_score(s, p);
     for (int c = 0; c < 8; c++) {
       int v = c < KI_PATRONS ? b.patron[c] : c == 6 ? b.bonus : b.total;

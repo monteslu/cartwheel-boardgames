@@ -453,7 +453,7 @@ static bool cpu_game(int players, uint64_t seed, int *winner, int *turns) {
     ki_cpu_options(lv[seat], &o);
     o.max_nodes = o.max_nodes / 8; /* (the tests run many) */
     o.seed = bk_seed_mix(bk_seed_mix(seed, (uint64_t)seat), bk_match_hash(m));
-    cw_search *se = cw_search_new(&KI_RULES[players], &o);
+    cw_search *se = cw_search_new(&KI_CPU_RULES[players], &o);
     bk_move mv;
     if (!cw_search_run(se, bk_match_state(m), &mv)) { cw_search_free(se); bk_match_free(m); return false; }
     cw_search_free(se);
