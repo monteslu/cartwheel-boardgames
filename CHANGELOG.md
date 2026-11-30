@@ -26,6 +26,10 @@
   included), keep tickets and join their cities, and build stations that borrow a rival's route at a city. Every hand
   and ticket is shown face up, and ticket picks are made one player at a time. Computer opponents at Easy, Normal and
   Hard.
+- **Kitamae**, a new game for two to four: trading houses on an Edo-period map of Japan, 29 real towns joined by roads
+  and sea lanes. Play a card from your hand each turn to move porters and boats and build houses, make goods in a
+  province, trade at the market, copy a rival's last card, buy new cards or take your played cards back. Each card
+  you own scores for its patron at the end. Every hand lies face up. Computer opponents at Easy, Normal and Hard.
 
 ## 0.4.3
 
