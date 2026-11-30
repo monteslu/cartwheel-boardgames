@@ -5,6 +5,7 @@
  *   bk_deltas   "+3" / "-2" that rise from where the change happened and fade (a score delta overlay)
  *   bk_ghost    a see-through copy of a piece where a move would put it, before the player confirms
  *   bk_die3d    a die that tumbles across the table and lands on the face the rules rolled
+ *   bk_seat_areas  the seats present share the room every seat's tableau has: fewer seats, bigger tableaus
  *
  * Animation runs on render time (dt in seconds) and never decides anything; a test or a replay reads rules
  * state, never these. No effect here flashes: changes ease in and fade out. */
@@ -64,6 +65,36 @@ int bk_ghost_set(cw_node root, float opacity);
  * 0 means call again next frame). Move or hide the root to show the preview. Its program states need to be
  * in the game's program table: run the programs survey with a ghost on screen. */
 int bk_ghost_apply(cw_node root, float opacity, cw_color tint);
+
+/* ── seat areas ── */
+/* Fewer seats, bigger tableaus: lay n seat areas (player boards, mats, panels, card rows) out in the room the
+ * seats share, each as big as it fits, so at two or three seats the players present take the room the missing
+ * seats would have used instead of leaving empty table. Pure math in any units (canvas pixels, or table units
+ * with y read as z): the game draws each seat at its rectangle and scales what is on it (cards, pieces, text) by
+ * its scale. The shared board, map or market is not in the room: it keeps its place and size.
+ *
+ * An area keeps its own shape (w by h at scale 1, the size it had at four seats) and grows evenly. The areas sit
+ * in a grid of rows: one row (ROW), one column (COLUMN), a given number of columns (cols), or the arrangement
+ * that gives the smallest seat the biggest scale (AUTO). A weight above 1 gives a seat more room than the
+ * others (the person at the pad against a CPU); seats a row cannot grow taller give their room to the rest. */
+typedef struct bk_rect { float x, y, w, h; } bk_rect;
+enum { BK_SEATS_AUTO, BK_SEATS_ROW, BK_SEATS_COLUMN };
+typedef struct bk_seat_layout {
+  bk_rect space;          /* the room the seat areas share */
+  float w, h;             /* one area at scale 1 */
+  float gap;              /* between areas (not scaled) */
+  float max_scale;        /* the biggest scale any seat takes (0: no cap) */
+  int arrange;            /* BK_SEATS_AUTO, _ROW or _COLUMN; ignored when cols > 0 */
+  int cols;               /* columns of the grid (0: from arrange) */
+  float weight[4];        /* each seat's share (0 reads as 1) */
+  float align_x, align_y; /* where the areas sit in room they do not fill: 0 left/top, 0.5 centre, 1 right/bottom */
+} bk_seat_layout;
+typedef struct bk_seat_area { bk_rect r; float scale; } bk_seat_area;
+/* out[0..n-1] in seat order, filled row by row; returns the smallest seat's scale (0: no room, or n out of 1..4).
+ * No two areas overlap and every area lies inside space. */
+float bk_seat_areas(const bk_seat_layout *L, int n, bk_seat_area out[]);
+/* the share of space the n areas cover (0..1): what a layout leaves as empty table */
+float bk_seat_areas_cover(const bk_seat_layout *L, int n, const bk_seat_area a[]);
 
 /* ── dice ── */
 /* Faces: +Y 1, +X 2, +Z 3, -Z 4, -X 5, -Y 6 (opposites add to 7). */

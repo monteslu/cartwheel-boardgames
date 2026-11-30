@@ -1,0 +1,55 @@
+// Seat-count pictures: each game at two, three and four seats (CPU seats only) at the table camera, on GL and WebGPU,
+// for checking that the seats present take the room the missing seats' tableaus would have used (bk_seat_areas).
+// One host at a time, frames stepped in ranges, never a call a frame.
+//
+//   node tests/seat-shots.mjs [--games smalti,facet] [--gpu gl,webgpu] [--seats 2,3,4] [--at 1800] [--out out/seat-shots]
+//        [--tag before] [KEY=VALUE ...]
+// BG_CART_DIR picks another build's carts (a before-and-after pair). Prints the bk.seat_* debug fields where a game
+// publishes them. Writes <out>/<tag>/<game>-<gpu>-<n>p.png.
+import { mkdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { openCart, ROOT } from './lib/romdev.mjs';
+
+const argv = process.argv.slice(2);
+if (!process.env.CW_GPU_SUITE_INNER) {
+  const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/with-gpu-suite.mjs'), 'seat-shots', process.execPath, ...process.argv.slice(1)],
+    { stdio: 'inherit', env: { ...process.env, CW_GPU_SUITE_INNER: '1' } });
+  process.exit(r.status ?? 1);
+}
+const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
+// each game's seat switch (bk_title test_env) and its fewest seats
+const SWITCH = { northlightfair: 'NF_SEATS', crokinole: 'CRK_SEATS' };
+const MIN_SEATS = { ashlar: +(process.env.ASHLAR_MIN || 3) };
+const all = readFileSync(join(ROOT, 'games.txt'), 'utf8').split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean)
+  .filter((l) => !/\bdev\b/.test(l)).map((l) => l.split(/\s+/)[0]).filter((g) => g !== 'mandible' && g !== 'tramontane');
+const games = opt('--games', null) ? opt('--games').split(',') : all;
+const gpus = opt('--gpu', 'gl,webgpu').split(',');
+const seats = opt('--seats', '2,3,4').split(',').map(Number);
+const at = +opt('--at', '1800');
+const OUT = resolve(ROOT, opt('--out', 'out/seat-shots'), opt('--tag', 'now'));
+const extra = argv.filter((a) => /^[A-Z_][A-Z0-9_]*=/.test(a));
+mkdirSync(OUT, { recursive: true });
+let bad = 0;
+for (const g of games) for (const gpu of gpus) for (const n of seats) {
+  if (n < (MIN_SEATS[g] || 2)) continue;
+  const sw = SWITCH[g] || `${g.toUpperCase()}_SEATS`;
+  const file = join(OUT, `${g}-${gpu}-${n}p.png`);
+  let h;
+  try {
+    h = await openCart(g, { gpu, seed: null, tag: `seat-${g}-${gpu}-${n}`, load: { preferredSize: { width: 1920, height: 1080 } } });
+    await h.command(`env ${sw}=${Array(n).fill('c0').join(':')} ${g.toUpperCase()}_SEED=7 ${extra.join(' ')}`.trim());
+    await h.step(at - h.frame);
+    await h.shot(file);
+    const s = await h.state();
+    const o = {};
+    for (const [k, v] of Object.entries(s)) if (k.startsWith('bk.seat')) o[k] = v;
+    console.log(`${file}: ${JSON.stringify(o)}`);
+  } catch (e) {
+    bad++;
+    console.error(`${g} ${gpu} ${n}p: ${e.message}`);
+  } finally {
+    if (h) await h.close();
+  }
+}
+process.exit(bad ? 1 : 0);

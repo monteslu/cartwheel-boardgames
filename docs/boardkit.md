@@ -119,6 +119,14 @@ gate control `CW_TEST_POINTER_UNRECORDED=1` leaves the pointer out of a recordin
   `opacity` and turns its shadow off), move it where the move would put it and show it while the player is
   choosing. A ghosted card keeps its see-through look when `bk_card_set_front` changes its face (kitdemo's ghost
   shows whichever market card the cursor is on). The opacity has no tint: a ghost is the piece, see-through.
+- Seat areas: fewer seats, bigger tableaus. `bk_seat_areas(&layout, players, areas)` lays the seats present out in the
+  room every seat's tableau shares (the screen or table minus the shared board, map or market, which keeps its place and
+  size) and gives each a rectangle and a scale: at two or three seats the players take the room the missing seats
+  would have used, never empty table. `w`/`h` is one tableau at its four-seat size; `arrange` (AUTO picks the grid
+  whose smallest seat is biggest), `cols`, `gap`, `max_scale`, `align_x/y`, and `weight[seat]` above 1 for a seat that
+  should get more room (the person against CPUs). Draw each tableau at its rectangle and scale everything on it
+  with it: cards, pieces and the text on them (the legibility rule). Units are the caller's: canvas pixels, or table
+  units with y read as z. `bk_seat_areas_cover` says how much of the room the areas use.
 - Dice: `bk_die_throw_make(from, to, face, seed)` and `bk_die_pose(throw, t, ...)` each frame; the die tumbles
   and lands on the face the rules rolled. Seed the throw from the log entry's hash so a replay throws alike.
 - Cards: `bk_cards_init(tree, paint, user)` once; the painter draws a face id with `cw_r2d_*` in face pixels and

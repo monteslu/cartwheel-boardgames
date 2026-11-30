@@ -234,3 +234,90 @@ cw_node bk_die_node(cw_node parent, const char *name, float size, cw_color body,
   }
   return die;
 }
+
+/* ── seat areas ── */
+static float seat_wt(const bk_seat_layout *L, int i) { return L->weight[i] > 0 ? L->weight[i] : 1.0f; }
+static float seat_cap(const bk_seat_layout *L) { return L->max_scale > 0 ? L->max_scale : 1e9f; }
+/* each seat's scale for the grid's k: k times its weight, held to the cap */
+static float seat_scale(const bk_seat_layout *L, int i, float k, float cap) { float s = k * seat_wt(L, i); return s < cap ? s : cap; }
+/* does a grid of cols columns fit at k? */
+static bool grid_fits(const bk_seat_layout *L, int n, int cols, float k) {
+  float cap = seat_cap(L), H = 0;
+  int rows = (n + cols - 1) / cols;
+  for (int r = 0; r < rows; r++) {
+    float W = 0, rh = 0;
+    int a = r * cols, b = a + cols < n ? a + cols : n;
+    for (int i = a; i < b; i++) {
+      float s = seat_scale(L, i, k, cap);
+      W += L->w * s;
+      if (L->h * s > rh) rh = L->h * s;
+    }
+    W += L->gap * (float)(b - a - 1);
+    if (W > L->space.w * (1 + 1e-6f)) return false;
+    H += rh;
+  }
+  return H + L->gap * (float)(rows - 1) <= L->space.h * (1 + 1e-6f);
+}
+/* the biggest k for which f(k) holds (f monotone: true below some k, false above), by bisection */
+static float grid_k(const bk_seat_layout *L, int n, int cols) {
+  float lo = 0, hi = 1;
+  while (hi < 1e6f && grid_fits(L, n, cols, hi)) lo = hi, hi *= 2;
+  for (int it = 0; it < 48; it++) { float m = 0.5f * (lo + hi); if (grid_fits(L, n, cols, m)) lo = m; else hi = m; }
+  return lo;
+}
+static float grid_place(const bk_seat_layout *L, int n, int cols, bk_seat_area out[]) {
+  float k = grid_k(L, n, cols), cap = seat_cap(L);
+  int rows = (n + cols - 1) / cols;
+  float rh[4] = { 0 }, total = L->gap * (float)(rows - 1);
+  for (int r = 0; r < rows; r++) {
+    for (int i = r * cols; i < n && i < (r + 1) * cols; i++) {
+      float s = seat_scale(L, i, k, cap);
+      if (L->h * s > rh[r]) rh[r] = L->h * s;
+    }
+    total += rh[r];
+  }
+  float y = L->space.y + (L->space.h - total) * L->align_y, smallest = 1e9f;
+  for (int r = 0; r < rows; r++) {
+    int a = r * cols, b = a + cols < n ? a + cols : n;
+    /* a row's seats that the tallest one does not hold back grow into the row's height and leftover width */
+    float rcap = rh[r] / L->h < cap ? rh[r] / L->h : cap, lo = k, hi = k * 64 + 1;
+    for (int it = 0; it < 48; it++) {
+      float m = 0.5f * (lo + hi), W = L->gap * (float)(b - a - 1);
+      for (int i = a; i < b; i++) W += L->w * seat_scale(L, i, m, rcap);
+      if (W <= L->space.w * (1 + 1e-6f)) lo = m; else hi = m;
+    }
+    float W = L->gap * (float)(b - a - 1);
+    for (int i = a; i < b; i++) W += L->w * seat_scale(L, i, lo, rcap);
+    float x = L->space.x + (L->space.w - W) * L->align_x;
+    for (int i = a; i < b; i++) {
+      float s = seat_scale(L, i, lo, rcap);
+      out[i] = (bk_seat_area){ { x, y + (rh[r] - L->h * s) * L->align_y, L->w * s, L->h * s }, s };
+      x += L->w * s + L->gap;
+      if (s < smallest) smallest = s;
+    }
+    y += rh[r] + L->gap;
+  }
+  return smallest;
+}
+float bk_seat_areas(const bk_seat_layout *L, int n, bk_seat_area out[]) {
+  if (n < 1 || n > 4 || L->w <= 0 || L->h <= 0 || L->space.w <= 0 || L->space.h <= 0) return 0;
+  int cols = L->cols > 0 ? (L->cols < n ? L->cols : n) : L->arrange == BK_SEATS_ROW ? n : L->arrange == BK_SEATS_COLUMN ? 1 : 0;
+  if (cols) return grid_place(L, n, cols, out);
+  /* AUTO: the column count whose smallest seat is biggest; a tie goes to the one covering more */
+  bk_seat_area best[4], cur[4];
+  float best_s = -1, best_cover = -1;
+  for (int c = 1; c <= n; c++) {
+    float s = grid_place(L, n, c, cur), cover = bk_seat_areas_cover(L, n, cur);
+    if (s > best_s * 1.0001f || (s >= best_s * 0.9999f && cover > best_cover)) {
+      best_s = s, best_cover = cover;
+      memcpy(best, cur, sizeof(bk_seat_area) * (size_t)n);
+    }
+  }
+  memcpy(out, best, sizeof(bk_seat_area) * (size_t)n);
+  return best_s;
+}
+float bk_seat_areas_cover(const bk_seat_layout *L, int n, const bk_seat_area a[]) {
+  float sum = 0;
+  for (int i = 0; i < n; i++) sum += a[i].r.w * a[i].r.h;
+  return sum / (L->space.w * L->space.h);
+}
