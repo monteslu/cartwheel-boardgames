@@ -64,6 +64,7 @@ static void tile_words(int tile, bk_tip_text *t) {
   bk_tip_title(t, "%s", title);
   bw_tile_lines(d, lines);
   for (int i = 0; i < 4 && lines[i][0]; i++) bk_tip_line(t, "%s", lines[i]);
+  if (d->flags & BW_TF_SPARE) bk_tip_line(t, "A spare tile (the white dot): in the first round's market");
   bk_tip_card(t, tile);
 }
 
@@ -314,6 +315,11 @@ void bw_tips_draw(float dt) {
   int turn = bk_match_turn(g->match);
   bool person = turn >= 0 && !bw_game_is_cpu(g, turn);
   /* the person's own panel and the band's prompt stay clear */
+  if (person) { /* and their works on the table */
+    t3_vec3 a = ly_bay(n, turn, 0), b = ly_kept(n, turn, BW_KEEP - 1);
+    float x0 = ly_works_x(n, turn);
+    bk_tip_keepout(T.tip, project((t3_vec3){ x0 + LY_WORKS_W * 0.5f, LY_TOP, (a.z - ht + b.z + 0.45f) * 0.5f }, LY_WORKS_W * 0.5f, (b.z + 0.45f - (a.z - ht)) * 0.5f));
+  }
   if (person) bk_tip_keepout(T.tip, bw_hud_panel_rect(turn, n));
   bk_tip_keepout(T.tip, cw_rect_make(sz.x * 0.25f, sz.y * 0.87f, sz.x * 0.5f, sz.y * 0.13f));
   bk_tip_draw(T.tip, g->sel, person ? turn : -1, dt);
