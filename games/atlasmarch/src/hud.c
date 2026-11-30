@@ -339,12 +339,12 @@ static void draw_help(cw_vec2 sz, bool prompt) {
   cw_color ink = cw_rgba(0.15f, 0.1f, 0.06f, 1);
   text(sz.x * 0.5f, r.y + sz.y * 0.022f, sz.y * 0.048f, ink, "How to play Atlas March", 1, 0);
   static const char *const LINES[] = {
-    "The goal: put every rival out of the game, or (capitals, with three or four) hold your own capital and take every rival's. The regions are dealt out, then everyone sets starting troops down one at a time.",
+    "The goal: put every rival out of the game, or (capitals, with three or four) hold your own capital and take every rival's. The regions are dealt out, then everyone sets starting troops down one at a time; with two, a grey neutral army holds a third and never attacks.",
     "Each turn, take troops: a third of your regions (at least 3), plus the bonus of each continent you hold whole. Set them down on your regions.",
     "Cards: take a region in your turn and you draw one. Trade three of one picture, one of each, or two and a wild for troops: 4, 6, 8, 10, 12, 15, then 5 more each set. Five cards: you must trade.",
     "Attack from a region of 2 or more troops into a rival's region next door (dashed lines cross the sea). You roll up to 3 dice, always fewer than your troops there; the defender rolls 2, or 1 with a lone troop.",
     "Highest die against highest, next against next: the lower side loses a troop each time, and the defender wins ties. Take a region and move troops in; put a player out and take their cards.",
-    "End your turn with one move of troops from one region to another of yours, joined through your own regions.",
+    "End your turn with one move of troops from one region to another of yours, joined through your own regions. A war still on after 100 rounds goes to the most regions.",
   };
   float y = r.y + sz.y * 0.1f;
   for (int i = 0; i < 6; i++) {
