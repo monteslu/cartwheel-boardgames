@@ -1,0 +1,19 @@
+[scene format=1]
+
+[node name="World" type="Node3D"]
+
+[node name="Env" parent="." type="WorldEnvironment"]
+background = color(0.09, 0.1, 0.12, 1)
+ambient_energy = 0.6
+hemi_energy = 0.7
+
+[node name="Sun" parent="." type="DirectionalLight3D"]
+rotation = vec3(-0.95, 0.45, 0)
+energy = 3.3
+shadow = true
+
+[node name="Camera" parent="." type="Camera3D"]
+position = vec3(0, 15, 8)
+fov = 42
+near = 0.1
+far = 90
