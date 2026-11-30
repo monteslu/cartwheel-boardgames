@@ -22,7 +22,7 @@ convert -size 3000x760 xc:none -font "$FONT" -pointsize 540 -gravity center -ker
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 for i in 1 2 3 4 5; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$i.jpg"; done
 # the cover: a wonder and its city in play, portrait, the name across the top
-convert "$OUT/key-0.png" -crop ${COVER_W:-1240}x${COVER_H:-1860}+${COVER_X:-60}+${COVER_Y:-200} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
+convert "$OUT/key-0.png" -crop ${COVER_W:-1240}x${COVER_H:-1860}+${COVER_X:-60}+${COVER_Y:-200} +repage -resize 1200x1800! -brightness-contrast 10x6 -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -15x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -8x-5 -fill "rgba(0,0,0,0.45)" -draw "rectangle 0,400 1920,680" \
