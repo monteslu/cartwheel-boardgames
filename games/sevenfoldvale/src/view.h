@@ -18,6 +18,7 @@ void sv_view_init(cw_tree *tree, cw_node world, cw_node cam, sv_game *g);
 void sv_view_start(void);                 /* a new match: the board as the map starts */
 void sv_view_update(float dt);            /* per frame, after the ticks */
 void sv_view_hud(float dt, bool help, const char *const *seat_names); /* inside a cw_r2d pass */
+extern float sv_seat_scale, sv_seat_cover; /* hud.c: the seat panels' content scale (1 at four seats) and their share of the screen */
 void sv_view_help_page(cw_vec2 canvas);  /* the how-to-play card as the title page, in a cw_r2d pass */
 const sv_view_stats *sv_view_stats_get(void);
 

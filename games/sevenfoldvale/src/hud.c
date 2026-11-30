@@ -334,20 +334,71 @@ int sv_option_face(const sv_state *s, bk_move m) {
 }
 
 /* ── the player panels ── */
-cw_rect sv_hud_panel_rect(int seat) {
+/* The panels share the strip above the boons: four side by side at the size they always had; at fewer seats
+ * bk_seat_areas tries a wider form with the panel's three rows in two (name, folk and points over the bowls,
+ * goods and boats), so a strip that cannot get taller still shows everything bigger. */
+#define SV_PANEL_WIDE_W 3.8f /* the wide form in units of the four-seat panel height */
+#define SV_PANEL_WIDE_H 0.68f
+static bk_seat_area PANEL[SV_MAX_PLAYERS];
+float sv_seat_scale, sv_seat_cover;
+static void layout_panels(void) {
   cw_vec2 sz = cw_r2d_canvas_size();
-  float w = sz.x * 0.232f, gap = sz.x * 0.008f, x0 = sz.x * 0.02f;
-  return cw_rect_make(x0 + (float)seat * (w + gap), sz.y * 0.01f, w, sz.y * 0.158f);
+  float w = sz.x * 0.232f, gap = sz.x * 0.008f, h = sz.y * 0.158f;
+  bk_seat_layout L = { .space = { sz.x * 0.02f, sz.y * 0.01f, 4 * w + 3 * gap, h }, .w = w, .h = h, .gap = gap, .arrange = BK_SEATS_ROW,
+                       .nshapes = 1, .shape = { { SV_PANEL_WIDE_W * h, SV_PANEL_WIDE_H * h } } };
+  int n = SV.g->players;
+  sv_seat_scale = bk_seat_areas(&L, n, PANEL);
+  float cover = 0;
+  for (int i = 0; i < n; i++) cover += PANEL[i].r.w * PANEL[i].r.h;
+  sv_seat_cover = cover / (sz.x * sz.y);
 }
+static cw_rect panel_rect(int seat) {
+  const bk_rect *b = &PANEL[seat].r;
+  return cw_rect_make(b->x, b->y, b->w, b->h);
+}
+cw_rect sv_hud_panel_rect(int seat) {
+  layout_panels();
+  return panel_rect(seat);
+}
+static bool panel_wide(int seat) { return PANEL[seat].shape != 0; }
+/* the content unit: the four-seat panel height times the seat's scale */
+static float panel_unit(int seat) { cw_rect r = panel_rect(seat); return panel_wide(seat) ? r.h / SV_PANEL_WIDE_H : r.h; }
 cw_vec2 sv_hud_vp_point(int seat) {
-  cw_rect r = sv_hud_panel_rect(seat);
+  layout_panels();
+  cw_rect r = panel_rect(seat);
+  if (panel_wide(seat)) return cw_v2(r.x + r.w - panel_unit(seat) * 0.4f, r.y + r.h + panel_unit(seat) * 0.2f);
   return cw_v2(r.x + r.w * 0.86f, r.y + r.h * 1.18f);
 }
 cw_vec2 sv_hud_bowl_point(int seat, int bowl) {
-  cw_rect r = sv_hud_panel_rect(seat);
+  cw_rect r = panel_rect(seat);
+  if (panel_wide(seat)) {
+    float u = panel_unit(seat);
+    return cw_v2(r.x + u * (0.52f + 0.4f * (float)bowl), r.y + u * 0.5f);
+  }
   return cw_v2(r.x + r.w * (0.215f + 0.17f * (float)bowl), r.y + r.h * 0.86f);
 }
-
+cw_rect sv_hud_part_rect(int seat, int part) {
+  layout_panels();
+  cw_rect r = panel_rect(seat);
+  bool wide = panel_wide(seat);
+  float u = panel_unit(seat);
+  if (part < 3) { /* coins, workers, sages (as draw_panels sets them) */
+    float cx = wide ? r.x + u * (1.68f + 0.42f * (float)part) : r.x + u * 0.29f + (float)part * r.w * 0.19f, cy = wide ? r.y + u * 0.5f : r.y + u * 0.6f;
+    return cw_rect_make(cx - u * 0.12f, cy - u * 0.13f, wide ? u * 0.4f : r.w * 0.17f, u * 0.26f);
+  }
+  float sx = wide ? r.x + u * 3.42f : r.x + r.w * 0.8f;
+  if (part == 3) { /* shipping */
+    float bx = sx - (wide ? u * 0.37f : 0), by = wide ? r.y + u * 0.5f : r.y + u * 0.6f;
+    return cw_rect_make(bx - u * 0.1f, by - u * 0.13f, wide ? u * 0.34f : r.w * 0.19f, u * 0.24f);
+  }
+  if (part == 4) { /* the workers a reshaping step costs */
+    float ty = wide ? r.y + u * 0.5f : r.y + u * 0.85f;
+    return cw_rect_make(sx - u * 0.1f, ty - u * 0.12f, wide ? u * 0.34f : r.w * 0.19f, u * 0.24f);
+  }
+  cw_vec2 c = sv_hud_bowl_point(seat, part - 5); /* bowls I to III */
+  float w = wide ? u * 0.32f : r.w * 0.15f;
+  return cw_rect_make(c.x - w * 0.5f, c.y - u * 0.1f, w, u * 0.2f);
+}
 /* a power bowl: its numeral (I, II, III) small on the left, the tokens in it big on the right */
 static void draw_bowl(cw_vec2 c, float w, float h, int n, int which) {
   static const uint32_t BOWL[3] = { 0x4a3a66, 0x6b4aa0, 0x9b59e6 };
@@ -366,30 +417,33 @@ static const char *const LEVEL_NAMES[3] = { "Easy", "Normal", "Hard" };
 static void draw_panels(const char *const *names) {
   const sv_state *s = sv_game_state(SV.g);
   int turn = bk_match_turn(SV.g->match);
+  layout_panels();
   for (int p = 0; p < s->players; p++) {
-    cw_rect r = sv_hud_panel_rect(p);
-    float u = r.h;
+    cw_rect r = panel_rect(p);
+    bool wide = panel_wide(p);
+    float u = panel_unit(p);
     const sv_player *pl = &s->p[p];
     bool now = p == turn && !bk_match_over(SV.g->match);
     cw_r2d_round_rect(r, u * 0.1f, 6, cw_rgba(0.08f, 0.065f, 0.05f, now ? 0.92f : 0.78f));
     if (now) cw_r2d_round_rect_lines(r, u * 0.1f, u * 0.03f, 6, rgb(SV_SEAT_RGB[p], 1));
-    cw_r2d_rect(cw_rect_make(r.x + u * 0.06f, r.y + u * 0.1f, u * 0.05f, u * 0.8f), rgb(SV_SEAT_RGB[p], 1));
-    /* the seat's name (and a CPU's level), its folk under it with the home land, points on the right */
+    cw_r2d_rect(cw_rect_make(r.x + u * 0.06f, r.y + r.h * 0.1f, u * 0.05f, r.h * 0.8f), rgb(SV_SEAT_RGB[p], 1));
+    /* the seat's name (and a CPU's level), its folk under it (beside it, wide) with the home land, points on the right */
     char line[96];
     const bk_seat *st = &SV.g->seat[p];
     float x = r.x + u * 0.17f;
-    float nw = fit_text(x, r.y + u * 0.03f, u * 0.19f, r.w * 0.3f, rgb(SV_SEAT_RGB[p], 1), names[p], 0, 0);
-    (void)nw;
+    fit_text(x, r.y + u * 0.03f, u * 0.19f, wide ? u * 0.85f : r.w * 0.3f, rgb(SV_SEAT_RGB[p], 1), names[p], 0, 0);
+    float fx = wide ? r.x + u * 1.07f : x, fy = wide ? r.y + u * 0.07f : r.y + u * 0.28f;
     if (pl->folk >= 0) {
-      icon_land(pl->folk, x + u * 0.07f, r.y + u * 0.37f, u * 0.075f);
-      fit_text(x + u * 0.18f, r.y + u * 0.28f, u * 0.14f, r.x + r.w * 0.48f - (x + u * 0.18f), cw_hex(0xe6dac2ff), SV_FOLK[pl->folk].name, 0, 0);
+      icon_land(pl->folk, fx + u * 0.07f, fy + u * 0.09f, u * 0.075f);
+      fit_text(fx + u * 0.18f, fy, u * 0.14f, wide ? u * 0.72f : r.x + r.w * 0.48f - (x + u * 0.18f), cw_hex(0xe6dac2ff), SV_FOLK[pl->folk].name, 0, 0);
     }
-    if (st->kind == BK_SEAT_CPU) text(r.x + r.w - u * 0.08f, r.y + u * 0.3f, u * 0.13f, cw_hex(0xb9ad98ff), LEVEL_NAMES[st->level], 2, 0);
+    if (st->kind == BK_SEAT_CPU)
+      text(wide ? r.x + r.w - u * 0.82f : r.x + r.w - u * 0.08f, r.y + (wide ? u * 0.09f : u * 0.3f), u * 0.13f, cw_hex(0xb9ad98ff), LEVEL_NAMES[st->level], 2, 0);
     if (SV.pill_age[p] < SV_PILL_LIFE && SV.pill_value[p]) { /* the points change: swells in, holds, fades */
       float t = SV.pill_age[p] / SV_PILL_LIFE, a = t < 0.15f ? t / 0.15f : t > 0.75f ? (1 - t) / 0.25f : 1;
       char pv[16];
       snprintf(pv, sizeof pv, "%+d", SV.pill_value[p]);
-      float ph = u * 0.24f, pw = text_w(u * 0.18f, pv) + u * 0.2f, px = r.x + r.w * 0.5f, py = r.y + u * 0.05f;
+      float ph = u * 0.24f, pw = text_w(u * 0.18f, pv) + u * 0.2f, px = wide ? r.x + r.w - u * 1.55f : r.x + r.w * 0.5f, py = r.y + u * 0.05f;
       cw_r2d_round_rect(cw_rect_make(px, py, pw, ph), ph * 0.5f, 8, cw_rgba(0.13f, 0.1f, 0.08f, a));
       cw_r2d_round_rect_lines(cw_rect_make(px, py, pw, ph), ph * 0.5f, ph * 0.08f, 8, rgb(SV_SEAT_RGB[p], a));
       text(px + pw * 0.5f, py + ph * 0.06f, u * 0.18f, SV.pill_value[p] > 0 ? cw_rgba(0.72f, 0.95f, 0.6f, a) : cw_rgba(1.0f, 0.62f, 0.55f, a), pv, 1, 0);
@@ -400,34 +454,35 @@ static void draw_panels(const char *const *names) {
     /* coins, workers, sages; shipping and the workers a reshaping step costs */
     int vals[3] = { pl->coins, pl->workers, pl->sages };
     for (int k = 0; k < 3; k++) {
-      float cx = r.x + u * 0.29f + (float)k * r.w * 0.19f, cy = r.y + u * 0.6f;
+      float cx = wide ? r.x + u * (1.68f + 0.42f * (float)k) : r.x + u * 0.29f + (float)k * r.w * 0.19f, cy = wide ? r.y + u * 0.5f : r.y + u * 0.6f;
       icon_res(k, cx, cy, u * 0.095f);
       snprintf(line, sizeof line, "%d", vals[k]);
       text(cx + u * 0.13f, cy - u * 0.12f, u * 0.2f, cw_hex(0xf4efe4ff), line, 0, 0);
     }
-    float sx = r.x + r.w * 0.8f;
-    icon_boat(sx, r.y + u * 0.6f, u * 0.08f);
+    float sx = wide ? r.x + u * 3.42f : r.x + r.w * 0.8f, by = wide ? r.y + u * 0.5f : r.y + u * 0.6f;
+    icon_boat(sx - (wide ? u * 0.37f : 0), by, u * 0.08f);
     snprintf(line, sizeof line, "%d", pl->ship + (pl->boon == 6));
-    text(sx + u * 0.11f, r.y + u * 0.49f, u * 0.18f, cw_hex(0xd8e6f0ff), line, 0, 0);
-    icon_step(sx, r.y + u * 0.85f, u * 0.075f);
+    text(sx - (wide ? u * 0.37f : 0) + u * 0.11f, by - u * 0.11f, u * 0.18f, cw_hex(0xd8e6f0ff), line, 0, 0);
+    float ty = wide ? r.y + u * 0.5f : r.y + u * 0.85f;
+    icon_step(sx, ty, u * 0.075f);
     snprintf(line, sizeof line, "%d", sv_step_workers(s, p));
-    text(sx + u * 0.11f, r.y + u * 0.75f, u * 0.18f, cw_hex(0xd8e6f0ff), line, 0, 0);
-    /* the power bowls, I to III, with arrows between */
+    text(sx + u * 0.11f, ty - u * 0.1f, u * 0.18f, cw_hex(0xd8e6f0ff), line, 0, 0);
     /* power: an orb, then bowls I to III with arrows the way tokens move */
     icon_power(r.x + u * 0.25f, sv_hud_bowl_point(p, 0).y, u * 0.075f);
     for (int b = 0; b < 3; b++) {
       cw_vec2 c = sv_hud_bowl_point(p, b);
-      draw_bowl(c, r.w * 0.15f, u * 0.2f, SV.shown_bowl[p][b], b);
+      draw_bowl(c, wide ? u * 0.32f : r.w * 0.15f, u * 0.2f, SV.shown_bowl[p][b], b);
       if (b < 2) {
         float ax = c.x + (sv_hud_bowl_point(p, b + 1).x - c.x) * 0.5f;
         cw_vec2 tri[3] = { { ax - u * 0.025f, c.y - u * 0.035f }, { ax + u * 0.025f, c.y }, { ax - u * 0.025f, c.y + u * 0.035f } };
         cw_r2d_polygon(tri, 3, cw_hex(0xb9a6d6ff));
       }
     }
-    if (pl->passed && s->phase != SV_PH_OVER) text(r.x + r.w * 0.5f, r.y + u * 0.3f, u * 0.13f, cw_hex(0xb8b0a0ff), "passed", 0, 0);
+    float kx = wide ? r.x + u * 1.95f : r.x + r.w * 0.5f, ky = wide ? r.y + u * 0.09f : r.y + u * 0.3f;
+    if (pl->passed && s->phase != SV_PH_OVER) text(kx, ky, u * 0.13f, cw_hex(0xb8b0a0ff), "passed", 0, 0);
     else if (pl->keys) {
       snprintf(line, sizeof line, "%d key%s", pl->keys, pl->keys > 1 ? "s" : "");
-      text(r.x + r.w * 0.5f, r.y + u * 0.3f, u * 0.13f, cw_hex(0xf2d27aff), line, 0, 0);
+      text(kx, ky, u * 0.13f, cw_hex(0xf2d27aff), line, 0, 0);
     }
   }
   /* tokens in flight: small orbs on an arc from bowl to bowl (a burnt token rises and fades) */

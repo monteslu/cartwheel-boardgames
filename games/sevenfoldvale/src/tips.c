@@ -356,19 +356,9 @@ void sv_tips_draw(float dt, bool covered) {
   if (s->round > 0)
     for (int i = 0; i < SV_ROUNDS; i++) bk_tip_region(TIP, R_ROUND0 + i, sv_hud_round_rect(i));
   for (int p = 0; p < s->players; p++) {
-    cw_rect r = sv_hud_panel_rect(p);
-    float u = r.h;
     int base = R_SEAT0 + p * R_SEAT_FIELDS;
-    bk_tip_region(TIP, base, r);
-    for (int k = 0; k < 3; k++)
-      bk_tip_region(TIP, base + 1 + k, cw_rect_make(r.x + u * 0.29f + (float)k * r.w * 0.19f - u * 0.12f, r.y + u * 0.47f, r.w * 0.17f, u * 0.26f));
-    float sx = r.x + r.w * 0.8f;
-    bk_tip_region(TIP, base + 4, cw_rect_make(sx - u * 0.1f, r.y + u * 0.47f, r.w * 0.19f, u * 0.24f));
-    bk_tip_region(TIP, base + 5, cw_rect_make(sx - u * 0.1f, r.y + u * 0.73f, r.w * 0.19f, u * 0.24f));
-    for (int b = 0; b < 3; b++) {
-      cw_vec2 c = sv_hud_bowl_point(p, b);
-      bk_tip_region(TIP, base + 6 + b, cw_rect_make(c.x - r.w * 0.075f, c.y - u * 0.1f, r.w * 0.15f, u * 0.2f));
-    }
+    bk_tip_region(TIP, base, sv_hud_panel_rect(p));
+    for (int k = 0; k < 8; k++) bk_tip_region(TIP, base + 1 + k, sv_hud_part_rect(p, k)); /* the panel's parts, in either of its forms */
   }
   int turn = bk_match_turn(SV.g->match);
   bool person = turn >= 0 && !sv_game_is_cpu(SV.g, turn);

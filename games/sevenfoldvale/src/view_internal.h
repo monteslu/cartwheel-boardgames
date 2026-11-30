@@ -65,6 +65,7 @@ extern sv_view_state SV;
 
 void sv_paint_face(int face, cw_vec2 px);                 /* hud.c */
 int sv_option_face(const sv_state *s, bk_move m);         /* hud.c */
+cw_rect sv_hud_part_rect(int seat, int part);           /* hud.c: a part of it: 0..2 coins, workers, sages; 3 shipping; 4 a step's workers; 5..7 bowls */
 cw_rect sv_hud_panel_rect(int seat);                     /* hud.c: a seat's panel on the canvas */
 cw_rect sv_hud_round_rect(int i);                        /* hud.c: round tile i on the canvas */
 void sv_choice_words(const sv_state *s, int seat, bk_move m, char *l1, char *l2, size_t cap); /* hud.c: a choice in words */
