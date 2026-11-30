@@ -4,7 +4,9 @@
 #define FIRSTHEARTH_LAYOUT_H
 
 #include <math.h>
+#include <stdbool.h>
 
+#include "boardkit/bk_view.h"
 #include "rules.h"
 #include "three.h"
 
@@ -59,36 +61,79 @@ static inline t3_vec3 ly_kin_at_site(int site, int seat, int k, int players) {
   return (t3_vec3){ r[0] + 0.7f, LY_BOARD_Y, r[1] - 0.7f };
 }
 
-static inline float ly_mat_x(int seat, int players) { return ((float)seat - (float)(players - 1) * 0.5f) * (LY_MAT_W + 0.35f); }
-static inline t3_vec3 ly_mat(int seat, int players) { return (t3_vec3){ ly_mat_x(seat, players), LY_MAT_Y, LY_MAT_Z }; }
+/* the seats' mats: in a row along the near edge. At four seats the row fills the table's width and each seat's held
+ * cards fan past its mat's front edge; with two or three seats each mat (and everything on it) grows into the room the
+ * missing mats used (bk_seat_areas), as far as the depth above the prompt line lets it, and the held cards stand in a
+ * column at the mat's right instead (the depth that row took goes to the mat). */
+#define LY_ROOM_W4 18.25f    /* the four-seat row's width */
+#define LY_ROOM_W 22.0f      /* fewer seats: the table's width the screen shows at the mats' depth */
+#define LY_ROOM_Z0 5.05f     /* the mats' back edge: clear of the board and the line under it */
+#define LY_ROOM_D 4.4f       /* to the prompt line at the screen's foot, at the table camera */
+#define LY_ROOM_D4 4.7f      /* four seats: the mats and the card row past them, as before */
+#define LY_COL_W 1.05f       /* two or three seats: the held cards' column right of a mat */
+static inline bool ly_cards_beside(int players) { return players < 4; }
+typedef struct ly_seat_t { float x, z, s; } ly_seat_t;
+static inline ly_seat_t ly_seat(int seat, int players) {
+  static ly_seat_t cache[5][4];
+  static bool done[5];
+  if (players < 1 || players > 4 || seat < 0 || seat >= players) return (ly_seat_t){ 0, LY_MAT_Z, 1 };
+  if (!done[players]) {
+    bool side = ly_cards_beside(players);
+    bk_seat_layout L = { .space = { -0.5f * (side ? LY_ROOM_W : LY_ROOM_W4), LY_ROOM_Z0, side ? LY_ROOM_W : LY_ROOM_W4, side ? LY_ROOM_D : LY_ROOM_D4 }, .w = LY_MAT_W + (side ? LY_COL_W : 0),
+                         .h = side ? LY_MAT_D : LY_ROOM_D4, .gap = 0.35f, .arrange = BK_SEATS_ROW, .align_x = 0.5f, .align_y = 0 };
+    bk_seat_area a[4];
+    bk_seat_areas(&L, players, a);
+    for (int i = 0; i < players; i++)
+      cache[players][i] = (ly_seat_t){ a[i].r.x + LY_MAT_W * 0.5f * a[i].scale, a[i].r.y + LY_MAT_D * 0.5f * a[i].scale, a[i].scale };
+    done[players] = true;
+  }
+  return cache[players][seat];
+}
+/* the seat areas' corners (table x, z) for the cover check: x0, z0, x1, z1 */
+static inline void ly_seat_rect(int seat, int players, float *r) {
+  ly_seat_t m = ly_seat(seat, players);
+  bool side = ly_cards_beside(players);
+  r[0] = m.x - LY_MAT_W * 0.5f * m.s, r[1] = m.z - LY_MAT_D * 0.5f * m.s;
+  r[2] = m.x + (LY_MAT_W * 0.5f + (side ? LY_COL_W : 0)) * m.s, r[3] = m.z + (side ? LY_MAT_D * 0.5f : LY_ROOM_D4 - LY_MAT_D * 0.5f) * m.s;
+}
+static inline float ly_seat_scale(int seat, int players) { return ly_seat(seat, players).s; }
+/* a point on a seat's mat: dx, dz from its centre at four-seat size */
+static inline t3_vec3 ly_on_mat(int seat, int players, float dx, float dz) {
+  ly_seat_t m = ly_seat(seat, players);
+  return (t3_vec3){ m.x + dx * m.s, LY_MAT_Y + 0.02f, m.z + dz * m.s };
+}
+static inline float ly_mat_x(int seat, int players) { return ly_seat(seat, players).x; }
+static inline t3_vec3 ly_mat(int seat, int players) { return (t3_vec3){ ly_mat_x(seat, players), LY_MAT_Y, ly_seat(seat, players).z }; }
 /* a kin at home: a row along the back of the mat */
-static inline t3_vec3 ly_kin_home(int seat, int k, int players) {
-  t3_vec3 m = ly_mat(seat, players);
-  return (t3_vec3){ m.x - 1.75f + (float)k * 0.39f, LY_MAT_Y + 0.02f, m.z - 1.3f };
-}
+static inline t3_vec3 ly_kin_home(int seat, int k, int players) { return ly_on_mat(seat, players, -1.75f + (float)k * 0.39f, -1.3f); }
 /* goods piles on the mat: food, wood, clay, stone, gold left to right */
-static inline t3_vec3 ly_goods(int seat, int res, int players) {
-  t3_vec3 m = ly_mat(seat, players);
-  return (t3_vec3){ m.x - 1.6f + (float)res * 0.8f, LY_MAT_Y + 0.02f, m.z - 0.25f };
-}
-static inline t3_vec3 ly_tool(int seat, int i, int players) {
-  t3_vec3 m = ly_mat(seat, players);
-  return (t3_vec3){ m.x - 1.65f + (float)i * 0.5f, LY_MAT_Y + 0.02f, m.z + 0.75f };
-}
+static inline t3_vec3 ly_goods(int seat, int res, int players) { return ly_on_mat(seat, players, -1.6f + (float)res * 0.8f, -0.25f); }
+static inline t3_vec3 ly_tool(int seat, int i, int players) { return ly_on_mat(seat, players, -1.65f + (float)i * 0.5f, 0.75f); }
 /* the field track: 0..10 along the front edge */
-static inline t3_vec3 ly_field(int seat, int level, int players) {
-  t3_vec3 m = ly_mat(seat, players);
-  return (t3_vec3){ m.x - 1.9f + (float)level * 0.38f, LY_MAT_Y + 0.02f, m.z + 1.45f };
-}
+static inline t3_vec3 ly_field(int seat, int level, int players) { return ly_on_mat(seat, players, -1.9f + (float)level * 0.38f, 1.45f); }
 /* built huts: a block at the mat's right */
 static inline t3_vec3 ly_hut(int seat, int i, int players) {
-  t3_vec3 m = ly_mat(seat, players);
-  return (t3_vec3){ m.x + 0.2f + (float)(i % 5) * 0.4f, LY_MAT_Y + 0.02f, m.z + 0.78f + (float)(i / 5) * 0.4f };
+  return ly_on_mat(seat, players, 0.2f + (float)(i % 5) * 0.4f, 0.78f + (float)(i / 5) * 0.4f);
 }
-/* cards a seat holds: a fanned row just past the mat's front edge */
-static inline t3_vec3 ly_held_card(int seat, int i, int players) {
-  t3_vec3 m = ly_mat(seat, players);
-  return (t3_vec3){ m.x - 1.75f + (float)i * 0.26f, LY_MAT_Y + 0.01f + (float)i * 0.004f, m.z + 2.25f };
+/* card i of the count a seat holds: a fanned row just past the mat's front edge (four seats), or a column fanned down
+ * beside the mat's right edge (two or three) */
+#define LY_HELD_SCALE 0.6f
+static inline t3_vec3 ly_held_card(int seat, int i, int count, int players) {
+  t3_vec3 p;
+  if (ly_cards_beside(players)) {
+    float ch = LY_CARD_D * LY_HELD_SCALE, room = LY_MAT_D - ch, step = count > 1 ? room / (float)(count - 1) : 0;
+    if (step > 0.45f) step = 0.45f;
+    p = ly_on_mat(seat, players, LY_MAT_W * 0.5f + 0.12f + LY_CARD_W * LY_HELD_SCALE * 0.5f, -LY_MAT_D * 0.5f + ch * 0.5f + (float)i * step);
+  } else
+    p = ly_on_mat(seat, players, -1.75f + (float)i * 0.26f, 2.25f);
+  p.y = LY_MAT_Y + 0.01f + (float)i * 0.004f;
+  return p;
+}
+/* a piece's scale where it stands: the mat's scale on a mat, 1 on the board, eased between */
+static inline float ly_scale_at(t3_vec3 p, int seat, int players) {
+  float t = (p.z - (LY_BOARD_Z1 + 0.3f)) / 0.9f;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  return 1 + (ly_seat_scale(seat, players) - 1) * t;
 }
 
 #endif

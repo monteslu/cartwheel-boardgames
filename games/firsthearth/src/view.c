@@ -8,6 +8,7 @@
 
 #include "boardkit/bk_view.h"
 #include "cartwheel/audio.h"
+#include "cartwheel/debug.h"
 #include "cartwheel/pick3d.h"
 #include "cartwheel/platform.h"
 #include "cartwheel/prompt.h"
@@ -36,6 +37,9 @@ typedef struct glide {
 } glide;
 
 int view_stage, view_texcs;
+/* the seat-area check (tests/seat-shots.mjs): the share of the screen the seats' mats (with their held cards) cover,
+ * the smallest mat scale, and the share the seat panels along the top cover */
+static float seat_cover, seat_scale, seat_hud_cover;
 static struct {
   cw_tree *tree;
   cw_node world, camera, root;
@@ -366,6 +370,9 @@ static void props(cw_node root) {
 cw_node view_camera(void) { return V.camera; }
 
 void view_init(cw_tree *t) {
+  cw_debug_f32("bk.seat_cover", &seat_cover);
+  cw_debug_f32("bk.seat_scale", &seat_scale);
+  cw_debug_f32("bk.seat_hud_cover", &seat_hud_cover);
   memset(&V, 0, sizeof V);
   V.tree = t;
   V.world = cw_node_get(cw_tree_root(t), "World");
@@ -519,25 +526,28 @@ void view_start(const tg_game *g) {
   int n = g->players;
   t3_material *hide = matte(0xffffff, 1.0f);
   t3_material_set_map(hide, texture("textures/mat.png"));
-  t3_geometry *mg = t3_plane_geometry_new(LY_MAT_W, LY_MAT_D, 1, 1);
-  flip_v(mg);
   t3_geometry *tslab = t3_box_geometry_new(0.36f, 0.05f, 0.24f, 1, 1, 1);
   t3_geometry *peg = t3_cylinder_geometry_new(0.11f, 0.12f, 0.12f, 16, 1, false);
   t3_geometry *dot = t3_cylinder_geometry_new(0.04f, 0.04f, 0.01f, 8, 1, false);
   for (int s = 0; s < n; s++) {
     V.mat[s] = group(V.root, "Mat");
     t3_vec3 m = ly_mat(s, n);
+    float ms = ly_seat_scale(s, n); /* fewer seats, a bigger mat and everything on it */
+    t3_geometry *mg = t3_plane_geometry_new(LY_MAT_W * ms, LY_MAT_D * ms, 1, 1);
+    flip_v(mg);
     cw_node mm = mesh_node(V.mat[s], "Hide", mg, hide, false, true);
+    t3_release(mg);
     cw_node3d_set_rotation(mm, v3(-1.5708f, 0, 0));
     cw_node3d_set_position(mm, v3(m.x, LY_MAT_Y, m.z));
     /* a band of the seat's colour along the mat's back edge */
-    t3_geometry *band = t3_box_geometry_new(LY_MAT_W - 0.3f, 0.02f, 0.14f, 1, 1, 1);
+    t3_geometry *band = t3_box_geometry_new((LY_MAT_W - 0.3f) * ms, 0.02f, 0.14f * ms, 1, 1, 1);
     cw_node bn = mesh_node(V.mat[s], "Band", band, V.seat_mat[s], false, true);
-    cw_node3d_set_position(bn, v3(m.x, LY_MAT_Y + 0.01f, m.z - LY_MAT_D * 0.5f + 0.12f));
+    cw_node3d_set_position(bn, v3(m.x, LY_MAT_Y + 0.01f, m.z + (-LY_MAT_D * 0.5f + 0.12f) * ms));
     t3_release(band);
     for (int l = 0; l <= TR_MAX_FIELD; l++) { /* the field track's holes */
       cw_node d = mesh_node(V.mat[s], "Hole", dot, V.peg_mat, false, true);
       cw_node3d_set_position(d, ly_field(s, l, n));
+      cw_node3d_set_scale(d, v3(ms, 1, ms));
     }
     for (int k = 0; k < TR_MAX_KIN; k++) {
       char nm[16];
@@ -555,11 +565,13 @@ void view_start(const tg_game *g) {
       for (int k = 0; k < 4; k++) {
         V.tool[s][i][k] = mesh_node(V.root, "Tool", tslab, V.slab_mat, true, true);
         t3_vec3 p = ly_tool(s, i, n);
-        cw_node3d_set_position(V.tool[s][i][k], v3(p.x, p.y + 0.025f + k * 0.052f, p.z));
+        cw_node3d_set_position(V.tool[s][i][k], v3(p.x, p.y + (0.025f + k * 0.052f) * ms, p.z));
+        cw_node3d_set_scale(V.tool[s][i][k], v3(ms, ms, ms));
         cw_node3d_set_rotation(V.tool[s][i][k], v3(0, (k & 1) * 0.12f - 0.06f, 0));
         show(V.tool[s][i][k], false);
       }
     V.field_peg[s] = mesh_node(V.root, "FieldPeg", peg, V.seat_mat[s], true, true);
+    cw_node3d_set_scale(V.field_peg[s], v3(ms, ms, ms));
     V.field_g[s] = (glide){ 0 };
     bk_counter_init(&V.score[s], 0);
   }
@@ -568,7 +580,6 @@ void view_start(const tg_game *g) {
     if (!bk_ghost_set(V.ghost[k], 0.45f)) CW_FATAL("firsthearth: the ghost kin has no mesh");
     show(V.ghost[k], false);
   }
-  t3_release(mg);
   t3_release(hide);
   t3_release(tslab);
   t3_release(peg);
@@ -580,9 +591,9 @@ void view_start(const tg_game *g) {
   V.dice_n = 0;
   V.banner[0] = V.roll_text[0] = 0;
   bk_deltas_init(&V.deltas);
-  /* the camera: the whole board and the mats, from the near side */
-  float wide = n > 2 ? 1.0f : 0.92f;
-  cw_node3d_set_position(V.camera, v3(0, 21.0f * wide, 18.0f * wide));
+  /* the camera: the whole board and the mats, from the near side; the same at every seat count, so the board keeps
+   * its place and size and fewer seats' room goes to their mats */
+  cw_node3d_set_position(V.camera, v3(0, 21.0f, 18.0f));
   cw_node3d_look_at(V.camera, v3(0, 0, 2.4f), v3(0, 1, 0));
 }
 
@@ -614,7 +625,7 @@ static void on_beat(const tg_game *g) {
   /* score and goods deltas at each mat */
   for (int s = 0; s < g->players; s++) {
     int ds = z->p[s].score - a->p[s].score;
-    if (ds) bk_deltas_add(&V.deltas, to_screen(v3(ly_mat(s, g->players).x, 0.6f, LY_MAT_Z - 1.0f)), ds, ds > 0 ? rgba(0xffe080ff) : rgba(0xff8a70ff));
+    if (ds) bk_deltas_add(&V.deltas, to_screen(v3(ly_mat(s, g->players).x, 0.6f, ly_on_mat(s, g->players, 0, -1.0f).z)), ds, ds > 0 ? rgba(0xffe080ff) : rgba(0xff8a70ff));
     if (z->round == a->round)
       for (int r = 0; r < TR_NRES; r++) {
         int d = z->p[s].res[r] - a->p[s].res[r];
@@ -677,19 +688,20 @@ static void on_beat(const tg_game *g) {
     }
 }
 
-static void place_tokens(cw_node *nodes, int count, t3_vec3 base, int res) {
+static void place_tokens(cw_node *nodes, int count, t3_vec3 base, int res, float sc) {
   int shown = count < TOKENS ? count : TOKENS;
   for (int k = 0; k < TOKENS; k++) {
     show(nodes[k], k < shown);
     if (k >= shown) continue;
-    t3_vec3 p = base;
+    t3_vec3 p = { 0, 0, 0 };
     switch (res) {
     case TR_FOOD: p.y += 0.025f + k * 0.052f; p.x += (k & 1) * 0.02f; break; /* a stack of cakes */
     case TR_WOOD: p.x += (float)(k % 3 - 1) * 0.12f; p.y += 0.055f + (k / 3) * 0.1f; break;
     case TR_CLAY: p.x += (float)(k % 2) * 0.12f - 0.06f; p.y += 0.04f + (k / 2) * 0.082f; break;
     default: p.x += (float)(k % 3 - 1) * 0.15f; p.z += (float)((k / 3) % 2) * 0.15f - 0.07f; p.y += 0.07f + (k / 6) * 0.12f;
     }
-    cw_node3d_set_position(nodes[k], p);
+    cw_node3d_set_position(nodes[k], v3(base.x + p.x * sc, base.y + p.y * sc, base.z + p.z * sc)); /* the pile at its mat's scale */
+    cw_node3d_set_scale(nodes[k], v3(sc, sc, sc));
     if (res == TR_WOOD) cw_node3d_set_rotation(nodes[k], v3(1.5708f, 0, (k / 3) & 1 ? 0.3f : -0.2f));
     else if (res >= TR_STONE) cw_node3d_set_rotation(nodes[k], v3(k * 0.7f, k * 1.3f, 0));
     else cw_node3d_set_rotation(nodes[k], v3(0, k * 0.4f, 0));
@@ -726,9 +738,11 @@ void view_update(const tg_game *g, float dt) {
       if (!on) continue;
       t3_vec3 p = V.kin_g[seat][j].pos;
       cw_node3d_set_position(V.kin[seat][j], p);
+      float ks = 1.2f * ly_scale_at(p, seat, n); /* at home a kin is its mat's size; on the board, the board's */
+      cw_node3d_set_scale(V.kin[seat][j], v3(ks, ks, ks));
     }
     /* goods */
-    for (int r = 0; r < TR_NRES; r++) place_tokens(V.tok[seat][r], s->p[seat].res[r], ly_goods(seat, r, n), r);
+    for (int r = 0; r < TR_NRES; r++) place_tokens(V.tok[seat][r], s->p[seat].res[r], ly_goods(seat, r, n), r, ly_seat_scale(seat, n));
     /* tools: each tool a stack of its strength */
     for (int i = 0; i < 3; i++)
       for (int k2 = 0; k2 < 4; k2++) show(V.tool[seat][i][k2], i < s->p[seat].ntools && k2 < s->p[seat].tools[i]);
@@ -742,10 +756,15 @@ void view_update(const tg_game *g, float dt) {
     bk_counter_update(&V.score[seat], dt);
   }
   /* cards: on offer, held, or gone */
-  int held[TR_MAX_P] = { 0 };
+  int held[TR_MAX_P] = { 0 }, holds[TR_MAX_P] = { 0 };
   int owner[TR_NCARDS];
   for (int c = 0; c < TR_NCARDS; c++) owner[c] = -1;
   for (int c = 0; c < TR_NCARDS; c++) owner[c] = s->card_owner[c];
+  for (int c = 0; c < TR_NCARDS; c++) {
+    bool on_offer = false;
+    for (int i = 0; i < 4; i++) on_offer |= s->card_slot[i] == c;
+    if (!on_offer && owner[c] >= 0 && owner[c] < TR_MAX_P) holds[owner[c]]++;
+  }
   for (int c = 0; c < TR_NCARDS; c++) {
     int slot = -1;
     for (int i = 0; i < 4; i++)
@@ -753,7 +772,7 @@ void view_update(const tg_game *g, float dt) {
     t3_vec3 deckp = v3(-10.4f, 0.32f, 2.85f);
     bool vis = true;
     if (slot >= 0) glide_to(&V.card_g[c], v3(LY_SITE[TR_S_CARD0 + slot][0], LY_BOARD_Y + 0.002f, LY_SITE[TR_S_CARD0 + slot][1]), 0.6f, 0.6f, 0);
-    else if (owner[c] >= 0) glide_to(&V.card_g[c], ly_held_card(owner[c], held[owner[c]]++, n), 0.7f, 1.0f, 0.1f);
+    else if (owner[c] >= 0) glide_to(&V.card_g[c], ly_held_card(owner[c], held[owner[c]]++, holds[owner[c]], n), 0.7f, 1.0f, 0.1f);
     else if (s->card_left[c]) {
       vis = false;
       V.card_g[c] = (glide){ .pos = deckp, .from = deckp, .to = deckp, .placed = true };
@@ -765,7 +784,7 @@ void view_update(const tg_game *g, float dt) {
     glide_step(&V.card_g[c], dt);
     show(V.card[c], vis);
     if (vis) cw_node3d_set_position(V.card[c], V.card_g[c].pos);
-    float cs = slot < 0 && owner[c] >= 0 ? 0.6f : 1.0f;
+    float cs = slot < 0 && owner[c] >= 0 ? LY_HELD_SCALE * ly_seat_scale(owner[c], n) : 1.0f;
     if (vis) cw_node3d_set_scale(V.card[c], v3(cs, 1, cs));
   }
   int deck = 0;
@@ -793,7 +812,7 @@ void view_update(const tg_game *g, float dt) {
     show(V.hut[b], vis);
     if (!vis) continue;
     float r2 = ease(V.hut_rise[b]);
-    if (pile < 0) scale = 0.8f; /* a built hut on its mat */
+    if (pile < 0) scale = 0.8f * ly_scale_at(V.hut_g[b].pos, hut_owner[b], n); /* a built hut on its mat, at the mat's scale */
     float sy = scale * (hut_owner[b] >= 0 && pile < 0 ? (V.hut_g[b].moving ? 0.25f : 0.25f + 0.75f * r2 + 0.08f * sinf(r2 * 3.14159f)) : 1.0f);
     cw_node3d_set_position(V.hut[b], V.hut_g[b].pos);
     cw_node3d_set_scale(V.hut[b], v3(scale, sy, scale));
@@ -831,9 +850,13 @@ void view_update(const tg_game *g, float dt) {
     }
   }
   /* the first player's stone */
-  glide_to(&V.first_g, v3(ly_mat(s->first, n).x + LY_MAT_W * 0.5f - 0.35f, LY_MAT_Y + 0.05f, LY_MAT_Z - 1.35f), 0.8f, 0.8f, 0);
+  t3_vec3 fsp = ly_on_mat(s->first, n, LY_MAT_W * 0.5f - 0.35f, -1.35f);
+  fsp.y = LY_MAT_Y + 0.05f;
+  glide_to(&V.first_g, fsp, 0.8f, 0.8f, 0);
   glide_step(&V.first_g, dt);
   cw_node3d_set_position(V.first_stone, V.first_g.pos);
+  float fss = ly_seat_scale(s->first, n);
+  cw_node3d_set_scale(V.first_stone, v3(fss, fss, fss));
   /* the cursor's marker and the ghost preview */
   int t = tg_cursor(g);
   bool human = g->turn >= 0 && !tg_seat_cpu(g, g->turn);
@@ -991,6 +1014,25 @@ static const char *const HELP[] = {
   "At the end: 1 point per good, different lore marks score their count squared, kin roles multiply.",
 };
 
+/* the seat panels along the top (canvas units): the four-seat row's width, down to just above the board's top edge;
+ * the person against CPUs gets the most room where the row lets it */
+static void hud_seats(const tg_game *g, cw_vec2 sz, bk_seat_area out[4]) {
+  float u = sz.y / 720.0f;
+  bk_seat_layout L = { .space = { sz.x * 0.5f - 621 * u, 10 * u, 1242 * u, 84 * u }, .w = 300 * u, .h = 64 * u, .gap = 14 * u,
+                       .arrange = BK_SEATS_ROW, .align_x = 0.5f, .align_y = 0 };
+  int people = 0;
+  for (int i = 0; i < g->players; i++) people += !tg_seat_cpu(g, i);
+  for (int i = 0; i < g->players; i++) L.weight[i] = g->players < 4 && people == 1 && !tg_seat_cpu(g, i) ? 1.15f : 1;
+  bk_seat_areas(&L, g->players, out);
+}
+static float hud_seats_bottom(const tg_game *g, cw_vec2 sz) {
+  bk_seat_area a[4];
+  hud_seats(g, sz, a);
+  float b = 0;
+  for (int i = 0; i < g->players; i++) b = fmaxf(b, a[i].r.y + a[i].r.h);
+  return b;
+}
+
 void view_hud(const tg_game *g, float dt) {
   if (!g->match) return;
   cw_vec2 sz = cw_r2d_canvas_size();
@@ -998,11 +1040,12 @@ void view_hud(const tg_game *g, float dt) {
   const tr_state *s = &g->shown;
   int n = g->players;
   view_stage = 10;
-  /* seats along the top */
-  float w = 300 * u, h = 64 * u, gap = 14 * u, x0 = sz.x * 0.5f - (n * w + (n - 1) * gap) * 0.5f;
-  x0 = 2 * floorf(x0 * 0.5f);
+  /* seats along the top: four fill the width; fewer grow (bk_seat_areas) down to the board's top edge, text and all */
+  bk_seat_area pa[4];
+  hud_seats(g, sz, pa);
   for (int i = 0; i < n; i++) {
-    float x = x0 + i * (w + gap), y = 10 * u;
+    float k = pa[i].scale, x = 2 * floorf(pa[i].r.x * 0.5f), y = pa[i].r.y, w = pa[i].r.w, h = pa[i].r.h;
+    u = sz.y / 720.0f * k; /* this panel's unit */
     bool turn = !g->over && g->turn == i && !tg_busy(g);
     panel(x, y, w, h, 1);
     if (turn) cw_r2d_round_rect_lines((cw_rect){ x - 2 * u, y - 2 * u, w + 4 * u, h + 4 * u }, h * 0.2f, 3 * u, 6, rgba(SEAT_RGBA[i]));
@@ -1019,6 +1062,19 @@ void view_hud(const tg_game *g, float dt) {
     snprintf(line, sizeof line, "kin %d   food %d   field %d   tools %d   cards %d", p->kin, p->res[TR_FOOD], p->field, tr_tool_total(p), p->ncards);
     text(line, x + 12 * u, y + 37 * u, 15 * u, rgba(0xe8dcc4ff), CW_ALIGN_LEFT);
   }
+  u = sz.y / 720.0f;
+  seat_cover = seat_hud_cover = 0, seat_scale = 9;
+  for (int i = 0; i < n; i++) {
+    float r[4];
+    ly_seat_rect(i, n, r);
+    cw_vec2 q[4] = { to_screen(v3(r[0], LY_MAT_Y, r[1])), to_screen(v3(r[2], LY_MAT_Y, r[1])), to_screen(v3(r[2], LY_MAT_Y, r[3])), to_screen(v3(r[0], LY_MAT_Y, r[3])) };
+    float a2 = 0;
+    for (int k = 0; k < 4; k++) a2 += q[k].x * q[(k + 1) % 4].y - q[(k + 1) % 4].x * q[k].y;
+    seat_cover += fabsf(a2) * 0.5f / (sz.x * sz.y);
+    seat_hud_cover += pa[i].r.w * pa[i].r.h / (sz.x * sz.y);
+    seat_scale = fminf(seat_scale, ly_seat_scale(i, n));
+  }
+  float drop = hud_seats_bottom(g, sz) - 74 * u; /* the roll line and the banner sit under the seat panels */
   /* the place names on the board, small, at each place top edge */
   if (!g->over && !g->help) {
     /* each place's name, and under it what a die brings there in plain words */
@@ -1046,17 +1102,18 @@ void view_hud(const tg_game *g, float dt) {
   /* each mat's goods: a chip in front of each pile with the good's own icon, its count and its name */
   for (int i = 0; i < n; i++)
     for (int r = 0; r < TR_NRES; r++) {
+      float ms = ly_seat_scale(i, n), mu = u * ms; /* the chips grow with their mat */
       t3_vec3 at = ly_goods(i, r, n);
-      at.z += 0.36f;
+      at.z += 0.36f * ms;
       cw_vec2 p = to_screen(at);
       /* (the piles sit about 40 canvas units apart with four mats: an icon of its own shape and a big count; the
        * top panel and the how-to-play card name them) */
-      float cw = 38 * u, ch = 28 * u;
-      cw_r2d_round_rect((cw_rect){ p.x - cw * 0.5f, p.y - ch * 0.5f, cw, ch }, 6 * u, 6, cw_rgba(0.1f, 0.065f, 0.04f, 0.82f));
-      good_icon(r, cw_v2(p.x - 9 * u, p.y), 8.5f * u);
+      float cw = 38 * mu, ch = 28 * mu;
+      cw_r2d_round_rect((cw_rect){ p.x - cw * 0.5f, p.y - ch * 0.5f, cw, ch }, 6 * mu, 6, cw_rgba(0.1f, 0.065f, 0.04f, 0.82f));
+      good_icon(r, cw_v2(p.x - 9 * mu, p.y), 8.5f * mu);
       char num[8];
       snprintf(num, sizeof num, "%d", s->p[i].res[r]);
-      text(num, p.x + 9 * u, p.y - 12 * u, 21 * u, rgba(0xfff4dcff), CW_ALIGN_CENTER);
+      text(num, p.x + 9 * mu, p.y - 12 * mu, 21 * mu, rgba(0xfff4dcff), CW_ALIGN_CENTER);
     }
   view_stage = 12;
   /* the round and the deck */
@@ -1071,13 +1128,13 @@ void view_hud(const tg_game *g, float dt) {
   /* the roll line and the round banner, eased in and out */
   if (V.roll_text[0] && V.roll_t < 3.0f) {
     float a = clampf(V.roll_t * 3, 0, 1) * clampf((3.0f - V.roll_t) * 2, 0, 1);
-    panel(sz.x * 0.5f - 300 * u, 84 * u, 600 * u, 38 * u, a);
-    text(V.roll_text, sz.x * 0.5f, 92 * u, 20 * u, cw_rgba(1, 0.95f, 0.85f, a), CW_ALIGN_CENTER);
+    panel(sz.x * 0.5f - 300 * u, 84 * u + drop, 600 * u, 38 * u, a);
+    text(V.roll_text, sz.x * 0.5f, 92 * u + drop, 20 * u, cw_rgba(1, 0.95f, 0.85f, a), CW_ALIGN_CENTER);
   }
   if (V.banner[0] && V.banner_t < 2.4f && !g->over) {
     float a = clampf(V.banner_t * 2, 0, 1) * clampf((2.4f - V.banner_t) * 2.0f, 0, 1);
-    panel(sz.x * 0.5f - 380 * u, 128 * u, 760 * u, 44 * u, a);
-    text(V.banner, sz.x * 0.5f, 137 * u, 21 * u, cw_rgba(1, 0.9f, 0.7f, a), CW_ALIGN_CENTER);
+    panel(sz.x * 0.5f - 380 * u, 128 * u + drop, 760 * u, 44 * u, a);
+    text(V.banner, sz.x * 0.5f, 137 * u + drop, 21 * u, cw_rgba(1, 0.9f, 0.7f, a), CW_ALIGN_CENTER);
   }
   view_stage = 14;
   bk_deltas_draw(&V.deltas, font(), 26 * u);
