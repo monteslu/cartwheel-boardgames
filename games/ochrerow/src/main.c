@@ -451,7 +451,10 @@ static void build_table(void) {
     for (int y = 0; y < HH; y++)
       for (int x = 0; x < HW; x++) {
         float dx = fmaxf(0, fabsf((float)x + 0.5f - HW * 0.5f) - HW * 0.36f), dy = fmaxf(0, fabsf((float)y + 0.5f - HH * 0.5f) - HH * 0.36f);
+        /* a rim of light round the piece: brightest at its edge, fading outward, and only a faint wash inside */
         float d = sqrtf(dx * dx + dy * dy) / (HW * 0.14f), a = d >= 1 ? 0 : (1 - d) * (1 - d);
+        float ix = HW * 0.36f - fabsf((float)x + 0.5f - HW * 0.5f), iy = HH * 0.36f - fabsf((float)y + 0.5f - HH * 0.5f);
+        if (ix > 0 && iy > 0) { float e = fminf(ix, iy) / (HW * 0.06f); a = e >= 1 ? 0.12f : 0.12f + 0.88f * (1 - e) * (1 - e); }
         uint8_t *o = &px[(y * HW + x) * 4];
         o[0] = o[1] = o[2] = 255, o[3] = (uint8_t)lroundf(255 * a);
       }
@@ -931,7 +934,7 @@ static void sync(float dt) {
     if (t >= TG_HAND && t < TG_GOOD) p.z -= 0.2f;
     cw_node3d_set_position(V.halo[t], (t3_vec3){p.x, t >= TG_HAND && t < TG_GOOD ? 0.03f : t >= TG_GOOD && t < TG_REST ? 0.04f : t == TG_REST ? 0.05f : 0.012f, p.z});
     cw_node3d_set_scale(V.halo[t], (t3_vec3){sx, sz, 1});
-    cw_node_set(V.halo[t], "opacity", cw_val_float(0.55f * V.halo_k[t]));
+    cw_node_set(V.halo[t], "opacity", cw_val_float(0.5f * V.halo_k[t]));
   }
   for (int i = 0; i < 3; i++) {
     bool on = V.flow == FLOW_PLAY && or_target_active(&V.g, TG_OK + i);
