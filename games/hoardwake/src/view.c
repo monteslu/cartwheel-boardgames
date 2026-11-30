@@ -11,6 +11,7 @@
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/audio.h"
+#include "cartwheel/debug.h"
 #include "cartwheel/prompt.h"
 #include "cartwheel/render3d.h"
 #include "cartwheel/shell.h"
@@ -106,12 +107,13 @@ static const char *who_tag(const hg_game *g, int p, char *buf, size_t cap) {
   else snprintf(buf, cap, "Player %d", g->ctl[p] + 1);
   return buf;
 }
-static float tag_pill(const char *t, float x, float y) {
-  float w = text_w(t, 15) + 12;
-  cw_r2d_round_rect((cw_rect){ x, y, w, 21 }, 10, 6, cw_hex(0xe8dcc0ff));
-  text(t, x + 6, y + 1, 15, cw_hex(0x2a2010ff), CW_ALIGN_LEFT);
+static float tag_pill_k(const char *t, float x, float y, float k) { /* k: the size it is drawn at */
+  float w = text_w(t, 15 * k) + 12 * k;
+  cw_r2d_round_rect((cw_rect){ x, y, w, 21 * k }, 10 * k, 6, cw_hex(0xe8dcc0ff));
+  text(t, x + 6 * k, y + 1 * k, 15 * k, cw_hex(0x2a2010ff), CW_ALIGN_LEFT);
   return w;
 }
+static float tag_pill(const char *t, float x, float y) { return tag_pill_k(t, x, y, 1); }
 static uint32_t kind_rgba(int t) {
   switch (HW_CARD[t].kind) {
   case K_START: return 0x6a6058ff;
@@ -307,7 +309,40 @@ static void banner(const char *msg, uint32_t col) {
   V.banner_t = 0;
 }
 
-static cw_vec2 panel_point(int p) { return cw_v2(LY_PL_X + LY_PL_W - 60, LY_PL_Y + LY_PL_H * (float)p + 40); }
+/* The burglars' panels share the column left of the board (over the dragon's panel), which cannot widen without
+ * covering the board: fewer burglars lay a panel out taller and narrower for its content (where they are and the
+ * deck on a line of their own, the points beside the gold) so everything on it grows with the panel's width
+ * (bk_seat_areas with the panel's reflowed shapes). Published as bk.seat_scale, bk.seat_cover (the share of the
+ * screen the panels cover) and bk.seat_rects (x, y, w, h per seat, in canvas pixels). */
+static float SEAT_SCALE, SEAT_COVER, SEAT_RECTS[16];
+static void seat_areas(int n, bk_seat_area out[4]) {
+  static bool published;
+  if (!published) {
+    published = true;
+    cw_debug_f32("bk.seat_scale", &SEAT_SCALE);
+    cw_debug_f32("bk.seat_cover", &SEAT_COVER);
+    cw_debug_f32_array("bk.seat_rects", SEAT_RECTS, 16);
+  }
+  bk_seat_layout L = { .space = { LY_PL_X, LY_PL_Y, LY_PL_W, LY_PL_H * 4 - 6 }, .w = LY_PL_W, .h = LY_PL_H - 6, .gap = 6, .arrange = BK_SEATS_COLUMN,
+                       .nshapes = 2, .shape = { { LY_PL_W / 1.3f, 128 }, { LY_PL_W / 1.15f, 128 } } };
+  n = n < 1 ? 1 : n > 4 ? 4 : n;
+  SEAT_SCALE = bk_seat_areas(&L, n, out);
+  cw_vec2 sz = cw_r2d_canvas_size();
+  float px = sz.x / LY_CANVAS_W; /* canvas pixels a layout unit */
+  SEAT_COVER = 0;
+  memset(SEAT_RECTS, 0, sizeof SEAT_RECTS);
+  for (int i = 0; i < n; i++) {
+    SEAT_COVER += out[i].r.w * out[i].r.h / (LY_CANVAS_W * LY_CANVAS_H);
+    SEAT_RECTS[i * 4] = out[i].r.x * px, SEAT_RECTS[i * 4 + 1] = out[i].r.y * px, SEAT_RECTS[i * 4 + 2] = out[i].r.w * px, SEAT_RECTS[i * 4 + 3] = out[i].r.h * px;
+  }
+}
+static int seat_count;
+static cw_vec2 panel_point(int p) {
+  bk_seat_area a[4];
+  seat_areas(seat_count, a);
+  const bk_rect *r = &a[p < seat_count ? p : 0].r;
+  return cw_v2(r->x + r->w - 60 * a[0].scale, r->y + 40 * a[0].scale);
+}
 
 static void launch(t3_vec3 from, t3_vec3 to, int owner, float delay, float len, float arc) {
   for (int i = 0; i < FLY_MAX; i++) {
@@ -662,18 +697,19 @@ static void card_face(int t, float x, float y, float w, float h, float a, bool h
   }
 }
 
-static void mini_card(int t, float x, float y, float a) {
-  cw_r2d_round_rect((cw_rect){ x, y, 44, 26 }, 5, 4, with_a(cw_hex(0xf4ecdcff), a));
-  cw_r2d_rect((cw_rect){ x, y, 4, 26 }, with_a(cw_hex(kind_rgba(t)), a));
+static void mini_card_k(int t, float x, float y, float a, float k) { /* k: the size it is drawn at */
+  cw_r2d_round_rect((cw_rect){ x, y, 44 * k, 26 * k }, 5 * k, 4, with_a(cw_hex(0xf4ecdcff), a));
+  cw_r2d_rect((cw_rect){ x, y, 4 * k, 26 * k }, with_a(cw_hex(kind_rgba(t)), a));
   fx_item fx[6];
   int n = card_fx(t, fx);
   if (!n) return;
-  icon(fx[0].icon, x + 16, y + 13, 20, a);
+  icon(fx[0].icon, x + 16 * k, y + 13 * k, 20 * k, a);
   char d[8];
   snprintf(d, sizeof d, "%d", fx[0].n);
-  text(d, x + 33, y + 3, 17, with_a(cw_hex(0x1c1610ff), a), CW_ALIGN_CENTER);
-  if (n > 1) cw_r2d_circle(cw_v2(x + 41, y + 4), 3, 8, with_a(cw_hex(0x3a6ab8ff), a)); /* more on it: a dot */
+  text(d, x + 33 * k, y + 3 * k, 17 * k, with_a(cw_hex(0x1c1610ff), a), CW_ALIGN_CENTER);
+  if (n > 1) cw_r2d_circle(cw_v2(x + 41 * k, y + 4 * k), 3 * k, 8, with_a(cw_hex(0x3a6ab8ff), a)); /* more on it: a dot */
 }
+static void mini_card(int t, float x, float y, float a) { mini_card_k(t, x, y, a, 1); }
 
 static int target_index(const hg_game *g, int kind, int value) {
   for (int i = 0; i < g->ntargets; i++)
@@ -899,11 +935,79 @@ static void hud_trash(const hg_game *g) {
   }
 }
 
+/* a burglar's panel laid out taller and narrower (fewer burglars), everything at the panel's scale k: the name;
+ * where they are and the deck; health and noise; gold, treasure, goods and the points; the open hand */
+static void hud_player_tall(const hg_game *g, int p, const bk_seat_area *A) {
+  const hw_state *s = &g->shown;
+  float x = A->r.x, y = A->r.y, w = A->r.w, h = A->r.h, k = A->scale;
+  bool turn = p == s->cur && !g->over && s->status[p] == ST_IN;
+  panel(x, y, w, h, 1);
+  if (turn) cw_r2d_round_rect_lines((cw_rect){ x, y, w, h }, 12, 3, 6, with_a(bk_seat_color(p), 0.95f));
+  cw_color pc = bk_seat_color(p);
+  cw_r2d_circle(cw_v2(x + 22 * k, y + 20 * k), 14 * k, 24, pc);
+  icon(ART_BURGLAR, x + 22 * k, y + 20 * k, 24 * k, 1);
+  text(who_name(p), x + 42 * k, y + 8 * k, 19 * k, turn ? cw_hex(0xffe8a0ff) : cw_hex(0xf0ece4ff), CW_ALIGN_LEFT);
+  char tg[24], d[32];
+  tag_pill_k(who_tag(g, p, tg, sizeof tg), x + 48 * k + text_w(who_name(p), 19 * k), y + 9 * k, k);
+  const char *where = s->status[p] == ST_ESCAPED ? "escaped" : s->status[p] == ST_OUT ? (s->ko_deep[p] ? "lost in the depths" : "rescued")
+                    : s->room[p] == HW_OUTSIDE ? "at the gate" : HW_ROOM[s->room[p]].deep ? "in the depths" : "upper halls";
+  text(where, x + 12 * k, y + 31 * k, 15 * k, s->status[p] == ST_OUT ? cw_hex(0xff9080ff) : s->status[p] == ST_ESCAPED ? cw_hex(0xa0f0a0ff) : cw_hex(0xc8bca8ff), CW_ALIGN_LEFT);
+  snprintf(d, sizeof d, "deck %d", hw_count(s, p, Z_DECK) + hw_count(s, p, Z_DISC));
+  text(d, x + w - 10 * k, y + 31 * k, 15 * k, cw_hex(0xa89880ff), CW_ALIGN_RIGHT);
+  /* health: ten pips, wounds red; noise in the tray */
+  float hy = y + 52 * k;
+  for (int i = 0; i < HW_HEALTH; i++)
+    cw_r2d_round_rect((cw_rect){ x + 12 * k + (float)i * 15 * k, hy + 3 * k, 12 * k, 14 * k }, 3 * k, 3, i < s->wounds[p] ? cw_hex(0xd8343aff) : cw_hex(0x4a4038ff));
+  snprintf(d, sizeof d, "%d/%d", s->wounds[p], HW_HEALTH);
+  text(d, x + 166 * k, hy, 15 * k, s->wounds[p] >= 7 ? cw_hex(0xff8070ff) : cw_hex(0xc8bca8ff), CW_ALIGN_LEFT);
+  snprintf(d, sizeof d, "%d", s->pile[p]);
+  float nx = x + w - 10 * k - text_w(d, 17 * k);
+  text(d, nx, hy, 17 * k, cw_hex(0xffffffff), CW_ALIGN_LEFT);
+  icon(ART_CUBE, nx - 13 * k, hy + 10 * k, 20 * k, 1);
+  cw_r2d_circle(cw_v2(nx - 13 * k, hy + 10 * k), 5 * k, 10, pc);
+  /* gold, treasure, goods; the points on the right */
+  float gy = y + 74 * k, cx = x + 12 * k;
+  icon(ART_GOLD, cx + 10 * k, gy + 10 * k, 22 * k, 1);
+  snprintf(d, sizeof d, "%d", s->gold[p]);
+  text(d, cx + 23 * k, gy, 18 * k, cw_hex(0xffe090ff), CW_ALIGN_LEFT);
+  cx += 52 * k;
+  for (int i = 0; i < 2; i++)
+    if (s->carry[p][i] != HW_NO) {
+      cw_color gc = cw_hex(hb_gem_rgb(HW_ROOM[s->carry[p][i]].value) << 8 | 0xff);
+      cw_r2d_circle(cw_v2(cx + 10 * k, gy + 10 * k), 12 * k, 20, with_a(gc, 0.35f));
+      icon(ART_GEM, cx + 10 * k, gy + 10 * k, 22 * k, 1);
+      snprintf(d, sizeof d, "%d", HW_ROOM[s->carry[p][i]].value);
+      text(d, cx + 23 * k, gy, 18 * k, cw_hex(0xffffffff), CW_ALIGN_LEFT);
+      cx += 52 * k;
+    }
+  if (s->keys[p]) icon(ART_KEY, cx + 10 * k, gy + 10 * k, 22 * k, 1), cx += 26 * k;
+  if (s->satchels[p]) icon(ART_SATCHEL, cx + 10 * k, gy + 10 * k, 22 * k, 1), cx += 26 * k;
+  if (s->crown_pts[p]) icon(ART_CROWN, cx + 10 * k, gy + 10 * k, 22 * k, 1), cx += 26 * k;
+  snprintf(d, sizeof d, "%d", hw_score(s, p));
+  float sx = x + w - 10 * k - text_w(d, 18 * k);
+  text(d, sx, gy, 18 * k, cw_hex(0xffe8a0ff), CW_ALIGN_LEFT);
+  icon(ART_STAR, sx - 14 * k, gy + 10 * k, 22 * k, 1);
+  /* the open hand: the next five, face up (the one playing: the cards played this turn) */
+  if (s->status[p] != ST_IN) return;
+  float hx = x + 12 * k, hyy = y + 98 * k;
+  (void)h;
+  if (turn) {
+    for (int t = 0; t < HW_NCARDS; t++)
+      for (int i = 0; i < s->played[t] && hx < x + w - 46 * k; i++) mini_card_k(t, hx, hyy, 0.8f, k), hx += 48 * k;
+  } else
+    for (int t = 0; t < HW_NCARDS; t++)
+      for (int i = 0; i < s->zone[p][Z_HAND][t] && hx < x + w - 46 * k; i++) mini_card_k(t, hx, hyy, 1, k), hx += 48 * k;
+}
+
 /* the burglars: colour, name, where they are, wounds, gold, treasure, goods, points, noise, the open hand */
 static void hud_players(const hg_game *g) {
   const hw_state *s = &g->shown;
+  bk_seat_area A[4];
+  seat_count = g->players;
+  seat_areas(g->players, A);
   for (int p = 0; p < g->players; p++) {
-    float x = LY_PL_X, y = LY_PL_Y + LY_PL_H * (float)p, w = LY_PL_W, h = LY_PL_H - 6;
+    if (A[p].shape) { hud_player_tall(g, p, &A[p]); continue; }
+    float x = A[p].r.x, y = A[p].r.y, w = A[p].r.w, h = A[p].r.h;
     bool turn = p == s->cur && !g->over && s->status[p] == ST_IN;
     panel(x, y, w, h, 1);
     if (turn) cw_r2d_round_rect_lines((cw_rect){ x, y, w, h }, 12, 3, 6, with_a(bk_seat_color(p), 0.95f));
