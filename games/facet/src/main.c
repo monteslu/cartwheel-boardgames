@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boardkit/bk_contrast.h"
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
@@ -340,6 +341,7 @@ static void gem_icon(cw_vec2 c, float r, int colour, float alpha) {
 
 static cw_text_metrics text_c(cw_font f, const char *s, float x, float y, float size, cw_color col, cw_text_align al) {
   cw_text_style st = {.size = size, .color = col, .align = al, .own_backdrop = true, .fixed_size = true};
+  bk_text_outline(&st); /* words straight on the mats and the table read against an outline of their own (bk_contrast.h) */
   cw_text_metrics m = cw_font_measure(f, s, &st);
   float ox = al == CW_ALIGN_CENTER ? m.width * 0.5f : al == CW_ALIGN_RIGHT ? m.width : 0;
   st.align = CW_ALIGN_LEFT;
@@ -1102,7 +1104,7 @@ static void hud_mats(const gm_state *st, float u) {
         float gap = (y_bot - y_top) / 3.0f; /* never more than the row gap allows: lines stay apart on a far mat */
         float size = fmaxf(22 * u, fminf(r == 2 ? 28 * u : 25 * u, gap * (r == 2 ? 1.0f : 0.88f)));
         cw_text_style ts = {.size = size, .color = v || (r == 2 && !empty) ? col : dim, .own_backdrop = true,
-                            .outline_width = 2 * u, .outline_color = cw_rgba(0.06f, 0.03f, 0.01f, 0.9f)};
+                            .outline_width = size * 0.1f, .outline_color = cw_rgba(0.06f, 0.03f, 0.01f, 0.9f)};
         cw_text_metrics mt = cw_font_measure(r == 2 ? V.serif : V.sans, b, &ts);
         cw_r2d_text(r == 2 ? V.serif : V.sans, b, cw_v2(p.x - mt.width * 0.5f, p.y - mt.height * 0.5f), &ts);
       }

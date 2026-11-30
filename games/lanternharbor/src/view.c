@@ -1607,12 +1607,11 @@ void view_hud(const mg_game *g) {
       bool any = pl->goods[gd] > 0;
       cw_rect br = { q.x - 14 * u, q.y - 12 * u, 28 * u, 26 * u };
       cw_color bc = hexc(GOOD_HEX[gd]);
-      bc.a = any ? 1 : 0.4f;
+      if (!any) bc = (cw_color){ bc.r * 0.5f + 0.2f, bc.g * 0.5f + 0.2f, bc.b * 0.5f + 0.2f, 0.92f }; /* none held: a greyed badge, still solid enough for its 0 to read */
       cw_r2d_round_rect(br, 8 * u, 8, bc);
       cw_r2d_round_rect_lines(br, 8 * u, 1.6f * u, 8, cw_rgba(0.07f, 0.05f, 0.03f, any ? 1 : 0.5f));
       snprintf(line, sizeof line, "%d", pl->goods[gd]);
       cw_color ink = LIGHT[gd] ? cw_rgba(0.12f, 0.07f, 0.03f, 1) : cw_rgba(1, 0.97f, 0.9f, 1);
-      if (!any) ink.a = 0.7f;
       put_text(line, (cw_vec2){ q.x, q.y - 12 * u }, (cw_text_style){ .size = 21 * u, .color = ink, .align = CW_ALIGN_CENTER });
     }
     /* the coins: the count on a gold coin, as the market's cost badges */

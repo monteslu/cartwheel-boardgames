@@ -14,6 +14,7 @@
 #include "cartwheel/resource.h"
 #include "cartwheel/shell.h"
 #include "cartwheel/ui.h"
+#include "boardkit/bk_contrast.h"
 #include "boardkit/bk_shell.h"
 #include "three.h"
 
@@ -890,8 +891,11 @@ void view_hud(const mg_game *g) {
       cw_vec2 at = project((t3_vec3){ c.x, BOARD_TOP, c.z + 0.66f });
       char pen[8];
       snprintf(pen, sizeof pen, "-%d", PEN[i]);
-      /* dark ink straight on the light board (no outline: an outline round dark ink blots it), above the text floor */
-      put_text(pen, (cw_vec2){ at.x, at.y - 12 * u }, (cw_text_style){ .size = 17 * u, .color = cw_rgba(0.45f, 0.08f, 0.05f, 1), .align = CW_ALIGN_CENTER });
+      /* dark ink on the board, with a thin pale outline: the lit plaster is a mid tone that dark ink alone does not clear
+       * at 4.5:1 (bk_contrast.h) */
+      cw_text_style ps = { .size = 17 * u, .color = cw_rgba(0.45f, 0.08f, 0.05f, 1), .align = CW_ALIGN_CENTER };
+      bk_text_outline(&ps);
+      put_text(pen, (cw_vec2){ at.x, at.y - 12 * u }, ps);
     }
   }
   /* plates: name, who plays it, score */
