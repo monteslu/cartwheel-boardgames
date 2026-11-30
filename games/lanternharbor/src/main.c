@@ -234,6 +234,8 @@ static void init(void *user) {
   cw_debug_u32("game.state_hash", &M.state_hash);
   cw_debug_u32("game.shown_hash", &M.shown_hash);
   cw_debug_i32("game.replaying", &M.replaying);
+  /* where things are on screen (view.h LOOK_*: four ints a row), for tests/lanternharbor-look.mjs */
+  cw_debug_field("game.look_px", view_look_px, CW_DBG_I32, LOOK_ROWS * 4);
   cw_debug_i32("game.replay_done", &M.replay_done);
   cw_debug_i32("game.replay_match", &M.replay_match);
   cw_debug_i32("game.replay_hash_match", &M.replay_hash_match);

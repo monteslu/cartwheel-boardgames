@@ -17,6 +17,10 @@ void view_hud(const mg_game *g);
 void view_attract(void);
 /* the How to play title page (in the shell's 2D pass, canvas units) */
 void view_help_page(cw_vec2 canvas);
+/* where things are on screen this frame, in canvas pixels (tests/lanternharbor-look.mjs measures contrast there):
+ * LOOK_* rows of four ints each, -1 where the thing is not on the table */
+enum { LOOK_BOARD, LOOK_PLATE, LOOK_BOAT, LOOK_BARREL, LOOK_PLOT, LOOK_FOLK, LOOK_PROMPT, LOOK_FERRY, LOOK_ROWS };
+extern int view_look_px[LOOK_ROWS * 4];
 /* how many quay lanterns are lit (tests) */
 int view_lanterns_lit(void);
 

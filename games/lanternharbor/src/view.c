@@ -1512,7 +1512,54 @@ static const char *phase_prompt(const hb_state *s, ui_mode mode) {
   }
 }
 
+int view_look_px[LOOK_ROWS * 4];
+
+static void look_rect(int row, t3_vec3 lo, t3_vec3 hi) { /* the screen box round a world box */
+  float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+  for (int c = 0; c < 8; c++) {
+    cw_vec2 q = project(v3(c & 1 ? hi.x : lo.x, c & 2 ? hi.y : lo.y, c & 4 ? hi.z : lo.z));
+    x0 = fminf(x0, q.x), y0 = fminf(y0, q.y), x1 = fmaxf(x1, q.x), y1 = fmaxf(y1, q.y);
+  }
+  int *o = &view_look_px[row * 4];
+  o[0] = (int)x0, o[1] = (int)y0, o[2] = (int)(x1 - x0), o[3] = (int)(y1 - y0);
+}
+
+static void look_disc(int row, t3_vec3 c, float r, int what) { /* a piece's centre and screen radius */
+  cw_vec2 a = project(c), b = project(v3(c.x + r, c.y, c.z));
+  int *o = &view_look_px[row * 4];
+  o[0] = (int)a.x, o[1] = (int)a.y, o[2] = (int)fabsf(b.x - a.x), o[3] = what;
+}
+
+static bool look_still(const piece *p, int kind, int seat) {
+  return p->visible && !p->moving && p->settle == 0 && p->boat < 0 && key_kind(p->key) == kind && (int)(p->key >> 16 & 0xff) == seat;
+}
+
+/* the places tests/lanternharbor-look.mjs measures: seat 1's board, its plate, a piece of each sort resting on it, boat 1 */
+static void look_measure(const mg_game *g) {
+  for (int i = 0; i < LOOK_ROWS * 4; i++) view_look_px[i] = -1;
+  if (V.attract || g->players < 1) return;
+  ly_point o = V.lay.board[0];
+  look_rect(LOOK_BOARD, v3(o.x, BOARD_TOP, o.z), v3(o.x + LY_BOARD_W, BOARD_TOP, o.z + LY_BOARD_H));
+  if (V.nships > 0 && V.boat_trip[0] == 0) {
+    ly_point c = ly_ship(V.nships, 0);
+    look_rect(LOOK_BOAT, v3(c.x - 3.8f, 0.0f, c.z - 0.95f), v3(c.x + 3.8f, 0.0f, c.z + 0.95f));
+  }
+  if (V.boat_trip[HB_SHIPS] == 0) {
+    ly_point c = ly_ferry();
+    look_rect(LOOK_FERRY, v3(c.x - 3.0f, 0.0f, c.z - 0.95f), v3(c.x + 3.0f, 0.0f, c.z + 0.95f));
+  }
+  for (int gd = 0; gd < HB_GOODS && view_look_px[LOOK_BARREL * 4] < 0; gd++)
+    for (int i = 0; i < V.nbarrel[gd]; i++)
+      if (look_still(&V.barrel[gd][i], K_GOODS, 0)) { look_disc(LOOK_BARREL, v3(V.barrel[gd][i].pos.x, V.barrel[gd][i].pos.y + 0.3f, V.barrel[gd][i].pos.z), 0.2f, gd); break; }
+  for (int k = 0; k < HB_PLOT_KINDS && view_look_px[LOOK_PLOT * 4] < 0; k++)
+    for (int i = 0; i < V.nplot[k]; i++)
+      if (look_still(&V.plot[k][i], K_PLOT, 0)) { look_disc(LOOK_PLOT, V.plot[k][i].pos, SMALL_W * 0.5f, k); break; }
+  for (int i = 0; i < V.nfolk; i++)
+    if (look_still(&V.folk[i], K_PLACE_PLOT, 0) || look_still(&V.folk[i], K_PLACE_BLD, 0)) { look_disc(LOOK_FOLK, v3(V.folk[i].pos.x, V.folk[i].pos.y + 0.5f, V.folk[i].pos.z), 0.13f, 0); break; }
+}
+
 void view_hud(const mg_game *g) {
+  look_measure(g);
   cw_vec2 sz = cw_r2d_canvas_size();
   float u = sz.y / 720.0f;
   const hb_state *s = &g->shown;
@@ -1526,6 +1573,7 @@ void view_hud(const mg_game *g) {
     cw_vec2 b = project(v3(o.x + 3.9f, BOARD_TOP, o.z + 2.2f));
     cw_rect plate = { a.x, a.y, b.x - a.x, 66 * u };
     V.plate[i] = plate;
+    if (i == 0) view_look_px[LOOK_PLATE * 4] = (int)plate.x, view_look_px[LOOK_PLATE * 4 + 1] = (int)plate.y, view_look_px[LOOK_PLATE * 4 + 2] = (int)plate.w, view_look_px[LOOK_PLATE * 4 + 3] = (int)plate.h;
     cw_color sc = bk_seat_color(i);
     float glow = V.seat_glow[i];
     cw_r2d_round_rect(plate, 9 * u, 6, cw_rgba(0.07f, 0.06f, 0.09f, 0.82f + 0.15f * glow));
@@ -1678,6 +1726,8 @@ void view_hud(const mg_game *g) {
       float w = text_w(line, 21 * u) + 40 * u;
       if (w > sz.x - 20 * u) w = sz.x - 20 * u;
       cw_r2d_round_rect((cw_rect){ sz.x * 0.5f - w * 0.5f, y - 6 * u, w, 36 * u }, 12 * u, 6, cw_rgba(0.06f, 0.05f, 0.09f, 0.78f));
+      int *lp = &view_look_px[LOOK_PROMPT * 4];
+      lp[0] = (int)(sz.x * 0.5f - w * 0.5f), lp[1] = (int)(y - 6 * u), lp[2] = (int)w, lp[3] = (int)(36 * u);
       cw_prompt_text(cw_ui_font_sans(), line, mg_seat_is_cpu(g, seat) ? -1 : seat, (cw_vec2){ sz.x * 0.5f, y }, 21 * u, ink, CW_ALIGN_CENTER);
     }
   }
