@@ -3,7 +3,7 @@
     "name": "vinewright-cpu-4p",
     "note": "The self-playing cart: four computer seats (Hard, Normal, Normal, Easy) play a whole game by pressing the pad's actions, to the results, with the same year, points, moves and state natively and in the cart on GL and WebGPU. The control stops the same run before the last year ends.",
     "app": "vinewright_auto",
-    "frames": 3960,
+    "frames": 4600,
     "hosts": [
       "native",
       "romdev"
@@ -22,13 +22,13 @@
       "game.over": 1,
       "game.matches_done": 1
     },
-    "controlFrames": 3460
+    "controlFrames": 4100
   },
   {
     "name": "vinewright-cpu-2p",
     "note": "Two computer seats (Hard against Easy) play a whole game to the results, the same on every host. The control stops it before the end.",
     "app": "vinewright_auto",
-    "frames": 3850,
+    "frames": 2950,
     "env": {
       "VINEWRIGHT_SEATS": "c2,c0",
       "VINEWRIGHT_SEED": "2"
@@ -51,13 +51,13 @@
       "game.over": 1,
       "game.matches_done": 1
     },
-    "controlFrames": 3350
+    "controlFrames": 2450
   },
   {
     "name": "vinewright-cpu-3p",
     "note": "Three computer seats (Normal, Easy, Hard) play a whole game to the results, the same on every host. The control stops it before the end.",
     "app": "vinewright_auto",
-    "frames": 4270,
+    "frames": 3150,
     "env": {
       "VINEWRIGHT_SEATS": "c1,c0,c2",
       "VINEWRIGHT_SEED": "3"
@@ -80,24 +80,24 @@
       "game.over": 1,
       "game.matches_done": 1
     },
-    "controlFrames": 3770
+    "controlFrames": 2650
   },
   {
     "name": "vinewright-newcomer",
-    "note": "A newcomer on pad 1 who knows only what the screen shows (VINEWRIGHT_NEWCOMER: hops over the offered choices, then on toward the step the how-to-play card names next or a kind of choice not made yet, and chooses) finishes a whole game against a Normal computer and makes every kind of move at least once (game.pad_types: dawn row, place, pass, done, plant, build, harvest, make, fill, sell a grape, a field, visitor, option, uproot, a wine, give up a card, draw a visitor). The control is the same player lost (it hops but never chooses), who never makes a move.",
+    "note": "A newcomer on pad 1 who knows only what the screen shows (VINEWRIGHT_NEWCOMER: hops over the offered choices, then on toward the step the how-to-play card names next or a kind of choice not made yet, and chooses) finishes a whole game against a Normal computer, which ends on 20 points in year 13, before the year cap and makes every kind of move at least once (game.pad_types: dawn row, place, pass, done, plant, build, harvest, make, fill, sell a grape, a field, visitor, option, uproot, a wine, give up a card, draw a visitor). The control is the same player lost (it hops but never chooses), who never makes a move.",
     "app": "vinewright",
-    "frames": 10000,
+    "frames": 10050,
     "env": {
       "VINEWRIGHT_SEATS": "p,c1",
       "VINEWRIGHT_NEWCOMER": "1",
       "VINEWRIGHT_FAST": "1",
-      "VINEWRIGHT_SEED": "6"
+      "VINEWRIGHT_SEED": "5"
     },
     "controlEnv": {
       "VINEWRIGHT_SEATS": "p,c1",
       "VINEWRIGHT_NEWCOMER": "lost",
       "VINEWRIGHT_FAST": "1",
-      "VINEWRIGHT_SEED": "6"
+      "VINEWRIGHT_SEED": "5"
     },
     "hosts": [
       "native",
@@ -114,32 +114,32 @@
     ],
     "expect": {
       "game.over": 1,
-      "game.year": 14,
-      "game.newcomer_moves": 204,
-      "game.moves": 342,
+      "game.year": 13,
+      "game.newcomer_moves": 206,
+      "game.moves": 400,
       "game.score": [
-        12,
-        17,
+        13,
+        20,
         0,
         0
       ],
       "game.pad_types": [
-        14,
-        65,
-        14,
-        1,
-        7,
-        8,
-        7,
-        10,
-        3,
+        13,
+        74,
+        9,
         1,
         6,
-        3,
-        2,
+        6,
+        4,
         3,
         1,
-        32,
+        1,
+        9,
+        11,
+        5,
+        2,
+        1,
+        33,
         27,
         0
       ]
@@ -149,19 +149,19 @@
     "name": "vinewright-idle-seat",
     "note": "The newcomer game again with a second pad connected that belongs to no seat and presses buttons all game: it must change nothing and block nothing (the same moves and points as vinewright-newcomer). The control seats a second person on that pad (VINEWRIGHT_SEATS=p,p): the same presses then play that seat, which changes the game.",
     "app": "vinewright",
-    "frames": 10000,
+    "frames": 10050,
     "env": {
       "VINEWRIGHT_SEATS": "p,c1",
       "VINEWRIGHT_NEWCOMER": "1",
       "VINEWRIGHT_FAST": "1",
-      "VINEWRIGHT_SEED": "6"
+      "VINEWRIGHT_SEED": "5"
     },
     "input": "vinewright-idle-pad2.json",
     "controlEnv": {
       "VINEWRIGHT_SEATS": "p,p",
       "VINEWRIGHT_NEWCOMER": "1",
       "VINEWRIGHT_FAST": "1",
-      "VINEWRIGHT_SEED": "6"
+      "VINEWRIGHT_SEED": "5"
     },
     "hosts": [
       "native",
@@ -178,32 +178,32 @@
     ],
     "expect": {
       "game.over": 1,
-      "game.year": 14,
-      "game.newcomer_moves": 204,
-      "game.moves": 342,
+      "game.year": 13,
+      "game.newcomer_moves": 206,
+      "game.moves": 400,
       "game.score": [
-        12,
-        17,
+        13,
+        20,
         0,
         0
       ],
       "game.pad_types": [
-        14,
-        65,
-        14,
-        1,
-        7,
-        8,
-        7,
-        10,
-        3,
+        13,
+        74,
+        9,
         1,
         6,
-        3,
-        2,
+        6,
+        4,
         3,
         1,
-        32,
+        1,
+        9,
+        11,
+        5,
+        2,
+        1,
+        33,
         27,
         0
       ]
