@@ -358,7 +358,7 @@ void th_shore_build(const th_state *s, cw_node parent) {
   if (!cw_node_get_prop(SH.water, "size", &sv)) CW_FATAL("tideholm: the water has no size");
   cw_vec2 size = cw_v2(sv.v[0], sv.v[1]);
   t3_vec3 wp = cw_node3d_position(SH.water);
-  int mx = 161, mz = 121;
+  int mx = 641, mz = 461; /* 10 cm cells: the drawn surface reads the map cell by cell (a coarse map shows its steps) */
   float *mask = malloc(sizeof(float) * (size_t)(mx * mz));
   if (!mask) CW_FATAL("tideholm: no memory for the wave mask");
   for (int iz = 0; iz < mz; iz++)
