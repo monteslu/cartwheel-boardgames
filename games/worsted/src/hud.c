@@ -35,6 +35,7 @@ static float text(float x, float y, float size, cw_color col, const char *s, int
                        .fixed_size = true, .own_backdrop = true };
   cw_text_metrics m = cw_font_measure(f, s, &st);
   float at = align == 0 ? x : align == 1 ? x - m.width * 0.5f : x - m.width;
+  st.color = bk_ink_here(st.color, cw_v2(at + m.width * 0.5f, y + m.height * 0.5f)); /* and on what this pass painted under it (a chip, a face) */
   cw_r2d_text(f, s, cw_v2(at, y), &st);
   return m.width;
 }

@@ -36,6 +36,7 @@ static float text(float x, float y, float size, cw_color col, const char *s, int
                        .fixed_size = true, .own_backdrop = true };
   cw_text_metrics m = cw_font_measure(f, s, &st);
   float at = align == 0 ? x : align == 1 ? x - m.width * 0.5f : x - m.width;
+  st.color = bk_ink_here(st.color, cw_v2(at + m.width * 0.5f, y + m.height * 0.5f)); /* and on what this pass painted under it (a chip, a face) */
   if (!DRY) cw_r2d_text(f, s, cw_v2(at, y), &st);
   return m.width;
 }
@@ -43,10 +44,12 @@ static float measure(float size, const char *s) {
   cw_text_style st = { .size = size, .fixed_size = true };
   return cw_font_measure(cw_ui_font_sans(), s, &st).width;
 }
+static float CLIP_Y = 1e9f; /* a panel's bottom: a wrapped block that would run past it is left out */
 static float wrap(float x, float y, float w, float size, cw_color col, const char *s) {
   cw_text_style st = { .size = size, .color = ink_of(col), .wrap_width = w, .align = CW_ALIGN_LEFT, .fixed_size = true, .own_backdrop = true };
-  if (!DRY) cw_r2d_text(cw_ui_font_sans(), s, cw_v2(x, y), &st);
-  return cw_font_measure(cw_ui_font_sans(), s, &st).height;
+  float h = cw_font_measure(cw_ui_font_sans(), s, &st).height;
+  if (!DRY && y + h <= CLIP_Y) cw_r2d_text(cw_ui_font_sans(), s, cw_v2(x, y), &st);
+  return h;
 }
 
 void ki_hud_icon(int cell, cw_vec2 centre, float size, cw_color tint) {
@@ -498,6 +501,7 @@ static void draw_focus(const ki_state *s, int turn) {
   DRY = pass == 0;
   if (!DRY) {
     r.h = fminf(r.h, used);
+    CLIP_Y = r.y + r.h;
     cw_r2d_round_rect(r, sz.y * 0.012f, 8, cw_rgba(0.96f, 0.92f, 0.82f, 0.97f));
     cw_r2d_round_rect_lines(r, sz.y * 0.012f, sz.y * 0.003f, 8, cw_rgba(0.35f, 0.24f, 0.14f, 1));
   }
@@ -516,16 +520,17 @@ static void draw_focus(const ki_state *s, int turn) {
     snprintf(line, sizeof line, "%s patron", KI_PATRON_NAMES[d->patron]);
     text(r.x + pad + fs * 1.5f, y, fs, rgb(KI_PATRON_RGB[d->patron], 1), line, 0, 0);
     y += fs * 1.4f;
-    y += wrap(r.x + pad, y, W, fs, cw_rgba(0.35f, 0.25f, 0.15f, 1), patron_rule(card)) + pad * 0.5f;
-    y += wrap(r.x + pad, y, W, fs, ink, ki_card_effect(card)) + pad * 0.5f;
+    /* the price first: a long rule below it may run out of panel, the price never does */
     if (tg >= LY_T_MARKET0 && tg < LY_T_PILE0) {
       int goods[KI_GOODS];
       char gw[64];
       ki_card_cost(s, tg - LY_T_MARKET0, s->phase != KI_PH_BUYCARD || s->surcharge, goods);
       goods_words(goods, gw, sizeof gw);
       snprintf(line, sizeof line, "Costs %s", gw);
-      y += wrap(r.x + pad, y, W, fs, cw_rgba(0.55f, 0.18f, 0.1f, 1), line);
+      y += wrap(r.x + pad, y, W, fs, cw_rgba(0.55f, 0.18f, 0.1f, 1), line) + pad * 0.5f;
     }
+    y += wrap(r.x + pad, y, W, fs, cw_rgba(0.35f, 0.25f, 0.15f, 1), patron_rule(card)) + pad * 0.5f;
+    y += wrap(r.x + pad, y, W, fs, ink, ki_card_effect(card)) + pad * 0.5f;
   } else if (town >= 0) {
     text(r.x + pad, y, sz.y * 0.032f, ink, KI_TOWNS[town].name, 0, 0);
     int g = s->good[town];
@@ -557,6 +562,7 @@ static void draw_focus(const ki_state *s, int turn) {
   used = y - r.y + pad;
   }
   DRY = false;
+  CLIP_Y = 1e9f;
 }
 
 /* the how-to-play card: over play (with its close prompt) and as the title page */

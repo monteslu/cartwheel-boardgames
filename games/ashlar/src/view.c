@@ -66,11 +66,11 @@ void as_view_init(cw_tree *tree, cw_node world, cw_node cam, as_game *g) {
   bk_cards_init(tree, paint, NULL);
   as_sound_init();
   /* the table: dark walnut, a deep blue cloth on it, and each seat's quarter a cloth of its own */
-  box_node(world, "Table", v3(0, -0.32f, 0.2f), v3(17, 0.3f, 10.5f), 0x3a2416, 0.62f, false);
-  box_node(world, "Cloth", v3(0, -0.012f, 0.0f), v3(13.6f, 0.01f, 7.7f), 0x2c4058, 0.97f, false);
+  box_node(world, "Table", v3(0, -0.32f, 0.2f), v3(17, 0.3f, 10.5f), 0x6a4428, 0.62f, false);
+  box_node(world, "Cloth", v3(0, -0.012f, 0.0f), v3(13.6f, 0.01f, 7.7f), 0x587090, 0.97f, false);
   for (int p = 0; p < AS_MAX_P; p++) {
     t3_vec3 c = ly_seat(p);
-    uint32_t tint = as_mix(0x3a4c64, AS_SEAT_RGB[p], 0.2f);
+    uint32_t tint = as_mix(0x7286a2, AS_SEAT_RGB[p], 0.2f); /* mid-light mats: the table reads lit, the cream cards still stand off them */
     AV.seat_mat[p] = box_node(world, "SeatCloth", v3(c.x, -0.004f, c.z - 0.15f), v3(5.95f, 0.004f, 2.95f), tint, 0.97f, false);
   }
   /* cards: one node per card instance, worn faces painted once */

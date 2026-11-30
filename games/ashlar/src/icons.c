@@ -35,6 +35,7 @@ float as_text(float x, float y, float size, cw_color col, const char *s, int ali
                        .fixed_size = true, .own_backdrop = true };
   cw_text_metrics m = cw_font_measure(f, s, &st);
   float at = align == 0 ? x : align == 1 ? x - m.width * 0.5f : x - m.width;
+  st.color = bk_ink_here(st.color, cw_v2(at + m.width * 0.5f, y + m.height * 0.5f)); /* and on what this pass painted under it (a chip, a face) */
   cw_r2d_text(f, s, cw_v2(at, y), &st);
   return m.width;
 }
@@ -128,7 +129,7 @@ void as_icon(int icon, cw_vec2 c, float s, float a) {
     break;
   case AS_IC_VP: { /* a laurel medal: green with a light star */
     cw_r2d_circle(c, s * 0.47f, 28, as_rgb(0x1f5a2a, a));
-    cw_r2d_circle(c, s * 0.41f, 28, as_rgb(0x3f9a4a, a));
+    cw_r2d_circle(c, s * 0.41f, 28, as_rgb(0x2b7a37, a)); /* deep enough for its white number at 4.5:1 */
     break;
   }
   case AS_IC_SHIELD: shield_shape(c, s, as_rgb(0xd0403a, a), as_rgb(0x5a1410, a)); break;

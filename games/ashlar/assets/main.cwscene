@@ -3,9 +3,9 @@
 [node name="World" type="Node3D"]
 
 [node name="Env" parent="." type="WorldEnvironment"]
-background = color(0.07, 0.06, 0.05, 1)
+background = color(0.16, 0.13, 0.1, 1)
 ambient_color = color(1, 0.94, 0.84, 1)
-ambient_energy = 0.62
+ambient_energy = 0.9
 sky_color = color(0.78, 0.84, 0.95, 1)
 ground_color = color(0.25, 0.18, 0.12, 1)
 hemi_energy = 0.7
