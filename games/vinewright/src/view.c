@@ -1408,6 +1408,8 @@ static const char *phase_prompt(const vw_state *s, ui_mode mode) {
 /* the focus panel: what the cursor is on, in words */
 static void draw_info(const mg_game *g, cw_vec2 sz) {
   const mg_target *t = mg_cursor_target(g);
+  int hv = g->sel ? bk_select_hover(g->sel) : -1; /* the pointer's hover wins over the cursor */
+  if (hv >= 0 && hv < g->ntargets) t = &g->target[hv];
   if (!t || mg_busy(g) || g->over || mg_seat_is_cpu(g, g->turn)) return;
   const vw_state *s = &g->shown;
   const vw_player *pl = &s->p[s->actor];
