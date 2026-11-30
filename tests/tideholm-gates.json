@@ -22,7 +22,7 @@
       "th.games_done": 1,
       "th.pad_moves": 0
     },
-    "note": "the self-playing cart: three CPUs (Normal, Hard, Easy) settle the island, roll, build, draw and play charts, trade with each other and the bank (every trade built on the trade table by pressing the pad's actions) until one reaches ten points (frame 1541); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
+    "note": "the self-playing cart: three CPUs (Normal, Hard, Easy) settle the island, roll, build, draw and play charts, trade with each other and the bank (every trade built on the trade table by pressing the pad's actions) until one reaches ten points (frame 1539); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
   },
   {
     "name": "tideholm-cpu-game-4p",
@@ -50,7 +50,7 @@
       "th.games_done": 1,
       "th.pad_moves": 0
     },
-    "note": "four CPUs (Normal, Hard, Easy, Normal): a full four-player game ends with a legal winner (frame 2998), both GPU hosts agree. Control: the run one frame short differs"
+    "note": "four CPUs (Normal, Hard, Easy, Normal): a full four-player game ends with a legal winner (frame 3008), both GPU hosts agree. Control: the run one frame short differs"
   },
   {
     "name": "tideholm-idle-seat",
@@ -114,6 +114,6 @@
       "th.games_done": 1,
       "th.kinds_missing": 0
     },
-    "note": "a newcomer on one pad against two Easy CPUs, using only what the screen offers: the confirm the how-to-play card and every prompt name, every 20 frames, which closes the card and then takes whatever the cursor starts on each time (the newcomer switch starts it on a kind of move not made yet; a trade walks the cursor through the trade table step by step); every move is legal by construction (only legal choices are lit). The game ends with a legal winner (frame 4841) and by then the newcomer has made every kind of move: hamlets, paths, a town, rolls, ending turns, drawing and playing charts, a bank trade, an offer, accepting and declining offers, giving back cards on a 7, moving the corsair, choosing whom it robs and picking cards (th.kinds_missing 0). Control: the same presses on the back action, which only closes the card and takes back a step of a turn, so no game is played"
+    "note": "a newcomer on one pad against two Easy CPUs, using only what the screen offers: the confirm the how-to-play card and every prompt name, every 20 frames, which closes the card and then takes whatever the cursor starts on each time (the newcomer switch starts it on a kind of move not made yet; a trade walks the cursor through the trade table step by step); every move is legal by construction (only legal choices are lit). The game ends with a legal winner (frame 4911) and by then the newcomer has made every kind of move: hamlets, paths, a town, rolls, ending turns, drawing and playing charts, a bank trade, an offer, accepting and declining offers, giving back cards on a 7, moving the corsair, choosing whom it robs and picking cards (th.kinds_missing 0). Control: the same presses on the back action, which only closes the card and takes back a step of a turn, so no game is played"
   }
 ]

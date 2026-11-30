@@ -244,6 +244,7 @@ cw_node th_mesh_node(cw_node parent, const char *name, t3_geometry *g, t3_materi
   cw_node node = cw_node_new("MeshInstance3D", name);
   cw_node_add_child(parent, node);
   if (!cw_mesh3d_set_procedural(node, mesh)) CW_FATAL("tideholm: the engine refused mesh %s", name);
+  cw_node_set(node, "cast_shadow", cw_val_bool(shadow)); /* the node's own setting, not only the mesh's */
   t3_release(mesh);
   return node;
 }

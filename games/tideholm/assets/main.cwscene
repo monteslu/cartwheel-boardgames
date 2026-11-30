@@ -35,6 +35,7 @@ size = vec3(120, 0.2, 90)
 color = color(0.36, 0.33, 0.24, 1)
 roughness = 0.95
 receive_shadow = true
+cast_shadow = false
 
 [node name="Water" parent="." type="Water3D"]
 position = vec3(0.5, 0, 0.8)
@@ -47,8 +48,8 @@ wave2 = vec4(160, 1.15, 0.009, 0.4)
 wave3 = vec4(95, 0.6, 0.004, 0.3)
 wave_speed = 0.4
 wave_shelter = vec4(1, 1, 0.85, 0.6)
-floor_map_size = 512
-floor_range = 4
+floor_map_size = 1024
+floor_range = 6
 clarity = 1.7
 murk = 0.55
 shallow_color = color(0.07, 0.56, 0.52, 1)
