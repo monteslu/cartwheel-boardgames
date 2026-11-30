@@ -11,7 +11,7 @@
 // field bk.contrast, bk_audit.h): where each text was drawn, in which colour and outline, at which size, and by
 // which file and line. tests/lib/contrast.mjs finds each text's ground in the frame and its contrast ratio. A game
 // fails on any text under the rule, and on a run where no text could be judged (a check that sees nothing).
-// Pictures: <out>/<gpu>-<game>-f<frame>.png; findings: <out>/<gpu>-<game>.json.
+// Pictures: <out>/<gpu>-<game>-f<frame>.png (with the HUD) and -scene.png (without); findings: <out>/<gpu>-<game>.json.
 //
 // Self-test (always, no GPU): a drawn frame with the blue seat's old ink on a dark band must fail, the same text in
 // the kit's readable ink (bk_seat_ink) must pass. CONTROL on real frames: --expect-fail with --carts set to carts
@@ -151,6 +151,7 @@ for (const game of games.length ? games : ALL) {
   const fails = [...found.values()].sort((a, b) => a.ratio - b.ratio);
   const row = { game, app, gpu: GPU, frames: FRAMES, judged, hidden, minRatio: +minRatio.toFixed(2), minAt, fails, scenes, faces };
   summary.push(row);
+  writeFileSync(join(OUT, `${GPU}-${game}.json`), JSON.stringify(row, null, 1));
   if (!judged) { failedGames++; console.log(`FAIL ${game}: no HUD text could be judged on ${FRAMES.join(', ')} (${hidden} hidden)`); continue; }
   const sceneLine = scenes.map((x) => `f${x.frame} L*${x.meanL} spread ${x.spread} standout ${x.standout}%`).join('; ');
   const sceneFails = scenes.filter((x) => x.fails.length);
