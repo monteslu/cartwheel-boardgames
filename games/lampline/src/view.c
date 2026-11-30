@@ -386,7 +386,7 @@ void view_init(cw_tree *t) {
   /* the table: pale oak */
   t3_texture *tt = texture("textures/table.png");
   tt->wrap_s = tt->wrap_t = T3_REPEAT;
-  t3_material *wood = matte(0xffffff, 0.7f);
+  t3_material *wood = matte(0x8c7c6c, 0.7f); /* a darker oak than the pale map, so the board stands off the table */
   t3_material_set_map(wood, tt);
   t3_geometry *tg = t3_plane_geometry_new(90, 60, 1, 1);
   {

@@ -62,9 +62,11 @@ static void set_mesh(cw_node n, t3_geometry *geo, t3_material *mat) {
 }
 static void tint(t3_material *m, int owner) {
   uint32_t c = AM_SEAT_RGB[owner_rgb_index(owner)];
-  m->color = am_lin(c);
-  m->emissive = am_lin(c);
-  m->emissive_intensity = 0.12f;
+  /* a deeper body than the map's pale lands and seas, so an army stands off the country under it at 3:1 */
+  t3_color k = am_lin(c);
+  m->color = (t3_color){ k.r * 0.6f, k.g * 0.6f, k.b * 0.6f };
+  m->emissive = k;
+  m->emissive_intensity = 0.04f;
 }
 
 cw_vec2 am_view_screen(t3_vec3 p) {
