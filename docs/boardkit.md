@@ -223,7 +223,7 @@ meets its surround, at least 15% reaching 3:1, WCAG's contrast for graphical obj
 board; counted among the edges, so a sparse board on a plain cloth is not penalised). Each sampled frame is also
 judged darkened and flattened toward its mean colour, and both of those must fail. Its self-test and
 `node tests/boardkit.mjs contrast` hold the controls that must fail (the blue seat's old ink on a dark band; a red
-and a green one colour for deuteranopia); `--expect-fail` with `BG_CART_DIR` set to carts built before a fix is the
+and a green one colour for deuteranopia); `--expect-fail` with `--carts` set to carts built before a fix is the
 control on real frames.
 
 ## Verifying a game through romdev
