@@ -141,5 +141,57 @@
         0
       ]
     }
+  },
+  {
+    "name": "larchmere-tips",
+    "app": "larchmere_auto",
+    "frames": 4800,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "crates"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "the tooltip sweep (bk_tip.h): through a whole CPU game every choice on the table (dice, stall and market tiles, stored tiles, spaces to build, crates to sell, farmhands to hire, quays, the sign) and every HUD region (each estate's spaces, store, cellar, name strip, farmhands and silver; the stalls, quays, market, dice, the sign and the season track) is described every frame, every tile shows its face big, the pointer can rest on each, and every kind of the inventory is seen. Control: the crates' words removed must fail"
+  },
+  {
+    "name": "larchmere-tips-zoom",
+    "app": "larchmere_auto",
+    "frames": 600,
+    "env": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": ""
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": "tile"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every tile's tooltip (stalls, market, stores) shows its face big. Control: the tiles' close-up removed must fail"
   }
 ]

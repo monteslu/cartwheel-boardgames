@@ -1176,7 +1176,7 @@ static void draw_help(cw_vec2 sz, bool prompt) {
     hs.size = floor_size(hs.size);
     y += cw_font_measure(cw_ui_font_sans(), HELP[i], &hs).height + 18 * u;
   }
-  if (prompt) cw_prompt_text(cw_ui_font_sans(), "{choose} play    {how_to_play} this card any time", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 42 * u }, 22 * u, ink, CW_ALIGN_CENTER);
+  cw_prompt_text(cw_ui_font_sans(), prompt ? "{choose} play    {how_to_play} this card any time    {look} look closer" : "{look} look closer at anything the cursor is on", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 42 * u }, 22 * u, ink, CW_ALIGN_CENTER);
 }
 
 void view_help_page(cw_vec2 canvas) { draw_help(canvas, false); }
@@ -1231,116 +1231,6 @@ static void draw_results(const mg_game *g, cw_vec2 sz) {
 }
 
 /* the panel about what the cursor is on: what it is, what it does, what choosing it would score */
-static void draw_info(const mg_game *g, cw_vec2 sz) {
-  const mg_target *t = mg_cursor_target(g);
-  if (!t || mg_busy(g) || g->over || mg_seat_is_cpu(g, g->turn)) return;
-  const lm_state *s = &g->shown;
-  const lm_player *pl = &s->p[s->seat];
-  float u = sz.y / 720.0f;
-  char title[64] = "", body[200] = "", foot[120] = "";
-  int tile = -1;
-  if (t->kind == TG_DIE) {
-    if (t->die == LM_DIE_FREE) {
-      snprintf(title, sizeof title, "The keep's free die");
-      snprintf(body, sizeof body, "Any number you like, at no cost: take, build, sell or hire with it.");
-    } else {
-      int v = s->dice[t->die];
-      snprintf(title, sizeof title, "Use the %d", v);
-      snprintf(body, sizeof body, "Take a tile from stall %d, build on a space showing %d, sell your crates of %d, or hire two farmhands.", v, v, v);
-      snprintf(foot, sizeof foot, "you have %d farmhand%s: each turns the die up or down by one", pl->workers, pl->workers == 1 ? "" : "s");
-    }
-  } else if (t->kind == TG_BACK) {
-    snprintf(title, sizeof title, "Put it back");
-    snprintf(body, sizeof body, "Choose something else.");
-  } else if (t->kind == TG_STORE) {
-    tile = pl->store[t->slot];
-    snprintf(title, sizeof title, "Build the %s", lm_tile_name(tile));
-    snprintf(body, sizeof body, "%s", lm_tile_effect(tile));
-    snprintf(foot, sizeof foot, "then choose one of the highlighted spaces");
-  } else {
-    bk_move m = t->move;
-    int a = lm_move_a(m), b = lm_move_b(m), c = lm_move_c(m), region = -1;
-    int cost = a < 2 ? lm_die_cost(s, a, lm_move_type(m) == M_BUILD ? lm_map[c].number : b + 1) : 0;
-    char costs[48] = "";
-    if (cost > 0 && lm_move_type(m) != M_HIRE) snprintf(costs, sizeof costs, "    costs %d farmhand%s", cost, cost == 1 ? "" : "s");
-    switch (lm_move_type(m)) {
-    case M_TAKE:
-      tile = s->depot[b][c];
-      snprintf(title, sizeof title, "Take the %s", lm_tile_name(tile));
-      snprintf(body, sizeof body, "%s", lm_tile_effect(tile));
-      if (pl->store[LM_STORE - 1] != LM_NONE && pl->store[0] != LM_NONE && pl->store[1] != LM_NONE)
-        snprintf(foot, sizeof foot, "your store is full: the %s goes back%s", lm_tile_name(pl->store[0]), costs);
-      else snprintf(foot, sizeof foot, "into your store%s", costs);
-      break;
-    case M_BUY:
-      tile = s->market[b];
-      snprintf(title, sizeof title, "Buy the %s", lm_tile_name(tile));
-      snprintf(body, sizeof body, "%s", lm_tile_effect(tile));
-      snprintf(foot, sizeof foot, "2 silver, into your store (you have %d)", pl->silver);
-      break;
-    case M_BUILD: {
-      tile = pl->store[b];
-      int pts = lm_move_points(s, m, &region);
-      snprintf(title, sizeof title, "Build the %s here", lm_tile_name(tile));
-      snprintf(body, sizeof body, "%s", lm_tile_effect(tile));
-      if (region >= 0)
-        snprintf(foot, sizeof foot, "fills the %s: +%d now%s", lm_kind_name[lm_region_kind[region]], pts, costs);
-      else if (pts) snprintf(foot, sizeof foot, "+%d points now%s", pts, costs);
-      else {
-        int filled = 0, r = lm_map[c].region;
-        for (int i = 0; i < LM_SPACES; i++) filled += lm_map[i].region == r && pl->estate[i] != LM_NONE;
-        snprintf(foot, sizeof foot, "%d of %d spaces of this region after it%s", filled + 1, lm_region_size[r], costs);
-      }
-      break;
-    }
-    case M_SELL:
-      snprintf(title, sizeof title, "Sell %d crate%s of %d", pl->goods[b], pl->goods[b] == 1 ? "" : "s", b + 1);
-      snprintf(body, sizeof body, "%d points each, and one silver.", lm_crate_points(s->players));
-      snprintf(foot, sizeof foot, "+%d points%s", pl->goods[b] * lm_crate_points(s->players), costs);
-      break;
-    case M_HIRE:
-      snprintf(title, sizeof title, "Hire two farmhands");
-      snprintf(body, sizeof body, "Farmhands turn later dice up or down by one, and every two left at the end are a point.");
-      break;
-    case M_QUAY:
-      snprintf(title, sizeof title, "Bring the crates of quay %d", b + 1);
-      snprintf(body, sizeof body, "%d crate%s of %d into your cellar, to sell with a %d later.", s->quay[b], s->quay[b] == 1 ? "" : "s", b + 1, b + 1);
-      break;
-    case M_SKIP:
-      snprintf(title, sizeof title, "Leave it");
-      snprintf(body, sizeof body, "Do not use this effect.");
-      break;
-    case M_DONE:
-      snprintf(title, sizeof title, "End your turn");
-      snprintf(body, sizeof body, "Keep your silver and pass the dice on.");
-      break;
-    default: break;
-    }
-  }
-  if (!title[0]) return;
-  float w = 640 * u, h = 140 * u;
-  cw_vec2 at = project(v3(t->at.x, t->y, t->at.z));
-  float left = at.x < sz.x * 0.5f ? sz.x * 0.5f - w * 0.5f + 300 * u : sz.x * 0.5f - w * 0.5f - 300 * u;
-  float top = at.y > sz.y * 0.5f ? 70 * u : sz.y - h - 62 * u;
-  cw_rect r = { left, top, w, h };
-  cw_r2d_round_rect(r, 12 * u, 8, cw_rgba(0.07f, 0.06f, 0.05f, 0.92f));
-  cw_r2d_round_rect_lines(r, 12 * u, 2 * u, 8, cw_rgba(0.95f, 0.78f, 0.42f, 0.9f));
-  float tx = r.x + 18 * u;
-  if (tile == LM_NONE) CW_FATAL("larchmere: the panel names no tile (target kind %d, code %llx, phase %d, mode %d)", t->kind, (unsigned long long)t->move, s->phase, g->mode);
-  if (tile >= 0) { /* the tile itself, large */
-    cw_texture face = bk_card_face(FACE_TILE + tile, 256, 256);
-    float x0 = r.x + 12 * u, y0 = r.y + 12 * u, e = 116 * u;
-    cw_vec2 pos[4] = { { x0, y0 }, { x0 + e, y0 }, { x0 + e, y0 + e }, { x0, y0 + e } };
-    cw_vec2 uv[4] = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
-    cw_r2d_quad(face, pos, uv, cw_rgba(1, 1, 1, 1));
-    tx = r.x + 140 * u;
-  }
-  float tw = r.x + w - tx - 16 * u;
-  put_text(title, (cw_vec2){ tx, r.y + 8 * u }, (cw_text_style){ .size = 27 * u, .color = cw_rgba(1, 0.87f, 0.58f, 1) });
-  put_text(body, (cw_vec2){ tx, r.y + 46 * u }, (cw_text_style){ .size = 19 * u, .color = cw_rgba(0.98f, 0.95f, 0.9f, 1), .wrap_width = tw, .line_spacing = 1.0f });
-  if (foot[0]) put_text(foot, (cw_vec2){ tx, r.y + h - 32 * u }, (cw_text_style){ .size = 18 * u, .color = cw_rgba(1, 0.8f, 0.45f, 1) });
-}
-
 static const char *prompt_line(const mg_game *g, char *buf, int cap) {
   const lm_state *s = &g->shown;
   const char *who = mg_seat_name(g->turn);
@@ -1578,7 +1468,7 @@ void view_hud(const mg_game *g) {
     put_text(b->text, (cw_vec2){ cx, cy - ts.size * 0.62f }, (cw_text_style){ .size = ts.size, .color = c, .align = CW_ALIGN_CENTER, .fixed_size = true });
   }
   bk_deltas_draw(&V.deltas, cw_ui_font_sans(), floor_size(24 * u));
-  draw_info(g, sz);
+  /* what the cursor or the pointer is on: the tooltip (tips.c), drawn last in this pass */
   /* the prompt line */
   if (!g->over && !g->help) {
     prompt_line(g, line, sizeof line);
@@ -1589,3 +1479,8 @@ void view_hud(const mg_game *g) {
   if (g->help) draw_help(sz, true);
   else if (g->over) draw_results(g, sz);
 }
+
+/* ── for the tooltips (tips.c) ── */
+cw_vec2 view_project(t3_vec3 p) { return project(p); }
+const ly_table *view_layout(void) { return &V.lay; }
+int view_tile_face(int tile) { return FACE_TILE + tile; }

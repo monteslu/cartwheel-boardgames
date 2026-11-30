@@ -20,4 +20,11 @@ void view_help_page(cw_vec2 canvas);
 /* spaces the HUD marks as reachable now (tests) */
 int view_marked(void);
 
+
+/* for the tooltips (tips.c): the table as drawn */
+cw_vec2 view_project(t3_vec3 p);
+const ly_table *view_layout(void);
+int view_tile_face(int tile); /* a tile's bk_card face (its close-up) */
+#define VIEW_BOARD_TOP 0.14f
+
 #endif
