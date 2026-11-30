@@ -567,6 +567,130 @@ static void choice_words(const th_state *s, int seat, bk_move m, char *l1, char 
   }
 }
 
+/* ── what the pointer is over, in words (the focus band shows it while the pointer moves; otherwise the cursor's) ── */
+static const char *const RES_USE[TH_RES] = {
+  "paths and hamlets", "paths and hamlets", "hamlets and charts", "hamlets, towns and charts", "towns and charts",
+};
+static cw_vec2 to_px(t3_vec3 p) {
+  cw_vec2 sz = cw_r2d_canvas_size();
+  float depth = 0;
+  return cw_camera3d_world_to_screen(TV.cam, cw_rect_make(0, 0, sz.x, sz.y), p, &depth);
+}
+static float dist2(cw_vec2 a, cw_vec2 b) { return (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y); }
+static void owner_words(const th_state *s, int p, char *l2, size_t cap) {
+  const th_player *pl = &s->p[p];
+  snprintf(l2, cap, "%s: %d points, %d cards, %d hamlets, %d towns, longest run %d, %d Privateers played", TH_SEAT_NAMES[p], th_points(s, p),
+           th_cards(s, p), TH_HAMLETS - pl->hamlets_left, TH_TOWNS - pl->towns_left, pl->path_len, pl->played_privateers);
+}
+/* true (and the words) when the pointer is over something with a meaning: a hand's card, a panel, a land, a harbour,
+ * a building or a path */
+static bool hover_words(const th_state *s, char *l1, char *l2, size_t cap) {
+  static cw_vec2 last;
+  static double moved = -100;
+  cw_pointer pt = cw_input_pointer();
+  if (!pt.present) return false;
+  cw_vec2 p = cw_r2d_window_to_canvas(pt.pos);
+  if (dist2(p, last) > 4) last = p, moved = cw_time();
+  if (cw_time() - moved > 4.0) return false; /* a still pointer gives the band back to the pad's cursor */
+  l1[0] = l2[0] = 0;
+  /* the hands */
+  for (int q = 0; q < s->players; q++) {
+    cw_rect r = panel_rect(q);
+    if (p.x < r.x || p.y < r.y || p.x > r.x + r.w || p.y > r.y + r.h) continue;
+    for (int k = 0; k < TH_RES; k++) {
+      cw_vec2 c = th_hud_res_point(q, k);
+      if (p.x >= c.x - r.w * 0.045f && p.x <= c.x + r.w * 0.13f && fabsf(p.y - c.y) <= r.h * 0.15f) {
+        snprintf(l1, cap, "%s holds %d %s, face up. %s builds %s", TH_SEAT_NAMES[q], s->p[q].res[k], TH_RES_NAMES[k], TH_RES_NAMES[k], RES_USE[k]);
+        snprintf(l2, cap, "%s trades %d %s for any one card at the bank", TH_SEAT_NAMES[q], th_ratio(s, q, k), TH_RES_NAMES[k]);
+        return true;
+      }
+    }
+    if (p.y > r.y + r.h * 0.68f) { /* the charts row */
+      size_t n = (size_t)snprintf(l1, cap, "%s's charts:", TH_SEAT_NAMES[q]);
+      bool any = false;
+      for (int k = 0; k < TH_CHARTS && n < cap; k++)
+        if (s->p[q].charts[k]) n += (size_t)snprintf(l1 + n, cap - n, " %d %s", s->p[q].charts[k], TH_CHART_NAMES[k]), any = true;
+      if (!any && n < cap) snprintf(l1 + n, cap - n, " none");
+      snprintf(l2, cap, "Longest run of paths %d%s; Privateers played %d%s", s->p[q].path_len, s->longest == q ? " (Longest Path, 2 points)" : "",
+               s->p[q].played_privateers, s->fleet == q ? " (Largest Fleet, 2 points)" : "");
+      return true;
+    }
+    owner_words(s, q, l1, cap);
+    snprintf(l2, cap, "Every card and chart a player holds is shown face up");
+    return true;
+  }
+  /* the island: buildings, paths, harbours, lands (nearest first, within reach) */
+  const th_geo *G = th_geometry();
+  cw_vec2 sz = cw_r2d_canvas_size();
+  float reach = sz.y * 0.03f, best = reach * reach;
+  int kind = 0, which = -1;
+  for (int v = 0; v < G->nv; v++) {
+    if (!s->vbuild[v]) continue;
+    float x, z;
+    th_vert_xz(v, &x, &z);
+    float d = dist2(p, to_px((t3_vec3){ x, 0.25f, z }));
+    if (d < best) best = d, kind = 1, which = v;
+  }
+  for (int h = 0; h < TH_HARBOURS; h++) {
+    int e = s->harbour_edge[h], c0 = G->e_cell[e][0], land = th_land(s, c0) ? c0 : G->e_cell[e][1];
+    float cx, cz, mx, mz, yaw;
+    th_cell_xz(land, &cx, &cz);
+    th_edge_xz(e, &mx, &mz, &yaw);
+    float dx = mx - cx, dz = mz - cz, l = sqrtf(dx * dx + dz * dz);
+    float d = dist2(p, to_px((t3_vec3){ mx + dx / l * 0.72f, 0.15f, mz + dz / l * 0.72f })) * 0.6f;
+    if (d < best) best = d, kind = 2, which = h;
+  }
+  if (kind) goto found;
+  best = sz.y * sz.y * 0.0036f;
+  for (int e = 0; e < G->ne; e++) {
+    if (s->eowner[e] < 0) continue;
+    float x, z, yaw;
+    th_edge_xz(e, &x, &z, &yaw);
+    float d = dist2(p, to_px((t3_vec3){ x, 0.15f, z }));
+    if (d < best) best = d, kind = 3, which = e;
+  }
+  if (kind) goto found;
+  best = sz.y * sz.y * 0.0036f;
+  for (int c = 0; c < TH_CELLS; c++) {
+    if (!th_land(s, c)) continue;
+    float x, z;
+    th_cell_xz(c, &x, &z);
+    float d = dist2(p, to_px((t3_vec3){ x, 0.1f, z }));
+    if (d < best * 9) { if (kind != 4 || d < best) best = d, kind = 4, which = c; }
+  }
+found:
+  switch (kind) {
+  case 1: {
+    char c[160];
+    lands_words(s, which, c, sizeof c);
+    snprintf(l1, cap, "%s's %s: %s a card from each land around it when its number is rolled", TH_SEAT_NAMES[s->vowner[which]],
+             s->vbuild[which] == TH_B_TOWN ? "town (2 points)" : "hamlet (1 point)", s->vbuild[which] == TH_B_TOWN ? "two of" : "one of");
+    snprintf(l2, cap, "Lands: %s", c);
+    return true;
+  }
+  case 2: {
+    int k = s->harbour_kind[which];
+    if (k == 1) snprintf(l1, cap, "A harbour: any three of one kind for one card, for a player with a hamlet or town on its corners");
+    else snprintf(l1, cap, "A %s harbour: two %s for one card, for a player with a hamlet or town on its corners", TH_RES_NAMES[k - 2], TH_RES_NAMES[k - 2]);
+    snprintf(l2, cap, "Otherwise the bank takes four of a kind for one");
+    return true;
+  }
+  case 3:
+    snprintf(l1, cap, "%s's path: hamlets are built at the end of a player's own paths", TH_SEAT_NAMES[s->eowner[which]]);
+    owner_words(s, s->eowner[which], l2, cap);
+    return true;
+  case 4: {
+    int t = s->terrain[which];
+    if (t == TH_T_DUNES) snprintf(l1, cap, "Dunes: they yield nothing");
+    else snprintf(l1, cap, "%s: yields %s to the buildings on its corners when %d is rolled (%d chances in 36)", TH_TERRAIN_NAMES[t],
+                  TH_RES_NAMES[t - 1], s->number[which], th_pips(s->number[which]));
+    if (s->corsair == which) snprintf(l2, cap, "The corsair is here: this land yields nothing until it sails on");
+    return true;
+  }
+  default: return false;
+  }
+}
+
 static const char *prompt_for(const th_state *s, int target, bool trade) {
   if (trade) return "{left|right|up|down} choose    {ok} add or send    {back} close the trade table";
   switch (s->phase) {
@@ -755,7 +879,13 @@ void th_view_hud(float dt, bool help) {
     int tg = bk_select_target(TV.g->sel, turn);
     bk_move m = tg >= 0 ? TV.g->tmove[tg] : BK_MOVE_NONE;
     char l1[256], l2[256];
-    if (m != BK_MOVE_NONE) {
+    int hv = bk_select_hover(TV.g->sel);
+    if (hv >= 0 && TV.g->tmove[hv] != BK_MOVE_NONE && TV.g->ton[hv]) m = TV.g->tmove[hv]; /* a lit choice under the pointer */
+    bool hover = hv < 0 && hover_words(s, l1, l2, sizeof l1);
+    if (hover) {
+      fit_text(sz.x * 0.5f, sz.y * 0.872f, sz.y * 0.031f, sz.x * 0.96f, cw_hex(0xf6e9cbff), l1, 1, 0);
+      if (l2[0]) fit_text(sz.x * 0.5f, sz.y * 0.912f, sz.y * 0.025f, sz.x * 0.96f, cw_hex(0xcfc2a6ff), l2, 1, 0);
+    } else if (m != BK_MOVE_NONE) {
       choice_words(s, turn, m, l1, l2, sizeof l1);
       fit_text(sz.x * 0.5f, sz.y * 0.872f, sz.y * 0.031f, sz.x * 0.96f, cw_hex(0xf6e9cbff), l1, 1, 0);
       if (l2[0]) fit_text(sz.x * 0.5f, sz.y * 0.912f, sz.y * 0.025f, sz.x * 0.96f, cw_hex(0xcfc2a6ff), l2, 1, 0);

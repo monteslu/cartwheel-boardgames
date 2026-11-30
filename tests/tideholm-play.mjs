@@ -84,6 +84,15 @@ async function play(gpu, { control = '' } = {}) {
     s = await st();
     check(s.help === 0 && s.decisions === 0, `${gpu}: confirm closes the card without playing a move (help ${s.help}, decisions ${s.decisions})`);
     await shot('2-island');
+    /* the pointer resting over a player's hand (no press): the band names what is there, and nothing is played */
+    {
+      const kk = (h.loaded.fbWidth || 1280) / 1280;
+      await call('input', { op: 'pointer', x: Math.round(120 * kk), y: Math.round(78 * kk), left: false }, h.session);
+      await h.step(6);
+      const t = await st();
+      check(t.decisions === 0, `${gpu}: a pointer resting on a hand plays nothing (decisions ${t.decisions})`);
+      await shot('2b-hover');
+    }
     /* the pointer: tap a lit corner away from the cursor twice (the first looks: the cursor moves there; the second plays) */
     const k = (h.loaded.fbWidth || 1280) / 1280;
     const lit = s.target_code.map((c, i) => ({ i, c })).filter((t) => t.c >= 1000 && t.c < 2000 && t.i !== s.target);
