@@ -1,5 +1,5 @@
-/* Ashlar's wonders (wonders.h). Colours are sRGB and become vertex colours (geom.h). */
-#include "wonders.h"
+/* Ashlar's wonder monuments (monument.h). Colours are sRGB and become vertex colours (geom.h). */
+#include "monument.h"
 
 #include <math.h>
 
@@ -41,17 +41,22 @@ static void build(as_gb *b, int civ, int st) {
       as_gb_box(b, v3(0, 0.14f, 0), v3(0.95f, 0.14f, 0.95f), 0, STONE);
       as_gb_box(b, v3(0, 0.46f, 0), v3(0.62f, 0.18f, 0.62f), 0, MARBLE);
       as_gb_box(b, v3(0, 0.66f, 0), v3(0.68f, 0.03f, 0.68f), 0, SAND);
-    } else if (st == 1) {
-      as_gb_cyl(b, v3(-0.17f, 0.69f, 0), v3(-0.15f, 1.28f, 0), 0.11f, 10, BRONZE);
-      as_gb_cyl(b, v3(0.17f, 0.69f, 0), v3(0.15f, 1.28f, 0), 0.11f, 10, BRONZE);
-      as_gb_box(b, v3(0, 1.58f, 0), v3(0.3f, 0.32f, 0.17f), 0, BRONZE);
-      as_gb_box(b, v3(0, 1.3f, 0), v3(0.27f, 0.06f, 0.15f), 0, 0x8a5a2a);
-    } else {
-      as_gb_dome(b, v3(0, 1.9f, 0), 0.16f, 0.36f, 12, BRONZE);
-      as_gb_cyl(b, v3(0.3f, 1.8f, 0), v3(0.48f, 2.45f, 0), 0.07f, 8, BRONZE);
-      as_gb_cyl(b, v3(-0.3f, 1.8f, 0), v3(-0.42f, 1.3f, 0.04f), 0.07f, 8, BRONZE);
-      as_gb_cone(b, v3(0.49f, 2.45f, 0), 0.1f, 0.22f, 8, GOLD);
-      as_gb_cone(b, v3(0.49f, 2.62f, 0), 0.06f, 0.16f, 8, 0xf3d070);
+    } else if (st == 1) { /* legs, hips and chest in bronze */
+      as_gb_box(b, v3(-0.15f, 1.0f, 0), v3(0.09f, 0.31f, 0.09f), 0, BRONZE);
+      as_gb_box(b, v3(0.15f, 1.0f, 0), v3(0.09f, 0.31f, 0.09f), 0, BRONZE);
+      as_gb_box(b, v3(0, 1.36f, 0), v3(0.26f, 0.07f, 0.13f), 0, 0x8a5a2a);
+      as_gb_box(b, v3(0, 1.66f, 0), v3(0.27f, 0.24f, 0.15f), 0, BRONZE);
+    } else { /* the head with its crown of rays, one arm down, one raising a torch */
+      as_gb_cyl(b, v3(0, 1.9f, 0), v3(0, 2.0f, 0), 0.07f, 8, BRONZE);
+      as_gb_box(b, v3(0, 2.1f, 0), v3(0.11f, 0.12f, 0.11f), 0, BRONZE);
+      for (int k = 0; k < 5; k++) {
+        float an = -0.9f + 0.45f * (float)k;
+        as_gb_cone(b, v3(sinf(an) * 0.1f, 2.2f, 0), 0.03f, 0.14f, 4, GOLD);
+      }
+      as_gb_cyl(b, v3(0.27f, 1.84f, 0), v3(0.42f, 2.42f, 0), 0.065f, 8, BRONZE);
+      as_gb_cyl(b, v3(-0.27f, 1.84f, 0), v3(-0.34f, 1.36f, 0.04f), 0.065f, 8, BRONZE);
+      as_gb_cyl(b, v3(0.42f, 2.42f, 0), v3(0.43f, 2.55f, 0), 0.05f, 8, 0x6a4a2a);
+      as_gb_cone(b, v3(0.43f, 2.55f, 0), 0.09f, 0.2f, 8, 0xf08a28);
     }
     break;
   case 1: /* Phaleris: the Harbour Beacon, a tower in three tiers with a fire on top */
@@ -155,7 +160,7 @@ static void build(as_gb *b, int civ, int st) {
 }
 
 static const float HEIGHT[7][3] = {
-  { 0.69f, 1.9f, 2.7f }, { 1.05f, 1.8f, 2.9f }, { 0.48f, 1.28f, 1.98f }, { 0.55f, 1.1f, 2.2f },
+  { 0.69f, 1.9f, 2.75f }, { 1.05f, 1.8f, 2.9f }, { 0.48f, 1.28f, 1.98f }, { 0.55f, 1.1f, 2.2f },
   { 0.13f, 0.93f, 2.0f }, { 0.65f, 1.33f, 2.04f }, { 0.62f, 1.22f, 1.9f },
 };
 float as_wonder_stage_top(int civ, int stage) { (void)TOP; return HEIGHT[civ][stage]; }

@@ -2,7 +2,7 @@
   {
     "name": "ashlar-cpu-game",
     "app": "ashlar_auto",
-    "frames": 2000,
+    "frames": 700,
     "env": {
       "ASHLAR_SEED": "5",
       "ASHLAR_ONE_MATCH": "1"
@@ -35,7 +35,7 @@
   {
     "name": "ashlar-cpu-game-4p",
     "app": "ashlar_auto",
-    "frames": 2600,
+    "frames": 900,
     "env": {
       "ASHLAR_SEATS": "c1,c2,c0,c1",
       "ASHLAR_SEED": "5",
@@ -101,7 +101,7 @@
   {
     "name": "ashlar-newcomer",
     "app": "ashlar",
-    "frames": 3200,
+    "frames": 1600,
     "input": "ashlar-newcomer.json",
     "controlInput": "ashlar-newcomer-control.json",
     "env": {
@@ -134,7 +134,7 @@
   {
     "name": "ashlar-sound",
     "app": "ashlar_auto",
-    "frames": 2000,
+    "frames": 700,
     "env": {
       "ASHLAR_SEED": "5",
       "ASHLAR_ONE_MATCH": "1"
@@ -154,8 +154,9 @@
       "as.sound_kinds"
     ],
     "expect": {
-      "as.games_done": 1
+      "as.games_done": 1,
+      "as.sound_kinds": 3071
     },
-    "note": "a whole game of computer players plays the game sounds (as.sound_kinds, a bit per kind, games/ashlar/src/sound.h); the control mutes the sound (ASHLAR_TEST_MUTE) and must play none"
+    "note": "a whole game of computer players plays every game sound but the person's turn bell (no person sits): cards laid, the cursor, lifts, plain choices, the hands passing, wonder stages landing, sales, coins, the battles, a new age and the end (as.sound_kinds, a bit per kind, games/ashlar/src/sound.h); the control mutes the sound (ASHLAR_TEST_MUTE) and must play none"
   }
 ]

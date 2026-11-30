@@ -48,6 +48,8 @@ typedef struct as_view_state {
   float banner_t;  /* the battle summary after an age, counting down */
   int banner_age;
   float pass_t;    /* the hands passing */
+  int snd_hover, snd_turn;
+  bool snd_over;
   as_view_stats stats;
 } as_view_state;
 

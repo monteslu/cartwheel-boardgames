@@ -13,7 +13,7 @@
 #include "icons.h"
 #include "sound.h"
 #include "view_internal.h"
-#include "wonders.h"
+#include "monument.h"
 
 as_view_state AV;
 
@@ -170,6 +170,8 @@ void as_view_start(void) {
   AV.last_hand_pick = s->pick;
   AV.banner_t = 0;
   AV.pass_t = 0;
+  AV.snd_hover = AV.snd_turn = -1;
+  AV.snd_over = false;
 }
 
 /* ── where each card belongs now ── */
@@ -282,6 +284,15 @@ void as_view_update(float dt) {
   int turn = bk_match_over(AV.g->match) ? -1 : bk_match_turn(AV.g->match);
   bool person = turn >= 0 && !as_game_is_cpu(AV.g, turn) && !AV.g->help_open;
   int hover = turn >= 0 ? bk_select_target(AV.g->sel, turn) : -1;
+  /* sounds that follow the cursor, the turn and the end */
+  if (turn != AV.snd_turn) {
+    if (person) as_sound_play(AS_SND_TURN, 0.35f, 1);
+    AV.snd_turn = turn, AV.snd_hover = hover;
+  } else if (hover != AV.snd_hover) {
+    if (hover >= 0 && AV.snd_hover >= 0) as_sound_play(AS_SND_PICK, 0.3f, hover >= LY_T_BUILD ? 1.15f : 1.0f);
+    AV.snd_hover = hover;
+  }
+  if (bk_match_over(AV.g->match) && !AV.snd_over) as_sound_play(AS_SND_END, 0.55f, 1), AV.snd_over = true;
   /* cards */
   card_place pl[AS_INSTANCES];
   place_cards(s, pl);
