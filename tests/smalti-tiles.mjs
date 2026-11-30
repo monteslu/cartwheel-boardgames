@@ -20,7 +20,7 @@ import { ROOT } from './lib/romdev.mjs';
 const argv = process.argv.slice(2);
 const DIR = resolve(argv.includes('--dir') ? argv[argv.indexOf('--dir') + 1] : join(ROOT, 'games/smalti/assets/textures'));
 const PATTERN = 1.6, STANDOFF = 3, APART = 20;
-const GROUND_FELT = [0xc4, 0xcc, 0xb6]; // src/view.c: the centre's felt
+const GROUND_FELT = [0xa9, 0xb5, 0x9c]; // src/view.c: the centre's felt
 
 const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
 const lum = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);

@@ -460,10 +460,10 @@ void view_start(const mg_game *g) {
   t3_release(pg);
   t3_release(rim);
   /* a pale sage felt: every glass colour, and the dark rim of the pale pearl, stands off it */
-  t3_material *felt = physical(0xc4ccb6, 1.0f, 0);
+  t3_material *felt = physical(0xa9b59c, 1.0f, 0);
   felt->sheen = 0.5f;
   felt->sheen_roughness = 0.7f;
-  felt->sheen_color = (t3_color){ 0.85f, 0.88f, 0.8f };
+  felt->sheen_color = (t3_color){ 0.75f, 0.8f, 0.7f };
   t3_geometry *fg2 = t3_box_geometry_new(V.lay.pool_w - 0.5f, 0.02f, V.lay.pool_h - 0.5f, 1, 1, 1);
   cw_node felt_n = mesh_node(V.pool, "Felt", fg2, felt, false, true);
   cw_node3d_set_position(felt_n, (t3_vec3){ 0, POOL_TOP * 0.5f, 0 });
