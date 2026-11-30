@@ -14,10 +14,10 @@
 #include "geom.h"
 
 /* the terrain's extent (the island and its shallows; the open sea floor beyond is the scene's Seabed) */
-#define TX0 (-10.0f)
-#define TZ0 (-8.6f)
-#define TW 20.0f
-#define TD 18.6f
+#define TX0 (-13.0f)
+#define TZ0 (-11.0f)
+#define TW 26.0f
+#define TD 24.0f
 #define FSTEP 0.1f  /* the physics height field's spacing (the water's floor map reads it) */
 #define VSTEP 0.15f /* the drawn terrain's spacing */
 #define FNX ((int)(TW / FSTEP) + 1)
@@ -74,7 +74,7 @@ static float land_dist(float x, float z) {
  * falling smoothly to the sea floor; one smooth curve, so the water's floor map has no steps */
 static float profile(float d) {
   if (d <= 0) return 0.05f;
-  return 0.05f - 1.3f * smooth01(d / 2.9f) - 0.02f * smooth01(d / 0.6f);
+  return 0.05f - 0.55f * smooth01(d / 2.4f) - 0.03f * smooth01(d / 0.6f) - 2.0f * smooth01((d - 2.0f) / 3.4f); /* a wide sandy shelf, then off it into deep water */
 }
 float th_shore_height(float x, float z) {
   if (SH.dist && x >= TX0 && z >= TZ0 && x <= TX0 + TW && z <= TZ0 + TD) {
@@ -92,13 +92,15 @@ float th_shore_height(float x, float z) {
 
 /* sand: dry above the water, darker where the swash wets it, then the floor greening and darkening with depth */
 static uint32_t sand_rgb(float h, float x, float z) {
-  float n = 0.94f + 0.12f * rnd((uint32_t)(int)(x * 37.0f) * 7919u + (uint32_t)(int)(z * 41.0f));
+  /* soft drifts of lighter and darker sand, metres across (never a per-cell speckle) */
+  float n = 0.95f + 0.05f * sinf(x * 2.1f + z * 0.9f) * cosf(z * 1.7f - x * 0.6f) + 0.03f * sinf(x * 5.3f - z * 4.1f);
   uint32_t c;
   if (h > 0.035f) c = 0x6b5a3f;                                  /* under the tiles */
   else if (h > 0.012f) c = 0xe7d5a4;
   else if (h > -0.03f) c = th_mix(0xbca474, 0xe7d5a4, (h + 0.03f) / 0.042f);
   else if (h > -0.45f) c = th_mix(0x9c9068, 0xbca474, (h + 0.45f) / 0.42f);
-  else c = th_mix(0x52604f, 0x9c9068, (h + 1.3f) / 0.85f);
+  else if (h > -1.3f) c = th_mix(0x52604f, 0x9c9068, (h + 1.3f) / 0.85f);
+  else c = th_mix(0x26363c, 0x52604f, fmaxf(0.0f, (h + 2.6f) / 1.3f)); /* the deep floor off the shelf */
   return th_shade(c, n);
 }
 
@@ -124,23 +126,43 @@ static void build_terrain(cw_node parent) {
   bd.position = (t3_vec3){ TX0, -2.0f, TZ0 };
   SH.body = cw_body3d_create(cw_physics3d_world(cw_scene_app_tree()), &bd);
   cw_shape3d_heightfield(SH.body, NULL, SH.field);
-  /* the drawn terrain: the same heights on a coarser grid, coloured by height */
-  int nx = (int)(TW / VSTEP) + 1, nz = (int)(TD / VSTEP) + 1;
-  th_gb *b = th_gb_new();
+  /* the drawn terrain: the same heights on a coarser grid, smooth: shared vertices, normals from the heights, colours
+   * by height at each vertex */
+  int nx = (int)(TW / VSTEP) + 1, nz = (int)(TD / VSTEP) + 1, nv = nx * nz;
+  float *pos = malloc(sizeof(float) * 3 * (size_t)nv), *nor = malloc(sizeof(float) * 3 * (size_t)nv), *col = malloc(sizeof(float) * 3 * (size_t)nv);
+  uint32_t *idx = malloc(sizeof(uint32_t) * 6 * (size_t)(nx - 1) * (size_t)(nz - 1));
+  if (!pos || !nor || !col || !idx) CW_FATAL("tideholm: no memory for the shore mesh");
+  for (int iz = 0; iz < nz; iz++)
+    for (int ix = 0; ix < nx; ix++) {
+      int v = iz * nx + ix;
+      float x = TX0 + (float)ix * VSTEP, z = TZ0 + (float)iz * VSTEP, h = th_shore_height(x, z);
+      float gx = (th_shore_height(x + VSTEP, z) - th_shore_height(x - VSTEP, z)) / (2 * VSTEP);
+      float gz = (th_shore_height(x, z + VSTEP) - th_shore_height(x, z - VSTEP)) / (2 * VSTEP);
+      float l = sqrtf(gx * gx + 1 + gz * gz);
+      pos[3 * v] = x, pos[3 * v + 1] = h, pos[3 * v + 2] = z;
+      nor[3 * v] = -gx / l, nor[3 * v + 1] = 1 / l, nor[3 * v + 2] = -gz / l;
+      t3_color c = th_lin(sand_rgb(h, x, z));
+      col[3 * v] = c.r, col[3 * v + 1] = c.g, col[3 * v + 2] = c.b;
+    }
+  int ni = 0;
   for (int iz = 0; iz + 1 < nz; iz++)
     for (int ix = 0; ix + 1 < nx; ix++) {
-      float x0 = TX0 + (float)ix * VSTEP, z0 = TZ0 + (float)iz * VSTEP, x1 = x0 + VSTEP, z1 = z0 + VSTEP;
-      float h00 = th_shore_height(x0, z0), h10 = th_shore_height(x1, z0), h01 = th_shore_height(x0, z1), h11 = th_shore_height(x1, z1);
-      if (h00 > 0.04f && h10 > 0.04f && h01 > 0.04f && h11 > 0.04f) continue; /* wholly under the tiles: never seen */
-      float hm = (h00 + h10 + h01 + h11) * 0.25f;
-      uint32_t c = sand_rgb(hm, x0, z0);
-      th_gb_tri(b, (t3_vec3){ x0, h00, z0 }, (t3_vec3){ x0, h01, z1 }, (t3_vec3){ x1, h10, z0 }, c);
-      th_gb_tri(b, (t3_vec3){ x1, h10, z0 }, (t3_vec3){ x0, h01, z1 }, (t3_vec3){ x1, h11, z1 }, c);
+      uint32_t a0 = (uint32_t)(iz * nx + ix), a1 = a0 + 1, b0 = a0 + (uint32_t)nx, b1 = b0 + 1;
+      if (pos[3 * a0 + 1] > 0.04f && pos[3 * a1 + 1] > 0.04f && pos[3 * b0 + 1] > 0.04f && pos[3 * b1 + 1] > 0.04f) continue; /* under the tiles */
+      idx[ni++] = a0, idx[ni++] = b0, idx[ni++] = a1;
+      idx[ni++] = a1, idx[ni++] = b0, idx[ni++] = b1;
     }
+  t3_geometry *g = t3_geometry_new();
+  t3_geometry_set_attribute(g, T3_ATTR_POSITION, t3_attribute_new(T3_FLOAT32, pos, nv, 3));
+  t3_geometry_set_attribute(g, T3_ATTR_NORMAL, t3_attribute_new(T3_FLOAT32, nor, nv, 3));
+  t3_geometry_set_attribute(g, T3_ATTR_COLOR, t3_attribute_new(T3_FLOAT32, col, nv, 3));
+  t3_geometry_set_index(g, t3_attribute_new(T3_UINT32, idx, ni, 1));
+  t3_geometry_compute_bounding_sphere(g);
+  t3_geometry_compute_bounding_box(g);
+  free(pos), free(nor), free(col), free(idx);
   t3_material *m = th_vc_material(0.95f);
-  th_mesh_node(parent, "Shore", th_gb_geometry(b), &m, 1, false);
+  th_mesh_node(parent, "Shore", g, &m, 1, false);
   t3_release(m);
-  th_gb_free(b);
 }
 
 /* a low, lumpy stone: an octahedron's faces split once, each corner pushed out or in by its own hash */
@@ -271,11 +293,19 @@ static void build_harbour(const th_state *s, cw_node parent, int h) {
   SH.boat_x[h] = tx + dx * 0.25f - dz * side * 0.62f, SH.boat_z[h] = tz + dz * 0.25f + dx * side * 0.62f;
   SH.boat_yaw[h] = -atan2f(dz, dx) + 0.3f * side;
   th_gb *bb = th_gb_new();
-  th_gb_box(bb, (t3_vec3){ 0, 0.025f, 0 }, (t3_vec3){ 0.2f, 0.03f, 0.075f }, 0, h % 3 == 0 ? 0x2f5f7a : h % 3 == 1 ? 0x7a3a2a : 0x3f6a3a);
-  th_gb_quad(bb, (t3_vec3){ 0.2f, 0.055f, -0.075f }, (t3_vec3){ 0.3f, 0.065f, 0 }, (t3_vec3){ 0.2f, 0.055f, 0.075f }, (t3_vec3){ 0.2f, -0.005f, 0 }, 0x5a3a22);
-  th_gb_box(bb, (t3_vec3){ 0, 0.057f, 0 }, (t3_vec3){ 0.19f, 0.003f, 0.068f }, 0, 0xb08a5c);
-  th_gb_box(bb, (t3_vec3){ 0.02f, 0.07f, 0 }, (t3_vec3){ 0.03f, 0.012f, 0.07f }, 0, 0x7a5636);
-  th_gb_cyl(bb, (t3_vec3){ -0.05f, 0.07f, -0.06f }, (t3_vec3){ 0.15f, 0.06f, -0.13f }, 0.006f, 5, 0xc8a070);
+  /* a double-ended rowboat: a painted hull from the gunwale down to the keel, a plank floor, two thwarts and an oar */
+  static const float OUT[7][2] = { { 0.25f, 0 }, { 0.12f, 0.085f }, { -0.1f, 0.085f }, { -0.22f, 0.035f }, { -0.22f, -0.035f }, { -0.1f, -0.085f }, { 0.12f, -0.085f } };
+  uint32_t paint = h % 3 == 0 ? 0x2f5f7a : h % 3 == 1 ? 0x8a3a2a : 0x3f6a3a;
+  for (int i = 0; i < 7; i++) {
+    const float *a = OUT[i], *c = OUT[(i + 1) % 7];
+    t3_vec3 ga = { a[0], 0.065f, a[1] }, gc = { c[0], 0.065f, c[1] }, ka = { a[0] * 0.8f, -0.01f, a[1] * 0.35f }, kc = { c[0] * 0.8f, -0.01f, c[1] * 0.35f };
+    th_gb_quad(bb, ka, kc, gc, ga, paint);
+    th_gb_quad(bb, (t3_vec3){ a[0], 0.072f, a[1] }, (t3_vec3){ c[0], 0.072f, c[1] }, gc, ga, 0xd8c8a0); /* the gunwale's rail */
+    th_gb_tri(bb, (t3_vec3){ 0, 0.025f, 0 }, (t3_vec3){ a[0] * 0.9f, 0.025f, a[1] * 0.85f }, (t3_vec3){ c[0] * 0.9f, 0.025f, c[1] * 0.85f }, 0x8a6a46);
+  }
+  th_gb_box(bb, (t3_vec3){ 0.06f, 0.05f, 0 }, (t3_vec3){ 0.025f, 0.006f, 0.08f }, 0, 0xa07c52);
+  th_gb_box(bb, (t3_vec3){ -0.1f, 0.05f, 0 }, (t3_vec3){ 0.025f, 0.006f, 0.078f }, 0, 0xa07c52);
+  th_gb_cyl(bb, (t3_vec3){ -0.06f, 0.06f, 0.02f }, (t3_vec3){ 0.17f, 0.065f, 0.05f }, 0.006f, 5, 0xc8a070);
   m = own_material(0.7f);
   SH.boat[h] = th_mesh_node(parent, "Boat", th_gb_geometry(bb), &m, 1, true);
   t3_release(m);

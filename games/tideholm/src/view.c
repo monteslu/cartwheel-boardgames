@@ -467,7 +467,7 @@ static void sync_plaques(void) {
     float sc = (TV.g->opt_cols == 2 ? 0.94f : 1.15f) * (1 + 0.07f * glow);
     cw_node3d_set_position(TV.opt[i], at);
     cw_node3d_set_scale(TV.opt[i], (t3_vec3){ sc, sc, sc });
-    cw_node3d_set_rotation(TV.opt[i], (t3_vec3){ 0.5f, 0, 0 });
+    cw_node3d_set_rotation(TV.opt[i], (t3_vec3){ 0.32f, 0, 0 });
   }
 }
 

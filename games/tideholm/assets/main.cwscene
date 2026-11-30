@@ -30,7 +30,7 @@ near = 0.1
 far = 90
 
 [node name="Seabed" parent="." type="MeshInstance3D"]
-position = vec3(0, -1.45, 0)
+position = vec3(0, -2.75, 0)
 size = vec3(120, 0.2, 90)
 color = color(0.36, 0.33, 0.24, 1)
 roughness = 0.95
@@ -38,8 +38,8 @@ receive_shadow = true
 
 [node name="Water" parent="." type="Water3D"]
 position = vec3(0.5, 0, 0.8)
-size = vec2(40, 30)
-subdivisions = 400
+size = vec2(64, 46)
+subdivisions = 512
 wave_count = 4
 wave0 = vec4(205, 3.4, 0.035, 0.5)
 wave1 = vec4(232, 2.1, 0.02, 0.45)
@@ -48,10 +48,10 @@ wave3 = vec4(95, 0.6, 0.004, 0.3)
 wave_speed = 0.4
 wave_shelter = vec4(1, 1, 0.85, 0.6)
 floor_map_size = 512
-floor_range = 3
-clarity = 1.1
+floor_range = 4
+clarity = 1.7
 murk = 0.55
-shallow_color = color(0.05, 0.42, 0.4, 1)
+shallow_color = color(0.07, 0.56, 0.52, 1)
 deep_color = color(0.008, 0.05, 0.12, 1)
 color = color(0.9, 0.97, 0.95, 1)
 normal_scale = 1.6

@@ -34,6 +34,7 @@ uint32_t th_shade(uint32_t rgb, float k) {
   return (uint32_t)(r << 16 | g << 8 | bl);
 }
 uint32_t th_mix(uint32_t a, uint32_t b, float t) {
+  t = t < 0 ? 0 : t > 1 ? 1 : t; /* a mix never runs past either colour */
   uint32_t o = 0;
   for (int s = 0; s < 24; s += 8) {
     float x = (float)((a >> s) & 255), y = (float)((b >> s) & 255);

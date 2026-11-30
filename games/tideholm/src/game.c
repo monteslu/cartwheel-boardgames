@@ -23,7 +23,7 @@ int th_game_target_of(const th_game *g, bk_move m) {
 /* plaques on the right of the island: one column, or two (the composer: what you give | what you want) */
 t3_vec3 th_opt_at(int i, int n, int cols) {
   int rows = (n + cols - 1) / cols, row = i / cols, col = i % cols;
-  float gap = rows > 7 ? 0.84f : 0.98f;
+  float gap = rows > 7 ? 0.92f : 1.0f;
   float x = 8.3f + (cols == 2 ? ((float)col - 0.5f) * 1.58f : 0.0f); /* on the dock (shore.h) */
   float z = -((float)rows - 1) * 0.5f * gap + (float)row * gap + 0.35f;
   return (t3_vec3){ x, 0.21f, z };
