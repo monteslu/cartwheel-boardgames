@@ -249,5 +249,15 @@
       "rw.tip_rule_kinds": 3
     },
     "note": "every goal and tool card tooltip (and so its close look) carries the card rule in words from the rules data: a goal its condition and its points, a tool what it does; both kinds checked. Control: the first tool in play loses its rule words, which must be counted"
+  },
+  {
+    "name": "rosewindow-dice-look",
+    "script": "tests/rosewindow-dice-look.mjs",
+    "note": "romdev, GL and WebGPU, the self-playing cart at 3840 x 2160 with staged dice (ROSEWINDOW_LOOK): the table shows through every die (a white and a black card under it differ across its top face), the white pips read on every colour (pip core against its rimmed ring at least 3:1), and the five colours stay apart in normal vision and simulated protanopia, deuteranopia and tritanopia (closest pair CIEDE2000 at least 10), all measured on the picture at native scale. Controls that must fail: solid dice (see-through), rimless pips (pips), the colours before 2026-11-30 (colours)."
+  },
+  {
+    "name": "rosewindow-flash",
+    "script": "tests/rosewindow-flash.mjs",
+    "note": "romdev, GL and WebGPU: fifteen seconds of the self-playing match (dice rolled, set in the windows with their glass glowing, panes lighting behind them) checked frame by frame against the photosensitive flash rules (the engine flash-check), whose 8 Hz strobe control must fail."
   }
 ]

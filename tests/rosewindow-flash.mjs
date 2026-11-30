@@ -1,0 +1,28 @@
+// Rose Window against the photosensitive flash rules (WCAG 2.3.1 and the Harding thresholds), through the engine's
+// flash-check on romdev, GL and WebGPU: a stretch of the four-seat CPU match where dice are rolled into the pool, set in
+// the windows (their glass glowing brighter there) and panes light up behind them, every frame of it checked.
+// flash-check runs its own control on the same frames with an 8 Hz full-screen strobe added, which must fail; it exits 0
+// only when the match passes and the control fails.
+//
+//   node tests/rosewindow-flash.mjs [--gpu gl|webgpu|gl,webgpu]
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
+import { gpusArg, ROOT } from './lib/romdev.mjs';
+
+if (!process.env.CW_GPU_SUITE_INNER) {
+  const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/with-gpu-suite.mjs'), 'rosewindow-flash', process.execPath, ...process.argv.slice(1)],
+    { stdio: 'inherit', env: { ...process.env, CW_GPU_SUITE_INNER: '1' } });
+  process.exit(r.status ?? 1);
+}
+let failed = 0;
+for (const gpu of gpusArg(process.argv)) {
+  /* seed 3: rounds two to four (the windows filling, panes lighting, dice thrown and set) */
+  const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/flash-check.mjs'), '--app', 'rosewindow_auto', '--frames', '1500', '--from', '600',
+    '--gpu', gpu, '--host', 'romdev', '--env', JSON.stringify({ ROSEWINDOW_SEED: '3' }), '--label', `rosewindow ${gpu}`],
+  { encoding: 'utf8', env: { ...process.env, CW_PROJECT_ROOT: ROOT } });
+  const out = `${r.stdout || ''}${r.stderr || ''}`;
+  console.log(out.trim());
+  if (r.status !== 0) { failed++; console.log(`FAIL rosewindow flash ${gpu} (exit ${r.status})`); }
+  else console.log(`ok   rosewindow flash ${gpu}: no strobe, and the strobe control failed as it must`);
+}
+process.exit(failed ? 1 : 0);
