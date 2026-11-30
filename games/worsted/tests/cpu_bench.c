@@ -60,6 +60,12 @@ int main(int argc, char **argv) {
         lvnodes[lv[seat]] += st.nodes, lvms[lv[seat]] += st.elapsed_ms, lvn[lv[seat]]++;
       }
       cw_search_free(se);
+      if (getenv("WO_LOG_GAME") && atoi(getenv("WO_LOG_GAME")) == gi && wo_mv_kind(mv) != WO_MV_CARD) {
+        const wo_state *ls = bk_match_state(m);
+        char lb[96];
+        wo_move_label(ls, mv, lb, sizeof lb, NULL);
+        fprintf(stderr, "  era %d round %d seat %d money %d income %d points %d: %s\n", ls->era, ls->round, seat, ls->p[seat].money, wo_income_level(ls->p[seat].inc), ls->p[seat].vp, lb);
+      }
       int k = wo_mv_kind(mv);
       if (k > 0 && k < WO_MV_KINDS) kinds[k]++;
       if (!bk_match_play(m, mv)) CW_FATAL("bench: the search's move was refused");

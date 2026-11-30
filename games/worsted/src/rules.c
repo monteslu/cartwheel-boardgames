@@ -977,7 +977,8 @@ const float WO_EVAL_DEFAULT[WO_EVAL_N] = {
   /* 7 points per pound */ 0.195f, /* 8 points an action can make */ 2.7f, /* 9 cash short of 10, per pound */ 0.375f,
   /* 10 reach per place */ 0.18f, /* 11 reach per market */ 0.8f, /* 12 hand */ 0.15f, /* 13 income steps to levels */ 1.013f,
   /* 14 rivals' share */ 0.21f, /* 15 links unbuilt hope */ 2.25f, /* 16 ironworks chance */ 1.125f, /* 17 per cube */ 0.12f,
-  /* 18 brewery chance */ 0.9f, /* 19 per barrel */ 0.225f,
+  /* 18 brewery chance */ 0.9f, /* 19 per barrel */ 0.225f, /* 20 a spare brewery's share of its value */ 0.5f,
+  /* 21 income at -6 and below, per level and round left (the pit no one climbs out of) */ 0.5f,
 };
 static int actions_left(const wo_state *s, int seat) {
   int n = wo_hand_count(s, seat) + wo_deck_count(s) / s->players;
@@ -1054,13 +1055,20 @@ static float eval_seat_w(const wo_state *s, int seat, const float *w, const floa
   float era_frac = ((float)(s->round - 1) + (float)s->turn_i / (float)s->players) / (float)per;
   int rl = rounds_left(s), al = actions_left(s, seat);
   float v = pl->vp, income_gain = 0;
+  /* a brewery is drunk by goods sold: past one more than the seat's own unsold goods, more breweries of its own wait for
+   * other people's thirst (w[20] of the value) */
+  int goods = 0, brews = 0;
+  for (int k = 0; k < WO_NSLOT; k++)
+    if (s->slot_owner[k] == seat && !s->slot_flip[k] && sellable(s->slot_ind[k])) goods++;
   for (int k = 0; k < WO_NSLOT; k++) {
     if (s->slot_owner[k] != seat) continue;
     int lv = s->slot_lvl[k];
     const wo_tile_def *t = &WO_TILES[s->slot_ind[k]][lv];
     bool stays = s->era == 0 && lv > 0;
-    v += ch[k] * t->vp * (stays ? w[0] : 1.0f);
-    if (!s->slot_flip[k]) income_gain += ch[k] * (float)t->income;
+    float c = ch[k];
+    if (!s->slot_flip[k] && s->slot_ind[k] == WO_BREW && ++brews > goods + 1) c *= w[20];
+    v += c * t->vp * (stays ? w[0] : 1.0f);
+    if (!s->slot_flip[k]) income_gain += c * (float)t->income;
   }
   /* links: the link value expected at their ends when the era ends */
   for (int l = 0; l < WO_NLINE; l++) {
@@ -1081,6 +1089,8 @@ static float eval_seat_w(const wo_state *s, int seat, const float *w, const floa
   if (future < 0) v += future * w[7];
   else if (cap > 0) v += cap * (1.0f - exp_neg(future * w[7] / cap));
   if (pl->money < 10 && al > 0) v -= (float)(10 - pl->money) * w[9];
+  int deep = -5 - wo_income_level(pl->inc);
+  if (deep > 0) v -= w[21] * (float)deep * (float)rl;
   int reach = 0, markets = 0;
   for (int p = 0; p < WO_NPLACE; p++)
     if (wo_in_network(s, seat, p)) reach++, markets += WO_PLACES[p].kind == 2;
@@ -1151,6 +1161,12 @@ static int cpu_moves(const void *st, bk_move *out, int cap, void *u) {
   const wo_cpu_cfg *cfg = u;
   bk_move all[BK_MAX_MOVES];
   int n = moves_cb(st, all, BK_MAX_MOVES, NULL);
+  if (cfg->careful) { /* (Easy) never borrows its income below -4: a careful beginner */
+    int k = 0;
+    for (int i = 0; i < n; i++)
+      if (!(wo_mv_kind(all[i]) == WO_MV_LOAN && wo_income_level(s->p[s->cur].inc) - 3 < -4)) all[k++] = all[i];
+    n = k;
+  }
   int keep = s->phase == WO_PH_CARD ? 2 : cfg->keep;
   if (keep <= 0 || n <= keep) {
     for (int i = 0; i < n && i < cap; i++) out[i] = all[i];
@@ -1221,11 +1237,12 @@ void wo_move_label(const void *state, bk_move m, char *buf, size_t cap, void *us
 const bk_game WO_RULES[WO_MAX_P + 1] = { { 0 }, { 0 }, RULES_FOR(2), RULES_FOR(3), RULES_FOR(4) };
 
 /* the CPU levels: how many actions each choice keeps */
-static const int KEEP[3] = { 4, 6, 12 };
-static wo_cpu_cfg CFG[3] = { { 4, WO_EVAL_DEFAULT }, { 6, WO_EVAL_DEFAULT }, { 12, WO_EVAL_DEFAULT } };
+static const int KEEP[3] = { 6, 6, 12 };
+static wo_cpu_cfg CFG[3] = { { 6, WO_EVAL_DEFAULT, 0 }, { 6, WO_EVAL_DEFAULT, 0 }, { 12, WO_EVAL_DEFAULT, 0 } };
 static bk_game CPU_GAMES[3][WO_MAX_P + 1];
 void wo_cpu_game_make(bk_game *g, wo_cpu_cfg *cfg, int level, int players, const float *w) {
   cfg->keep = KEEP[level < 0 ? 0 : level > 2 ? 2 : level];
+  cfg->careful = 0;
   cfg->w = w ? w : WO_EVAL_DEFAULT;
   *g = (bk_game){ .players = players, .state_size = sizeof(wo_state), .moves = cpu_moves, .apply = cpu_apply, .turn = turn_cb,
                   .terminal = cpu_terminal, .evaluate = evaluate_cb, .outcomes = outcomes_cb, .priority = cpu_priority, .user = cfg };

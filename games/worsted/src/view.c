@@ -537,7 +537,9 @@ static void sync_links(float dt) {
     cw_node3d_set_scale(r, v3(len > 0.01f ? len : 0.01f, 1, canal ? 1.4f : 1.0f));
     cw_node piece = canal ? WV.boat[l] : WV.train[l];
     show(piece, true);
-    place_on_line(piece, l, canal, 0.6f * (1 - u) * (1 - u), u);
+    /* a boat rides the water a little (a slow swell, its own phase) */
+    float bob = canal && u >= 1 ? 0.012f * sinf((float)cw_time() * 1.3f + (float)l * 1.7f) : 0;
+    place_on_line(piece, l, canal, 0.6f * (1 - u) * (1 - u) + bob, u);
   }
 }
 

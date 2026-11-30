@@ -140,9 +140,9 @@ extern const bk_game WO_RULES[WO_MAX_P + 1];     /* by player count (2..4) */
 /* the rules a CPU of a level searches: its own turn, over the best few actions (Easy: all of them, one step ahead) */
 const bk_game *wo_cpu_rules(int level, int players);
 /* the evaluation's weights (rules.c says what each is), and a CPU game with other weights (the tuner) */
-#define WO_EVAL_N 20
+#define WO_EVAL_N 22
 extern const float WO_EVAL_DEFAULT[WO_EVAL_N];
-typedef struct wo_cpu_cfg { int keep; const float *w; } wo_cpu_cfg;
+typedef struct wo_cpu_cfg { int keep; const float *w; int careful; } wo_cpu_cfg;
 void wo_cpu_game_make(bk_game *g, wo_cpu_cfg *cfg, int level, int players, const float *w);
 
 void wo_setup(wo_state *s, int players);
