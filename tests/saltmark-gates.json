@@ -59,5 +59,35 @@
     "fields": ["sm.games_done", "sm.decisions", "sm.pad_moves", "sm.cpu_moves", "sm.hash"],
     "expect": { "sm.games_done": 1 },
     "note": "a newcomer on one pad against CPU Easy, pressing only the confirm the how-to-play card and every prompt name, every 20 frames: it closes the card and then takes whatever the cursor starts on (the lit choice the table suggests) each time; a full game ends inside the budget (every move legal by construction: the cursor only stands on lit, legal choices). The pad-only bot that plays every kind of move is tests/saltmark-newcomer.mjs. Control: the same presses on the back action, which only takes a move back, so no game is played"
+  },
+  {
+    "name": "saltmark-tips",
+    "app": "saltmark_auto",
+    "frames": 2200,
+    "env": {
+      "SALTMARK_SEED": "5",
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "SALTMARK_SEED": "5",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "office"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "tooltips (bk_tip.h): through a full CPU game every post, route seal, office square, ability badge, plaque, town name and seat panel part has words every frame, the pointer can rest on each, and every kind of the inventory is seen. Control: the office squares lose their words, which must fail. No card or tile faces here (the plaques are words), so no close-up gate"
   }
 ]

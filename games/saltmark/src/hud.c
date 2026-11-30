@@ -61,13 +61,13 @@ void sm_paint_face(int face, cw_vec2 px) {
 }
 
 /* ── panels ─────────────────────────────────────────────────────────── */
-static cw_rect panel_rect(int seat) {
+cw_rect sm_hud_panel_rect(int seat) {
   cw_vec2 sz = cw_r2d_canvas_size();
   float gap = sz.x * 0.008f, w = (sz.x * 0.976f - gap * 3) / 4, x0 = sz.x * 0.012f;
   return cw_rect_make(x0 + (float)seat * (w + gap), sz.y * 0.008f, w, sz.y * 0.152f);
 }
 cw_vec2 sm_hud_panel_point(int seat) {
-  cw_rect r = panel_rect(seat);
+  cw_rect r = sm_hud_panel_rect(seat);
   return cw_v2(r.x + r.w * 0.86f, r.y + r.h * 1.12f);
 }
 
@@ -78,7 +78,7 @@ static void draw_panels(const char *const *names) {
   /* no word smaller than 22 px at 1080p */
   const float small = sz.y * 0.0205f;
   for (int p = 0; p < s->players; p++) {
-    cw_rect r = panel_rect(p);
+    cw_rect r = sm_hud_panel_rect(p);
     float u = r.h;
     bool now = p == turn && !bk_match_over(SV.g->match);
     cw_r2d_round_rect(r, u * 0.08f, 6, cw_rgba(0.1f, 0.075f, 0.05f, now ? 0.92f : 0.8f));
@@ -262,6 +262,8 @@ static void draw_help(cw_vec2 sz, bool prompt) {
     wrap(r.x + sz.x * 0.05f, y, r.w - sz.x * 0.09f, sz.y * 0.029f, ink, LINES[i]);
     y += sz.y * (i == 1 || i == 5 ? 0.11f : 0.09f);
   }
+  cw_prompt_text(cw_ui_font_sans(), "Point at anything, or move the cursor onto it, to read what it is.    {look} look closer", -1,
+                 cw_v2(sz.x * 0.5f, r.y + r.h - sz.y * (prompt ? 0.105f : 0.06f)), sz.y * 0.026f, ink, CW_ALIGN_CENTER);
   if (prompt) cw_prompt_text(cw_ui_font_sans(), "{ok} start playing", -1, cw_v2(sz.x * 0.5f, r.y + r.h - sz.y * 0.06f), sz.y * 0.032f, ink, CW_ALIGN_CENTER);
 }
 
@@ -486,6 +488,7 @@ void sm_view_hud(float dt, bool help, const char *const *names) {
   cw_r2d_rect(cw_rect_make(0, sz.y * 0.87f, sz.x, sz.y * 0.13f), cw_rgba(0.07f, 0.05f, 0.035f, 0.82f));
   foot_draw(s, turn, names, ink);
   if (bk_match_over(SV.g->match)) draw_results(names);
+  sm_tips_draw(dt, help);
   if (help) draw_help(sz, true);
 }
 

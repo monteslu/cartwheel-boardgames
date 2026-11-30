@@ -137,6 +137,7 @@ void sm_view_init(cw_tree *tree, cw_node world, cw_node cam, sm_game *g) {
   SV.icons = cw_texture_load("textures/icons.png", &(cw_texture_desc){ .mipmaps = true });
   if (!SV.icons.id) CW_FATAL("saltmark: textures/icons.png did not load");
   bk_cards_init(tree, paint, NULL);
+  sm_tips_init();
   sm_sound_init();
   /* the table: oak planks */
   t3_texture *tt = texture("textures/table.png");
