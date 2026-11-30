@@ -39,6 +39,6 @@ convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -18x-5 -quality
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -25x-5 -fill "rgba(0,0,0,0.5)" -draw "rectangle 0,390 1920,690" \
   \( "$ART/logo.png" -resize 1500x \) -gravity center -composite -quality 92 "$ART/title.jpg"
 # the icon: a bottler and its neighbours, close
-convert "$OUT/key-0.png" -resize 3840x2160! -crop ${ICON_S:-700}x${ICON_S:-700}+${ICON_X:-700}+${ICON_Y:-1150} +repage -resize 512x512! "$ART/icon.png"
-convert "$OUT/play-1.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/bottleworks.jpg"
+convert "$OUT/key-0.png" -resize 3840x2160! -crop ${ICON_S:-640}x${ICON_S:-640}+${ICON_X:-1040}+${ICON_Y:-1090} +repage -resize 512x512! "$ART/icon.png"
+convert "$OUT/play-${README_SHOT:-3}.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/bottleworks.jpg"
 ls -la "$ART"

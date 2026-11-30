@@ -1,0 +1,13 @@
+{
+  "icon": "icon.png",
+  "cover": "cover.jpg",
+  "background": "background.jpg",
+  "logo": "logo.png",
+  "title": "title.jpg",
+  "screenshots": [
+    { "path": "shot-1.jpg", "label": "Four bottling works in round three: carousels turning, robot arms swinging, tiles waiting on the belt" },
+    { "path": "shot-2.jpg", "label": "Your choice in the order auction: bid crew for an early place in line or a discount" },
+    { "path": "shot-3.jpg", "label": "Three works building: each free crew buys a tile off the belt for an empty bay" },
+    { "path": "shot-4.jpg", "label": "Two players, the final count: the most cash wins" }
+  ]
+}
