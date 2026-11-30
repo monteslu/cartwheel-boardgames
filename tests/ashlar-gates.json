@@ -1,0 +1,161 @@
+[
+  {
+    "name": "ashlar-cpu-game",
+    "app": "ashlar_auto",
+    "frames": 2000,
+    "env": {
+      "ASHLAR_SEED": "5",
+      "ASHLAR_ONE_MATCH": "1"
+    },
+    "controlEnv": {
+      "ASHLAR_SEED": "6",
+      "ASHLAR_ONE_MATCH": "1"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "as.games_done",
+      "as.decisions",
+      "as.cpu_moves",
+      "as.pad_moves",
+      "as.winner",
+      "as.score",
+      "as.hash",
+      "as.first_over"
+    ],
+    "expect": {
+      "as.games_done": 1,
+      "as.pad_moves": 0
+    },
+    "note": "the self-playing cart: three CPUs (Normal, Hard, Easy), every pick and every build, stage or sale entered by pressing the pad toward the lit card or plaque; a whole game of three ages ends with a legal winner inside the frame budget, and both GPU hosts reach the same state hash and scores. Control: another seed (6) deals another game, which must end differently"
+  },
+  {
+    "name": "ashlar-cpu-game-4p",
+    "app": "ashlar_auto",
+    "frames": 2600,
+    "env": {
+      "ASHLAR_SEATS": "c1,c2,c0,c1",
+      "ASHLAR_SEED": "5",
+      "ASHLAR_ONE_MATCH": "1"
+    },
+    "controlEnv": {
+      "ASHLAR_SEATS": "c1,c2,c0,c1",
+      "ASHLAR_SEED": "6",
+      "ASHLAR_ONE_MATCH": "1"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "as.games_done",
+      "as.decisions",
+      "as.cpu_moves",
+      "as.pad_moves",
+      "as.winner",
+      "as.score",
+      "as.hash",
+      "as.first_over"
+    ],
+    "expect": {
+      "as.games_done": 1,
+      "as.pad_moves": 0
+    },
+    "note": "four CPUs (Normal, Hard, Easy, Normal): a whole four-player game ends with a legal winner and both GPU hosts agree. Control: another seed deals another game, which must end differently"
+  },
+  {
+    "name": "ashlar-idle-seat",
+    "app": "ashlar",
+    "frames": 700,
+    "env": {
+      "ASHLAR_SEATS": "c1,p,c1",
+      "ASHLAR_SEED": "7"
+    },
+    "controlEnv": {
+      "ASHLAR_SEATS": "p,c1,c1",
+      "ASHLAR_SEED": "7"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "as.decisions",
+      "as.cpu_moves",
+      "as.turn",
+      "as.help"
+    ],
+    "expect": {
+      "as.decisions": 2,
+      "as.cpu_moves": 2,
+      "as.turn": 1,
+      "as.help": 1
+    },
+    "note": "a CPU (Normal) picks first and a person who never touches the pad sits next (the how-to-play card still up): the CPU picks and plays its card under the card and the game waits for the person. Control: the person picks first instead, the idle seat is to move, and nothing is played (0 decisions)"
+  },
+  {
+    "name": "ashlar-newcomer",
+    "app": "ashlar",
+    "frames": 3200,
+    "input": "ashlar-newcomer.json",
+    "controlInput": "ashlar-newcomer-control.json",
+    "env": {
+      "ASHLAR_SEATS": "p,c0,c0",
+      "ASHLAR_SEED": "11",
+      "ASHLAR_FAST": "1",
+      "ASHLAR_NEWCOMER": "1"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "as.games_done",
+      "as.decisions",
+      "as.pad_moves",
+      "as.cpu_moves",
+      "as.kinds_missing",
+      "as.pad_kinds",
+      "as.hash",
+      "as.first_over"
+    ],
+    "expect": {
+      "as.games_done": 1,
+      "as.kinds_missing": 0
+    },
+    "note": "a newcomer on one pad against two Easy CPUs, pressing only the confirm that the how-to-play card and every prompt name, every 20 frames: it closes the card and then takes whatever the cursor starts on (only lit, legal choices; the newcomer switch starts it on a kind of move not made yet); a whole game ends inside the budget, and by then the newcomer has picked, built with its own goods, built free by a chain, built buying from a neighbour, raised a stage and sold (as.kinds_missing 0). Control: the same presses on the back action, which only closes the card and puts a pick back, so no game is played"
+  },
+  {
+    "name": "ashlar-sound",
+    "app": "ashlar_auto",
+    "frames": 2000,
+    "env": {
+      "ASHLAR_SEED": "5",
+      "ASHLAR_ONE_MATCH": "1"
+    },
+    "controlEnv": {
+      "ASHLAR_SEED": "5",
+      "ASHLAR_ONE_MATCH": "1",
+      "ASHLAR_TEST_MUTE": "1"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "as.games_done",
+      "as.sound_kinds"
+    ],
+    "expect": {
+      "as.games_done": 1
+    },
+    "note": "a whole game of computer players plays the game sounds (as.sound_kinds, a bit per kind, games/ashlar/src/sound.h); the control mutes the sound (ASHLAR_TEST_MUTE) and must play none"
+  }
+]
