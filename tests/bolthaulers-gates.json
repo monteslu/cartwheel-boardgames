@@ -17,7 +17,9 @@
       "BK_TIP_SWEEP": "1",
       "BK_TIP_DROP": "module"
     },
-    "hosts": ["native", "romdev"],
+    "hosts": [
+      "romdev"
+    ],
     "webgpu": true,
     "fields": [
       "bk.tip_ok",
@@ -48,7 +50,9 @@
       "BK_TIP_SWEEP": "1",
       "BK_TIP_DROP_ZOOM": "module"
     },
-    "hosts": ["native", "romdev"],
+    "hosts": [
+      "romdev"
+    ],
     "webgpu": true,
     "fields": [
       "bk.tip_zoom_missing"

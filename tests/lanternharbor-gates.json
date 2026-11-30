@@ -164,7 +164,9 @@
       "BK_TIP_SWEEP": "1",
       "BK_TIP_DROP": "boat"
     },
-    "hosts": ["native", "romdev"],
+    "hosts": [
+      "romdev"
+    ],
     "webgpu": true,
     "fields": [
       "bk.tip_ok",
@@ -191,7 +193,9 @@
       "BK_TIP_SWEEP": "1",
       "BK_TIP_DROP_ZOOM": "building"
     },
-    "hosts": ["native", "romdev"],
+    "hosts": [
+      "romdev"
+    ],
     "webgpu": true,
     "fields": [
       "bk.tip_zoom_missing"

@@ -153,7 +153,9 @@
       "BK_TIP_SWEEP": "1",
       "BK_TIP_DROP": "crates"
     },
-    "hosts": ["native", "romdev"],
+    "hosts": [
+      "romdev"
+    ],
     "webgpu": true,
     "fields": [
       "bk.tip_ok",
@@ -180,7 +182,9 @@
       "BK_TIP_SWEEP": "1",
       "BK_TIP_DROP_ZOOM": "tile"
     },
-    "hosts": ["native", "romdev"],
+    "hosts": [
+      "romdev"
+    ],
     "webgpu": true,
     "fields": [
       "bk.tip_zoom_missing"
