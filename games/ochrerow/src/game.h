@@ -84,6 +84,10 @@ typedef struct or_game {
 #define OR_CARD_H 1.98f
 /* a card on a mat: this scale (bigger when fewer mats share the side) */
 static inline float or_mini(int players) { return players <= 2 ? 0.7f : players == 3 ? 0.58f : 0.5f; }
+/* the words on a mat (its name strip, the compartments' counts) and the commissions it has claimed: this scale. The
+ * mats share the column's height, so fewer seats get taller mats; the column's width is the table's, so the words
+ * grow with the mat's height, held to what the strip and the compartments hold. */
+static inline float or_mat_k(int players) { return players <= 2 ? 1.3f : players == 3 ? 1.15f : 1.0f; }
 t3_vec3 or_comm_pos(int slot);   /* slot OR_CROW: the deck */
 t3_vec3 or_row_pos(int slot);    /* slot OR_ROW: the deck */
 t3_vec3 or_coin_pos(int slot);

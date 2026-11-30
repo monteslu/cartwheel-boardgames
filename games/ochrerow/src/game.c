@@ -32,7 +32,7 @@ t3_vec3 or_mat_pos(int players, int seat) {
   float h = or_mat_h(players);
   return (t3_vec3){7.05f, 0, -5.35f + h * 0.5f + (h + 0.25f) * (float)seat};
 }
-#define MAT_TOP 0.5f /* the name strip at a mat's top edge (the HUD writes there) */
+#define MAT_TOP (0.5f * or_mat_k(players)) /* the name strip at a mat's top edge (the HUD writes there), as tall as its words */
 t3_vec3 or_good_pos(int players, int seat, int g) {
   t3_vec3 m = or_mat_pos(players, seat);
   float h = or_mat_h(players), ch = h - MAT_TOP - 0.1f, top = m.z - h * 0.5f + MAT_TOP;

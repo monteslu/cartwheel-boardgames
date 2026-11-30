@@ -583,8 +583,9 @@ static void comm_home(const or_state *st, int k, bk_pose *pose, float *scale) {
     int s = st->cowner[k];
     t3_vec3 m = or_mat_pos(st->players, s);
     float h = or_mat_h(st->players);
-    *pose = (bk_pose){(t3_vec3){m.x + 2.0f, 0.03f + 0.012f * (float)st->cseq[k], m.z - h * 0.5f + 0.55f + OR_CARD_H * 0.5f * 0.5f + 0.1f * (float)st->cseq[k]}, FLAT};
-    *scale = 0.5f;
+    float ck = or_mat_k(st->players); /* claimed commissions grow with the mat */
+    *pose = (bk_pose){(t3_vec3){m.x + 2.55f - 0.55f * ck, 0.03f + 0.012f * (float)st->cseq[k], m.z - h * 0.5f + 0.5f * ck + 0.05f + OR_CARD_H * 0.5f * 0.5f * ck + 0.1f * (float)st->cseq[k]}, FLAT};
+    *scale = 0.5f * ck;
     return;
   }
   *pose = (bk_pose){or_comm_pos(OR_CROW), face_down()};
@@ -594,11 +595,13 @@ static void comm_home(const or_state *st, int k, bk_pose *pose, float *scale) {
 /* where the n-th cube of a pigment sits in a chest compartment, or on a row card */
 static t3_vec3 chest_spot(int players, int seat, int g, int i) {
   t3_vec3 c = or_good_pos(players, seat, g);
-  /* six to a layer (two rows of three), the next layer piled on top, a little offset like a real heap */
-  int layer = i / 6, k = i % 6, row = k / 3, col = k % 3;
-  float off = layer % 2 ? CUBE_S * 0.28f : 0;
-  return (t3_vec3){c.x + ((float)col - 1.0f) * (CUBE_S * 1.06f) + off, CUBE_S * 0.5f + 0.03f + (float)layer * CUBE_S * 0.98f,
-                   c.z + ((float)row - 0.5f) * (CUBE_S * 1.08f) + off * 0.6f};
+  /* six to a layer (two rows of three), the next layer piled on top, a little offset like a real heap. Fewer seats'
+   * taller chests hold bigger cubes (or_mat_k), two to a row across the compartment and more rows down it */
+  float k = or_mat_k(players), cs = CUBE_S * k;
+  int cols = k > 1.05f ? 2 : 3, per = cols * 2, layer = i / per, j = i % per, row = j / cols, col = j % cols;
+  float off = layer % 2 ? cs * 0.28f : 0;
+  return (t3_vec3){c.x + ((float)col - (float)(cols - 1) * 0.5f) * (cs * 1.06f) + off, cs * 0.5f + 0.03f + (float)layer * cs * 0.98f,
+                   c.z + ((float)row - 0.5f) * (cs * 1.08f) + off * 0.6f};
 }
 static t3_vec3 card_spot(int slot, int i) {
   t3_vec3 c = or_row_pos(slot);
@@ -744,6 +747,12 @@ static void move_cubes(float dt) {
       }
     } else p = c->to;
     c->pos = p;
+    /* in a chest a cube is its mat's size (bigger with fewer seats); in a bowl or on a row card, the table's */
+    static float cube_sc[NCUBES];
+    float want = c->holder >= H_CHEST && c->holder < H_CARD ? or_mat_k(or_game_state(&V.g)->players) : 1;
+    if (cube_sc[i] <= 0) cube_sc[i] = want;
+    cube_sc[i] += (want - cube_sc[i]) * fminf(1, dt * 6);
+    cw_node3d_set_scale(V.cube_n[i], (t3_vec3){cube_sc[i], cube_sc[i], cube_sc[i]});
     cw_node3d_set_position(V.cube_n[i], p);
     cw_node3d_set_rotation(V.cube_n[i], (t3_vec3){tilt * 0.6f, yaw + tilt, tilt * 0.4f});
     set_visible(V.cube_n[i], c->shown);
@@ -809,7 +818,7 @@ static void sync(float dt) {
     cw_color c = bk_seat_color(s);
     float e = 0.15f + 0.85f * V.trim_k[s];
     cw_node_set(V.mat_trim[s], "emissive", cw_val_color(c.r * 0.6f * e, c.g * 0.6f * e, c.b * 0.6f * e, 1));
-    float ch = h - 0.6f;
+    float ch = h - 0.5f * or_mat_k(st->players) - 0.1f; /* below the name strip */
     for (int g = 0; g < OR_GOODS; g++) {
       t3_vec3 p = or_good_pos(st->players, s, g);
       cw_node3d_set_position(V.comp[s][g], (t3_vec3){p.x, 0.012f, p.z});
@@ -890,6 +899,8 @@ static void sync(float dt) {
         p.y += 0.06f + 0.03f * sinf(V.t * 2.4f);
         cw_node3d_set_position(V.ghost_n[g][i], p);
         cw_node3d_set_rotation(V.ghost_n[g][i], (t3_vec3){0, 0.2f, 0});
+        float gk = or_mat_k(st->players);
+        cw_node3d_set_scale(V.ghost_n[g][i], (t3_vec3){gk, gk, gk});
         D.ghost_shown++;
       }
       set_visible(V.ghost_n[g][i], on);
@@ -1017,7 +1028,22 @@ static float goods_inline(const uint8_t *n, float x, float y, float s, float u) 
   return x + 4 * u;
 }
 
+/* the seat-area check (tests/seat-shots.mjs): the share of the screen the mats cover, and the scale of their words */
+static float seat_cover, seat_scale;
 static void hud_mats(const or_state *st, float u) {
+  static bool registered;
+  if (!registered) cw_debug_f32("bk.seat_cover", &seat_cover), cw_debug_f32("bk.seat_scale", &seat_scale), registered = true;
+  seat_cover = 0, seat_scale = or_mat_k(st->players);
+  for (int s = 0; s < st->players; s++) {
+    t3_vec3 m = or_mat_pos(st->players, s);
+    float hx = OR_MAT_W * 0.5f, hz = or_mat_h(st->players) * 0.5f;
+    cw_vec2 q[4] = { screen_of((t3_vec3){m.x - hx, 0, m.z - hz}), screen_of((t3_vec3){m.x + hx, 0, m.z - hz}), screen_of((t3_vec3){m.x + hx, 0, m.z + hz}), screen_of((t3_vec3){m.x - hx, 0, m.z + hz}) };
+    float a2 = 0;
+    for (int i = 0; i < 4; i++) a2 += q[i].x * q[(i + 1) % 4].y - q[(i + 1) % 4].x * q[i].y;
+    seat_cover += fabsf(a2) * 0.5f / (V.canvas.x * V.canvas.y);
+  }
+  float u0 = u;
+  u = u0 * or_mat_k(st->players); /* fewer seats, taller mats: bigger words on them */
   for (int s = 0; s < st->players; s++) {
     t3_vec3 m = or_mat_pos(st->players, s);
     float h = or_mat_h(st->players);
@@ -1026,19 +1052,23 @@ static void hud_mats(const or_state *st, float u) {
     bool turn = s == st->seat && !or_game_over(&V.g);
     cw_r2d_round_rect(cw_rect_make(tl.x, tl.y, tr.x - tl.x, 34 * u), 6 * u, 6, cw_rgba(0.06f, 0.035f, 0.02f, turn ? 0.92f : 0.7f));
     cw_r2d_rect(cw_rect_make(tl.x, tl.y, 7 * u, 34 * u), bk_seat_color(s));
-    text_c(V.sans, seat_name(s), tl.x + 14 * u, tl.y + 5 * u, 23 * u, turn ? cw_rgba(1, 0.95f, 0.82f, 1) : cw_rgba(0.86f, 0.8f, 0.7f, 1), CW_ALIGN_LEFT);
     char b[48];
     snprintf(b, sizeof b, "%d", bk_counter_value(&V.score[s]));
     text_c(V.sans, b, tr.x - 10 * u, tl.y + 2 * u, 28 * u, cw_rgba(1, 0.86f, 0.5f, 1), CW_ALIGN_RIGHT);
     snprintf(b, sizeof b, "%d/%d", st->s[s].ncomm, st->goal);
     cw_text_metrics sm = cw_font_measure(V.sans, "000", &(cw_text_style){.size = 28 * u});
-    text_c(V.sans, b, tr.x - 22 * u - sm.width, tl.y + 6 * u, 22 * u, cw_rgba(0.85f, 0.78f, 0.66f, 1), CW_ALIGN_RIGHT);
+    cw_text_metrics cm = text_c(V.sans, b, tr.x - 22 * u - sm.width, tl.y + 6 * u, 22 * u, cw_rgba(0.85f, 0.78f, 0.66f, 1), CW_ALIGN_RIGHT);
+    /* the name as big as the strip's words, held short of the commission count */
+    float nsz = 23 * u, room = tr.x - 22 * u - sm.width - cm.width - 10 * u - (tl.x + 14 * u);
+    float nw = cw_font_measure(V.sans, seat_name(s), &(cw_text_style){.size = nsz}).width;
+    if (nw > room && room > 0) nsz *= room / nw;
+    text_c(V.sans, seat_name(s), tl.x + 14 * u, tl.y + 5 * u + (23 * u - nsz) * 0.5f, nsz, turn ? cw_rgba(1, 0.95f, 0.82f, 1) : cw_rgba(0.86f, 0.8f, 0.7f, 1), CW_ALIGN_LEFT);
     /* each compartment's count, big, when it holds any */
     for (int g = 0; g < OR_GOODS; g++) {
       int n = st->s[s].goods[g];
       if (!n) continue;
       t3_vec3 p = or_good_pos(st->players, s, g);
-      cw_vec2 q = screen_of((t3_vec3){p.x + 0.36f, 0, p.z - (h - 0.6f) * 0.25f + 0.12f});
+      cw_vec2 q = screen_of((t3_vec3){p.x + 0.36f, 0, p.z - (h - 0.5f * or_mat_k(st->players) - 0.1f) * 0.25f + 0.12f});
       snprintf(b, sizeof b, "%d", n);
       cw_text_style ts = {.size = 22 * u, .color = cw_rgba(1, 0.96f, 0.88f, 1), .outline_width = 3 * u, .outline_color = cw_rgba(0, 0, 0, 0.85f), .own_backdrop = true};
       cw_text_metrics tm = cw_font_measure(V.sans, b, &ts);
