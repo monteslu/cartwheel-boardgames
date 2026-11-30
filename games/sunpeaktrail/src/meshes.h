@@ -30,6 +30,21 @@ typedef struct sp_terrain {
   int nprops, floating;              /* scenery pieces placed, and those whose foot is above the ground under it */
 } sp_terrain;
 
+/* the map's meshes before they become nodes (what sp_terrain_build attaches; the headless mesh test reads them) */
+#define SP_FLOAT_LOG 32
+typedef struct sp_built {
+  mb ground, water, props, glow, barrier[SP_MAX_BLOCKS], cave[SP_MAX_CAVES];
+  int nprops, floating;
+  float float_log[SP_FLOAT_LOG * 4]; /* the first floating pieces: model, x, y, z */
+} sp_built;
+/* test_key: sp_terrain_test_key's bits (1 lifts every piece, 2 dresses villages as jungle) */
+void sp_terrain_meshes(sp_built *out, int map, int test_key);
+void sp_built_free(sp_built *b);
+/* the models from a parsed glTF (the game loads models/sunpeaktrail.glb itself; the headless test hands one in) */
+struct t3_gltf;
+void sp_models_use(struct t3_gltf *gl);
+const char *sp_model_name(int md);
+
 /* one explorer as one mesh in vertex colours: its clothes, hat and pack in rgb (models/sunpeaktrail.glb) */
 t3_geometry *sp_explorer_geometry(uint32_t rgb);
 /* the test switches the map is built with (SUNPEAKTRAIL_TEST_LIFT, SUNPEAKTRAIL_TEST_LOOK): a rebuild when they change */

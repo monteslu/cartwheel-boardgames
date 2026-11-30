@@ -73,6 +73,11 @@
     "note": "every kind of move through the pad and through the pointer on two hot seats, each changing the rules state as it should; the title's pages; the match replays from its own recording to the same state and input hash. Controls: no seats switch starts no match; the pointer left out of the recording makes the replay differ"
   },
   {
+    "name": "sunpeaktrail-meshes",
+    "script": "tests/sunpeaktrail-meshes.mjs",
+    "note": "the map meshes headless (no GPU): every route built from the Blender models, its triangles, no scenery piece above the ground under its foot, the explorer in its seat colour. Control: every piece lifted a little floats"
+  },
+  {
     "name": "sunpeaktrail-look",
     "script": "tests/sunpeaktrail-look.mjs",
     "note": "the map at the table camera on GL and WebGPU, native-scale 4K frames: every uncovered hex named by its look (nearest kind, left out of its own kind) at least 90% right overall and 75% for each kind; no scenery piece stands above the ground under its foot. Controls: villages dressed as jungle are no longer told apart; scenery lifted a little floats"

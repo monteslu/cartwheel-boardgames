@@ -142,6 +142,7 @@ typedef struct md_model {
   int n;
 } md_model;
 static md_model MD[MD_COUNT];
+static const char *md_collecting; /* the model whose parts md_collect gathers */
 static bool md_loaded;
 
 static void md_collect(t3_object *o, void *ctx) {
@@ -154,24 +155,24 @@ static void md_collect(t3_object *o, void *ctx) {
   p->geo = me->geometry;
   p->m = o->matrix_world;
   p->col[0] = me->materials[0]->color.r, p->col[1] = me->materials[0]->color.g, p->col[2] = me->materials[0]->color.b;
-  const char *dot = o->name ? strrchr(o->name, '.') : NULL;
-  const char *role = dot ? dot + 1 : "";
+  /* the loader drops the dot from a node's name ("terrace.glowsun" is "terraceglowsun"): the role follows the model's name */
+  size_t mn = strlen(md_collecting);
+  const char *role = o->name && !strncmp(o->name, md_collecting, mn) ? o->name + mn : "";
+  if (*role == '.') role++;
   p->role = !strcmp(role, "cloth") ? ROLE_CLOTH : !strcmp(role, "clothdark") ? ROLE_CLOTHDARK : !strncmp(role, "glow", 4) ? ROLE_GLOW : ROLE_PLAIN;
 }
 
-static void md_load(void) {
+void sp_models_use(t3_gltf *gl) {
   if (md_loaded) return;
-  cw_res r = cw_res_load("models/sunpeaktrail.glb", CW_RES_GLTF);
-  if (cw_res_wait(r) != CW_RES_STATE_READY) CW_FATAL("sunpeaktrail: models/sunpeaktrail.glb did not load");
-  const cw_gltf *g = cw_res_gltf(r);
-  if (!g || !g->gltf || !g->gltf->scene) CW_FATAL("sunpeaktrail: models/sunpeaktrail.glb has no scene");
-  /* the resource stays loaded for the cart's life: the parts keep pointing at its geometry */
-  t3_object_update_matrix_world(g->gltf->scene, true);
+  if (!gl || !gl->scene) CW_FATAL("sunpeaktrail: models/sunpeaktrail.glb has no scene");
+  /* the glTF stays loaded for the cart's life: the parts keep pointing at its geometry */
+  t3_object_update_matrix_world(gl->scene, true);
   for (int i = 0; i < MD_COUNT; i++) {
-    t3_object *root = t3_object_get_by_name(g->gltf->scene, MD_NAME[i]);
+    t3_object *root = t3_object_get_by_name(gl->scene, MD_NAME[i]);
     if (!root) CW_FATAL("sunpeaktrail: models/sunpeaktrail.glb has no model %s", MD_NAME[i]);
     t3_mat4 inv;
     t3_mat4_invert(&inv, &root->matrix_world);
+    md_collecting = MD_NAME[i];
     t3_object_traverse(root, md_collect, &MD[i]);
     if (!MD[i].n) CW_FATAL("sunpeaktrail: the model %s has no meshes", MD_NAME[i]);
     for (int k = 0; k < MD[i].n; k++) { /* each part relative to its model's origin */
@@ -181,6 +182,16 @@ static void md_load(void) {
     }
   }
   md_loaded = true;
+}
+const char *sp_model_name(int md) { return md >= 0 && md < MD_COUNT ? MD_NAME[md] : "?"; }
+
+static void md_load(void) {
+  if (md_loaded) return;
+  cw_res r = cw_res_load("models/sunpeaktrail.glb", CW_RES_GLTF);
+  if (cw_res_wait(r) != CW_RES_STATE_READY) CW_FATAL("sunpeaktrail: models/sunpeaktrail.glb did not load");
+  const cw_gltf *g = cw_res_gltf(r);
+  if (!g) CW_FATAL("sunpeaktrail: models/sunpeaktrail.glb is not a glTF");
+  sp_models_use(g->gltf);
 }
 
 /* append geometry g moved by m in one linear colour; the lowest y it reached goes to *miny */
@@ -256,7 +267,7 @@ static struct {
 } P;
 
 static struct {
-  sp_terrain *t;
+  sp_built *t;
   float lift;     /* the grounding control: every piece this much above where it belongs */
   bool look_ctl;  /* the kinds control: villages dressed as jungle */
 } B;
@@ -303,7 +314,13 @@ static void place(mb *props, mb *glow, int md, float x, float y, float z, float 
     if (q[1] - ground_at(q[0], q[2]) > 0.012f) floats = true;
   }
   B.t->nprops++;
-  if (floats) B.t->floating++;
+  if (floats) {
+    if (B.t->floating < SP_FLOAT_LOG) {
+      float *f = &B.t->float_log[B.t->floating * 4];
+      f[0] = (float)md, f[1] = x, f[2] = y, f[3] = z;
+    }
+    B.t->floating++;
+  }
 }
 
 static void make_prims(void) {
@@ -406,7 +423,10 @@ static void dress_hex(mb *props, mb *glow, mb *ground, mb *water, const sp_map *
     int trees = e->start != SP_NO ? 2 : 1 + 2 * e->need;
     for (int i = 0; i < trees; i++) {
       spot(seed, i, e->start != SP_NO ? 0.66f : 0.6f, &dx, &dz);
-      if (e->start != SP_NO && dx * dx + dz * dz < 0.3f) dx *= 1.9f, dz *= 1.9f; /* the start's middle stays open */
+      if (e->start != SP_NO) { /* the start's middle stays open: its trees stand at the rim */
+        float d = sqrtf(dx * dx + dz * dz) + 1e-4f;
+        dx *= 0.6f / d, dz *= 0.6f / d;
+      }
       int md = JUNGLE_TREES[sp_hash_u32(seed, 10 + (uint32_t)i) % 4];
       if (md == MD_PALM_A && (i & 1)) md = MD_PALM_B;
       if (e->need >= 3 && md == MD_TREE_A) md = MD_TREE_C; /* the deep jungle hangs with vines */
@@ -581,9 +601,9 @@ void sp_terrain_free(sp_terrain *t) {
   memset(t, 0, sizeof *t);
 }
 
-static void attach(cw_node parent, cw_node *out, const char *name, mb *b, t3_material *mat, bool cast) {
+static void attach(sp_terrain *t, cw_node parent, cw_node *out, const char *name, mb *b, t3_material *mat, bool cast) {
   if (!b->n) return;
-  B.t->tris += b->n / 3, B.t->draws++;
+  t->tris += b->n / 3, t->draws++;
   t3_geometry *g = mb_geometry(b);
   *out = sp_mesh_node(parent, name, g, mat, cast, true);
   t3_release(g);
@@ -593,11 +613,17 @@ int sp_terrain_test_key(void) {
   return (cw_test_env("SUNPEAKTRAIL_TEST_LIFT") ? 1 : 0) | (cw_test_env("SUNPEAKTRAIL_TEST_LOOK") ? 2 : 0);
 }
 
-void sp_terrain_build(sp_terrain *t, cw_node parent, int map) {
+void sp_built_free(sp_built *b) {
+  mb_free(&b->ground), mb_free(&b->water), mb_free(&b->props), mb_free(&b->glow);
+  for (int i = 0; i < SP_MAX_BLOCKS; i++) mb_free(&b->barrier[i]);
+  for (int i = 0; i < SP_MAX_CAVES; i++) mb_free(&b->cave[i]);
+  memset(b, 0, sizeof *b);
+}
+
+void sp_terrain_meshes(sp_built *out, int map, int test_key) {
   make_prims();
-  sp_terrain_free(t);
-  int key = sp_terrain_test_key();
-  B.t = t, B.lift = key & 1 ? 0.06f : 0, B.look_ctl = key & 2;
+  memset(out, 0, sizeof *out);
+  B.t = out, B.lift = test_key & 1 ? 0.06f : 0, B.look_ctl = test_key & 2;
   const sp_map *m = sp_map_get(map);
   mb ground = { 0 }, water = { 0 }, props = { 0 }, glow = { 0 };
   G.n = 0;
@@ -632,25 +658,32 @@ void sp_terrain_build(sp_terrain *t, cw_node parent, int map) {
     column_sides(&ground, e->x, top, e->z, kind, c, seed);
     dress_hex(&props, &glow, &ground, &water, m, h);
   }
-  attach(parent, &t->ground, "Hexes", &ground, P.ground, false);
-  attach(parent, &t->water, "Water", &water, P.water, false);
-  attach(parent, &t->props, "Scenery", &props, P.ground, true);
-  attach(parent, &t->glow, "Glow", &glow, P.glow, false);
-  mb_free(&ground), mb_free(&water), mb_free(&props), mb_free(&glow);
+  out->ground = ground, out->water = water, out->props = props, out->glow = glow;
   for (int b = 0; b < m->nblocks; b++) {
-    mb bm = { 0 }, bg = { 0 };
-    barrier_mesh(&bm, &bg, m, b);
-    attach(parent, &t->barrier[b], "Barrier", &bm, P.ground, true);
-    mb_free(&bm), mb_free(&bg);
+    mb bg = { 0 };
+    barrier_mesh(&out->barrier[b], &bg, m, b);
+    mb_free(&bg);
   }
   for (int c = 0; c < m->ncaves; c++) { /* the finds: crystals glowing at the cave mouth */
     const sp_hex *e = &m->hex[m->cave_hex[c]];
-    mb cb = { 0 };
     for (int k = 0; k < 3; k++) {
       t3_mat4 om = sp_xf(e->x - 0.18f + 0.18f * (float)k, ly_top(SP_CAVE) + 0.1f + 0.05f * (float)(k % 2), e->z + 0.66f, 0.3f * (float)k, 0.06f, 0.12f, 0.06f);
-      mb_add(&cb, P.octa, &om, 0x7ae8ff, 0x4ac8e8);
+      mb_add(&out->cave[c], P.octa, &om, 0x7ae8ff, 0x4ac8e8);
     }
-    attach(parent, &t->cave_find[c], "CaveFinds", &cb, P.glow, false);
-    mb_free(&cb);
   }
+}
+
+void sp_terrain_build(sp_terrain *t, cw_node parent, int map) {
+  sp_terrain_free(t);
+  sp_built b;
+  sp_terrain_meshes(&b, map, sp_terrain_test_key());
+  const sp_map *m = sp_map_get(map);
+  attach(t, parent, &t->ground, "Hexes", &b.ground, P.ground, false);
+  attach(t, parent, &t->water, "Water", &b.water, P.water, false);
+  attach(t, parent, &t->props, "Scenery", &b.props, P.ground, true);
+  attach(t, parent, &t->glow, "Glow", &b.glow, P.glow, false);
+  for (int i = 0; i < m->nblocks; i++) attach(t, parent, &t->barrier[i], "Barrier", &b.barrier[i], P.ground, true);
+  for (int i = 0; i < m->ncaves; i++) attach(t, parent, &t->cave_find[i], "CaveFinds", &b.cave[i], P.glow, false);
+  t->nprops = b.nprops, t->floating = b.floating;
+  sp_built_free(&b);
 }

@@ -297,11 +297,13 @@ static int geo_tris(const t3_geometry *g) {
   const t3_attribute *p = g->attributes[T3_ATTR_POSITION];
   return (g->index ? g->index->count : p ? p->count : 0) / 3;
 }
+static void obj_tris(t3_object *o, void *ctx) {
+  if (o->type == T3_MESH && ((t3_mesh *)o)->geometry) *(int *)ctx += geo_tris(((t3_mesh *)o)->geometry);
+}
 static int node_tris(cw_node n) {
   int t = 0;
   t3_object *o = cw_node3d_object(n);
-  if (o && o->type == T3_MESH && ((t3_mesh *)o)->geometry) t += geo_tris(((t3_mesh *)o)->geometry);
-  for (int i = 0; i < cw_node_child_count(n); i++) t += node_tris(cw_node_child(n, i));
+  if (o) t3_object_traverse(o, obj_tris, &t);
   return t;
 }
 

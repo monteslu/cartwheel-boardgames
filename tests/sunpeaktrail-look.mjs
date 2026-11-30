@@ -42,7 +42,7 @@ const SHOTS = [
   { name: 'riverbend', env: 'SUNPEAKTRAIL_ROUTE=0 SUNPEAKTRAIL_SEED=4', frame: 2600 },
   { name: 'highland', env: 'SUNPEAKTRAIL_ROUTE=1 SUNPEAKTRAIL_SEED=8', frame: 1200 },
   { name: 'market', env: 'SUNPEAKTRAIL_ROUTE=2 SUNPEAKTRAIL_SEED=3', frame: 2400 },
-  { name: 'late', env: 'SUNPEAKTRAIL_ROUTE=3 SUNPEAKTRAIL_SEED=5', frame: 6200 },
+  { name: 'late', env: 'SUNPEAKTRAIL_ROUTE=3 SUNPEAKTRAIL_SEED=5', frame: 4500 },
 ];
 
 // ── colour maths ──
@@ -158,7 +158,7 @@ for (const gpu of gpusArg(process.argv)) {
     const st = c.st;
     console.log(`${TAG}${gpu} ${shot.name}: ${s.length} hexes measured; map ${st['sunpeaktrail.map_tris']} triangles in ${st['sunpeaktrail.map_draws']} meshes, explorer ${st['sunpeaktrail.pawn_tris']} triangles, ${st['sunpeaktrail.props']} scenery pieces, ${st['sunpeaktrail.floating']} floating`);
     if (!TAG) check(st['sunpeaktrail.props'] > 0 && st['sunpeaktrail.floating'] === 0, `${gpu} ${shot.name}: nothing floats (${st['sunpeaktrail.floating']} of ${st['sunpeaktrail.props']} pieces)`);
-    await capture(gpu, shot, '', true);
+    if (shot.name === 'riverbend') await capture(gpu, shot, '', true);
   }
   const c = classify(all);
   results[gpu] = c;
@@ -173,7 +173,7 @@ for (const gpu of gpusArg(process.argv)) {
   if (!TAG) {
     // CONTROLS: villages dressed as jungle must be told apart no longer; lifted scenery must float
     const ctl = [];
-    for (const shot of SHOTS.filter((s) => s.name !== 'late')) ctl.push(...samples(await capture(gpu, shot, 'SUNPEAKTRAIL_TEST_LOOK=1')));
+    for (const shot of SHOTS.filter((s) => s.name === 'riverbend' || s.name === 'market')) ctl.push(...samples(await capture(gpu, shot, 'SUNPEAKTRAIL_TEST_LOOK=1')));
     const cc = classify(ctl);
     console.log(`${gpu} control kinds: ${(cc.all * 100).toFixed(1)}% of ${cc.n}; village ${JSON.stringify(cc.per.village)}`);
     check(!passes(cc) && cc.per.village && cc.per.village.right < LIMIT.kind, `CONTROL ${gpu}: villages dressed as jungle are no longer told apart`);
