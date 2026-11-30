@@ -56,5 +56,12 @@ void bw_option_words(const bw_state *s, bk_move m, char *label, size_t lcap, cha
 /* small icons drawn with shapes: a bottle, a crate, a bolt, a crew figure, a coin */
 enum { BW_ICON_BOTTLE, BW_ICON_CRATE, BW_ICON_BOLT, BW_ICON_CREW, BW_ICON_COIN };
 void bw_icon(int icon, cw_vec2 c, float size, cw_color col); /* hud.c */
+void bw_choice_words(const bw_state *s, int seat, bk_move m, char *buf, size_t cap); /* hud.c: what a confirm on m would do */
+void bw_tile_lines(const bw_tile_def *d, char lines[4][96]); /* hud.c: a tile in words */
+cw_rect bw_hud_panel_rect(int seat, int players);       /* hud.c: a seat panel on the canvas */
+/* tips.c: the tooltips (bk_tip.h) */
+void bw_tips_init(void);
+void bw_tips_draw(float dt);
+void bw_tips_hide(float dt);
 
 #endif

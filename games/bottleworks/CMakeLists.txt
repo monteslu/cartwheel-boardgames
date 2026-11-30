@@ -6,7 +6,7 @@
 #   bottleworks_cpu_bench    CPU level against CPU level over seeded games (native only)
 set(BOTTLEWORKS_RULES src/rules.c)
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/main.c)
-  set(BOTTLEWORKS_SRC src/main.c src/game.c src/view.c src/hud.c src/geom.c src/sound.c ${BOTTLEWORKS_RULES})
+  set(BOTTLEWORKS_SRC src/main.c src/game.c src/view.c src/hud.c src/tips.c src/geom.c src/sound.c ${BOTTLEWORKS_RULES})
   set(BOTTLEWORKS_META TITLE "Bottleworks" DESCRIPTION "Run a soda bottling works for five rounds: bid crew for your place in line, buy bottlers, robot arms and crate racks, keep the line busy while the power price climbs, and bank the most cash, against friends or the computer." AUTHOR "Luis Montes")
   set(BOTTLEWORKS_ASSETS ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets)
   set(BOTTLEWORKS_ART)

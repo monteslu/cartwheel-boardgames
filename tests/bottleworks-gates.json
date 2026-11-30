@@ -149,5 +149,61 @@
       "bw.games_done": 1
     },
     "note": "a newcomer on one pad against CPU Easy, pressing only the confirm the how-to-play card and every prompt name, every 20 frames: it closes the card and then takes whatever the cursor starts on (the lit choice the table suggests) each time; a full game ends inside the budget (every move legal by construction: the cursor only stands on lit, legal choices). The pad-only bot that plays every kind of move is tests/bottleworks-newcomer.mjs. Control: the same presses on the back action, which only takes a move back, so no game is played"
+  },
+  {
+    "name": "bottleworks-tips",
+    "app": "bottleworks_auto",
+    "frames": 1200,
+    "env": {
+      "BK_TIP_SWEEP": "1",
+      "BOTTLEWORKS_SEED": "5"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BOTTLEWORKS_SEED": "5",
+      "BK_TIP_DROP": "bay"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_things",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "the tooltip sweep (bk_tip.h): through a three-CPU game every target and every table and HUD region (tiles, bays, order tiles, option plates, supply plates, crew, power, round, seat panels) is described every frame, every tile and order tile shows its face big, the pointer can rest on each, and every kind of the inventory is seen. Control: the bays words removed must fail"
+  },
+  {
+    "name": "bottleworks-tips-zoom",
+    "app": "bottleworks_auto",
+    "frames": 600,
+    "env": {
+      "BK_TIP_SWEEP": "1",
+      "BOTTLEWORKS_SEED": "5"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BOTTLEWORKS_SEED": "5",
+      "BK_TIP_DROP_ZOOM": "order"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every factory tile and order tile tooltip shows its face big. Control: the order tiles close-up removed must fail"
   }
 ]

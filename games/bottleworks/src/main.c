@@ -139,6 +139,7 @@ static void init(void *user) {
   V.cam = cw_node_get(V.world, "Camera");
   bw_game_init(&V.g, V.world);
   bw_view_init(V.tree, V.world, V.cam, &V.g);
+  bw_tips_init(); /* after the game's own actions: adds look */
   cw_node_set(V.cam, "cull_layers", cw_val_int(3));
   cw_debug_i32("bw.players", &V.players);
   cw_debug_i32("bw.phase", &V.phase);

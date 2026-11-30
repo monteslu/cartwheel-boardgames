@@ -15,6 +15,7 @@ import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { tipHover } from './lib/tiphover.mjs';
 
 export const KIND = ['', 'pick', 'bid', 'pass', 'pledge', 'column', 'enough', 'buy', 'place', 'keep', 'setkept', 'tear', 'done', 'hire', 'run'];
 export const K = Object.fromEntries(KIND.map((n, i) => [n, i]));
@@ -111,6 +112,7 @@ async function drive(gpu, OUT, check, { control = false, maxRounds = 5 } = {}) {
     let s = await d.st();
     if (s.help) { await d.press('south', 20); s = await d.st(); }
     check(s.help === 0 && s.round === 1, `${gpu}: the match is open, the card closed (round ${s.round})`);
+    await tipHover(h, check, `${gpu}: the middle seat's panel`, 0.5, 0.079);
     for (let iter = 0; iter < 1500; iter++) {
       s = await d.st();
       if (s.winner >= 0 || s.round > maxRounds || s.turn < 0) break;

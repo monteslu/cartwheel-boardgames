@@ -1,5 +1,5 @@
 /* Bottleworks HUD and painted faces (view.h): tile faces, option plates, order and power tiles, the seat panels, price
- * tags over the market, the focus panel, the band at the foot, the how-to-play card and the results. Plain words for
+ * tags over the market, the band at the foot, the how-to-play card and the results. Plain words for
  * players; prompts name actions, never buttons. */
 #include <math.h>
 #include <stdio.h>
@@ -285,7 +285,7 @@ static void phase_words(const bw_state *s, char *buf, size_t cap) {
 }
 
 /* what a confirm on the cursor's choice would do */
-static void choice_words(const bw_state *s, int seat, bk_move m, char *buf, size_t cap) {
+void bw_choice_words(const bw_state *s, int seat, bk_move m, char *buf, size_t cap) {
   int k = bw_mv_kind(m), a = bw_mv_a(m), pr = s->price;
   int now = bw_best_pay(s, seat, pr) * bw_pay_mult(s->round);
   switch (k) {
@@ -345,14 +345,14 @@ static const char *prompt_for(const bw_state *s) {
 
 /* ── the seat panels across the top ── */
 static cw_vec2 CANVAS = { 1920, 1080 }; /* the canvas as the last HUD pass saw it (deltas are placed outside a pass) */
-static cw_rect panel_rect(int seat, int players) {
+cw_rect bw_hud_panel_rect(int seat, int players) {
   cw_vec2 sz = CANVAS;
   float gap = sz.x * 0.008f, w = (sz.x * 0.976f - gap * 3) / 4, x0 = sz.x * 0.5f - ((float)players * w + (float)(players - 1) * gap) * 0.5f;
   return cw_rect_make(x0 + (float)seat * (w + gap), sz.y * 0.008f, w, sz.y * 0.142f);
 }
 cw_vec2 bw_hud_panel_point(int seat) {
   const bw_state *s = bw_game_state(BV.g);
-  cw_rect r = panel_rect(seat, s->players);
+  cw_rect r = bw_hud_panel_rect(seat, s->players);
   return cw_v2(r.x + r.w * 0.8f, r.y + r.h * 1.15f);
 }
 
@@ -363,7 +363,7 @@ static void draw_panels(const char *const *names) {
   const float small = sz.y * 0.0215f;
   char line[96];
   for (int p = 0; p < s->players; p++) {
-    cw_rect r = panel_rect(p, s->players);
+    cw_rect r = bw_hud_panel_rect(p, s->players);
     float u = r.h;
     bool now = p == turn && !bk_match_over(BV.g->match);
     const bw_player *q = &s->p[p];
@@ -440,8 +440,8 @@ static void draw_tags(void) {
   }
 }
 
-/* the focus panel: the tile under the cursor in full words */
-static void tile_lines(const bw_tile_def *d, char lines[4][96]) {
+/* a tile in full words (the tooltip, tips.c) */
+void bw_tile_lines(const bw_tile_def *d, char lines[4][96]) {
   for (int i = 0; i < 4; i++) lines[i][0] = 0;
   switch (d->kind) {
   case BW_RACK: snprintf(lines[0], 96, "Stores %d crate%s of bottled soda", d->store, d->store == 1 ? "" : "s"); snprintf(lines[1], 96, "No crew, no power"); break;
@@ -462,48 +462,6 @@ static void tile_lines(const bw_tile_def *d, char lines[4][96]) {
     snprintf(lines[1], 96, "Draws %d power; goes in the desk bay", d->power);
     break;
   default: snprintf(lines[0], 96, "Saves %d power every shift", d->power); snprintf(lines[1], 96, "Goes in the saver bay"); break;
-  }
-}
-static void draw_focus(void) {
-  const bw_state *s = bw_game_state(BV.g);
-  bw_game *g = BV.g;
-  int turn = bk_match_turn(g->match);
-  if (turn < 0 || bk_match_over(g->match)) return;
-  int tg = bk_select_target(g->sel, turn);
-  if (tg < 0 || g->tmove[tg] == BK_MOVE_NONE) return;
-  bk_move m = g->tmove[tg];
-  int k = bw_mv_kind(m), a = bw_mv_a(m), t = -1;
-  if (k == BW_MV_BUY) t = s->market[a];
-  else if (k == BW_MV_COLUMN) t = bw_column_top(s, a);
-  else if (k == BW_MV_TEAR) t = s->p[turn].bay[a];
-  else if (k == BW_MV_SETKEPT) t = s->p[turn].kept[a];
-  else if (k == BW_MV_PLACE) t = s->to_place;
-  if (t < 0) return;
-  BV.stats.focus_shown++;
-  cw_vec2 sz = cw_r2d_canvas_size();
-  const bw_tile_def *d = &BW_TILE[t];
-  cw_rect r = cw_rect_make(sz.x * 0.772f, sz.y * 0.157f, sz.x * 0.222f, sz.y * 0.118f);
-  cw_r2d_round_rect(r, sz.y * 0.012f, 6, cw_rgba(0.97f, 0.95f, 0.9f, 0.96f));
-  cw_r2d_rect(cw_rect_make(r.x, r.y, sz.y * 0.012f, r.h), rgb(BW_KIND_RGB[d->kind], 1));
-  char title[64];
-  snprintf(title, sizeof title, "%s%s", bw_kind_name(d->kind), d->flags & BW_TF_START ? " (starting)" : "");
-  title[0] = (char)(title[0] - 32);
-  float ts = sz.y * 0.032f, ls = sz.y * 0.024f;
-  text(r.x + sz.y * 0.03f, r.y + sz.y * 0.012f, ts, cw_hex(0x15181cff), title, 0, 0);
-  if (!(d->flags & BW_TF_START)) {
-    char c[24];
-    int price = k == BW_MV_BUY ? bw_price(s, turn, t) : d->cost;
-    snprintf(c, sizeof c, "%d", price);
-    float w = text(r.x + r.w - sz.y * 0.02f, r.y + sz.y * 0.012f, ts, cw_hex(0x15181cff), c, 2, 0);
-    bw_icon(BW_ICON_COIN, cw_v2(r.x + r.w - sz.y * 0.02f - w - ts * 0.55f, r.y + sz.y * 0.012f + ts * 0.6f), ts * 0.85f, CW_WHITE);
-  }
-  char lines[4][96];
-  tile_lines(d, lines);
-  float y = r.y + sz.y * 0.062f;
-  for (int i = 0; i < 2 && lines[i][0]; i++) {
-    float s2 = fit_size(lines[i], ls, sz.y * 0.0205f, r.w - sz.y * 0.05f);
-    text(r.x + sz.y * 0.03f, y, s2, cw_hex(0x2a2f36ff), lines[i], 0, 0);
-    y += line_h(ls) * 1.1f;
   }
 }
 
@@ -532,7 +490,7 @@ static void draw_foot(const char *const *names) {
     int tg = bk_select_target(BV.g->sel, turn);
     bk_move m = tg >= 0 ? BV.g->tmove[tg] : BK_MOVE_NONE;
     if (m != BK_MOVE_NONE) {
-      choice_words(s, turn, m, line, sizeof line);
+      bw_choice_words(s, turn, m, line, sizeof line);
       float cs = fit_size(line, sz.y * 0.026f, min_size, 2 * half);
       text(sz.x * 0.5f, sz.y * 0.913f, cs, cw_hex(0xf0f2e8ff), line, 1, 0);
     }
@@ -574,6 +532,7 @@ static void draw_help(cw_vec2 sz, bool prompt) {
     wrap(r.x + sz.x * 0.048f, y, r.w - sz.x * 0.08f, sz.y * 0.029f, ink, LINES[i]);
     y += sz.y * (i == 0 || i == 3 || i == 4 ? 0.118f : 0.08f);
   }
+  cw_prompt_text(cw_ui_font_sans(), "Rest the cursor or the pointer on anything to read it;   {look} look closer", -1, cw_v2(sz.x * 0.5f, y + sz.y * 0.01f), sz.y * 0.027f, ink, CW_ALIGN_CENTER);
   if (prompt) cw_prompt_text(cw_ui_font_sans(), "{ok} start playing", -1, cw_v2(sz.x * 0.5f, r.y + r.h - sz.y * 0.055f), sz.y * 0.032f, ink, CW_ALIGN_CENTER);
 }
 
@@ -608,17 +567,17 @@ static void draw_results(const char *const *names) {
 }
 
 void bw_view_hud(float dt, bool help, const char *const *names) {
-  (void)dt;
   if (!BV.g->match) return;
   cw_vec2 sz = cw_r2d_canvas_size();
   CANVAS = sz;
   draw_tags();
   draw_panels(names);
-  draw_focus();
   bk_deltas_draw(&BV.deltas, cw_ui_font_sans(), sz.y * 0.04f);
   draw_foot(names);
   if (bk_match_over(BV.g->match)) draw_results(names);
   if (help) draw_help(sz, true);
+  if (help || bk_match_over(BV.g->match)) bw_tips_hide(dt); /* the card or the results cover the table */
+  else bw_tips_draw(dt);
 }
 
 void bw_view_help_page(cw_vec2 canvas) { draw_help(canvas, false); }
