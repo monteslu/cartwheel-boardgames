@@ -264,7 +264,7 @@ static void draw_labels(void) {
   WV.stats.label_overlaps = over;
   /* each tile's industry and level on a tab at the space's front: the industry's colour and emblem, the level beside it;
    * a gold rim once it has flipped */
-  float r = sz.y * 0.0108f;
+  float r = sz.y * 0.0116f;
   for (int k = 0; k < WO_NSLOT; k++) {
     int o = s->slot_owner[k];
     if (o < 0 || WV.land[k] < 1) continue;

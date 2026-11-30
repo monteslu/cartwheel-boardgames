@@ -49,7 +49,7 @@ typedef struct wo_view_state {
   /* the price board's cubes */
   cw_node coal[WO_COAL_SPACES], iron[WO_IRON_SPACES];
   /* the player's industry board, the hand, the plaques */
-  cw_node mat[WO_NIND], hand[LY_HAND_SLOTS], hand_glow[LY_HAND_SLOTS], plaque[LY_BTNS];
+  cw_node mat[WO_NIND], mat_glow[WO_NIND], hand[LY_HAND_SLOTS], hand_glow[LY_HAND_SLOTS], plaque[LY_BTNS];
   int mat_face[WO_NIND], hand_face[LY_HAND_SLOTS];
   float hand_lift[LY_HAND_SLOTS];
   /* the cursor, ghosts and hint rings */

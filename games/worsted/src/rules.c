@@ -1038,6 +1038,15 @@ static void flip_chances(const wo_state *s, const float *w, float *ch) {
     ch[k] = c;
   }
 }
+/* e^-x for x >= 0 with + and * only (libm's expf can differ in its last bit between hosts, and a CPU decision that
+ * turns on it would differ too): e^-(x/16) by its Taylor series, squared four times */
+static float exp_neg(float x) {
+  if (x <= 0) return 1.0f;
+  if (x > 40.0f) return 0.0f;
+  float y = -x * 0.0625f, t = 1.0f + y * (1.0f + y * (0.5f + y * (1.0f / 6.0f + y * (1.0f / 24.0f + y * (1.0f / 120.0f + y * (1.0f / 720.0f))))));
+  t *= t, t *= t, t *= t, t *= t;
+  return t;
+}
 static float eval_seat_w(const wo_state *s, int seat, const float *w, const float *ch) {
   const wo_player *pl = &s->p[seat];
   if (s->phase == WO_PH_OVER) return pl->vp;
@@ -1070,7 +1079,7 @@ static float eval_seat_w(const wo_state *s, int seat, const float *w, const floa
   float future = (float)pl->money + ((float)wo_income_level(pl->inc) + income_gain * w[13]) * (float)rl;
   float cap = (float)al * w[8];
   if (future < 0) v += future * w[7];
-  else if (cap > 0) v += cap * (1.0f - expf(-future * w[7] / cap));
+  else if (cap > 0) v += cap * (1.0f - exp_neg(future * w[7] / cap));
   if (pl->money < 10 && al > 0) v -= (float)(10 - pl->money) * w[9];
   int reach = 0, markets = 0;
   for (int p = 0; p < WO_NPLACE; p++)

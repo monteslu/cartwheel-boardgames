@@ -335,6 +335,9 @@ void wo_view_init(cw_tree *tree, cw_node world, cw_node cam, wo_game *g) {
                                                             .front = WO_FACE_TILE0 + i * 8, .back = -1, .face_px = 256, .edge = { 0.25f, 0.18f, 0.12f, 1 } });
     WV.mat_face[i] = -1;
     cw_node3d_set_position(WV.mat[i], ly_mat(i));
+    /* a glow in the seat's colour under a tile that may be developed now */
+    WV.mat_glow[i] = prim(world, "TileGlow", "BOX", v3(1.52f, 0.02f, 1.8f), 0xffffff);
+    cw_node_set(WV.mat_glow[i], "cast_shadow", cw_val_bool(false));
   }
   for (int j = 0; j < LY_HAND_SLOTS; j++) {
     WV.hand[j] = bk_card_new(world, "Card", &(bk_card_desc){ .width = LY_CARD_W, .height = LY_CARD_H, .thickness = 0.02f, .corner = 0.1f,
@@ -569,9 +572,17 @@ static void sync_player(float dt) {
     int face = lv < 0 ? WO_FACE_GONE0 + i : WO_FACE_TILE0 + i * 8 + lv;
     if (face != WV.mat_face[i]) bk_card_set_front(WV.mat[i], face), WV.mat_face[i] = face;
     float glow = !over ? bk_select_glow(WV.g->sel, turn, LY_T_MAT0 + i) : 0;
+    bool lit = !over && WV.g->tmove[LY_T_MAT0 + i] != BK_MOVE_NONE;
     t3_vec3 p = ly_mat(i);
-    cw_node3d_set_position(WV.mat[i], v3(p.x, p.y + 0.02f + 0.12f * glow, p.z));
+    float lift = 0.02f + (lit ? 0.1f : 0) + 0.12f * glow;
+    cw_node3d_set_position(WV.mat[i], v3(p.x, p.y + lift, p.z));
     cw_node3d_set_rotation(WV.mat[i], v3(-0.25f, 0, 0));
+    show(WV.mat_glow[i], lit);
+    if (lit) {
+      cw_node3d_set_position(WV.mat_glow[i], v3(p.x, p.y + lift - 0.04f, p.z + 0.01f));
+      cw_node3d_set_rotation(WV.mat_glow[i], v3(-0.25f, 0, 0));
+      prim_color(WV.mat_glow[i], WO_SEAT_RGB[turn], 0.5f + 0.25f * glow);
+    }
   }
   /* the hand: one card a kind (copies stack, a little apart), lifted when lit or under the cursor */
   int shown = 0;
