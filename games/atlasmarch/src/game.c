@@ -521,19 +521,19 @@ void am_game_tick(am_game *g) {
       g->from = a.arg, g->steps++;
       g->stage = s->phase == AM_PH_PLACE ? ST_COUNT : ST_AIM;
       g->count = 1;
-      g->relayout = true;
+      g->relayout = true, g->recursor = true; /* (a new part: the cursor goes to its suggestion, not onto whatever now sits where it was) */
       break;
     case A_TO:
       g->to = a.arg, g->steps++;
       g->stage = s->phase == AM_PH_ATTACK ? ST_ROLL : ST_COUNT;
       g->count = 1;
-      g->relayout = true;
+      g->relayout = true, g->recursor = true;
       break;
     case A_CARD:
       g->picked ^= 1ull << a.arg, g->steps++, g->relayout = true;
       g->recursor = (g->picked >> a.arg) & 1u; /* a card picked: on to the next part of the set (a second confirm never puts it back) */
       break;
-    case A_BONUS: g->stage = ST_BONUS, g->steps++, g->relayout = true; break;
+    case A_BONUS: g->stage = ST_BONUS, g->steps++, g->relayout = true, g->recursor = true; break;
     case A_BACK: goto back;
     case A_MINUS: g->count--, g->steps++, g->relayout = true; break;
     case A_PLUS: g->count++, g->steps++, g->relayout = true; break;
@@ -547,6 +547,7 @@ void am_game_tick(am_game *g) {
     else if (g->stage != ST_BASE && am_game_state(g)->phase != AM_PH_OCCUPY) reset_ui(g), g->relayout = true;
     else if (g->stage == ST_BASE && g->picked) g->picked = 0, g->relayout = true;
     else if (!g->cpu[turn] && bk_match_can_undo(g->match) && bk_match_undo(g->match)) g->undos++;
+    g->recursor = g->relayout;
   }
   if (g->targets_for != bk_match_log_next(g->match)) changed(g, bk_match_turn(g->match));
   else if (g->relayout) relayout(g, bk_match_turn(g->match));
