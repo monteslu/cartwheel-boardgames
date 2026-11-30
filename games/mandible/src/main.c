@@ -9,6 +9,7 @@
  *   MANDIBLE_SEATS=a,b   skip the menus (read in the shell's menu tick, bk_title): -1 a person on the next pad, -2 a hot seat, 0..2 a CPU at that level
  *                     (the self-playing build, mandible_auto, starts "2,1" by itself)
  *   MANDIBLE_SEED=n      the match seed (default 2026)
+ *   MANDIBLE_HELP=0      no how-to card when a match begins (pictures)
  * Debug state: game.* fields (turn, ply, result, phase, picks, wins, cpu_moves, stray, state_hash). */
 #include <math.h>
 #include <stdio.h>
@@ -400,6 +401,8 @@ static void begin_match(int players) {
   }
   if (players < 2) cpu[1] = CW_SHELL_CPU_NORMAL; /* alone at the table: a CPU takes the dark pieces */
   match_start(&G.m, players < 2 ? 1 : 2, cpu, match_seed(), MANDIBLE_AUTO != 0);
+  const char *hl = cw_test_env("MANDIBLE_HELP"); /* 0: no how-to card at the start (pictures) */
+  if (hl && hl[0] == '0') G.m.help = 0;
   for (int i = 0; i < SW_PIECES; i++) G.shown[i] = rest_pos(&G.m.st, i);
   memset(&G.an, 0, sizeof G.an);
   G.last_label[0] = 0;
