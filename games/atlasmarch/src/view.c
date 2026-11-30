@@ -464,12 +464,12 @@ static void sync_table(float dt) {
     bool picked = (g->picked >> c) & 1u;
     float glow = turn >= 0 ? bk_select_glow(g->sel, turn, LY_T_CARD0 + i) : 0;
     AV.card_lift[i] += ((picked ? 1.0f : 0.0f) - AV.card_lift[i]) * clampf(dt * 10, 0, 1);
-    t3_vec3 p = ly_card(i);
+    t3_vec3 p = ly_card(i, g->hand_n);
     p.y += 0.04f * glow + 0.22f * AV.card_lift[i];
     p.z -= 0.25f * AV.card_lift[i];
     cw_node3d_set_position(AV.card[i], p);
     cw_node3d_set_rotation(AV.card[i], v3(-0.3f, 0, 0));
-    float sc = 1 + 0.06f * glow;
+    float sc = ly_card_scale(g->hand_n) * (1 + 0.06f * glow);
     cw_node3d_set_scale(AV.card[i], v3(sc, sc, sc));
   }
   /* plaques */

@@ -24,8 +24,12 @@ enum {
 };
 
 static inline t3_vec3 ly_region(int t) { return (t3_vec3){ AM_TERRS[t].x, LY_BOARD_Y, AM_TERRS[t].z }; }
-/* the hand: two rows of six in the open South Pacific, tipped toward the players */
-static inline t3_vec3 ly_card(int i) {
+/* the hand in the open South Pacific, tipped toward the players: up to eight in two rows of four, big; more in two rows
+ * of six at the cards' own size */
+#define LY_CARD_BIG 1.36f /* (the scale of a card in the big rows) */
+static inline float ly_card_scale(int n) { return n <= 8 ? LY_CARD_BIG : 1.0f; }
+static inline t3_vec3 ly_card(int i, int n) {
+  if (n <= 8) return (t3_vec3){ -11.05f + 1.42f * (float)(i % 4), LY_BOARD_Y + 0.03f, 2.6f + 1.95f * (float)(i / 4) };
   return (t3_vec3){ -11.2f + 1.0f * (float)(i % 6), LY_BOARD_Y + 0.03f, 2.95f + 1.45f * (float)(i / 6) };
 }
 /* the plaques: one row along the Southern Ocean, n of them centred under Africa and the Indian Ocean */

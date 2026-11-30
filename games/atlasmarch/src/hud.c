@@ -68,10 +68,9 @@ static void paint_card(int c, float w, float h) {
   cw_r2d_rect_lines(cw_rect_make(w * 0.04f, w * 0.04f, w * 0.92f, h - w * 0.08f), w * 0.02f, cw_hex(0x5a4028ff));
   char name[32];
   snprintf(name, sizeof name, "%s", c < AM_NTERR ? AM_TERRS[c].name : "Wild");
-  float ns = fit(name, sizeof name, h * 0.11f, h * 0.07f, w * 0.86f);
-  text(w * 0.5f, h * 0.045f, ns, cw_hex(0x1a120cff), name, 1, 0);
-  am_hud_icon(d, cw_v2(w * 0.5f, h * 0.55f), w * 0.78f, rgb(DESIGN_RGB[d], 1));
-  text(w * 0.5f, h * 0.84f, h * 0.085f, cw_hex(0x3a2818ff), AM_DESIGN_NAMES[d], 1, 0);
+  float ns = fit(name, sizeof name, h * 0.17f, h * 0.1f, w * 0.9f);
+  text(w * 0.5f, h * 0.2f + (h * 0.2f - ns) * 0.1f, ns, cw_hex(0x1a120cff), name, 1, 0);
+  am_hud_icon(d, cw_v2(w * 0.5f, h * 0.66f), w * 0.8f, rgb(DESIGN_RGB[d], 1));
 }
 static void paint_back(float w, float h) {
   cw_r2d_rect(cw_rect_make(0, 0, w, h), cw_hex(0x2a3a44ff));
@@ -456,7 +455,8 @@ static void draw_focus(void) {
   if (t < LY_T_CARD0 || AV.g->act[t].type == A_NONE) return;
   bool card = t < LY_T_BTN0;
   t3_vec3 c = AV.g->tpos[t];
-  float hw = (card ? LY_CARD_W : LY_BTN_W) * 0.5f + 0.06f, hh = (card ? LY_CARD_H : LY_BTN_H) * 0.5f + 0.06f;
+  float k = card ? ly_card_scale(AV.g->hand_n) : 1.0f;
+  float hw = (card ? LY_CARD_W * k : LY_BTN_W) * 0.5f + 0.06f, hh = (card ? LY_CARD_H * k : LY_BTN_H) * 0.5f + 0.06f;
   float cy = cosf(0.3f), sy = sinf(0.3f);
   cw_vec2 a = am_view_screen((t3_vec3){ c.x - hw, c.y + hh * sy + (card ? 0.22f * AV.card_lift[t - LY_T_CARD0] : 0), c.z - hh * cy });
   cw_vec2 b = am_view_screen((t3_vec3){ c.x + hw, c.y - hh * sy, c.z + hh * cy });

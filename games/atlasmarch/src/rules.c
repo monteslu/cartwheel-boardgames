@@ -461,8 +461,11 @@ int am_moves(const am_state *s, bk_move *out, int cap) {
       if (s->owner[t] == s->cur) n = push(out, n, cap, am_mv(AM_MV_CAPITAL, t, 0, 0, 0));
     break;
   case AM_PH_TRADE: {
-    uint64_t h = s->hand[s->cur];
-    bool may_trade = !(s->forced && am_hand_count(h) <= 4);
+    /* (the table shows the twelve lowest cards of a hand: sets are listed from those; any five hold a set) */
+    uint64_t h = 0, all = s->hand[s->cur];
+    for (int k = 0, shown = 0; k < AM_NCARDS && shown < 12; k++)
+      if ((all >> k) & 1u) h |= 1ull << k, shown++;
+    bool may_trade = !(s->forced && am_hand_count(all) <= 4);
     for (int a = 0; may_trade && a < AM_NCARDS; a++)
       if ((h >> a) & 1u)
         for (int b = a + 1; b < AM_NCARDS; b++)

@@ -24,7 +24,7 @@ static const am_terr_def AM_TERRS[AM_NTERR] = {
   { "Appalachia", 0, 0, -6.192f, -1.088f, -6.192f, -0.528f },
   { "Mesoamerica", 0, 1, -7.525f, 0.212f, -7.525f, 0.772f },
   { "Llanos", 1, 1, -5.325f, 1.313f, -5.325f, 0.702f },
-  { "Andes", 1, 2, -5.692f, 2.446f, -5.692f, 3.006f },
+  { "Andes", 1, 2, -5.758f, 2.379f, -5.758f, 2.939f },
   { "Amazonia", 1, 1, -3.858f, 2.046f, -3.858f, 1.436f },
   { "Cerrado", 1, 2, -3.692f, 2.779f, -3.692f, 3.339f },
   { "Pampas", 1, 1, -5.058f, 4.213f, -5.058f, 4.773f },
@@ -60,7 +60,7 @@ static const am_terr_def AM_TERRS[AM_NTERR] = {
 };
 static const am_cont_def AM_CONTS[AM_NCONT] = {
   { "North America", 0, 8, 4, 0xc9a25a, -9.800f, 0.052f },
-  { "South America", 8, 5, 3, 0x8fae5a, -7.667f, 1.883f },
+  { "South America", 8, 5, 3, 0x8fae5a, -8.200f, 1.350f },
   { "Europe", 13, 7, 4, 0x6f9bb8, -2.831f, -1.709f },
   { "Africa", 20, 6, 4, 0xc9824e, -2.207f, 2.227f },
   { "Asia", 26, 12, 8, 0xa8a14e, 10.333f, -0.978f },

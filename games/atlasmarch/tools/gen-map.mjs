@@ -36,7 +36,7 @@ const LABEL_H = 0.4, CHAR_W = 0.18, DISC_W = 0.6, ARMY_R = 0.36; // a name's box
 
 export const CONTINENTS = [
   { name: 'North America', rgb: 0xc9a25a, label: [-136, 24] },
-  { name: 'South America', rgb: 0x8fae5a, label: [-104, -3] },
+  { name: 'South America', rgb: 0x8fae5a, label: [-112, 5] },
   { name: 'Europe', rgb: 0x6f9bb8, label: [-28, 47] },
   { name: 'Africa', rgb: 0xc9824e, label: [-22, -8] },
   { name: 'Asia', rgb: 0xa8a14e, label: [166, 38] },

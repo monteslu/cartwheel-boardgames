@@ -139,11 +139,14 @@ static void layout_targets(am_game *g) {
   for (int i = 0; i < LY_HAND; i++) g->hand_card[i] = -1;
   for (int t = 0; t < AM_NTERR; t++) g->tpos[t] = ly_region(t);
   /* the hand of the player to move */
+  int nh = 0;
   if (turn >= 0) {
+    nh = am_hand_count(s->hand[turn]) < LY_HAND ? am_hand_count(s->hand[turn]) : LY_HAND;
     int i = 0;
     for (int c = 0; c < AM_NCARDS && i < LY_HAND; c++)
-      if ((s->hand[turn] >> c) & 1u) g->hand_card[i] = c, g->tpos[LY_T_CARD0 + i] = ly_card(i), i++;
+      if ((s->hand[turn] >> c) & 1u) g->hand_card[i] = c, g->tpos[LY_T_CARD0 + i] = ly_card(i, nh), i++;
   }
+  g->hand_n = nh;
   if (turn >= 0 && !bk_match_over(g->match)) switch (s->phase) {
   case AM_PH_MODE:
     if (legal(g, am_mv(AM_MV_MODE, AM_GOAL_WORLD, 0, 0, 0))) add_button(g, BR_WORLD, A_PLAY, 0, am_mv(AM_MV_MODE, AM_GOAL_WORLD, 0, 0, 0));
@@ -169,7 +172,7 @@ static void layout_targets(am_game *g) {
       int c = g->hand_card[i];
       if (c < 0) continue;
       bool on = ((g->picked >> c) & 1u) || card_fits(g->picked, s->hand[s->cur], c);
-      if (on && !hidden(g, am_mv(AM_MV_TRADE, 0, 0, 0, 0), turn)) set_target(g, LY_T_CARD0 + i, A_CARD, c, BK_MOVE_NONE, ly_card(i));
+      if (on && !hidden(g, am_mv(AM_MV_TRADE, 0, 0, 0, 0), turn)) set_target(g, LY_T_CARD0 + i, A_CARD, c, BK_MOVE_NONE, ly_card(i, nh));
     }
     if (am_hand_count(g->picked) == 3) {
       bk_move m = trade_move(s, g->picked, -1);

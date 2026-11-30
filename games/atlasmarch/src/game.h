@@ -39,6 +39,7 @@ typedef struct am_game {
   t3_vec3 tpos[LY_TARGETS];
   int btn_role[LY_BTNS], btn_n; /* the plaques shown, left to right */
   int hand_card[LY_HAND];       /* the card in each hand place (-1) */
+  int hand_n;                   /* cards shown (at most LY_HAND) */
   int targets_for;              /* the log index the targets were laid out for */
   bool relayout;                /* a part of a move was chosen: lay the targets out again */
   /* the move being put together */
