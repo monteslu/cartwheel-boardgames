@@ -452,6 +452,16 @@ static void relayout(am_game *g, int turn) {
   else place_cursor(g);
 }
 
+/* the log moved: lay the table out again; after a roll that leaves the battle on, the cursor stays on the roll it
+ * was on (rolling again is one press) */
+static void changed(am_game *g, int turn) {
+  int was = turn >= 0 ? bk_select_target(g->sel, turn) : -1;
+  after_change(g);
+  layout_targets(g);
+  if (g->stage == ST_ROLL && was >= LY_T_BTN0 && g->act[was].type == A_PLAY) bk_select_place(g->sel, turn, was);
+  else place_cursor(g);
+}
+
 static void count_kind(am_game *g, bk_move m, int turn, bool pointer) {
   int k = am_mv_kind(m);
   g->decisions++;
@@ -471,7 +481,7 @@ void am_game_tick(am_game *g) {
   }
   int turn = bk_match_turn(g->match);
   cw_shell_set_turn(turn); /* hot seats: the free pads drive the seat whose turn it is */
-  if (g->targets_for != bk_match_log_next(g->match)) after_change(g), layout_targets(g), place_cursor(g);
+  if (g->targets_for != bk_match_log_next(g->match)) changed(g, turn);
   else if (g->relayout) relayout(g, turn);
   for (int p = 0; p < g->players; p++)
     if (g->cpu[p]) {
@@ -527,6 +537,6 @@ void am_game_tick(am_game *g) {
     else if (g->stage == ST_BASE && g->picked) g->picked = 0, g->relayout = true;
     else if (!g->cpu[turn] && bk_match_can_undo(g->match) && bk_match_undo(g->match)) g->undos++;
   }
-  if (g->targets_for != bk_match_log_next(g->match)) after_change(g), layout_targets(g), place_cursor(g);
-  else if (g->relayout) relayout(g, turn);
+  if (g->targets_for != bk_match_log_next(g->match)) changed(g, bk_match_turn(g->match));
+  else if (g->relayout) relayout(g, bk_match_turn(g->match));
 }

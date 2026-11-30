@@ -321,7 +321,8 @@ static void phase_words(const am_state *s, char *buf, size_t cap) {
 }
 static const char *prompt_for(const am_game *g) {
   const am_state *s = am_game_state(g);
-  if (s->phase == AM_PH_MODE || g->stage == ST_ROLL || g->stage == ST_COUNT) return "{left|right} choose    {ok} do it    {back} go back";
+  if (s->phase == AM_PH_MODE) return "{left|right} choose    {ok} do it";
+  if (g->stage == ST_ROLL || g->stage == ST_COUNT) return "{left|right} choose    {ok} do it    {back} go back";
   if (s->phase == AM_PH_TRADE) return "{left|right} {up|down} pick cards or a plaque    {ok} choose    {back} put them back";
   return "{left|right} {up|down} choose a lit region or plaque    {ok} choose    {back} go back";
 }
@@ -438,7 +439,7 @@ static void draw_results(const char *const *names) {
 static void draw_battle(const am_state *s) {
   if (AV.dice_n == 0 || AV.die_t > 6.0f) return;
   cw_vec2 sz = cw_r2d_canvas_size();
-  cw_vec2 p = am_view_screen((t3_vec3){ -1.35f, LY_BOARD_Y, 3.75f });
+  cw_vec2 p = am_view_screen((t3_vec3){ -3.35f, LY_BOARD_Y, 4.35f });
   char line[96];
   if (s->rolls > 1) snprintf(line, sizeof line, "%d rolls: attack -%d, defence -%d", s->rolls, s->lost_a, s->lost_d);
   else snprintf(line, sizeof line, "attack -%d, defence -%d", s->lost_a, s->lost_d);

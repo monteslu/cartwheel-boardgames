@@ -474,7 +474,7 @@ static void sync_table(float dt) {
   }
   /* plaques */
   for (int i = 0; i < LY_BTNS; i++) {
-    bool on = !over && i < g->btn_n;
+    bool on = !over && i < g->btn_n && !bk_hud_hidden(); /* (the launcher art: the table alone) */
     show(AV.plaque[i], on);
     if (!on) continue;
     char buf[40];
