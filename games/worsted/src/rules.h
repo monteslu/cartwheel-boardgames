@@ -20,8 +20,8 @@
  *   - Network: lay a canal (3, canal era) or a railway (5 and a coal, railway era) next to your network; in the railway
  *     era a second railway in the same action costs 10 more and a barrel from a brewery.
  *   - Develop: take one or two tiles off your board for an iron each, to reach better levels.
- *   - Sell: flip mills, works and potteries joined to an outside market that buys them (you choose which, when more than
- *     one could), paying their beer (your own breweries, a rival's joined to the tile, or the market's own barrel, which
+ *   - Sell: flip mills, works and potteries joined to an outside market that buys them (you name the market), paying their
+ *     beer (your own breweries, a rival's joined to the tile, or the market's own barrel, which
  *     also pays its bonus).
  *   - Loan: take 30, your income drops three levels.
  *   - Scout: discard two more cards to take a wild town card and a wild industry card.
@@ -75,7 +75,7 @@ enum {
   WO_PH_NET2,    /* railway era: a second railway, or stop */
   WO_PH_SELL2,   /* sell another, or stop */
   WO_PH_BONUS,   /* a market's free develop: choose the industry, or skip */
-  WO_PH_SELLM,   /* a sale that could go to more than one market: choose which */
+  WO_PH_SELLM,   /* a sale: choose the market it goes to */
   WO_PH_DRAW,    /* chance: the hand refilled */
   WO_PH_OVER,
 };

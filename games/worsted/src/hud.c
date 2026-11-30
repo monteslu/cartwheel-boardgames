@@ -400,7 +400,7 @@ static void phase_words(const wo_state *s, char *buf, size_t cap) {
   case WO_PH_NET2: snprintf(buf, cap, "%s may lay a second railway (10 more and a barrel)", who); break;
   case WO_PH_SELL2: snprintf(buf, cap, "%s may sell another tile", who); break;
   case WO_PH_BONUS: snprintf(buf, cap, "%s earned a free develop", who); break;
-  case WO_PH_SELLM: snprintf(buf, cap, "%s: which market buys it?", who); break;
+  case WO_PH_SELLM: snprintf(buf, cap, "%s: to which market?", who); break;
   default: snprintf(buf, cap, "Final count"); break;
   }
 }

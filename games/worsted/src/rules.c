@@ -890,9 +890,8 @@ static void apply_cb(void *st, bk_move m, void *u) {
     int8_t c[WO_NMSLOT];
     int nc = sell_markets(s, a, c);
     s->sell_slot = a, s->sell_first = s->phase == WO_PH_ACT;
-    if (nc == 1) finish_sale(s, c[0]);
-    else if (nc > 1) s->phase = WO_PH_SELLM;
-    else CW_FATAL("worsted: an illegal sale was applied");
+    if (nc < 1) CW_FATAL("worsted: an illegal sale was applied");
+    s->phase = WO_PH_SELLM; /* the seller names the market, as a merchant is named at the table (one lit when one buys) */
     break;
   }
   case WO_MV_MARKET: finish_sale(s, a); break;

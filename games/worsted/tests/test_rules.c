@@ -312,6 +312,8 @@ int main(int argc, char **argv) {
     CHECK(legal(&s, wo_mv(WO_MV_SELL, mill, 0)), "joined to a market that buys mills, with its barrel, it sells");
     int inc0 = s.p[seat].inc;
     play(&s, wo_mv(WO_MV_SELL, mill, 0));
+    CHECK(s.phase == WO_PH_SELLM && legal(&s, wo_mv(WO_MV_MARKET, ms, 0)), "the seller names the market: Manchester's space with the barrel");
+    play(&s, wo_mv(WO_MV_MARKET, ms, 0));
     CHECK(s.slot_flip[mill] && s.mbeer[ms] == 0 && s.p[seat].inc == inc0 + 5, "the mill flips, the barrel is drunk, income up 5 steps");
     play(&s, wo_mv(WO_MV_CARD, WO_C_COAL, 0));
     CHECK(s.phase == WO_PH_BONUS, "Manchester's barrel gives a free develop");
