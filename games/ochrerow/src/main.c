@@ -86,6 +86,7 @@ static struct {
   or_state last;
   bool have_last;
   int cube_short;
+  bool hands_shown, hands_toggled;
 } V;
 
 static struct {
@@ -96,6 +97,7 @@ static struct {
 } R;
 
 static int a_up, a_down, a_left, a_right, a_pick, a_back;
+static cw_action a_hands; /* hold to see every hand at reading size */
 
 /* debug fields: what gates and bots read (or.*) */
 static struct {
@@ -823,8 +825,8 @@ static void sync(float dt) {
     card_home(st, c, &to, &sc);
     float d = dist3(V.card_pose[c].pos, to.pos);
     if (d > 0.4f) to.pos.y += fminf(0.5f, d * 0.12f);
-    V.card_pose[c] = bk_pose_approach(V.card_pose[c], to, 8.0f, dt);
-    V.card_scale[c] = ease_to(V.card_scale[c], sc, 8, dt);
+    V.card_pose[c] = bk_pose_approach(V.card_pose[c], to, 10.0f, dt);
+    V.card_scale[c] = ease_to(V.card_scale[c], sc, 10, dt);
     cw_node3d_set_position(V.cards[c], V.card_pose[c].pos);
     cw_node3d_set_quaternion(V.cards[c], V.card_pose[c].rot);
     cw_node3d_set_scale(V.cards[c], (t3_vec3){V.card_scale[c], 1, V.card_scale[c]});
@@ -1142,7 +1144,7 @@ static void hud_prompt(const or_state *st, float u, cw_vec2 cs) {
     line = b;
   } else
     switch (V.g.ui.mode) {
-    case UI_BROWSE: line = "{ui_left|ui_right} move over the table   {ui_accept} play a card, take a trade card, claim a commission or rest"; break;
+    case UI_BROWSE: line = "{ui_left|ui_right} move   {ui_accept} play a card, take a trade card, claim a commission or rest   {hands} every hand"; break;
     case UI_REFINE: {
       int left = or_trade_of(V.g.ui.card)->steps - V.g.ui.nsteps;
       if (V.g.ui.nsteps == 0) snprintf(b, sizeof b, "{ui_accept} pick a cube in your chest to raise one grade (%d to go)   {ui_back} back", left);
@@ -1222,8 +1224,8 @@ static void hud_howto(float u, cw_vec2 cs, bool page) {
       "  -  Take a trade card from the row. The first is free; further along, leave a cube on each card before it.",
       "  -  Rest: your played cards come back to your hand.",
       "  -  Claim a commission by paying its cubes. The first two carry gold and silver coins.",
-      "Keep ten cubes at most. The game ends when someone claims their sixth commission (fifth with four players);",
-      "the round finishes and the most points wins: commissions, coins, and a point for each cube that is not ochre.",
+      "Keep ten cubes at most. When someone claims their sixth commission (fifth with four players) the round is played out, and the most points wins: commissions, coins, and a point for each cube that is not ochre.",
+      "Every hand is open: the cards of each trader lie on their mat, and the button below shows them all at reading size.",
       NULL};
   float ly = y + 150 * u;
   for (int i = 0; lines[i]; i++) {
@@ -1231,7 +1233,7 @@ static void hud_howto(float u, cw_vec2 cs, bool page) {
     cw_text_metrics m = cw_r2d_text(V.sans, lines[i], cw_v2(x + 55 * u, ly), &st);
     ly += m.height + 11 * u;
   }
-  cw_prompt_text(V.sans, "{ui_left|ui_right} move over the table   {ui_accept} choose   {ui_back} step back", -1,
+  cw_prompt_text(V.sans, "{ui_left|ui_right} move over the table   {ui_accept} choose   {ui_back} step back   {hands} every hand", -1,
                  cw_v2(cs.x * 0.5f, y + h - 100 * u), 24 * u, ink, CW_ALIGN_CENTER);
   if (!page) cw_prompt_text(V.sans, "{ui_accept} start", -1, cw_v2(cs.x * 0.5f, y + h - 54 * u), 28 * u, cw_rgba(0.5f, 0.27f, 0.08f, 1), CW_ALIGN_CENTER);
 }
@@ -1265,6 +1267,36 @@ static void hud_results(const or_state *st, float u, cw_vec2 cs) {
   cw_prompt_text(V.sans, "{ui_accept} play again   {ui_back} to the title", -1, cw_v2(cs.x * 0.5f, y + h - 56 * u), 26 * u, cw_rgba(0.5f, 0.27f, 0.08f, 1), CW_ALIGN_CENTER);
 }
 
+/* every trader's cards at a size to read: held down by anyone (or a tap on a mat), the hands face up, played cards dimmed */
+static void hud_hands(const or_state *st, float u, cw_vec2 cs) {
+  cw_r2d_rect(cw_rect_make(0, 0, cs.x, cs.y), cw_rgba(0.02f, 0.015f, 0.01f, 0.86f));
+  text_c(V.serif, "Every trader's cards: in hand, then played", cs.x * 0.5f, 26 * u, 38 * u, cw_rgba(1, 0.9f, 0.7f, 1), CW_ALIGN_CENTER);
+  float row = fminf(230 * u, (cs.y - 130 * u) / (float)st->players), y = 90 * u;
+  for (int s = 0; s < st->players; s++, y += row) {
+    uint8_t hand[OR_CARDS], played[OR_CARDS];
+    int nh = or_cards_at(st, s, OR_AT_HAND, hand), np = or_cards_at(st, s, OR_AT_PLAYED, played);
+    float ch = row - 44 * u, cwid = ch * OR_CARD_W / OR_CARD_H, x0 = 60 * u, avail = cs.x - x0 - 50 * u;
+    float step = nh + np > 0 ? fminf(cwid + 10 * u, (avail - 30 * u - cwid) / (float)(nh + np > 1 ? nh + np - 1 : 1)) : 0;
+    cw_r2d_rect(cw_rect_make(x0 - 24 * u, y, 8 * u, row - 12 * u), bk_seat_color(s));
+    char b[96];
+    snprintf(b, sizeof b, "%s: %d in hand, %d played", seat_name(s), nh, np);
+    text_c(V.sans, b, x0, y, 24 * u, cw_rgba(1, 0.94f, 0.82f, 1), CW_ALIGN_LEFT);
+    float x = x0;
+    for (int i = 0; i < nh + np; i++) {
+      bool pl = i >= nh;
+      int c = pl ? played[i - nh] : hand[i];
+      if (i == nh && nh) x += 30 * u;
+      cw_texture face = bk_card_face(trade_face(c), 258, 360);
+      float cy = y + 34 * u;
+      cw_vec2 pos[4] = {{x, cy}, {x + cwid, cy}, {x + cwid, cy + ch}, {x, cy + ch}};
+      cw_vec2 uv[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+      cw_r2d_quad(face, pos, uv, pl ? cw_rgba(0.5f, 0.5f, 0.5f, 1) : cw_rgba(1, 1, 1, 1));
+      x += step;
+    }
+  }
+  cw_prompt_text(V.sans, "let go of {hands}, or tap the mats again, to return to the table", -1, cw_v2(cs.x * 0.5f, cs.y - 46 * u), 24 * u, cw_rgba(1, 0.92f, 0.78f, 1), CW_ALIGN_CENTER);
+}
+
 static void hud(float dt) {
   (void)dt;
   cw_r2d_begin(NULL);
@@ -1275,10 +1307,11 @@ static void hud(float dt) {
   hud_labels(u);
   hud_mats(st, u);
   bk_deltas_draw(&V.deltas, V.serif, 44 * u);
-  if (V.flow == FLOW_PLAY && !or_game_over(&V.g)) {
+  if (V.flow == FLOW_PLAY && !or_game_over(&V.g) && !V.hands_shown) {
     if (!V.g.cpu[st->seat]) hud_focus(st, u, cs);
     hud_prompt(st, u, cs);
   }
+  if (V.hands_shown && V.flow == FLOW_PLAY) hud_hands(st, u, cs);
   if (V.flow == FLOW_HOWTO) hud_howto(u, cs, false);
   if (V.flow == FLOW_RESULTS) hud_results(st, u, cs);
   cw_r2d_end();
@@ -1552,6 +1585,8 @@ static void init(void *user) {
   cw_shell_init(&d);
   a_up = cw_action_find("ui_up"), a_down = cw_action_find("ui_down"), a_left = cw_action_find("ui_left");
   a_right = cw_action_find("ui_right"), a_pick = cw_action_find("ui_accept"), a_back = cw_action_find("ui_back");
+  a_hands = cw_action_add("hands", 0.5f);
+  cw_action_bind_text(a_hands, "pad:north, key:tab");
   if (a_pick < 0 || a_back < 0 || a_left < 0) CW_FATAL("ochrerow: the shell's ui actions are missing");
   V.serif = cw_font_load("fonts/Marcellus-Regular.ttf", NULL);
   CREDITS.font = V.serif;
@@ -1605,6 +1640,26 @@ static void fixed_update_inner(void) {
     if (self_playing && V.results_ticks >= 300) { V.results_ticks = 0; V.flow = FLOW_PLAY; start_match(); }
     return;
   }
+  /* the hands panel: held by anyone, or a tap on a mat toggles it (view only: the rules never read it) */
+  V.hands_shown = false;
+  for (int p = 0; p < V.players; p++) V.hands_shown |= cw_action_pressed(p, a_hands);
+  {
+    cw_pointer pt = cw_input_pointer();
+    if (pt.pressed && !pt.secondary && V.canvas.x > 0) {
+      cw_vec2 q = cw_r2d_window_to_canvas(pt.pos);
+      t3_vec3 a = or_mat_pos(st->players, 0), b = or_mat_pos(st->players, st->players - 1);
+      cw_vec2 tl = screen_of((t3_vec3){a.x - OR_MAT_W * 0.5f, 0, a.z - or_mat_h(st->players) * 0.5f});
+      cw_vec2 br = screen_of((t3_vec3){b.x + OR_MAT_W * 0.5f, 0, b.z + or_mat_h(st->players) * 0.5f});
+      bool on_target = false;
+      for (int i = 0; i < V.g.nactive; i++) {
+        cw_vec2 p = cw_cursors_screen(bk_select_cursors(V.g.sel), st->seat, i);
+        on_target |= (p.x - q.x) * (p.x - q.x) + (p.y - q.y) * (p.y - q.y) < 60 * 60;
+      }
+      if (!on_target && q.x >= tl.x && q.y >= tl.y && q.y <= br.y) V.hands_toggled = !V.hands_toggled;
+      else V.hands_toggled = false;
+    }
+  }
+  V.hands_shown |= V.hands_toggled;
   cw_shell_set_turn(or_game_over(&V.g) ? -1 : st->seat);
   or_game_tick(&V.g);
   if (or_game_over(&V.g)) {
