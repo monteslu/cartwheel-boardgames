@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+- **Bottleworks**, a new game for two to four: run a soda bottling works over five rounds. Bid for turn order with
+  your crew, pick machines off the market belt into your works, choose which machines run each shift, and pay for the
+  power at a price that keeps rising; the most cash after the fifth (double) payday wins. Every seat's cash, crew, kept
+  tiles and the pay it would get right now are shown at all times. Computer opponents at Easy, Normal and Hard.
+
 ## 0.4.3
 
 Every game on engine v0.93.0 (from v0.92.0).
