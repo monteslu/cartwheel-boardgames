@@ -10,6 +10,7 @@
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/audio.h"
+#include "cartwheel/debug.h"
 #include "cartwheel/pick3d.h"
 #include "cartwheel/platform.h"
 #include "cartwheel/prompt.h"
@@ -810,14 +811,43 @@ static void mini_card(float x, float y, float w, float h, int c, int count, floa
   text_plain(n, x + w * 0.72f, y + h * 0.5f - h * 0.36f, h * 0.68f, with_a(c == LL_ENGINE ? hexc(0xf6f1e4, 1) : glyph_ink(c), count ? a : 0.3f * a), CW_ALIGN_CENTER);
 }
 
-/* the companies along the bottom: name, score, trains, stations, the open hand and the open tickets */
-static void hud_seats(const tg_game *g, float u) {
-  const ll_state *s = &g->shown;
+/* the companies' panels share the strip under the map (166u tall, it cannot grow without covering the map):
+ * fewer companies lay a panel out wider and everything on it grows with it (bk_seat_areas with the panel's
+ * reflowed shapes): at two the tickets stand beside the hand, at three a panel keeps three ticket rows. Published
+ * as bk.seat_scale, bk.seat_cover (the share of the screen the panels cover) and bk.seat_rects (x, y, w, h). */
+static float SEAT_SCALE, SEAT_COVER, SEAT_RECTS[16];
+enum { SHAPE_FOUR, SHAPE_BESIDE, SHAPE_THREE_ROWS };
+#define BESIDE_W 250.0f /* the hand's part of a panel whose tickets stand beside it (u at the panel's scale) */
+static void seat_areas(int n, float u, bk_seat_area out[4]) {
+  static bool published;
+  if (!published) {
+    published = true;
+    cw_debug_f32("bk.seat_scale", &SEAT_SCALE);
+    cw_debug_f32("bk.seat_cover", &SEAT_COVER);
+    cw_debug_f32_array("bk.seat_rects", SEAT_RECTS, 16);
+  }
   cw_vec2 sz = cw_r2d_canvas_size();
+  bk_seat_layout L = { .space = { 10 * u, sz.y - 172 * u, sz.x - 20 * u, 166 * u }, .w = (sz.x - 20 * u - 24 * u) / 4, .h = 166 * u, .gap = 8 * u,
+                       .arrange = BK_SEATS_ROW, .align_x = 0.5f, .align_y = 1, .nshapes = 2, .shape = { { 480 * u, 126 * u }, { 360 * u, 144 * u } } };
+  SEAT_SCALE = bk_seat_areas(&L, n, out);
+  SEAT_COVER = 0;
+  memset(SEAT_RECTS, 0, sizeof SEAT_RECTS);
+  for (int i = 0; i < n; i++) {
+    SEAT_COVER += out[i].r.w * out[i].r.h / (sz.x * sz.y);
+    SEAT_RECTS[i * 4] = out[i].r.x, SEAT_RECTS[i * 4 + 1] = out[i].r.y, SEAT_RECTS[i * 4 + 2] = out[i].r.w, SEAT_RECTS[i * 4 + 3] = out[i].r.h;
+  }
+}
+
+/* the companies along the bottom: name, score, trains, stations, the open hand and the open tickets */
+static void hud_seats(const tg_game *g, float u0) {
+  const ll_state *s = &g->shown;
   int n = s->players;
-  float gap = 8 * u, margin = 10 * u, w = (sz.x - 2 * margin - (float)(n - 1) * gap) / (float)n, h = 166 * u, y = sz.y - h - 6 * u;
+  bk_seat_area A[4];
+  seat_areas(n, u0, A);
   for (int p = 0; p < n; p++) {
-    float x = margin + (float)p * (w + gap);
+    float x = A[p].r.x, y = A[p].r.y, w = A[p].r.w, h = A[p].r.h, u = u0 * A[p].scale;
+    int shape = A[p].shape;
+    float hw = shape == SHAPE_BESIDE ? BESIDE_W * u : w; /* the hand's width */
     bool turn = !g->over && s->cur == p;
     panel(x, y, w, h, 1);
     cw_color sc = bk_seat_color(p);
@@ -842,26 +872,27 @@ static void hud_seats(const tg_game *g, float u) {
       else cw_r2d_polygon_lines(hp, 5, 1.5f, INK_SOFT);
     }
     text_plain("stations", sx + 62 * u, ty, 15 * u, INK_SOFT, CW_ALIGN_LEFT);
-    /* the hand: nine small cards with counts */
-    float cw9 = (w - 20 * u - 8 * 3 * u) / 9.0f, ch = 24 * u, cy = y + 56 * u;
+    /* the hand: nine small cards with counts (two rows of five and four when the tickets stand beside it) */
+    int per = shape == SHAPE_BESIDE ? 5 : 9;
+    float cw9 = (hw - 20 * u - (float)(per - 1) * 3 * u) / (float)per, ch = 24 * u, cy = y + 56 * u;
     for (int c = 0; c < LL_NCOL; c++) {
       int col = c == 0 ? 0 : c; /* the engine first */
-      mini_card(x + 10 * u + (float)c * (cw9 + 3 * u), cy, cw9, ch, col, s->hand[p][col], 1);
+      mini_card(x + 10 * u + (float)(c % per) * (cw9 + 3 * u), cy + (float)(c / per) * (ch + 3 * u), cw9, ch, col, s->hand[p][col], 1);
     }
     /* tickets: two columns of short lines, a mark when joined */
     int tk[LL_MAX_TICKET], nt = 0;
     for (int t = 0; t < LL_MAP->nticket; t++)
       if (s->tk[t] == LL_TK_HELD + p) tk[nt++] = t;
     /* two columns when every name fits at the size the table reads from the couch, else one */
-    float rowh = 19 * u, tx0 = x + 10 * u, ty0 = y + 86 * u, fs = 15 * u;
-    int cols = 2;
-    for (int i = 0; i < nt; i++) {
+    float rowh = 19 * u, tx0 = shape == SHAPE_BESIDE ? x + hw + 4 * u : x + 10 * u, ty0 = shape == SHAPE_BESIDE ? y + 33 * u : y + 86 * u, fs = 15 * u;
+    int cols = shape == SHAPE_BESIDE ? 1 : 2;
+    for (int i = 0; i < nt && cols == 2; i++) {
       char nmx[48];
       snprintf(nmx, sizeof nmx, "%s, %s", LL_MAP->city[LL_MAP->ticket[tk[i]].a].name, LL_MAP->city[LL_MAP->ticket[tk[i]].b].name);
       if (text_w(nmx, fs) > (w - 20 * u) / 2 - 48 * u) cols = 1;
     }
-    float colw = (w - 20 * u) / (float)cols;
-    int rows = 4, shown = nt > rows * cols ? rows * cols - 1 : nt;
+    float colw = shape == SHAPE_BESIDE ? x + w - 10 * u - tx0 : (w - 20 * u) / (float)cols;
+    int rows = shape == SHAPE_THREE_ROWS ? 3 : 4, shown = nt > rows * cols ? rows * cols - 1 : nt;
     for (int i = 0; i < shown; i++) {
       int t = tk[i];
       float tx = tx0 + (float)(i / rows) * colw, yy = ty0 + (float)(i % rows) * rowh;
@@ -890,7 +921,9 @@ static void hud_seats(const tg_game *g, float u) {
   for (int i = 0; i < 6; i++) {
     if (V.fly[i].t < 0 || V.fly[i].seat >= n) continue;
     cw_vec2 from = view_to_screen(V.fly[i].from);
-    cw_vec2 to = cw_v2(margin + (float)V.fly[i].seat * (w + gap) + w * 0.5f, y + 60 * u);
+    float u = u0;
+    const bk_rect *r = &A[V.fly[i].seat].r;
+    cw_vec2 to = cw_v2(r->x + r->w * 0.5f, r->y + 60 * u * A[V.fly[i].seat].scale);
     float e = ease(V.fly[i].t), a = clampf((1 - V.fly[i].t) * 4, 0, 1);
     cw_vec2 p = cw_v2(from.x + (to.x - from.x) * e, from.y + (to.y - from.y) * e - sinf(e * 3.14159f) * 50 * u);
     mini_card(p.x - 30 * u, p.y - 20 * u, 60 * u, 40 * u, V.fly[i].colour, 1, a);
