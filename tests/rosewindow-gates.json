@@ -104,16 +104,16 @@
       "game.over": 1,
       "game.round": 10,
       "game.moves": 47,
-      "game.newcomer_moves": 39,
+      "game.newcomer_moves": 41,
       "game.score": [
-        11,
-        36,
+        29,
+        30,
         0,
         0
       ],
       "game.person_kinds": [
-        14,
-        6,
+        16,
+        4,
         2,
         1
       ],
@@ -151,16 +151,16 @@
       "game.over": 1,
       "game.round": 10,
       "game.moves": 47,
-      "game.newcomer_moves": 39,
+      "game.newcomer_moves": 41,
       "game.score": [
-        11,
-        36,
+        29,
+        30,
         0,
         0
       ],
       "game.person_kinds": [
-        14,
-        6,
+        16,
+        4,
         2,
         1
       ],
