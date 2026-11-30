@@ -279,7 +279,7 @@ static void fixed_update(void *user, double dt) {
     M.gold[p] = in ? s->gold[p] : -1;
     M.owned[p] = in ? hw_owned(s, p) : -1;
     M.carried[p] = in ? hw_carry_value(s, p) : -1;
-    M.goods[p] = in ? s->keys[p] + s->satchels[p] + (s->crown_pts[p] ? 1 + (s->crown_pts[p] > 10) : 0) : -1;
+    M.goods[p] = in ? s->keys[p] + s->satchels[p] + (s->crown_pts[p] == 0 ? 0 : s->crown_pts[p] <= 10 ? 1 : s->crown_pts[p] <= 19 ? 2 : 3) : -1;
     M.score[p] = in ? hw_score(s, p) : -1;
   }
   M.skill = s->skill, M.sword = s->sword, M.boot = s->boot, M.rune = s->rune, M.rage = s->rage, M.cd_step = s->cd_step;

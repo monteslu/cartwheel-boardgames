@@ -17,8 +17,8 @@ shots() {
   printf '%s' '[{"frame":260,"buttons":["south"]},{"frame":263,"buttons":[]},{"frame":330,"buttons":["left"]},{"frame":333,"buttons":[]},{"frame":350,"buttons":["down"]},{"frame":353,"buttons":[]}]' > "$OUT/turn.json"
   CW_PROJECT_ROOT="$ROOT" node "$ROOT/deps/cartwheel-engine/tools/run-cart.mjs" --host romdev --app hoardwake --frames 420 \
     --shot "$OUT/play-0.png" --env '{"HOARDWAKE_SEATS":"p:c1:c1","HOARDWAKE_SEED":"21"}' --gpu webgpu --input "$OUT/turn.json" > /dev/null
-  s "${SHOT1:-3000}" "$OUT/play-1.png" HOARDWAKE_SEED=4
-  s "${SHOT2:-6200}" "$OUT/play-2.png" HOARDWAKE_SEED=4
+  s "${SHOT1:-1300}" "$OUT/play-1.png" HOARDWAKE_SEED=4
+  s "${SHOT2:-3700}" "$OUT/play-2.png" HOARDWAKE_SEED=4
   s "${SHOT3:-4400}" "$OUT/play-3.png" HOARDWAKE_SEED=9
   s "${KEY:-3000}" "$OUT/key-0.png" --size 3840x2160 BK_NO_HUD=1 HOARDWAKE_SEED=4
   for f in play-0 play-1 play-2 play-3 key-0; do [ -s "$OUT/$f.png" ] || { echo "make-art: no frame $f" >&2; exit 1; }; done
@@ -43,7 +43,10 @@ convert "$OUT/key-0.png" -crop "${COVER_W:-1300}x1950+${COVER_X:-1270}+${COVER_Y
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -18x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -28x-5 -fill "rgba(0,0,0,0.55)" -draw "rectangle 0,380 1920,700" \
   \( "$ART/logo.png" -resize 1500x \) -gravity center -composite -quality 92 "$ART/title.jpg"
-# the icon: the dragon's head, close
-convert "$OUT/key-0.png" -crop "${ICON_S:-560}x${ICON_S:-560}+${ICON_X:-1900}+${ICON_Y:-60}" +repage -resize 512x512! "$ART/icon.png"
-convert "$OUT/play-${README_SHOT:-1}.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/hoardwake.jpg"
+# the icon: the game's own dragon and treasure icons (assets/textures/art.png, cells 22 and 13) over a night glow
+ATLAS="$ROOT/games/hoardwake/assets/textures/art.png"
+convert -size 512x512 radial-gradient:"#3a3050"-"#08060e" \
+  \( "$ATLAS" -crop 256x256+1536+512 +repage -resize 420x420 \) -gravity center -geometry -10-30 -composite \
+  \( "$ATLAS" +gravity -crop 256x256+1280+256 +repage -resize 190x190 \) -gravity northwest -geometry +300+290 -composite "$ART/icon.png"
+convert "$OUT/play-${README_SHOT:-2}.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/hoardwake.jpg"
 ls -la "$ART"

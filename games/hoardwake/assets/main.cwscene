@@ -27,6 +27,6 @@ shadow_far = 120
 
 [node name="Camera" parent="." type="Camera3D"]
 position = vec3(0, 21, 15)
-fov = 40
+fov = 30
 near = 0.5
 far = 220

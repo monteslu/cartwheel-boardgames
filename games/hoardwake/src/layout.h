@@ -15,7 +15,7 @@
 #define LY_PROP_S 1.6f  /* props and pieces scale */
 #define LY_PAWN_S 2.1f
 static inline t3_vec3 ly_room(int r) {
-  if (r == HW_OUTSIDE) return (t3_vec3){ (1.0f - 6.0f) * LY_GRID, LY_ROOM_Y, (4.0f + 1.25f) * LY_GRID };
+  if (r == HW_OUTSIDE) return (t3_vec3){ (0.2f - 6.0f) * LY_GRID, LY_ROOM_Y, (4.0f + 0.7f) * LY_GRID };
   if (r < 0 || r >= HW_ROOMS) return (t3_vec3){ 0, 0, 0 };
   return (t3_vec3){ (HW_ROOM[r].gx - 6.0f) * LY_GRID, LY_ROOM_Y, (4.0f - HW_ROOM[r].gz) * LY_GRID };
 }

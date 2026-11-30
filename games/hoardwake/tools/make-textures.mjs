@@ -154,7 +154,7 @@ const ROOMS = [...WARREN.matchAll(/\[(\d+)\] = \{ "([^"]+)", ([\d.]+)f, ([\d.]+)
 const EDGES = [...WARREN.matchAll(/\{ (\d+|HW_OUTSIDE), (\d+|HW_OUTSIDE), (\d), (\d), (\d), (\d) \}/g)]
   .map((m) => ({ a: m[1] === 'HW_OUTSIDE' ? 29 : +m[1], b: m[2] === 'HW_OUTSIDE' ? 29 : +m[2], boots: +m[3], fangs: +m[4], locked: +m[5], oneway: +m[6] }));
 if (ROOMS.length !== 29 || EDGES.length < 40) throw new Error(`make-textures: read ${ROOMS.length} rooms and ${EDGES.length} tunnels from warren.c`);
-const OUTSIDE = { gx: 1.0, gz: -1.25 }; // beyond the gate (src/layout.h ly_room)
+const OUTSIDE = { gx: 0.2, gz: -0.7 }; // beyond the gate (src/layout.h ly_room)
 const roomAt = (i) => (i === 29 ? OUTSIDE : ROOMS.find((r) => r.i === i));
 
 // the board picture covers these grid bounds (src/layout.h keeps the same numbers)
@@ -458,7 +458,6 @@ function board() {
   // the gate: an arch on the way out
   const G = OUTSIDE, gx = PX(G.gx), gy = PY(G.gz);
   circle(img, gx, gy, U * 0.62, hex(0x6a8a4a));
-  arch(img, gx, gy, U * 0.42, hex(0xb0a898));
   // a carved frame
   for (let t = 0; t < 26; t++) {
     const c = shade(hex(0x3a3028), 0.6 + 0.4 * (t / 26));

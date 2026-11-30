@@ -138,9 +138,25 @@ static cw_node chest(cw_node parent, t3_vec3 c, t3_material *wood, t3_material *
   return g;
 }
 
+/* the gate out of the warren: a stone arch over the way out */
+static void gate(cw_node parent) {
+  t3_material *stone = matte(0x9a9080, 0.85f), *door = matte(0x1a1210, 0.9f);
+  t3_vec3 c = ly_room(HW_OUTSIDE);
+  cw_node g = hb_group(parent, "Gate");
+  at(g, c.x + 0.55f, 0.12f, c.z - 0.55f);
+  cw_node3d_set_rotation(g, v3(0, 0.75f, 0));
+  t3_geometry *pillar = t3_box_geometry_new(0.32f, 1.3f, 0.36f, 1, 1, 1), *arch = t3_torus_geometry_new(0.62f, 0.17f, 10, 24, 3.14159f);
+  t3_geometry *back = t3_box_geometry_new(1.1f, 1.2f, 0.08f, 1, 1, 1);
+  at(hb_mesh_node(g, "Pillar", pillar, stone, true, true), -0.78f, 0.65f, 0);
+  at(hb_mesh_node(g, "Pillar", pillar, stone, true, true), 0.78f, 0.65f, 0);
+  at(hb_mesh_node(g, "Arch", arch, stone, true, true), 0, 1.3f, 0);
+  at(hb_mesh_node(g, "Door", back, door, false, true), 0, 0.6f, -0.12f);
+  t3_release(pillar), t3_release(arch), t3_release(back), t3_release(stone), t3_release(door);
+}
+
 /* the dragon: a long body coiled beyond the depths, wings folded, its head on its claws */
 static void dragon(hb_board *b, cw_node parent) {
-  t3_material *scale = matte(0x6a1e18, 0.55f), *belly = matte(0xa8602a, 0.7f), *horn = matte(0xe0d4b8, 0.6f), *wing = matte(0x4a1612, 0.75f);
+  t3_material *scale = matte(0x7a2418, 0.5f), *belly = matte(0xa8602a, 0.7f), *horn = matte(0xe0d4b8, 0.6f), *wing = matte(0x4a1612, 0.75f);
   t3_material *eye = glow(0xffd040, 0xffb020, 2.2f);
   cw_node g = hb_group(parent, "Dragon");
   b->dragon = g;
@@ -160,9 +176,7 @@ static void dragon(hb_board *b, cw_node parent) {
       at(sp, cosf(a) * r * 1.5f, s * 1.3f, sinf(a) * r * 0.55f - 0.2f);
     }
   }
-  cw_node bl = hb_mesh_node(g, "Belly", sph, belly, true, true);
-  cw_node3d_set_scale(bl, v3(2.1f, 0.7f, 1.2f));
-  at(bl, -0.4f, 0.4f, 0.3f);
+  (void)belly;
   /* folded wings */
   for (int s = -1; s <= 1; s += 2) {
     cw_node w = hb_mesh_node(g, "Wing", cone, wing, true, true);
@@ -174,6 +188,7 @@ static void dragon(hb_board *b, cw_node parent) {
   cw_node h = hb_group(g, "Head");
   b->dragon_head = h;
   at(h, 3.3f, 0.55f, 1.0f);
+  cw_node3d_set_scale(h, v3(1.5f, 1.5f, 1.5f));
   cw_node3d_set_rotation(h, v3(0, -0.5f, 0));
   cw_node sk = hb_mesh_node(h, "Skull", sph, scale, true, true);
   cw_node3d_set_scale(sk, v3(0.7f, 0.5f, 0.6f));
@@ -283,6 +298,7 @@ void hb_build(hb_board *b, cw_node parent) {
   }
   t3_release(pedestal), t3_release(gemg);
   t3_release(ice), t3_release(post), t3_release(light), t3_release(stone), t3_release(chest_wood), t3_release(brass);
+  gate(b->root);
   dragon(b, b->root);
   bag_and_tray(b, b->root);
 }

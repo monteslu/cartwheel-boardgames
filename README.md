@@ -2,7 +2,8 @@
 
 [![CI](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml/badge.svg)](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml)
 
-Twenty-six tabletop games for one shared screen, built with
+Twenty-seven tabletop games for one shared screen, built with
+Twenty-three tabletop games for one shared screen, built with
 [cartwheel-engine](https://github.com/monteslu/cartwheel-engine). Every game:
 
 - plays on one screen with up to four people, even when they share a single gamepad;
@@ -48,6 +49,7 @@ and open one in any wasmcart player.
 | [Worsted](#worsted) | 1-4 | build mills, works and pits across the West Riding, join them by canal then railway, and sell to the markets | playable |
 | [Lampline](#lampline) | 1-4 | lay rail between real cities on six maps, every hand and ticket face up | playable |
 | [Kitamae](#kitamae) | 1-4 | play cards to send porters and boats across Edo-period Japan and build in real towns | playable |
+| [Hoardwake](#hoardwake) | 1-4 | sneak into a dragon's warren, build a deck of thieves, grab a treasure and get out | playable |
 
 <!-- One section per game, in the table's order. Template:
 ### <Title>
@@ -381,6 +383,18 @@ scores for its patron: coins, towns, provinces, kinds of goods, travellers or a 
 - **Map:** 29 real towns at their real places (coastlines from Natural Earth)
 - **Folder:** `games/kitamae`
 - **Credits:** inspired by Concordia
+
+### Hoardwake
+
+![Four burglars mid-game in the dragon's warren: pawns carrying glowing treasures across the stone board, the dragon coiled beyond the depths with its bag and the noise tray, the deep row of hero, item and monster cards on the right, every next hand face up on the left](docs/screenshots/hoardwake.jpg)
+Your cards give skill to buy better cards, swords to fight monsters and boots to walk the warren's tunnels. Take one
+treasure and get out through the gate: escaping is worth 20 points more. Noise drops your cubes into a tray; when the
+dragon wakes they go into its bag and every one of yours it draws is a wound, and ten wounds in the depths knock you
+out with nothing. Most points wins, from treasures, gold, cards, caches and crowns.
+
+- **Players:** 2-4 burglars, any mix of people and computer opponents (one person plays against 1 to 3 computer burglars); hands lie face up
+- **Folder:** `games/hoardwake`
+- **Credits:** inspired by Clank!: A Deck-Building Adventure
 
 ## For developers
 

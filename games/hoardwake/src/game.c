@@ -44,7 +44,7 @@ int hg_input_seat(const hg_game *g) {
 
 void hg_camera_pose(t3_vec3 *at, t3_vec3 *look) {
   *look = (t3_vec3){ 0, 0, 0.6f };
-  *at = (t3_vec3){ 0, 33.0f, 18.5f };
+  *at = (t3_vec3){ 0, 44.9f, 25.0f };
 }
 
 cw_vec2 hg_project(const hg_game *g, t3_vec3 p) {

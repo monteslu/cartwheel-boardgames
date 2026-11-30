@@ -697,7 +697,7 @@ static void hud_row(const hg_game *g, bool choosing) {
     }
     int idx = target_index(g, TG_ROW, i);
     bool on = idx >= 0 && g->target[idx].on;
-    float a = !choosing || on ? 1.0f : 0.62f;
+    float a = !choosing || on ? 1.0f : 0.82f;
     card_face(t, x, y, LY_ROW_W, LY_ROW_H, a, choosing && idx >= 0 && idx == cur, on);
   }
   text("Reserve: always here", LY_ROW_X + 4, LY_RES_Y - 24, 16, cw_hex(0xd8c8a8ff), CW_ALIGN_LEFT);
@@ -1070,7 +1070,8 @@ static void hud_board_marks(const hg_game *g) {
   /* the room under the cursor: its name */
   if (cur && cur->kind == TG_ROOM) {
     t3_vec3 c = ly_room(cur->value);
-    cw_vec2 p = hg_unstage(g, hg_project(g, v3(c.x, 0.2f, c.z + 0.95f)));
+    cw_vec2 p = hg_unstage(g, hg_project(g, v3(c.x, 0.2f, c.z - 1.0f)));
+    p.y -= 26;
     const char *nm = cur->value == HW_OUTSIDE ? "The gate: out!" : HW_ROOM[cur->value].name;
     float w = text_w(nm, 17) + 20;
     cw_r2d_round_rect((cw_rect){ p.x - w * 0.5f, p.y - 2, w, 26 }, 10, 6, cw_hex(0xfff2d8f0));

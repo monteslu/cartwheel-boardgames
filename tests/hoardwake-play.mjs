@@ -125,7 +125,8 @@ async function drive(gpu, { tag, env, inputs, maxDecisions = 1500, shots = true,
       if (c < 0) { await press('right'); continue; }
       const dx = px[2 * i] - px[2 * c], dy = px[2 * i + 1] - px[2 * c + 1];
       const h1 = dx > 0 ? 'right' : 'left', v1 = dy > 0 ? 'down' : 'up';
-      const order = Math.abs(dx) >= Math.abs(dy) ? [h1, [h1, v1], v1] : [v1, [v1, h1], h1];
+      const ax = Math.abs(dx), ay = Math.abs(dy), diag = Math.min(ax, ay) > 0.4 * Math.max(ax, ay);
+      const order = diag ? [[h1, v1], ax >= ay ? h1 : v1, ax >= ay ? v1 : h1] : ax >= ay ? [h1, [h1, v1], v1] : [v1, [v1, h1], h1];
       const dist = (q) => Math.hypot(q.target_px[2 * i] - q.target_px[2 * q.cursor], q.target_px[2 * i + 1] - q.target_px[2 * q.cursor + 1]);
       const d0 = dist(s);
       for (const way of order) {
@@ -162,7 +163,7 @@ async function drive(gpu, { tag, env, inputs, maxDecisions = 1500, shots = true,
     if (kind === M.SHOP) ok &&= after.goods[p] === before.goods[p] + 1 && after.gold[p] === before.gold[p] - 7;
     if (kind === M.TRASH) ok &&= after.owned[p] === before.owned[p] - 1;
     if (kind === M.END) ok &&= after.turns > before.turns || after.over || !after.ready;
-    if (!ok) { wrong++; console.log(`  ${NAME[kind]} did not change the state as it should (decisions ${before.decisions} to ${after.decisions}, room ${before.room[p]} to ${after.room[p]}, owned ${before.owned[p]} to ${after.owned[p]}, gold ${before.gold[p]} to ${after.gold[p]})`); }
+    if (!ok) { wrong++; console.log(`  ${NAME[kind]} did not change the state as it should (decisions ${before.decisions} to ${after.decisions}, room ${before.room[p]} to ${after.room[p]}, owned ${before.owned[p]} to ${after.owned[p]}, gold ${before.gold[p]} to ${after.gold[p]}, goods ${before.goods[p]} to ${after.goods[p]})`); }
   };
   let turnIx = 0;
   try {
@@ -220,6 +221,7 @@ async function drive(gpu, { tag, env, inputs, maxDecisions = 1500, shots = true,
       if (kind && s.decisions === before.decisions + 1) {
         verify(kind, before, s);
         used[input].add(kind);
+        stuck = 0;
       } else if (kind) {
         stuck++;
         if (process.env.CW_HW_PLAY_DEBUG) { console.log(`  ${NAME[kind]} not played: target ${choice.i} kind ${choice.kind} value ${choice.value}, cursor ${s.cursor}, mode ${s.mode}, ready ${s.ready}`); await h.shot(join(OUT, `noplay-${stuck}.png`)); }
