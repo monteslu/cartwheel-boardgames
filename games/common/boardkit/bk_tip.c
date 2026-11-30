@@ -413,6 +413,7 @@ void bk_tip_draw(bk_tip *t, bk_select *sel, int seat, float dt) {
     cw_vec2 cs = cw_r2d_canvas_size();
     pt = (cw_pointer){ .present = true };
     pp = cw_v2(fx * cs.x, fy * cs.y);
+    t->ptr_seen = false; /* the mouse stays the last thing moved, whatever the pad cursor does meanwhile */
   }
   if (pt.present) {
     float dx = pp.x - t->last_ptr.x, dy = pp.y - t->last_ptr.y;
