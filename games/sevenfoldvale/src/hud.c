@@ -373,7 +373,7 @@ cw_vec2 sv_hud_bowl_point(int seat, int bowl) {
   cw_rect r = panel_rect(seat);
   if (panel_wide(seat)) {
     float u = panel_unit(seat);
-    return cw_v2(r.x + u * (0.52f + 0.4f * (float)bowl), r.y + u * 0.5f);
+    return cw_v2(r.x + u * (0.52f + 0.42f * (float)bowl), r.y + u * 0.5f);
   }
   return cw_v2(r.x + r.w * (0.215f + 0.17f * (float)bowl), r.y + r.h * 0.86f);
 }
@@ -454,7 +454,7 @@ static void draw_panels(const char *const *names) {
     /* coins, workers, sages; shipping and the workers a reshaping step costs */
     int vals[3] = { pl->coins, pl->workers, pl->sages };
     for (int k = 0; k < 3; k++) {
-      float cx = wide ? r.x + u * (1.68f + 0.42f * (float)k) : r.x + u * 0.29f + (float)k * r.w * 0.19f, cy = wide ? r.y + u * 0.5f : r.y + u * 0.6f;
+      float cx = wide ? r.x + u * (1.7f + 0.46f * (float)k) : r.x + u * 0.29f + (float)k * r.w * 0.19f, cy = wide ? r.y + u * 0.5f : r.y + u * 0.6f;
       icon_res(k, cx, cy, u * 0.095f);
       snprintf(line, sizeof line, "%d", vals[k]);
       text(cx + u * 0.13f, cy - u * 0.12f, u * 0.2f, cw_hex(0xf4efe4ff), line, 0, 0);
@@ -471,7 +471,7 @@ static void draw_panels(const char *const *names) {
     icon_power(r.x + u * 0.25f, sv_hud_bowl_point(p, 0).y, u * 0.075f);
     for (int b = 0; b < 3; b++) {
       cw_vec2 c = sv_hud_bowl_point(p, b);
-      draw_bowl(c, wide ? u * 0.32f : r.w * 0.15f, u * 0.2f, SV.shown_bowl[p][b], b);
+      draw_bowl(c, wide ? u * 0.36f : r.w * 0.15f, u * 0.2f, SV.shown_bowl[p][b], b);
       if (b < 2) {
         float ax = c.x + (sv_hud_bowl_point(p, b + 1).x - c.x) * 0.5f;
         cw_vec2 tri[3] = { { ax - u * 0.025f, c.y - u * 0.035f }, { ax + u * 0.025f, c.y }, { ax - u * 0.025f, c.y + u * 0.035f } };
