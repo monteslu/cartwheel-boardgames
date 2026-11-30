@@ -373,7 +373,8 @@ city. Most points wins once a company runs down to its last two trains.
 ![Kitamae mid-game: a map of western and central Japan from Nagasaki to Edo, porters and boats in four colours on the roads and sea lanes, little houses round the towns, the card market in the Sea of Japan and a hand of cards in the Pacific](docs/screenshots/kitamae.jpg)
 Each turn play one card from your hand, all of it face up: move your porters and boats and build houses in the towns
 they reach, make goods in a province, trade at the market, buy new cards, or take your played cards back. The game ends
-when someone builds a fifteenth house or the market runs out of cards. Every card you own then scores for its patron:
+when someone builds a fifteenth house, the market runs out of cards or the last round is played. Every card you own then
+scores for its patron:
 coins, towns, provinces, kinds of goods, travellers or a craft.
 
 - **Players:** 2-4, any mix of people and computer opponents (Easy, Normal or Hard); one person plays a Normal
