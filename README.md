@@ -4,6 +4,7 @@
 
 Twenty-five tabletop games for one shared screen, built with
 Twenty-three tabletop games for one shared screen, built with
+Twenty-four tabletop games for one shared screen, built with
 [cartwheel-engine](https://github.com/monteslu/cartwheel-engine). Every game:
 
 - plays on one screen with up to four people, even when they share a single gamepad;
@@ -369,6 +370,19 @@ city. Most points wins once a company runs down to its last two trains.
   4.0; land, rivers and mountain ranges from Natural Earth)
 - **Folder:** `games/lampline`
 - **Credits:** inspired by Ticket to Ride and Ticket to Ride: Europe
+### Kitamae
+
+![Kitamae mid-game: a map of western and central Japan from Nagasaki to Edo, porters and boats in four colours on the roads and sea lanes, little houses round the towns, the card market in the Sea of Japan and a hand of cards in the Pacific](docs/screenshots/kitamae.jpg)
+Each turn play one card from your hand, all of it face up: move your porters and boats and build houses in the towns
+they reach, make goods in a province, trade at the market, buy new cards, or take your played cards back. The game ends
+when someone builds a fifteenth house or the market runs out of cards. Every card you own then scores for its patron:
+coins, towns, provinces, kinds of goods, travellers or a craft.
+
+- **Players:** 2-4, any mix of people and computer opponents (Easy, Normal or Hard); one person plays a Normal
+  computer opponent
+- **Map:** 29 real towns at their real places (coastlines from Natural Earth)
+- **Folder:** `games/kitamae`
+- **Credits:** inspired by Concordia
 
 ## For developers
 
@@ -386,17 +400,3 @@ scripts/build.sh        # build/native and build/cart-wgpu/carts/<game>.wasc
 ## Licence
 
 MIT (see [LICENSE](LICENSE)). Each game's credits and third-party licences are in `games/<folder>/CREDITS`.
-
-### Kitamae
-
-![Kitamae mid-game: a map of western and central Japan from Nagasaki to Edo, porters and boats in four colours on the roads and sea lanes, little houses round the towns, the card market in the Sea of Japan and a hand of cards in the Pacific](docs/screenshots/kitamae.jpg)
-Each turn play one card from your hand, all of it face up: move your porters and boats and build houses in the towns
-they reach, make goods in a province, trade at the market, buy new cards, or take your played cards back. The game ends
-when someone builds a fifteenth house or the market runs out of cards. Every card you own then scores for its patron:
-coins, towns, provinces, kinds of goods, travellers or a craft.
-
-- **Players:** 2-4, any mix of people and computer opponents (Easy, Normal or Hard); one person plays a Normal
-  computer opponent
-- **Map:** 29 real towns at their real places (coastlines from Natural Earth)
-- **Folder:** `games/kitamae`
-- **Credits:** inspired by Concordia
