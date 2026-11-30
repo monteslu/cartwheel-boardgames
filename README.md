@@ -2,9 +2,7 @@
 
 [![CI](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml/badge.svg)](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml)
 
-Twenty-eight tabletop games for one shared screen, built with
-Twenty-six tabletop games for one shared screen, built with
-Twenty-three tabletop games for one shared screen, built with
+Twenty-nine tabletop games for one shared screen, built with
 [cartwheel-engine](https://github.com/monteslu/cartwheel-engine). Every game:
 
 - plays on one screen with up to four people, even when they share a single gamepad;
@@ -52,6 +50,7 @@ and open one in any wasmcart player.
 | [Kitamae](#kitamae) | 1-4 | play cards to send porters and boats across Edo-period Japan and build in real towns | playable |
 | [Hoardwake](#hoardwake) | 1-4 | sneak into a dragon's warren, build a deck of thieves, grab a treasure and get out | playable |
 | [Atlas March](#atlas-march) | 1-4 | raise armies, roll the dice and take the world region by region | playable |
+| [Vinewright](#vinewright) | 2-4 | grow a hillside vineyard through the seasons, make wine and fill orders, every hand face up | playable |
 
 <!-- One section per game, in the table's order. Template:
 ### <Title>
@@ -425,6 +424,18 @@ scripts/build.sh        # build/native and build/cart-wgpu/carts/<game>.wasc
   cards, cursors, lobby, credits).
 - `games/kitdemo`: a tiny two-player card game that uses every part of the kit. It is the template new games copy
   and is not part of the release.
+
+### Vinewright
+
+![SHOTALT](docs/screenshots/vinewright.jpg)
+Grow a hillside vineyard over the years. Each spring pick a row of the dawn track (an early start or a better gift),
+then send your workers to the summer and winter actions: plant vine cards, build, harvest grapes, make wine and fill
+wine orders for points and steady income, with visitors from your hand to help. Every hand lies face up. The year
+someone reaches 20 points is the last; the most points wins.
+
+- **Players:** 2-4, any mix of people and computer opponents at Easy, Normal or Hard; one person plays a Normal computer
+- **Folder:** `games/vinewright`
+- **Credits:** inspired by Viticulture Essential Edition
 
 ## Licence
 
