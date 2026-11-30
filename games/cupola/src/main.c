@@ -843,15 +843,29 @@ static void gift_icon(int g, cw_vec2 c, float r) {
   }
 }
 
-static cw_rect seat_panel(int seat, int players, cw_vec2 sz) {
-  float u = sz.y / 720.0f, w = 272 * u, h = 70 * u, gap = 12 * u, x0 = sz.x * 0.5f - ((float)players * w + (float)(players - 1) * gap) * 0.5f;
-  return (cw_rect){ x0 + (float)seat * (w + gap), 12 * u, w, h };
+/* The seat panels share the strip above the caption: four side by side at the size they always had; fewer seats
+ * grow into the strip's height (bk_seat_areas), and the caption under them moves down with them. */
+static bk_seat_area SEAT_AREA[CU_MAX_SEATS];
+static float seat_scale, seat_cover;
+static void layout_seats(int players, cw_vec2 sz) {
+  float u = sz.y / 720.0f, w = 272 * u, h = 70 * u, gap = 12 * u, room = 4 * w + 3 * gap;
+  bk_seat_layout L = { .space = { sz.x * 0.5f - room * 0.5f, 12 * u, room, 98 * u }, .w = w, .h = h, .gap = gap, .arrange = BK_SEATS_ROW,
+                       .align_x = 0.5f };
+  seat_scale = bk_seat_areas(&L, players, SEAT_AREA);
+  seat_cover = 0;
+  for (int i = 0; i < players; i++) seat_cover += SEAT_AREA[i].r.w * SEAT_AREA[i].r.h / (sz.x * sz.y);
+}
+static cw_rect seat_panel(int seat) {
+  const bk_rect *b = &SEAT_AREA[seat].r;
+  return (cw_rect){ b->x, b->y, b->w, b->h };
 }
 
-static void draw_seats(const cu_state *s, cw_vec2 sz, float u) {
+static void draw_seats(const cu_state *s, cw_vec2 sz, float u0) {
   int n = V.g.players;
+  layout_seats(n, sz);
   for (int i = 0; i < n; i++) {
-    cw_rect r = seat_panel(i, n, sz);
+    cw_rect r = seat_panel(i);
+    float u = u0 * SEAT_AREA[i].scale;
     int side = cu_side_of(s, i);
     bool turn = !cu_terminal(s) && s->seat == i, out = !(s->alive >> side & 1);
     cw_r2d_round_rect(r, 10 * u, 8, rgba(0.06f, 0.08f, 0.11f, turn ? 0.86f : 0.66f));
@@ -1031,7 +1045,7 @@ static void draw_hud(void) {
   GIFT_PANEL_R = (cw_rect){ 0 };
   for (int t = 0; t < T_TARGETS - T_SKIP; t++) PLATE_LABEL_R[t] = (cw_rect){ 0 };
   caption(s, line, sizeof line);
-  float cy = 96 * u;
+  float cy = SEAT_AREA[0].r.y + SEAT_AREA[0].r.h + 14 * u; /* under the seat panels: 96 at four seats */
   cw_text_metrics m = cw_font_measure(cw_ui_font_sans(), line, &(cw_text_style){ .size = 25 * u });
   cw_r2d_round_rect((cw_rect){ sz.x * 0.5f - m.width * 0.5f - 16 * u, cy - 4 * u, m.width + 32 * u, 38 * u }, 10 * u, 8, rgba(0.06f, 0.08f, 0.11f, 0.72f));
   text(line, sz.x * 0.5f, cy, 25 * u, rgba(1, 0.98f, 0.93f, 1), CW_ALIGN_CENTER);
@@ -1149,6 +1163,8 @@ static void init(void *user) {
   cw_debug_i32("cu.setup_cursor", &V.setup_cursor);
   cw_debug_i32("cu.gifts", &V.gifts);
   cw_debug_i32("cu.players", &V.nplayers);
+  cw_debug_f32("bk.seat_scale", &seat_scale);
+  cw_debug_f32("bk.seat_cover", &seat_cover);
   cw_debug_i32("cu.ghost_shown", &V.ghost_shown);
   cw_debug_i32("cu.drops", &V.drops);
   cw_debug_i32("cu.hops", &V.hops);
