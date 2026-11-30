@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml/badge.svg)](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml)
 
-Twenty-three tabletop games for one shared screen, built with
+Twenty-four tabletop games for one shared screen, built with
 [cartwheel-engine](https://github.com/monteslu/cartwheel-engine). Every game:
 
 - plays on one screen with up to four people, even when they share a single gamepad;
@@ -45,6 +45,7 @@ and open one in any wasmcart player.
 | [Bottleworks](#bottleworks) | 1-4 | run a soda bottling works for five rounds while the power price climbs | playable |
 | [Ashlar](#ashlar) | 1-4 | draft cards from open hands over three ages, build a city-state and raise its wonder | playable |
 | [Ochre Row](#ochre-row) | 1-4 | refine and swap pigments with your trade cards and paint commissions for points | playable |
+| [Worsted](#worsted) | 1-4 | build mills, works and pits across the West Riding, join them by canal then railway, and sell to the markets | playable |
 
 <!-- One section per game, in the table's order. Template:
 ### <Title>
@@ -336,6 +337,20 @@ players) the round is played out, and the most points wins.
 - **Players:** 1-4 (computer at Easy, Normal or Hard for any empty seat)
 - **Folder:** `games/ochrerow`
 - **Credits:** inspired by Century: Spice Road
+
+### Worsted
+
+![Worsted in the railway era with four players: a map of the West Riding from Skipton to Sheffield, red-brick mills, kilns and pit heads in four colours on the towns' spaces with smoke rising from the sold ones, trains on coloured railways between them, the price board and the player's tiles to the right and a hand of town and industry cards along the front](docs/screenshots/worsted.jpg)
+Build mills, works, potteries, collieries, ironworks and breweries in the real towns of the West Riding, join them by
+canal and then by railway, and sell cloth, metal goods and pots to the outside markets, paying for each action with a
+card (every hand is face up). Sold and used-up tiles raise your income; at the end of each era your links score the
+towns they join and your flipped tiles score their points. Most points after the railway era wins.
+
+- **Players:** 2-4, any mix of people and computer opponents (Easy, Normal or Hard); one person plays a Normal
+  computer opponent
+- **Map:** 20 real towns, 2 brewing villages and 5 outside markets with the real canals and early railways between them
+- **Folder:** `games/worsted`
+- **Credits:** inspired by Brass: Birmingham
 
 ## For developers
 

@@ -1,0 +1,17 @@
+Worsted: credits and licences
+
+Inspired by Brass: Birmingham. Our own rules text, board, map, place choice, card and tile faces, names, art and layout;
+no component, art or text of the original is used. Hands are face up: everyone sees every card.
+
+Code, rules and art: this repository (MIT, see LICENSE). The board is laid out by games/worsted/tools/gen-map.mjs from the
+real towns, waterways and early railways of the West Riding of Yorkshire (positions placed by hand near their real
+places, the layout rules checked by the script) and painted by games/worsted/tools/make-textures.mjs; the mills, works,
+kilns, pits, furnaces, breweries, boats and trains are built by code in games/worsted/src, and every sound is
+synthesised at load by games/worsted/src/sound.c (no audio files). The launcher art is made from the game's own frames
+by games/worsted/tools/make-art.sh. No third-party art or audio is shipped.
+
+Map data: place positions and river courses are public facts (latitude and longitude rounded to 0.01 degree).
+
+Font in the game: Fira Sans, the engine's built-in sans (cartwheel-engine), SIL Open Font License 1.1.
+Font in the logo (launcher art only, not in the cart): Alfa Slab One, SIL Open Font License 1.1
+(games/worsted/tools/fonts/AlfaSlabOne-OFL.txt).

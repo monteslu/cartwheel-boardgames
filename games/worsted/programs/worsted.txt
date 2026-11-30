@@ -1,0 +1,40 @@
+# r187 program states worsted draws (cmake/programs.cmake, tools/programs.mjs)
+# surveyed (tools/programs.mjs): 21 state(s) the runs drew
+depth+xplain
+standard+map+shadow+l1001+xplain
+standard+shadow+l1001+xplain
+standard+map+rep+shadow+l1001+xplain
+standard+l1001+xplain
+standard+instbig+l1001+xplain
+standard+vcol+trans+shadow+ds+l1001+xplain
+standard+vcol+shadow+ds+l1001+xplain
+standard+map+shadow+l1001
+standard+shadow+l1001
+standard+map+rep+shadow+l1001
+standard+l1001
+standard+instbig+l1001
+standard+vcol+trans+shadow+ds+l1001
+standard+vcol+shadow+ds+l1001
+standard+map+instbig+shadow+l1001+xplain
+standard+vcol+instbig+shadow+ds+l1001+xplain
+standard+trans+l1001+xplain
+standard+map+instbig+shadow+l1001
+standard+vcol+instbig+shadow+ds+l1001
+standard+trans+l1001
+# closure (tools/programs.mjs): 16 state(s), the surveyed materials in the environments surveyed for their class
+standard+instbig+shadow+l1001
+standard+instbig+shadow+l1001+xplain
+standard+map+instbig+l1001
+standard+map+instbig+l1001+xplain
+standard+map+l1001
+standard+map+l1001+xplain
+standard+map+rep+l1001
+standard+map+rep+l1001+xplain
+standard+trans+shadow+l1001
+standard+trans+shadow+l1001+xplain
+standard+vcol+ds+l1001
+standard+vcol+ds+l1001+xplain
+standard+vcol+instbig+ds+l1001
+standard+vcol+instbig+ds+l1001+xplain
+standard+vcol+trans+ds+l1001
+standard+vcol+trans+ds+l1001+xplain

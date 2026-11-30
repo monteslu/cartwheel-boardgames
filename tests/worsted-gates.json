@@ -1,0 +1,155 @@
+[
+  {
+    "name": "worsted-cpu-game",
+    "app": "worsted_auto",
+    "frames": 1300,
+    "env": {
+      "WORSTED_SEED": "5"
+    },
+    "controlEnv": {
+      "WORSTED_SEED": "6"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "wo.games_done",
+      "wo.decisions",
+      "wo.cpu_moves",
+      "wo.pad_moves",
+      "wo.winner",
+      "wo.vp",
+      "wo.hash"
+    ],
+    "expect": {
+      "wo.games_done": 1,
+      "wo.pad_moves": 0
+    },
+    "note": "the self-playing cart: three CPUs (Normal, Hard, Easy), every choice entered by pressing the pad toward the lit space, line, tile, card or plaque; a full game of both eras ends with a legal winner inside the frame budget, and both GPU hosts reach the same state hash and points. Control: another seed (6) plays another game, which must end differently"
+  },
+  {
+    "name": "worsted-cpu-game-4p",
+    "app": "worsted_auto",
+    "frames": 1400,
+    "env": {
+      "WORSTED_SEATS": "c1,c2,c0,c1",
+      "WORSTED_SEED": "5"
+    },
+    "controlEnv": {
+      "WORSTED_SEATS": "c1,c2,c0,c1",
+      "WORSTED_SEED": "6"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "wo.games_done",
+      "wo.decisions",
+      "wo.cpu_moves",
+      "wo.pad_moves",
+      "wo.winner",
+      "wo.vp",
+      "wo.hash"
+    ],
+    "expect": {
+      "wo.games_done": 1,
+      "wo.pad_moves": 0
+    },
+    "note": "four CPUs (Normal, Hard, Easy, Normal): a full four-player game ends with a legal winner and both GPU hosts agree. Control: another seed plays another game, which must end differently"
+  },
+  {
+    "name": "worsted-cpu-game-2p",
+    "app": "worsted_auto",
+    "frames": 1000,
+    "env": {
+      "WORSTED_SEATS": "c2,c0",
+      "WORSTED_SEED": "5"
+    },
+    "controlEnv": {
+      "WORSTED_SEATS": "c2,c0",
+      "WORSTED_SEED": "6"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "wo.games_done",
+      "wo.decisions",
+      "wo.cpu_moves",
+      "wo.pad_moves",
+      "wo.winner",
+      "wo.vp",
+      "wo.hash"
+    ],
+    "expect": {
+      "wo.games_done": 1,
+      "wo.pad_moves": 0
+    },
+    "note": "two CPUs (Hard, Easy): a full two-player game ends with a legal winner and both GPU hosts agree. Control: another seed plays another game, which must end differently"
+  },
+  {
+    "name": "worsted-idle-seat",
+    "app": "worsted",
+    "frames": 900,
+    "env": {
+      "WORSTED_SEATS": "c1,p",
+      "WORSTED_SEED": "9"
+    },
+    "controlEnv": {
+      "WORSTED_SEATS": "p,c1",
+      "WORSTED_SEED": "9"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "wo.decisions",
+      "wo.cpu_moves",
+      "wo.turn",
+      "wo.help"
+    ],
+    "expect": {
+      "wo.decisions": 2,
+      "wo.cpu_moves": 2,
+      "wo.turn": 1,
+      "wo.help": 1
+    },
+    "note": "a CPU (Normal) that moves first (seed 9 puts the first seat first in the turn order) and a person who never touches the pad (the how-to-play card still up): the CPU takes its one opening action and pays its card under the card, and the game waits for the person. Control: the person sits in the first seat instead, the idle seat is to move, and nothing is played (0 decisions)"
+  },
+  {
+    "name": "worsted-newcomer",
+    "app": "worsted",
+    "frames": 3600,
+    "input": "worsted-newcomer.json",
+    "controlInput": "worsted-newcomer-control.json",
+    "env": {
+      "WORSTED_SEATS": "p,c0",
+      "WORSTED_SEED": "11",
+      "WORSTED_FAST": "1"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "wo.games_done",
+      "wo.decisions",
+      "wo.pad_moves",
+      "wo.cpu_moves",
+      "wo.hash"
+    ],
+    "expect": {
+      "wo.games_done": 1
+    },
+    "note": "a newcomer on one pad against CPU Easy, pressing only the confirm the how-to-play card and every prompt name, every 20 frames: it closes the card and then takes whatever the cursor starts on (the lit choice the table suggests) each time, through both eras; a full game ends inside the budget (every move legal by construction: the cursor only stands on lit, legal choices). The pad-only bot that plays every kind of move is tests/worsted-newcomer.mjs. Control: the same presses on the back action, which only takes a move back, so no game is played"
+  }
+]
