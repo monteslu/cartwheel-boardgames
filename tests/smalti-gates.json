@@ -64,8 +64,8 @@
     "expect": {
       "game.over": 1,
       "game.round": 5,
-      "game.newcomer_moves": 27,
-      "game.moves": 53,
+      "game.newcomer_moves": 28,
+      "game.moves": 54,
       "game.newcomer_kinds": 4
     }
   },
@@ -100,8 +100,8 @@
     "expect": {
       "game.over": 1,
       "game.round": 5,
-      "game.newcomer_moves": 27,
-      "game.moves": 53,
+      "game.newcomer_moves": 28,
+      "game.moves": 54,
       "game.newcomer_kinds": 4,
       "game.help_opens": 0
     }

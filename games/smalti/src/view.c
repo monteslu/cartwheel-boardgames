@@ -61,6 +61,7 @@ typedef struct popup {
 static struct {
   cw_tree *tree;
   cw_node world, camera, table_root;
+  cw_node runner[2]; /* the linen runner down the middle, and the one across the top (two seats) */
   t3_material *glass[MS_COLOURS], *glass_hi[MS_COLOURS], *ghost[MS_COLOURS];
   t3_geometry *tile_geo;
   tile_view tile[NTILES];
@@ -284,16 +285,20 @@ void view_init(cw_tree *t) {
   cloth->sheen = 0.6f;
   cloth->sheen_roughness = 0.8f;
   cloth->sheen_color = (t3_color){ 0.35f, 0.55f, 0.55f };
-  t3_geometry *rg = t3_box_geometry_new(10.2f, 0.04f, 60, 1, 1, 1);
-  {
+  /* two runners: down the middle (three and four seats) and across the top (two seats, under the trays and pool);
+   * view_start shows the one its layout asks for. The linen repeats about every 2.5 units either way. */
+  for (int k = 0; k < 2; k++) {
+    float w = k ? 90.0f : 10.2f, d = k ? 7.7f : 60.0f;
+    t3_geometry *rg = t3_box_geometry_new(w, 0.04f, d, 1, 1, 1);
     t3_attribute *uv = rg->attributes[T3_ATTR_UV];
     float *f = (float *)uv->array;
-    for (int i = 0; i < uv->count * 2; i += 2) f[i] *= 4, f[i + 1] *= 24;
+    for (int i = 0; i < uv->count * 2; i += 2) f[i] *= w / 2.55f, f[i + 1] *= d / 2.5f;
+    V.runner[k] = mesh_node(V.table_root, k ? "RunnerAcross" : "Runner", rg, cloth, false, true);
+    cw_node3d_set_position(V.runner[k], (t3_vec3){ 0, 0.02f, 0 });
+    t3_release(rg);
   }
-  cw_node runner = mesh_node(V.table_root, "Runner", rg, cloth, false, true);
-  cw_node3d_set_position(runner, (t3_vec3){ 0, 0.02f, 0 });
-  t3_release(rg);
   t3_release(cloth);
+  cw_node_set(V.runner[1], "visible", cw_val_bool(false));
 
   /* glass */
   static const char *const NAMES[MS_COLOURS] = { "cobalt", "amber", "coral", "jade", "pearl" };
@@ -397,12 +402,20 @@ static t3_vec3 slot_pos(slot s, const ms_state *st) {
   return (t3_vec3){ p.x, y, p.z };
 }
 
+/* the runner down the middle, or (across) the one across the top at z */
+static void show_runner(bool across, ly_point at) {
+  cw_node_set(V.runner[0], "visible", cw_val_bool(!across));
+  cw_node_set(V.runner[1], "visible", cw_val_bool(across));
+  if (across) cw_node3d_set_position(V.runner[1], (t3_vec3){ at.x, 0.02f, at.z });
+}
+
 void view_start(const mg_game *g) {
   V.attract = false;
   clear_layout_nodes();
   V.players = g->players;
   V.lay = g->lay;
   V.trays_n = g->lay.trays;
+  show_runner(V.lay.runner_w > 20, V.lay.runner);
   t3_texture *bt = texture("textures/board.png", true);
   t3_material *bm = physical(0xcfc6b8, 0.7f, 0);
   t3_material_set_map(bm, bt);
@@ -1080,6 +1093,7 @@ void view_attract(void) {
     float dist = fmaxf(w * 0.5f / (tanv * 16.0f / 9.0f), h * 0.5f / tanv) * 1.08f + 1.0f, tilt = 0.30f;
     cw_node3d_set_position(V.camera, (t3_vec3){ 0, dist * cosf(tilt), 0.35f + dist * sinf(tilt) });
     cw_node3d_look_at(V.camera, (t3_vec3){ 0, 0, 0.35f }, (t3_vec3){ 0, 1, 0 });
+    show_runner(false, (ly_point){ 0, 0 });
     V.attract = true;
   }
   for (int i = 0; i < NTILES; i++) {
