@@ -42,6 +42,7 @@ typedef struct am_game {
   int hand_n;                   /* cards shown (at most LY_HAND) */
   int targets_for;              /* the log index the targets were laid out for */
   bool relayout;                /* a part of a move was chosen: lay the targets out again */
+  bool recursor;                /* ...and the cursor goes on to the suggested next part */
   /* the move being put together */
   int stage, from, to, count, cmin, cmax, chalf;
   uint64_t picked;              /* cards picked for a trade */

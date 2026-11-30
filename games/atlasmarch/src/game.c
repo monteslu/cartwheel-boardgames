@@ -451,8 +451,9 @@ static void after_change(am_game *g) {
 static void relayout(am_game *g, int turn) {
   int was = bk_select_target(g->sel, turn);
   layout_targets(g);
-  if (was >= 0 && g->act[was].type != A_NONE) bk_select_place(g->sel, turn, was);
+  if (was >= 0 && g->act[was].type != A_NONE && !g->recursor) bk_select_place(g->sel, turn, was);
   else place_cursor(g);
+  g->recursor = false;
 }
 
 /* the log moved: lay the table out again; after a roll that leaves the battle on, the cursor stays on the roll it
@@ -524,7 +525,10 @@ void am_game_tick(am_game *g) {
       g->count = 1;
       g->relayout = true;
       break;
-    case A_CARD: g->picked ^= 1ull << a.arg, g->steps++, g->relayout = true; break;
+    case A_CARD:
+      g->picked ^= 1ull << a.arg, g->steps++, g->relayout = true;
+      g->recursor = (g->picked >> a.arg) & 1u; /* a card picked: on to the next part of the set (a second confirm never puts it back) */
+      break;
     case A_BONUS: g->stage = ST_BONUS, g->steps++, g->relayout = true; break;
     case A_BACK: goto back;
     case A_MINUS: g->count--, g->steps++, g->relayout = true; break;
