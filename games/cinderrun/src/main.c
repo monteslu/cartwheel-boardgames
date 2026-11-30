@@ -28,6 +28,9 @@
 #include "tips.h"
 #include "view.h"
 
+/* the crew panels' content scale (1 at four crews) and their share of the screen (crew_panels) */
+static float seat_scale, seat_cover;
+
 static const char *const SEAT_NAMES[CR_MAX_TEAMS] = { "Ember", "Tide", "Sage", "Brass" };
 static const char *const KIND_NAME[3] = { "Dart", "Hammer", "Sting" };
 static const char *const KIND_WORD[CR_K_COUNT] = { "", "die", "car", "straight", "veer", "fire", "hold", "rock", "pass" };
@@ -183,6 +186,8 @@ static void init(void *user) {
   cw_debug_i32("cr.turn", &M.turn);
   cw_debug_i32("cr.round", &M.round);
   cw_debug_i32("cr.teams", &M.teams);
+  cw_debug_f32("bk.seat_scale", &seat_scale);
+  cw_debug_f32("bk.seat_cover", &seat_cover);
   cw_debug_field("cr.points", M.points, CW_DBG_I32, CR_MAX_TEAMS);
   cw_debug_u32("cr.hash", &M.hash);
   cw_debug_i32("cr.decisions", &M.decisions);
@@ -376,22 +381,33 @@ void cr_car_icon(int kind, float x, float y, float w, cw_color body, cw_color da
   cw_r2d_circle(cw_v2(x + w * 0.78f, y + h * 0.8f), wr, 16, dark);
 }
 
-/* a crew's panel across the top */
+/* The crew panels share the strip above the road (down to the event banner): four side by side at the size they
+ * always had; fewer crews grow into the strip's height (bk_seat_areas), names, points and cars with them. */
+static float crew_areas(int n, cw_vec2 sz, bk_seat_area A[CR_MAX_TEAMS]) {
+  float u0 = sz.y / 54.0f, pw0 = sz.x * 0.205f, gap = sz.x * 0.01f, top = u0 * 0.5f;
+  bk_seat_layout L = { .space = { (sz.x - (4 * pw0 + 3 * gap)) * 0.5f, top, 4 * pw0 + 3 * gap, sz.y * 0.18f - top }, .w = pw0, .h = u0 * 5.6f,
+                       .gap = gap, .arrange = BK_SEATS_ROW, .align_x = 0.5f };
+  return bk_seat_areas(&L, n, A);
+}
+/* a crew's panel across the top (tips.c names it too) */
 cw_rect cr_panel_rect(int t, int n, cw_vec2 sz) {
-  float u = sz.y / 54.0f, pw = sz.x * 0.205f, gap = sz.x * 0.01f, tot = (float)n * pw + (float)(n - 1) * gap, x0 = (sz.x - tot) * 0.5f;
-  return cw_rect_make(x0 + (float)t * (pw + gap), u * 0.5f, pw, u * 5.6f);
+  bk_seat_area A[CR_MAX_TEAMS];
+  if (n < 1 || n > CR_MAX_TEAMS || t < 0 || t >= n || crew_areas(n, sz, A) <= 0) return cw_rect_make(0, 0, 0, 0);
+  return cw_rect_make(A[t].r.x, A[t].r.y, A[t].r.w, A[t].r.h);
 }
 
-static void crew_panels(cw_vec2 sz, float u, int turn) {
+static void crew_panels(cw_vec2 sz, float u0, int turn) {
   cw_font f = cw_ui_font_sans();
   const cr_state *s = view_shown();
   int n = s->teams;
+  bk_seat_area A[CR_MAX_TEAMS];
+  seat_scale = crew_areas(n, sz, A);
+  seat_cover = 0;
+  for (int t = 0; t < n; t++) seat_cover += A[t].r.w * A[t].r.h / (sz.x * sz.y);
   for (int t = 0; t < n; t++) {
-    cw_rect pr = cr_panel_rect(t, n, sz);
-    float x = pr.x, pw = pr.w, y0 = pr.y;
+    float x = A[t].r.x, y0 = A[t].r.y, pw = A[t].r.w, h = A[t].r.h, u = u0 * A[t].scale;
     cw_color c = bk_seat_color(t);
     bool on = t == turn;
-    float h = u * 5.6f;
     cw_r2d_round_rect(cw_rect_make(x, y0, pw, h), u * 0.6f, 8, cw_rgba(0.07f, 0.05f, 0.045f, on ? 0.94f : 0.82f));
     if (on) cw_r2d_round_rect_lines(cw_rect_make(x, y0, pw, h), u * 0.6f, u * 0.16f, 8, c);
     cw_r2d_circle(cw_v2(x + u * 1.0f, y0 + u * 1.25f), u * 0.45f, 20, c);
