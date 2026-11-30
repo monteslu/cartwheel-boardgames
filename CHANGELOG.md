@@ -30,6 +30,10 @@
   and sea lanes. Play a card from your hand each turn to move porters and boats and build houses, make goods in a
   province, trade at the market, copy a rival's last card, buy new cards or take your played cards back. Each card
   you own scores for its patron at the end. Every hand lies face up. Computer opponents at Easy, Normal and Hard.
+- **Hoardwake**, a new game for two to four: a deck-building burglary in a sleeping dragon's warren. Your cards give
+  skill to recruit heroes and items, swords to beat monsters and cross guarded tunnels, and boots to move; grab a
+  treasure from the depths and get out before the dragon's draws knock you out. Every noise you make goes into its
+  bag. Each burglar's next five cards lie face up. Computer opponents at Easy, Normal and Hard.
 
 ## 0.4.3
 
