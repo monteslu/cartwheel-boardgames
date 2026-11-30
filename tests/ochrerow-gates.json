@@ -72,5 +72,66 @@
     "fields": ["or.chest_mismatch", "or.cube_short", "or.chest_shown", "or.goods", "or.turns"],
     "expect": { "or.chest_mismatch": 0, "or.cube_short": 0 },
     "note": "every chest on the table holds as many cubes of each pigment as the rules give its trader (four players, mid-game), and the cube pool never runs short. Control: a view whose cubes never follow the rules (OCHREROW_TEST_STALE_CHEST) must disagree"
+  },
+  {
+    "name": "ochrerow-tips",
+    "app": "ochrerow_auto",
+    "frames": 3000,
+    "env": {
+      "BK_TIP_SWEEP": "1",
+      "OCHREROW_FAST": "1",
+      "OCHREROW_SEED": "5"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "OCHREROW_FAST": "1",
+      "OCHREROW_SEED": "5",
+      "BK_TIP_DROP": "chest"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_things",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "the tooltip sweep (bk_tip.h) through three computer traders: every lit choice and every table thing (trade cards in the row, on the rail and on every mat, commissions, both decks, the coins, the bowls, every chest compartment, the played pile, the plaques, the mats) is described every frame, cards and commissions show their faces big, the pointer can rest on each, and every kind of the inventory is seen. Control: the chests lose their words, which must fail"
+  },
+  {
+    "name": "ochrerow-tips-zoom",
+    "app": "ochrerow_auto",
+    "frames": 900,
+    "env": {
+      "BK_TIP_SWEEP": "1",
+      "OCHREROW_FAST": "1",
+      "OCHREROW_SEED": "5",
+      "BK_TIP_DROP_ZOOM": ""
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "OCHREROW_FAST": "1",
+      "OCHREROW_SEED": "5",
+      "BK_TIP_DROP_ZOOM": "commission"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every trade card and commission shows its face big in its tooltip. Control: the commissions lose their close-up, which must fail"
   }
 ]

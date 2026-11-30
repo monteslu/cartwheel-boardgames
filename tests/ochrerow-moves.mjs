@@ -158,6 +158,22 @@ async function drive(gpu, OUT, { control = false, maxDecisions = 220 } = {}) {
     let s = await d.st();
     if (s.flow === 0) { await d.press('south', 20); s = await d.st(); }
     check(s.flow === 1 && s.in_match === 1, `${gpu}: the match is open, the card closed (flow ${s.flow}, in match ${s.in_match}, players ${s.players})`);
+    if (!control) {
+      /* the tooltip follows the pointer at rest: on an empty corner nothing (the control: the pad cursor's box would show if
+       * the pointer were ignored), on a thing of the table its words, at once */
+      const k = (h.loaded.fbWidth || 1280) / 1280;
+      const rest = async (x, y) => { await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: false }, h.session); await h.step(6); };
+      await rest(1279, 1);
+      let t = await d.st();
+      check(t.tip_focus === -1, `CONTROL ${gpu}: the pointer resting on an empty corner shows no tooltip (focus ${t.tip_focus}): caught`);
+      const i = t.list.findIndex((x) => x !== t.cursor);
+      const shown0 = (await h.state())['bk.tip_shown'];
+      await rest(t.active_xy[2 * i], t.active_xy[2 * i + 1]);
+      t = await d.st();
+      const shown1 = (await h.state())['bk.tip_shown'];
+      check(t.tip_focus >= 0 && shown1 > shown0, `${gpu}: the pointer resting on target ${t.list[i]} shows its tooltip (focus ${t.tip_focus}, shown frames ${shown0} to ${shown1})`);
+      await rest(1279, 1);
+    }
     let undoPending = false;
     for (let iter = 0; iter < maxDecisions; iter++) {
       s = await d.st();

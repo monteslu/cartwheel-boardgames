@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "boardkit/bk_card.h"
+#include "boardkit/bk_tip.h"
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/debug.h"
@@ -105,7 +106,7 @@ static struct {
       goods[BK_MAX_SEATS * OR_GOODS], cursor, ui_mode, phase, moves, match_no, cpu_seat, active_n, active[TG_COUNT],
       kind[TG_COUNT], hand_n, chest_shown[BK_MAX_SEATS * OR_GOODS], chest_mismatch, cube_short, flying, pad_kinds[16],
       pointer_kinds[16], cpu_kinds[16], last_kind, last_via, plaque_on[3], decisions, row_n, ghost_shown, preview, hands[BK_MAX_SEATS],
-      played[BK_MAX_SEATS], undos, snd_kinds;
+      played[BK_MAX_SEATS], undos, snd_kinds, tip_focus;
   float active_xy[2 * TG_COUNT];
   uint32_t hash;
 } D;
@@ -1019,15 +1020,6 @@ static void panel(cw_rect r, float a) {
   cw_r2d_round_rect_lines(r, fminf(r.h * 0.18f, 14), 2, 8, cw_rgba(0.82f, 0.62f, 0.3f, 0.8f * a));
 }
 
-static float goods_inline(const uint8_t *n, float x, float y, float s, float u) {
-  for (int g = 0; g < OR_GOODS; g++)
-    for (int i = 0; i < n[g]; i++) {
-      cube_icon(cw_v2(x + s * 0.5f, y), s, g, 1);
-      x += s * 1.08f;
-    }
-  return x + 4 * u;
-}
-
 /* the seat-area check (tests/seat-shots.mjs): the share of the screen the mats cover, and the scale of their words */
 static float seat_cover, seat_scale;
 static void hud_mats(const or_state *st, float u) {
@@ -1080,81 +1072,6 @@ static void hud_mats(const or_state *st, float u) {
 static void move_words(const or_state *st, bk_move m, char *b, size_t cap) {
   or_label(st, m, b, cap, NULL);
   if (b[0] >= 'a' && b[0] <= 'z') b[0] = (char)(b[0] - 'a' + 'A');
-}
-
-/* the focus panel: everything about the card or place under the cursor, in words */
-static void hud_focus(const or_state *st, float u, cw_vec2 cs) {
-  int t = V.g.cursor_target;
-  int card = -1, comm = -1, slot = -1;
-  if (V.g.ui.mode == UI_REFINE || V.g.ui.mode == UI_SWAP) card = V.g.ui.card;
-  else if (V.g.ui.mode == UI_PAY) card = st->row[V.g.ui.slot], slot = V.g.ui.slot;
-  else if (t >= TG_HAND && t < TG_GOOD) card = or_hand_card(&V.g, t);
-  else if (t >= TG_ROW && t < TG_HAND) card = st->row[t - TG_ROW], slot = t - TG_ROW;
-  else if (t >= TG_COMM && t < TG_ROW) comm = st->crow[t - TG_COMM];
-  char l1[160] = "", l2[160] = "";
-  const uint8_t *icons = NULL, *icons2 = NULL;
-  const char *arrow = NULL;
-  const or_seat *me = &st->s[st->seat];
-  if (card >= 0 && card != OR_NONE) {
-    const or_trade *tr = or_trade_of(card);
-    if (tr->kind == OR_GATHER) { snprintf(l1, sizeof l1, "Gather: add these pigments to your chest"); icons = tr->out; }
-    else if (tr->kind == OR_REFINE) snprintf(l1, sizeof l1, "Refine: raise up to %d cubes one grade each (a cube may rise twice)", tr->steps);
-    else { snprintf(l1, sizeof l1, "Swap, once or as often as you can pay:"); icons = tr->in, icons2 = tr->out, arrow = "for"; }
-    if (slot == 1) snprintf(l2, sizeof l2, "Take it: leave one cube on the card before it");
-    else if (slot > 1) snprintf(l2, sizeof l2, "Take it: leave one cube on each of the %d cards before it", slot);
-    else if (slot == 0) snprintf(l2, sizeof l2, "The first card is free to take");
-    if (slot >= 0) {
-      const uint8_t *on = st->row_goods[slot];
-      if (on[0] + on[1] + on[2] + on[3]) {
-        size_t n = strlen(l2);
-        snprintf(l2 + n, sizeof l2 - n, "%sthe cubes on it come too", n ? "; " : "");
-      }
-    }
-  } else if (comm >= 0 && comm != OR_NONE) {
-    const or_comm *c = or_comm_of(comm);
-    int coin = or_coin_at(st, t - TG_COMM);
-    snprintf(l1, sizeof l1, "Commission: %d points%s. Pay:", c->points, coin == 2 ? " and a gold coin (3)" : coin == 1 ? " and a silver coin (1)" : "");
-    icons = c->cost;
-    if (!or_can_pay(me, c->cost, 1)) {
-      uint8_t miss[OR_GOODS];
-      for (int g = 0; g < OR_GOODS; g++) miss[g] = (uint8_t)(c->cost[g] > me->goods[g] ? c->cost[g] - me->goods[g] : 0);
-      snprintf(l2, sizeof l2, "You still need:");
-      icons2 = miss;
-    }
-  } else if (t == TG_REST) {
-    uint8_t list[OR_CARDS];
-    int n = or_cards_at(st, st->seat, OR_AT_PLAYED, list);
-    snprintf(l1, sizeof l1, "Rest: take your %d played card%s back into your hand", n, n == 1 ? "" : "s");
-  } else if (st->phase == OR_PH_DROP)
-    snprintf(l1, sizeof l1, "Your chest holds %d cubes: put back %d to keep ten", or_chest(me), or_chest(me) - OR_CHEST);
-  else if (V.g.ui.mode == UI_BROWSE && t >= TG_GOOD && t < TG_REST) snprintf(l1, sizeof l1, "Your %s", PIGMENT[t - TG_GOOD]);
-  if (!l1[0]) return;
-  float s = 30 * u;
-  cw_text_style ts = {.size = 24 * u, .own_backdrop = true};
-  float w1 = cw_font_measure(V.sans, l1, &ts).width, w2 = l2[0] ? cw_font_measure(V.sans, l2, &ts).width : 0;
-  float iw = 0;
-  if (icons) iw += (float)(icons[0] + icons[1] + icons[2] + icons[3]) * s * 1.08f + 20 * u;
-  if (arrow) iw += 50 * u;
-  if (icons2 && arrow) iw += (float)(icons2[0] + icons2[1] + icons2[2] + icons2[3]) * s * 1.08f;
-  float iw2 = icons2 && !arrow ? (float)(icons2[0] + icons2[1] + icons2[2] + icons2[3]) * s * 1.08f + 16 * u : 0;
-  float w = fmaxf(w1 + iw, w2 + iw2) + 48 * u, hgt = l2[0] ? 92 * u : 54 * u;
-  cw_rect r = cw_rect_make(cs.x * 0.5f - w * 0.5f - 110 * u, 10 * u, w, hgt);
-  panel(r, 1);
-  cw_color ink = cw_rgba(1, 0.94f, 0.82f, 1);
-  float x = r.x + 24 * u, y = r.y + 12 * u;
-  cw_r2d_text(V.sans, l1, cw_v2(x, y), &(cw_text_style){.size = 24 * u, .color = ink, .own_backdrop = true});
-  x += w1 + 16 * u;
-  if (icons) x = goods_inline(icons, x, y + 15 * u, s, u);
-  if (arrow) {
-    cw_r2d_text(V.sans, arrow, cw_v2(x + 4 * u, y), &(cw_text_style){.size = 24 * u, .color = ink, .own_backdrop = true});
-    x += 44 * u;
-    if (icons2) goods_inline(icons2, x, y + 15 * u, s, u);
-  }
-  if (l2[0]) {
-    float x2 = r.x + 24 * u, y2 = y + 38 * u;
-    cw_r2d_text(V.sans, l2, cw_v2(x2, y2), &(cw_text_style){.size = 24 * u, .color = cw_rgba(0.95f, 0.82f, 0.62f, 1), .own_backdrop = true});
-    if (icons2 && !arrow) goods_inline(icons2, x2 + w2 + 14 * u, y2 + 15 * u, s, u);
-  }
 }
 
 static void hud_prompt(const or_state *st, float u, cw_vec2 cs) {
@@ -1264,7 +1181,7 @@ static void hud_howto(float u, cw_vec2 cs, bool page) {
     cw_text_metrics m = cw_r2d_text(V.sans, lines[i], cw_v2(x + 55 * u, ly), &st);
     ly += m.height + 11 * u;
   }
-  cw_prompt_text(V.sans, "{ui_left|ui_right} move over the table   {ui_accept} choose   {ui_back} step back   {hands} every hand", -1,
+  cw_prompt_text(V.sans, "{ui_left|ui_right} move   {ui_accept} choose   {ui_back} step back   {hands} every hand   {look} look closer", -1,
                  cw_v2(cs.x * 0.5f, y + h - 100 * u), 24 * u, ink, CW_ALIGN_CENTER);
   if (!page) cw_prompt_text(V.sans, "{ui_accept} start", -1, cw_v2(cs.x * 0.5f, y + h - 54 * u), 28 * u, cw_rgba(0.5f, 0.27f, 0.08f, 1), CW_ALIGN_CENTER);
 }
@@ -1328,8 +1245,9 @@ static void hud_hands(const or_state *st, float u, cw_vec2 cs) {
   cw_prompt_text(V.sans, "let go of {hands}, or tap the mats again, to return to the table", -1, cw_v2(cs.x * 0.5f, cs.y - 46 * u), 24 * u, cw_rgba(1, 0.92f, 0.78f, 1), CW_ALIGN_CENTER);
 }
 
+#include "tips.inc" /* the tooltips */
+
 static void hud(float dt) {
-  (void)dt;
   cw_r2d_begin(NULL);
   cw_vec2 cs = cw_r2d_canvas_size();
   V.canvas = cs;
@@ -1339,10 +1257,10 @@ static void hud(float dt) {
   hud_mats(st, u);
   bk_deltas_draw(&V.deltas, V.serif, 44 * u);
   if (V.flow == FLOW_PLAY && !or_game_over(&V.g) && !V.hands_shown) {
-    if (!V.g.cpu[st->seat]) hud_focus(st, u, cs);
     hud_prompt(st, u, cs);
   }
   if (V.hands_shown && V.flow == FLOW_PLAY) hud_hands(st, u, cs);
+  tips_draw(st, dt, V.flow != FLOW_PLAY || or_game_over(&V.g) || V.hands_shown);
   if (V.flow == FLOW_HOWTO) hud_howto(u, cs, false);
   if (V.flow == FLOW_RESULTS) hud_results(st, u, cs);
   cw_r2d_end();
@@ -1365,6 +1283,7 @@ static void debug_register(void) {
   cw_debug_field("or.ncomm", D.ncomm, CW_DBG_I32, BK_MAX_SEATS);
   cw_debug_field("or.goods", D.goods, CW_DBG_I32, BK_MAX_SEATS * OR_GOODS);
   cw_debug_i32("or.cursor", &D.cursor);
+  cw_debug_i32("or.tip_focus", &D.tip_focus); /* the thing the tooltip shows (bk_tip_focus: a target, or 1024 + a HUD region), -1 none */
   cw_debug_i32("or.ui_mode", &D.ui_mode);
   cw_debug_i32("or.phase", &D.phase);
   cw_debug_i32("or.moves", &D.moves);
@@ -1629,6 +1548,7 @@ static void init(void *user) {
   cw_node3d_look_at(V.cam, (t3_vec3){1.2f, 0, 0.15f}, (t3_vec3){0, 1, 0});
   bk_cards_init(V.tree, paint, NULL);
   or_game_init(&V.g, &(or_actions){a_left, a_right, a_up, a_down, a_pick, a_back});
+  tips_init();
   build_table();
   os_sound_init();
   debug_register();
