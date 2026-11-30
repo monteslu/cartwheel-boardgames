@@ -1,5 +1,5 @@
 /* Worsted HUD and painted faces (view_internal.h): the cards, the industry tiles, the plaques and market tiles; the
- * seat panels with every hand face up, the place names, the tiles' levels, the era, the focus panel, the band at the
+ * seat panels with every hand face up, the place names, the tiles' levels, the era, the band at the
  * foot, the how-to-play card and the results. Plain words for players; prompts name actions, never buttons. */
 #include <math.h>
 #include <stdio.h>
@@ -12,6 +12,9 @@
 #include "cartwheel/prompt.h"
 #include "cartwheel/ui.h"
 #include "view_internal.h"
+
+static cw_rect panel_rect(int seat);
+cw_rect wo_hud_panel_rect(int seat) { return panel_rect(seat); }
 
 static cw_color rgb(uint32_t c, float a) {
   cw_color k = cw_hex((c << 8) | 0xff);
@@ -483,7 +486,7 @@ static void draw_help(cw_vec2 sz, bool prompt) {
   for (int i = 0; i < 5; i++) {
     cw_r2d_circle(cw_v2(r.x + sz.x * 0.03f, y + sz.y * 0.016f), sz.y * 0.007f, 12, cw_rgba(0.45f, 0.18f, 0.12f, 1));
     wrap(r.x + sz.x * 0.045f, y, r.w - sz.x * 0.08f, sz.y * 0.028f, ink, LINES[i]);
-    y += sz.y * (i == 1 ? 0.15f : 0.115f);
+    y += sz.y * (i == 1 ? 0.14f : 0.105f);
   }
   /* the six industries, with what flips them */
   static const char *const FLIP[WO_NIND] = { "flips when sold", "flips when sold", "flips when sold", "flips when its coal is used", "flips when its iron is used", "flips when its beer is drunk" };
@@ -495,6 +498,7 @@ static void draw_help(cw_vec2 sz, bool prompt) {
     text(cx + sz.y * 0.055f, cy - sz.y * 0.002f, sz.y * 0.025f, ink, WO_IND_NAMES[i], 0, 0);
     text(cx + sz.y * 0.055f, cy + sz.y * 0.024f, sz.y * 0.021f, cw_rgba(0.35f, 0.25f, 0.16f, 1), FLIP[i], 0, 0);
   }
+  cw_prompt_text(cw_ui_font_sans(), "{look} look closer at whatever the cursor or the pointer is on: its words and its face, big", -1, cw_v2(sz.x * 0.5f, y + sz.y * 0.135f), sz.y * 0.025f, ink, CW_ALIGN_CENTER);
   if (prompt) cw_prompt_text(cw_ui_font_sans(), "{ok} start playing", -1, cw_v2(sz.x * 0.5f, r.y + r.h - sz.y * 0.055f), sz.y * 0.03f, ink, CW_ALIGN_CENTER);
 }
 
@@ -506,7 +510,8 @@ static void draw_era(const wo_state *s) {
   int rounds = wo_rounds_for(s->players);
   snprintf(line, sizeof line, "%s  -  round %d of %d  -  %d cards left to draw", ERA_NAMES[s->era], s->round > rounds ? rounds : s->round, rounds, wo_deck_count(s));
   float size = sz.y * 0.024f, w = measure(size, line), cx = sz.x * 0.595f;
-  cw_r2d_round_rect(cw_rect_make(cx - w * 0.5f - sz.y * 0.015f, sz.y * 0.006f, w + sz.y * 0.03f, size * 1.45f), size * 0.5f, 8, cw_rgba(0.1f, 0.075f, 0.05f, 0.85f));
+  WV.era_rect = cw_rect_make(cx - w * 0.5f - sz.y * 0.015f, sz.y * 0.006f, w + sz.y * 0.03f, size * 1.45f);
+  cw_r2d_round_rect(WV.era_rect, size * 0.5f, 8, cw_rgba(0.1f, 0.075f, 0.05f, 0.85f));
   text(cx, sz.y * 0.006f + size * 0.12f, size, cw_hex(0xf6e6b8ff), line, 1, 0);
   if (WV.era_banner > 0 && s->era == 1) {
     float t = WV.era_banner, a = t < 0.8f ? t / 0.8f : t > 3.5f ? 4.5f - t : 1;
@@ -639,53 +644,6 @@ static void foot_draw(const wo_state *s, int turn) {
   }
 }
 
-/* ── the focus panel: what the target under the cursor is, in full ── */
-static void draw_focus(const wo_state *s, int turn) {
-  on_ground(0x1f1711);
-  if (turn < 0 || bk_match_over(WV.g->match)) return;
-  int tg = bk_select_target(WV.g->sel, turn);
-  if (tg < 0 || WV.g->tmove[tg] == BK_MOVE_NONE) return;
-  bk_move m = WV.g->tmove[tg];
-  int k = wo_mv_kind(m), a = wo_mv_a(m), b = wo_mv_b(m);
-  int ind = -1, lv = -1;
-  if (k == WO_MV_BUILD) ind = b, lv = wo_lowest_level(s, turn, b);
-  else if (k == WO_MV_SELL) ind = s->slot_ind[a], lv = s->slot_lvl[a];
-  else if (k == WO_MV_DEVELOP || k == WO_MV_FREEDEV) ind = a, lv = wo_lowest_level(s, turn, a);
-  if (ind < 0 || lv < 0) return;
-  cw_vec2 sz = cw_r2d_canvas_size();
-  const wo_tile_def *t = &WO_TILES[ind][lv];
-  cw_rect r = cw_rect_make(sz.x * 0.8f, sz.y * 0.6f, sz.x * 0.192f, sz.y * 0.262f);
-  cw_r2d_round_rect(r, sz.y * 0.014f, 8, cw_rgba(0.1f, 0.075f, 0.05f, 0.92f));
-  cw_r2d_round_rect_lines(r, sz.y * 0.014f, sz.y * 0.003f, 8, rgb(WO_IND_RGB[ind], 1));
-  float x = r.x + sz.y * 0.015f, y = r.y + sz.y * 0.012f, sm = sz.y * 0.0215f;
-  char line[96];
-  cw_r2d_circle(cw_v2(x + sz.y * 0.022f, y + sz.y * 0.022f), sz.y * 0.022f, 24, rgb(WO_IND_RGB[ind], 1));
-  wo_hud_icon(WO_ICON_IND0 + ind, cw_v2(x + sz.y * 0.022f, y + sz.y * 0.022f), sz.y * 0.032f, CW_WHITE);
-  snprintf(line, sizeof line, "%s %d", WO_IND_NAMES[ind], lv + 1);
-  text(x + sz.y * 0.052f, y + sz.y * 0.004f, sz.y * 0.029f, CW_WHITE, line, 0, 0);
-  y += sz.y * 0.055f;
-  snprintf(line, sizeof line, "cost %d", t->cost);
-  text(x, y, sm, cw_hex(0xf6e6b8ff), line, 0, 0);
-  float cx = x + measure(sm, line) + sm * 0.6f;
-  for (int i = 0; i < t->coal; i++, cx += sm * 1.05f) wo_hud_icon(WO_ICON_COAL, cw_v2(cx + sm * 0.5f, y + sm * 0.6f), sm, CW_WHITE);
-  for (int i = 0; i < t->iron; i++, cx += sm * 1.05f) wo_hud_icon(WO_ICON_IRON, cw_v2(cx + sm * 0.5f, y + sm * 0.6f), sm, CW_WHITE);
-  y += sm * 1.3f;
-  snprintf(line, sizeof line, "scores %d points, income %+d", t->vp, t->income);
-  text(x, y, sm, cw_hex(0xf2d27aff), line, 0, 0);
-  y += sm * 1.3f;
-  snprintf(line, sizeof line, "link points %d", t->link);
-  text(x, y, sm, cw_hex(0xa8d0e8ff), line, 0, 0);
-  y += sm * 1.3f;
-  if (ind == WO_MILL || ind == WO_WORKS || ind == WO_POTTERY) snprintf(line, sizeof line, "sells with %d beer", t->beer);
-  else if (ind == WO_BREW) snprintf(line, sizeof line, "brews %d barrel%s", s->era ? 2 : 1, s->era ? "s" : "");
-  else snprintf(line, sizeof line, "holds %d %s", t->cubes, ind == WO_COAL ? "coal" : "iron");
-  text(x, y, sm, cw_hex(0xe8dcc0ff), line, 0, 0);
-  y += sm * 1.3f;
-  if (!t->canal || !t->rail) text(x, y, sm, cw_hex(0xd8b8a0ff), t->canal ? "canal era only" : "railway era only", 0, 0);
-  WV.foot[5 * 4] = r.x, WV.foot[5 * 4 + 1] = r.y, WV.foot[5 * 4 + 2] = r.w, WV.foot[5 * 4 + 3] = r.h;
-  WV.stats.focus_shown++;
-}
-
 static void draw_results(void) {
   on_ground(0x1c150e);
   const wo_state *s = wo_game_state(WV.g);
@@ -713,7 +671,6 @@ static void draw_results(void) {
 }
 
 void wo_view_hud(float dt, bool help) {
-  (void)dt;
   if (!WV.g->match) return;
   const wo_state *s = wo_game_state(WV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
@@ -722,8 +679,8 @@ void wo_view_hud(float dt, bool help) {
   draw_panels();
   draw_era(s);
   foot_draw(s, turn);
-  draw_focus(s, turn);
   bk_deltas_draw(&WV.deltas, cw_ui_font_sans(), sz.y * 0.04f);
+  wo_tips_draw(dt, help); /* the tooltip of the thing under the cursor or the pointer (tips.c) */
   if (bk_match_over(WV.g->match)) draw_results();
   if (help) draw_help(sz, true);
   HAS_GROUND = false;

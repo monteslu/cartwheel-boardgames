@@ -68,6 +68,7 @@ typedef struct wo_view_state {
   int last_decisions, last_era;
   float era_banner;
   float foot[WO_FOOT_FIELDS];
+  cw_rect era_rect;                   /* the era bar at the top, as drawn */
   wo_view_stats stats;
 } wo_view_state;
 
@@ -82,6 +83,9 @@ void wo_hud_icon(int cell, cw_vec2 centre, float size, cw_color tint); /* hud.c:
 void wo_event_words(const wo_state *s, char *buf, size_t cap);         /* hud.c */
 const char *wo_card_name(int card);                   /* hud.c */
 int wo_card_face(int card);                           /* hud.c */
+cw_rect wo_hud_panel_rect(int seat);                  /* hud.c: a seat panel on the canvas */
+void wo_tips_init(void);                              /* tips.c: the tooltips (after the game's actions) */
+void wo_tips_draw(float dt, bool covered);            /* tips.c: last in the HUD pass */
 void wo_block_size(int place, float *w, float *h);    /* view.c: a place's block of spaces */
 
 #endif

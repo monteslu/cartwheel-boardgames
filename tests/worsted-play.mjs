@@ -125,6 +125,22 @@ async function play(gpu, { control = '' } = {}) {
     await press('south', 30);
     s = await st();
     check(s.tiles[0] === t0 + 1 && s.pad_moves === 2, `${gpu}: confirm pays with the card and the tile stands (tiles ${t0} to ${s.tiles[0]}, pad moves ${s.pad_moves})`);
+    if (!control) {
+      check(s.turn !== 0, `${gpu}: the computer is to move after our opening action (turn ${s.turn})`);
+      /* the tooltip on the pointer alone, while the computer is to move (no pad cursor of ours shows one): resting on an
+       * empty corner of the screen shows nothing (the control), resting on a seat panel shows its words */
+      const shown = async () => (await h.state())['bk.tip_shown'];
+      const rest = async (x, y) => { await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: false }, h.session); await h.step(8); };
+      await rest(1276, 4);
+      await h.step(24); /* a box from our own turn fades out first */
+      const e0 = await shown();
+      await rest(1270, 6);
+      const e1 = await shown();
+      check(e1 === e0, `CONTROL ${gpu}: the pointer resting on an empty corner shows no tooltip (shown frames ${e0} to ${e1}): caught`);
+      await rest(120, 70); /* the first seat's panel, top left */
+      const e2 = await shown();
+      check(e2 > e1, `${gpu}: the pointer resting on a seat panel shows its tooltip at once (shown frames ${e1} to ${e2})`);
+    }
     /* the computer's turn, then ours again */
     s = await untilMine();
     check(s.turn === 0 && s.cpu_moves >= 2, `${gpu}: the computer plays its turn through the pad's actions (cpu moves ${s.cpu_moves})`);

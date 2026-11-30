@@ -151,5 +151,62 @@
       "wo.games_done": 1
     },
     "note": "a newcomer on one pad against CPU Easy, pressing only the confirm the how-to-play card and every prompt name, every 20 frames: it closes the card and then takes whatever the cursor starts on (the lit choice the table suggests) each time, through both eras; a full game ends inside the budget (every move legal by construction: the cursor only stands on lit, legal choices). The pad-only bot that plays every kind of move is tests/worsted-newcomer.mjs. Control: the same presses on the back action, which only takes a move back, so no game is played"
+  },
+  {
+    "name": "worsted-tips",
+    "app": "worsted_auto",
+    "frames": 1300,
+    "env": {
+      "BK_TIP_SWEEP": "1",
+      "WORSTED_SEED": "5"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "WORSTED_SEED": "5",
+      "BK_TIP_DROP": "line"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_things",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "the tooltip sweep (bk_tip.h) through a whole three-CPU game: every lit choice and every table thing (build spaces and tiles, lines, markets, the player board, the hand, the plaques, the price board, the seat panels, the era bar) is described every frame, the faces of tiles, market tiles and cards show big, the pointer can rest on each, and every kind of the inventory is seen. Control: the lines lose their words, which must fail"
+  },
+  {
+    "name": "worsted-tips-zoom",
+    "app": "worsted_auto",
+    "frames": 600,
+    "env": {
+      "BK_TIP_SWEEP": "1",
+      "WORSTED_SEED": "5",
+      "BK_TIP_DROP_ZOOM": ""
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "WORSTED_SEED": "5",
+      "BK_TIP_DROP_ZOOM": "tile"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every built tile, market tile, board tile and card shows its face big in its tooltip. Control: the built tiles lose their close-up, which must fail"
   }
 ]

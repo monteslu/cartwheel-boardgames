@@ -6,7 +6,7 @@
 #   worsted_cpu_bench    CPU level against CPU level over seeded games (native only)
 set(WORSTED_RULES src/rules.c)
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/main.c)
-  set(WORSTED_SRC src/main.c src/game.c src/view.c src/hud.c src/geom.c src/sound.c ${WORSTED_RULES})
+  set(WORSTED_SRC src/main.c src/game.c src/view.c src/hud.c src/geom.c src/sound.c src/tips.c ${WORSTED_RULES})
   set(WORSTED_META TITLE "Worsted" DESCRIPTION "Build mills, works, potteries and collieries across the real towns of the West Riding, link them by canal and then by railway, and sell cloth, cutlery and pots to the outside markets over two eras, against friends or the computer." AUTHOR "Luis Montes")
   set(WORSTED_ASSETS ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets)
   set(WORSTED_ART)
