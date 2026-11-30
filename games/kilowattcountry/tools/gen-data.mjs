@@ -27,16 +27,16 @@ const GAME = join(HERE, '..');
 const args = new Set(process.argv.slice(2));
 
 // ── the plants ───────────────────────────────────────────────────────
-export const FUELS = ['coal', 'oil', 'garbage', 'uranium'];
-const KIND = { coal: 0, oil: 1, garbage: 2, uranium: 3, hybrid: 4, green: 5 };
+export const FUELS = ['wood', 'oil', 'garbage', 'uranium'];
+const KIND = { wood: 0, oil: 1, garbage: 2, uranium: 3, hybrid: 4, green: 5 };
 const NUMBERS = [];
 for (let n = 3; n <= 30; n++) NUMBERS.push(n);
 NUMBERS.push(32, 34, 36, 38, 40, 42, 44, 46);
-const PATTERN = ['coal', 'oil', 'coal', 'hybrid', 'garbage', 'coal', 'oil', 'green', 'uranium', 'oil', 'coal', 'garbage', 'hybrid',
-  'green', 'coal', 'uranium', 'oil', 'garbage', 'coal', 'green', 'oil', 'uranium', 'garbage', 'coal', 'hybrid', 'oil', 'green',
-  'uranium', 'garbage', 'coal', 'green', 'uranium', 'oil', 'hybrid', 'garbage', 'coal'];
-const FUELF = { coal: 1.0, oil: 0.85, garbage: 0.95, hybrid: 1.05, uranium: 0.45, green: 0 };
-const MID_PRICE = { coal: 3, oil: 4, garbage: 4.5, uranium: 7, hybrid: 3.2, green: 0 };
+const PATTERN = ['wood', 'oil', 'wood', 'hybrid', 'garbage', 'wood', 'oil', 'green', 'uranium', 'oil', 'wood', 'garbage', 'hybrid',
+  'green', 'wood', 'uranium', 'oil', 'garbage', 'wood', 'green', 'oil', 'uranium', 'garbage', 'wood', 'hybrid', 'oil', 'green',
+  'uranium', 'garbage', 'wood', 'green', 'uranium', 'oil', 'hybrid', 'garbage', 'wood'];
+const FUELF = { wood: 1.0, oil: 0.85, garbage: 0.95, hybrid: 1.05, uranium: 0.45, green: 0 };
+const MID_PRICE = { wood: 3, oil: 4, garbage: 4.5, uranium: 7, hybrid: 3.2, green: 0 };
 function makePlants() {
   return NUMBERS.map((n, i) => {
     const kind = PATTERN[i];
@@ -80,7 +80,7 @@ const FUEL_SLOTS = [24, 24, 24, 12];
 const FUEL_PRICE = [0, 1, 2].map(() => Array.from({ length: 24 }, (_, j) => 1 + Math.floor(j / 3)));
 FUEL_PRICE.push([2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 15, 18]);
 const FUEL_START = [21, 15, 6, 2];
-// cubes back into the market after each round: [players 2..4][step 1..3][coal, oil, garbage, uranium]
+// cubes back into the market after each round: [players 2..4][step 1..3][wood, oil, garbage, uranium]
 const SUPPLY = [
   [[3, 2, 1, 1], [4, 2, 2, 1], [3, 3, 2, 1]],
   [[4, 3, 2, 1], [5, 3, 3, 1], [4, 4, 3, 2]],
@@ -116,8 +116,8 @@ function header(maps, plants) {
 #define KC_MAX_ROUNDS ${MAX_ROUNDS}
 #define KC_INCOME_MAX ${INCOME.length - 1}
 
-enum { KC_COAL, KC_OIL, KC_GARBAGE, KC_URANIUM, KC_NFUEL };
-enum { KC_K_COAL, KC_K_OIL, KC_K_GARBAGE, KC_K_URANIUM, KC_K_HYBRID, KC_K_GREEN };
+enum { KC_WOOD, KC_OIL, KC_GARBAGE, KC_URANIUM, KC_NFUEL };
+enum { KC_K_WOOD, KC_K_OIL, KC_K_GARBAGE, KC_K_URANIUM, KC_K_HYBRID, KC_K_GREEN };
 
 typedef struct kc_city_def { const char *name; int8_t region; float x, z; } kc_city_def; /* x, z: 0..1 across the map */
 typedef struct kc_link_def { int8_t a, b, cost; } kc_link_def;

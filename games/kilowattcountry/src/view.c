@@ -25,10 +25,14 @@
 static const uint32_t SEAT_HEX[KC_MAX_P] = { 0xe09a2eu, 0x3f78d8u, 0xd85a78u, 0x3fae7au };
 static const uint32_t SEAT_RGBA[KC_MAX_P] = { 0xf4b04cffu, 0x6a9cf0ffu, 0xf07c98ffu, 0x5cd29affu };
 /* a plant's card colour by kind, and each fuel's piece colour */
-static const uint32_t KIND_HEX[6] = { 0x5c4d44u, 0x2d5664u, 0x9a8228u, 0x3c7d3cu, 0x4c4f58u, 0x3d84b0u };
-static const uint32_t FUEL_HEX[KC_NFUEL] = { 0x7a685cu, 0x2a7a94u, 0xd8b23cu, 0x5cd85cu };
-static const uint32_t FUEL_UI[KC_NFUEL] = { 0x9a8a80ffu, 0x5cb4ccffu, 0xe8c850ffu, 0x7cf07cffu };
-static const char *const FUEL_TITLE[KC_NFUEL] = { "Coal", "Oil", "Garbage", "Uranium" };
+/* wood: warm brown cubes with a grain (its texture), oil: glossy black barrels with light steel hoops and rims (they must
+ * read on the dark market, cards and maps), garbage: yellow bins, uranium: rods with a cyan glow (not green: green and
+ * yellow look alike in the commonest colour blindness). Told apart by shape as well as colour. */
+static const uint32_t KIND_HEX[6] = { 0x7a4a26u, 0x2a2c32u, 0x9a8228u, 0x267068u, 0x4c4f58u, 0x4a90c8u };
+static const uint32_t FUEL_HEX[KC_NFUEL] = { 0xffffffu, 0xffffffu, 0xd8b23cu, 0x40d0e0u }; /* wood and oil: their textures */
+static const uint32_t FUEL_UI[KC_NFUEL] = { 0xb87840ffu, 0x0c0c0effu, 0xe8c850ffu, 0x6ae8f0ffu }; /* icon fills */
+static const uint32_t FUEL_TEXT[KC_NFUEL] = { 0xd89a5cffu, 0xd4d8e0ffu, 0xe8c850ffu, 0x6ae8f0ffu }; /* market labels: oil in light steel */
+static const char *const FUEL_TITLE[KC_NFUEL] = { "Wood", "Oil", "Garbage", "Uranium" };
 
 typedef struct glide {
   t3_vec3 pos, from, to;
@@ -71,7 +75,7 @@ static struct {
   cw_node deck_top, deck_slab;
   /* fuel */
   t3_geometry *fuel_geo[KC_NFUEL];
-  t3_material *fuel_mat[KC_NFUEL];
+  t3_material *fuel_mat[KC_NFUEL], *oil_cap_mat;
   cw_node cube[KC_NFUEL][24];
   cw_node store[KC_MAX_P][KC_NFUEL][STORE_SHOW];
   cw_node fly[FLYERS];
@@ -134,6 +138,33 @@ static cw_node mesh_node(cw_node parent, const char *name, t3_geometry *geo, t3_
   if (!cw_mesh3d_set_procedural(n, m)) CW_FATAL("kilowattcountry: could not attach the mesh of %s", name);
   t3_release(m);
   return n;
+}
+/* a fuel piece's mesh: an oil barrel draws its side and lids with materials of their own */
+static t3_mesh *fuel_mesh(int f) {
+  t3_mesh *m;
+  if (f == KC_OIL) {
+    t3_material *ms[3] = { V.fuel_mat[KC_OIL], V.oil_cap_mat, V.oil_cap_mat };
+    m = t3_mesh_new_multi(V.fuel_geo[f], ms, 3);
+  } else {
+    m = t3_mesh_new(V.fuel_geo[f], V.fuel_mat[f]);
+  }
+  m->base.cast_shadow = true;
+  m->base.receive_shadow = true;
+  return m;
+}
+static cw_node fuel_node(cw_node parent, const char *name, int f) {
+  cw_node n = cw_node_new("MeshInstance3D", name);
+  cw_node_add_child(parent, n);
+  t3_mesh *m = fuel_mesh(f);
+  if (!cw_mesh3d_set_procedural(n, m)) CW_FATAL("kilowattcountry: could not attach the mesh of %s", name);
+  t3_release(m);
+  return n;
+}
+/* a fuel texture, repeating (the table's state: one program less to build) */
+static t3_texture *fuel_texture(const char *path) {
+  t3_texture *t = texture(path);
+  t->wrap_s = t->wrap_t = T3_REPEAT;
+  return t;
 }
 static cw_node group(cw_node parent, const char *name) {
   cw_node n = cw_node_new("Node3D", name);
@@ -227,11 +258,27 @@ static void house_icon(float cx, float cy, float s, cw_color c) {
 static void fuel_icon(int fuel, float cx, float cy, float s) {
   cw_color c = rgba(FUEL_UI[fuel]), dark = cw_rgba(0, 0, 0, 0.45f);
   switch (fuel) {
-  case KC_COAL: cw_r2d_rect(cw_rect_make(cx - s / 2, cy - s / 2, s, s), c); cw_r2d_rect_lines(cw_rect_make(cx - s / 2, cy - s / 2, s, s), s * 0.08f, dark); break;
-  case KC_OIL:
-    cw_r2d_round_rect(cw_rect_make(cx - s * 0.4f, cy - s / 2, s * 0.8f, s), s * 0.2f, 6, c);
-    cw_r2d_rect(cw_rect_make(cx - s * 0.4f, cy - s * 0.08f, s * 0.8f, s * 0.16f), dark);
+  case KC_WOOD: { /* a log's cut end: bark round light wood with growth rings */
+    cw_r2d_circle(cw_v2(cx, cy), s * 0.5f, 28, rgba(0x5a3418ffu));
+    cw_r2d_circle(cw_v2(cx, cy), s * 0.42f, 28, rgba(0xdcaa6cffu));
+    cw_r2d_circle(cw_v2(cx, cy), s * 0.3f, 24, c);
+    cw_r2d_circle(cw_v2(cx, cy), s * 0.24f, 24, rgba(0xdcaa6cffu));
+    cw_r2d_circle(cw_v2(cx, cy), s * 0.12f, 16, c);
+    cw_r2d_circle(cw_v2(cx, cy), s * 0.05f, 10, rgba(0x5a3418ffu));
     break;
+  }
+  case KC_OIL: { /* a black drop with a light steel edge, so it reads on a dark card or disc */
+    float r = s * 0.3f, ccy = cy + s * 0.16f, e = s * 0.07f;
+    for (int pass = 0; pass < 2; pass++) {
+      float g = pass ? 0 : e;
+      cw_color col = pass ? c : rgba(0xd4d8e0ffu);
+      cw_vec2 tip[3] = { { cx, cy - s * 0.52f - g * 1.6f }, { cx + (r + g) * 0.866f, ccy - (r + g) * 0.5f }, { cx - (r + g) * 0.866f, ccy - (r + g) * 0.5f } };
+      cw_r2d_polygon(tip, 3, col);
+      cw_r2d_circle(cw_v2(cx, ccy), r + g, 28, col);
+    }
+    cw_r2d_circle(cw_v2(cx - r * 0.35f, ccy - r * 0.2f), r * 0.18f, 12, rgba(0x8a8e98ffu)); /* a glint: oil shines */
+    break;
+  }
   case KC_GARBAGE: {
     cw_vec2 bin[4] = { { cx - s * 0.5f, cy - s * 0.45f }, { cx + s * 0.5f, cy - s * 0.45f }, { cx + s * 0.38f, cy + s * 0.5f }, { cx - s * 0.38f, cy + s * 0.5f } };
     cw_r2d_polygon(bin, 4, c);
@@ -274,7 +321,7 @@ static void paint(int face, cw_vec2 px, void *user) {
   cw_color body = rgba((KIND_HEX[d->kind] << 8) | 0xffu);
   cw_r2d_rect(cw_rect_make(0, 0, w, h), rgba(0xeee6d4ff));
   if (d->kind == KC_K_HYBRID) {
-    cw_r2d_rect(cw_rect_make(w * 0.05f, w * 0.05f, w * 0.45f, h - w * 0.1f), rgba((KIND_HEX[KC_K_COAL] << 8) | 0xffu));
+    cw_r2d_rect(cw_rect_make(w * 0.05f, w * 0.05f, w * 0.45f, h - w * 0.1f), rgba((KIND_HEX[KC_K_WOOD] << 8) | 0xffu));
     cw_r2d_rect(cw_rect_make(w * 0.5f, w * 0.05f, w * 0.45f, h - w * 0.1f), rgba((KIND_HEX[KC_K_OIL] << 8) | 0xffu));
   } else {
     cw_r2d_rect(cw_rect_make(w * 0.05f, w * 0.05f, w * 0.9f, h - w * 0.1f), body);
@@ -293,7 +340,7 @@ static void paint(int face, cw_vec2 px, void *user) {
       float x = w * 0.5f + ((float)i - (float)(d->need - 1) * 0.5f) * s * 1.18f;
       cw_r2d_circle(cw_v2(x, iy), s * 0.6f, 24, cw_rgba(0.04f, 0.03f, 0.02f, 0.55f)); /* a dark disc: the icon stands off the card */
       if (fuel >= 0) fuel_icon(fuel, x, iy, s);
-      else { fuel_icon(KC_COAL, x - s * 0.22f, iy, s * 0.7f); fuel_icon(KC_OIL, x + s * 0.22f, iy, s * 0.7f); }
+      else { fuel_icon(KC_WOOD, x - s * 0.22f, iy, s * 0.7f); fuel_icon(KC_OIL, x + s * 0.22f, iy, s * 0.7f); }
     }
   }
   /* the cities it lights: a house and a big number on a light band */
@@ -524,13 +571,21 @@ void view_init(cw_tree *t) {
   V.deck_slab = mesh_node(V.root, "DeckSlab", dg, deck_m, true, true);
   t3_release(dg);
   t3_release(deck_m);
-  /* fuel: coal lumps, oil barrels, garbage bins, uranium rods */
-  V.fuel_geo[KC_COAL] = t3_dodecahedron_geometry_new(0.12f, 0);
+  /* fuel: wood cubes, oil barrels, garbage bins, uranium rods */
+  V.fuel_geo[KC_WOOD] = t3_box_geometry_new(0.16f, 0.16f, 0.16f, 1, 1, 1);
   V.fuel_geo[KC_OIL] = t3_cylinder_geometry_new(0.08f, 0.08f, 0.2f, 14, 1, false);
   V.fuel_geo[KC_GARBAGE] = t3_cylinder_geometry_new(0.1f, 0.08f, 0.17f, 4, 1, false);
   V.fuel_geo[KC_URANIUM] = t3_cylinder_geometry_new(0.055f, 0.055f, 0.24f, 12, 1, false);
-  for (int f = 0; f < KC_NFUEL; f++) V.fuel_mat[f] = matte(FUEL_HEX[f], f == KC_OIL ? 0.45f : 0.8f);
-  V.fuel_mat[KC_URANIUM]->emissive = (t3_color){ 0.25f, 0.95f, 0.3f };
+  for (int f = 0; f < KC_NFUEL; f++) V.fuel_mat[f] = matte(FUEL_HEX[f], 0.8f);
+  t3_material_set_map(V.fuel_mat[KC_WOOD], fuel_texture("textures/fuel-wood.png"));
+  V.fuel_mat[KC_WOOD]->roughness = 0.85f; /* wood is matte */
+  /* oil: glossy black (the one fuel that shines), its side and its lids drawn apart (the cylinder's groups) */
+  if (V.fuel_geo[KC_OIL]->group_count != 3) CW_FATAL("kilowattcountry: the oil barrel has %d groups, not side and two lids", V.fuel_geo[KC_OIL]->group_count);
+  t3_material_set_map(V.fuel_mat[KC_OIL], fuel_texture("textures/fuel-oil-side.png"));
+  V.fuel_mat[KC_OIL]->roughness = 0.22f;
+  V.oil_cap_mat = matte(0xffffff, 0.22f);
+  t3_material_set_map(V.oil_cap_mat, fuel_texture("textures/fuel-oil-cap.png"));
+  V.fuel_mat[KC_URANIUM]->emissive = (t3_color){ 0.2f, 0.8f, 0.95f };
   V.fuel_mat[KC_URANIUM]->emissive_intensity = 0.8f;
   /* the fuel market's tracks: a dark wooden strip per fuel with a cell per price */
   t3_material *strip_m = matte(0x2a1e16, 0.75f), *cell_m = matte(0x3a2c22, 0.85f);
@@ -549,7 +604,7 @@ void view_init(cw_tree *t) {
     }
     t3_release(cg);
     for (int j = 0; j < kc_fuel_slots[f]; j++) {
-      V.cube[f][j] = mesh_node(V.root, "Fuel", V.fuel_geo[f], V.fuel_mat[f], true, true);
+      V.cube[f][j] = fuel_node(V.root, "Fuel", f);
       t3_vec3 p = ly_fuel_slot(f, j);
       cw_node3d_set_position(V.cube[f][j], v3(p.x, p.y + 0.08f, p.z));
       if (f == KC_URANIUM) cw_node3d_set_rotation(V.cube[f][j], v3(0, 0, 0));
@@ -559,7 +614,7 @@ void view_init(cw_tree *t) {
   t3_release(strip_m);
   t3_release(cell_m);
   for (int i = 0; i < FLYERS; i++) {
-    V.fly[i] = mesh_node(V.root, "Flyer", V.fuel_geo[0], V.fuel_mat[0], true, true);
+    V.fly[i] = fuel_node(V.root, "Flyer", 0);
     show(V.fly[i], false);
   }
   /* the cursor marker: a hovering ring */
@@ -610,7 +665,7 @@ void view_start(const kg_game *g) {
     t3_release(bm);
     for (int f = 0; f < KC_NFUEL; f++)
       for (int k = 0; k < STORE_SHOW; k++) {
-        V.store[i][f][k] = mesh_node(V.root, "Stored", V.fuel_geo[f], V.fuel_mat[f], true, true);
+        V.store[i][f][k] = fuel_node(V.root, "Stored", f);
         show(V.store[i][f][k], false);
       }
     bk_counter_init(&V.money[i], s->p[i].money);
@@ -688,14 +743,14 @@ static int store_spots(const kc_state *s, int seat, int fuel, t3_vec3 *out, int 
   int caps[3] = { 0 }, used[3] = { 0 }, n = 0;
   for (int k = 0; k < 3; k++)
     if (p->plants[k] >= 0) caps[k] = 2 * kc_plants[p->plants[k]].need;
-  /* fill in a fixed order: coal and oil plants, then the coal-or-oil plants, then garbage and uranium */
+  /* fill in a fixed order: wood and oil plants, then the wood-or-oil plants, then garbage and uranium */
   for (int f = 0; f < KC_NFUEL; f++) {
     int left = p->fuel[f];
     for (int pass = 0; pass < 2 && left > 0; pass++)
       for (int k = 0; k < 3 && left > 0; k++) {
         if (p->plants[k] < 0) continue;
         int kind = kc_plants[p->plants[k]].kind;
-        bool fits = pass == 0 ? kind == f : (kind == KC_K_HYBRID && (f == KC_COAL || f == KC_OIL));
+        bool fits = pass == 0 ? kind == f : (kind == KC_K_HYBRID && (f == KC_WOOD || f == KC_OIL));
         while (fits && left > 0 && used[k] < caps[k]) {
           if (f == fuel && n < cap) out[n++] = ly_card_fuel(ly_tray_card(seat, k, s->players), used[k]);
           used[k]++, left--;
@@ -732,8 +787,7 @@ static void on_beat(const kg_game *g) {
       int si = ns - k + i;
       t3_vec3 to = si >= 0 && si < ns ? spots[si] : ly_tray_card(seat, 0, g->players);
       glide_to(&fl->g, to, g->fast ? 0.35f : 0.7f, 1.4f, (float)i * 0.08f);
-      t3_mesh *fm = t3_mesh_new(V.fuel_geo[f], V.fuel_mat[f]);
-      fm->base.cast_shadow = true;
+      t3_mesh *fm = fuel_mesh(f);
       if (!cw_mesh3d_set_procedural(V.fly[fi], fm)) CW_FATAL("kilowattcountry: a flying fuel piece lost its mesh");
       t3_release(fm);
     }
@@ -1391,7 +1445,7 @@ static const char *const HELP[] = {
   "Every round has four parts. Light the most cities in the last round to win.",
   "1. Plants: in turn, put a plant from the front row up for auction, or pass. Its number is the opening bid.",
   "   Everyone still in raises or drops out; the last bidder pays. One plant per company a round, three at most.",
-  "2. Fuel: buy coal, oil, garbage or uranium for your plants. Each plant stores twice what it burns.",
+  "2. Fuel: buy wood, oil, garbage or uranium for your plants. Each plant stores twice what it burns.",
   "   Prices climb as a fuel runs short, and the market refills a little every round.",
   "3. Build: put houses in cities. Your first costs just the house; later ones also pay the links to your network.",
   "   In step 2 two companies may share a city, in step 3 three.",
@@ -1523,7 +1577,7 @@ void view_hud(const kg_game *g, float dt) {
     }
     for (int f = 0; f < KC_NFUEL; f++) {
       p = to_screen(v3(LY_FUEL_X0 - 0.05f, 0.05f, ly_fuel_row_z(f) - 0.5f));
-      text(FUEL_TITLE[f], p.x, p.y - 22 * u, 16 * u, rgba(FUEL_UI[f]), CW_ALIGN_LEFT);
+      text(FUEL_TITLE[f], p.x, p.y - 22 * u, 16 * u, rgba(FUEL_TEXT[f]), CW_ALIGN_LEFT);
       int cells = f == KC_URANIUM ? 12 : 8;
       for (int k = 0; k < cells; k++) {
         int idx = f == KC_URANIUM ? k : k * 3;

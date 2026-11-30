@@ -11,11 +11,11 @@ static int bit(int seat) { return 1 << seat; }
 static void advance(kc_state *s);
 
 const char *kc_fuel_name(int fuel) {
-  static const char *const N[KC_NFUEL] = { "coal", "oil", "garbage", "uranium" };
+  static const char *const N[KC_NFUEL] = { "wood", "oil", "garbage", "uranium" };
   return fuel >= 0 && fuel < KC_NFUEL ? N[fuel] : "?";
 }
 const char *kc_kind_name(int kind) {
-  static const char *const N[6] = { "coal", "oil", "garbage", "uranium", "coal or oil", "wind and sun" };
+  static const char *const N[6] = { "wood", "oil", "garbage", "uranium", "wood or oil", "wind and sun" };
   return kind >= 0 && kind < 6 ? N[kind] : "?";
 }
 
@@ -72,10 +72,10 @@ static void caps(const kc_player *p, int cap[6]) {
 int kc_store_room(const kc_player *p, int fuel) {
   int c[6];
   caps(p, c);
-  int coal = p->fuel[KC_COAL], oil = p->fuel[KC_OIL];
+  int wood = p->fuel[KC_WOOD], oil = p->fuel[KC_OIL];
   switch (fuel) {
-  case KC_COAL: return imax(0, imin(c[KC_K_COAL] + c[KC_K_HYBRID] - coal, c[KC_K_COAL] + c[KC_K_OIL] + c[KC_K_HYBRID] - coal - oil));
-  case KC_OIL: return imax(0, imin(c[KC_K_OIL] + c[KC_K_HYBRID] - oil, c[KC_K_COAL] + c[KC_K_OIL] + c[KC_K_HYBRID] - coal - oil));
+  case KC_WOOD: return imax(0, imin(c[KC_K_WOOD] + c[KC_K_HYBRID] - wood, c[KC_K_WOOD] + c[KC_K_OIL] + c[KC_K_HYBRID] - wood - oil));
+  case KC_OIL: return imax(0, imin(c[KC_K_OIL] + c[KC_K_HYBRID] - oil, c[KC_K_WOOD] + c[KC_K_OIL] + c[KC_K_HYBRID] - wood - oil));
   case KC_GARBAGE: return imax(0, c[KC_K_GARBAGE] - p->fuel[KC_GARBAGE]);
   case KC_URANIUM: return imax(0, c[KC_K_URANIUM] - p->fuel[KC_URANIUM]);
   default: return 0;
@@ -87,13 +87,13 @@ static void trim_fuel(kc_player *p) {
   caps(p, c);
   p->fuel[KC_GARBAGE] = (int16_t)imin(p->fuel[KC_GARBAGE], c[KC_K_GARBAGE]);
   p->fuel[KC_URANIUM] = (int16_t)imin(p->fuel[KC_URANIUM], c[KC_K_URANIUM]);
-  p->fuel[KC_COAL] = (int16_t)imin(p->fuel[KC_COAL], c[KC_K_COAL] + c[KC_K_HYBRID]);
+  p->fuel[KC_WOOD] = (int16_t)imin(p->fuel[KC_WOOD], c[KC_K_WOOD] + c[KC_K_HYBRID]);
   p->fuel[KC_OIL] = (int16_t)imin(p->fuel[KC_OIL], c[KC_K_OIL] + c[KC_K_HYBRID]);
-  int over = p->fuel[KC_COAL] + p->fuel[KC_OIL] - (c[KC_K_COAL] + c[KC_K_OIL] + c[KC_K_HYBRID]);
+  int over = p->fuel[KC_WOOD] + p->fuel[KC_OIL] - (c[KC_K_WOOD] + c[KC_K_OIL] + c[KC_K_HYBRID]);
   if (over > 0) {
     int o = imin(over, p->fuel[KC_OIL]);
     p->fuel[KC_OIL] -= (int16_t)o;
-    p->fuel[KC_COAL] -= (int16_t)(over - o);
+    p->fuel[KC_WOOD] -= (int16_t)(over - o);
   }
 }
 
@@ -111,14 +111,14 @@ int kc_power_plan(const kc_player *p, int *mask_out, int use_out[KC_NFUEL]) {
       fuel += d->need;
     }
     if (!ok) continue;
-    int coal = p->fuel[KC_COAL] - need[KC_K_COAL], oil = p->fuel[KC_OIL] - need[KC_K_OIL];
-    if (coal < 0 || oil < 0 || p->fuel[KC_GARBAGE] < need[KC_K_GARBAGE] || p->fuel[KC_URANIUM] < need[KC_K_URANIUM]) continue;
-    if (coal + oil < need[KC_K_HYBRID]) continue;
+    int wood = p->fuel[KC_WOOD] - need[KC_K_WOOD], oil = p->fuel[KC_OIL] - need[KC_K_OIL];
+    if (wood < 0 || oil < 0 || p->fuel[KC_GARBAGE] < need[KC_K_GARBAGE] || p->fuel[KC_URANIUM] < need[KC_K_URANIUM]) continue;
+    if (wood + oil < need[KC_K_HYBRID]) continue;
     int lit = imin(cities, p->ncity);
     if (lit > best || (lit == best && fuel < best_fuel)) {
       best = lit, best_fuel = fuel, best_mask = mask;
-      int hc = imin(coal, need[KC_K_HYBRID]); /* a coal-or-oil plant burns coal first */
-      best_use[KC_COAL] = need[KC_K_COAL] + hc;
+      int hc = imin(wood, need[KC_K_HYBRID]); /* a wood-or-oil plant burns wood first */
+      best_use[KC_WOOD] = need[KC_K_WOOD] + hc;
       best_use[KC_OIL] = need[KC_K_OIL] + need[KC_K_HYBRID] - hc;
       best_use[KC_GARBAGE] = need[KC_K_GARBAGE];
       best_use[KC_URANIUM] = need[KC_K_URANIUM];
@@ -138,7 +138,7 @@ int kc_fuel_needed(const kc_state *s, int seat, int fuel) {
   for (int i = 0; i < 3; i++)
     if (p->plants[i] >= 0) need[kc_plants[p->plants[i]].kind] += kc_plants[p->plants[i]].need;
   switch (fuel) {
-  case KC_COAL: return imax(0, need[KC_K_COAL] + imax(0, need[KC_K_HYBRID] - imax(0, p->fuel[KC_OIL] - need[KC_K_OIL])) - p->fuel[KC_COAL]);
+  case KC_WOOD: return imax(0, need[KC_K_WOOD] + imax(0, need[KC_K_HYBRID] - imax(0, p->fuel[KC_OIL] - need[KC_K_OIL])) - p->fuel[KC_WOOD]);
   case KC_OIL: return imax(0, need[KC_K_OIL] - p->fuel[KC_OIL]);
   case KC_GARBAGE: return imax(0, need[KC_K_GARBAGE] - p->fuel[KC_GARBAGE]);
   case KC_URANIUM: return imax(0, need[KC_K_URANIUM] - p->fuel[KC_URANIUM]);
@@ -634,7 +634,7 @@ int kc_plant_worth(const kc_state *s, int seat, int plant) {
   int now = imin(cap, target), after = imin(cap - weakest + d->cities, target);
   int gain = after - now;
   if (gain <= 0) return d->number - 1;
-  int fuel_price = d->kind == KC_K_GREEN ? 0 : d->kind == KC_K_HYBRID ? imin(kc_fuel_price(s, KC_COAL), kc_fuel_price(s, KC_OIL)) : kc_fuel_price(s, d->kind);
+  int fuel_price = d->kind == KC_K_GREEN ? 0 : d->kind == KC_K_HYBRID ? imin(kc_fuel_price(s, KC_WOOD), kc_fuel_price(s, KC_OIL)) : kc_fuel_price(s, d->kind);
   if (d->kind != KC_K_GREEN && d->kind != KC_K_HYBRID && s->fuel_mkt[d->kind] < d->need) fuel_price = 12;
   int w = d->number + gain * 9 - d->need * fuel_price / 2 + (d->kind == KC_K_GREEN ? 4 : 0);
   int reserve = s->round == 1 ? 14 : 10;

@@ -15,8 +15,8 @@
 #define KC_MAX_ROUNDS 20
 #define KC_INCOME_MAX 20
 
-enum { KC_COAL, KC_OIL, KC_GARBAGE, KC_URANIUM, KC_NFUEL };
-enum { KC_K_COAL, KC_K_OIL, KC_K_GARBAGE, KC_K_URANIUM, KC_K_HYBRID, KC_K_GREEN };
+enum { KC_WOOD, KC_OIL, KC_GARBAGE, KC_URANIUM, KC_NFUEL };
+enum { KC_K_WOOD, KC_K_OIL, KC_K_GARBAGE, KC_K_URANIUM, KC_K_HYBRID, KC_K_GREEN };
 
 typedef struct kc_city_def { const char *name; int8_t region; float x, z; } kc_city_def; /* x, z: 0..1 across the map */
 typedef struct kc_link_def { int8_t a, b, cost; } kc_link_def;
@@ -287,42 +287,42 @@ static const kc_map_def kc_maps[KC_NMAPS] = {
     { { 7, 11, 13, 14, 21, 22, 26, 28 }, { 15, 23, 27, 29, 30 }, { 31 } } },
 };
 static const kc_plant_def kc_plants[KC_NPLANT] = { /* sorted by number */
-  { 3, KC_K_COAL, 2, 1 },
+  { 3, KC_K_WOOD, 2, 1 },
   { 4, KC_K_OIL, 2, 1 },
-  { 5, KC_K_COAL, 2, 1 },
+  { 5, KC_K_WOOD, 2, 1 },
   { 6, KC_K_HYBRID, 2, 1 },
   { 7, KC_K_GARBAGE, 3, 2 },
-  { 8, KC_K_COAL, 3, 2 },
+  { 8, KC_K_WOOD, 3, 2 },
   { 9, KC_K_OIL, 3, 2 },
   { 10, KC_K_GREEN, 0, 1 },
   { 11, KC_K_URANIUM, 2, 2 },
   { 12, KC_K_OIL, 3, 2 },
-  { 13, KC_K_COAL, 3, 2 },
+  { 13, KC_K_WOOD, 3, 2 },
   { 14, KC_K_GARBAGE, 3, 2 },
   { 15, KC_K_HYBRID, 3, 3 },
   { 16, KC_K_GREEN, 0, 2 },
-  { 17, KC_K_COAL, 3, 3 },
+  { 17, KC_K_WOOD, 3, 3 },
   { 18, KC_K_URANIUM, 2, 3 },
   { 19, KC_K_OIL, 3, 3 },
   { 20, KC_K_GARBAGE, 3, 3 },
-  { 21, KC_K_COAL, 3, 3 },
+  { 21, KC_K_WOOD, 3, 3 },
   { 22, KC_K_GREEN, 0, 3 },
   { 23, KC_K_OIL, 3, 4 },
   { 24, KC_K_URANIUM, 2, 4 },
   { 25, KC_K_GARBAGE, 3, 4 },
-  { 26, KC_K_COAL, 3, 4 },
+  { 26, KC_K_WOOD, 3, 4 },
   { 27, KC_K_HYBRID, 3, 4 },
   { 28, KC_K_OIL, 3, 4 },
   { 29, KC_K_GREEN, 0, 3 },
   { 30, KC_K_URANIUM, 2, 5 },
   { 32, KC_K_GARBAGE, 3, 5 },
-  { 34, KC_K_COAL, 3, 5 },
+  { 34, KC_K_WOOD, 3, 5 },
   { 36, KC_K_GREEN, 0, 4 },
   { 38, KC_K_URANIUM, 2, 6 },
   { 40, KC_K_OIL, 3, 6 },
   { 42, KC_K_HYBRID, 3, 6 },
   { 44, KC_K_GARBAGE, 3, 6 },
-  { 46, KC_K_COAL, 3, 7 },
+  { 46, KC_K_WOOD, 3, 7 },
 };
 static const int16_t kc_income[KC_INCOME_MAX + 1] = { 8, 22, 34, 46, 57, 68, 77, 85, 93, 100, 106, 111, 116, 119, 122, 124, 124, 125, 125, 125, 125 };
 static const int8_t kc_fuel_slots[KC_NFUEL] = { 24, 24, 24, 12 };

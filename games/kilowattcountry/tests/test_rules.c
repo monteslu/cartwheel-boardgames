@@ -54,8 +54,8 @@ static const char *invariant_error(const kc_state *s) {
     /* stored fuel fits the plants */
     kc_player q = *p;
     for (int f = 0; f < KC_NFUEL; f++) q.fuel[f] = 0;
-    int c_room = kc_store_room(&q, KC_COAL), o_room = kc_store_room(&q, KC_OIL);
-    if (p->fuel[KC_COAL] > c_room || p->fuel[KC_OIL] > o_room || p->fuel[KC_GARBAGE] > kc_store_room(&q, KC_GARBAGE) ||
+    int c_room = kc_store_room(&q, KC_WOOD), o_room = kc_store_room(&q, KC_OIL);
+    if (p->fuel[KC_WOOD] > c_room || p->fuel[KC_OIL] > o_room || p->fuel[KC_GARBAGE] > kc_store_room(&q, KC_GARBAGE) ||
         p->fuel[KC_URANIUM] > kc_store_room(&q, KC_URANIUM))
       return "more fuel than the plants store";
   }
@@ -155,9 +155,9 @@ static void test_setup(void) {
 static void test_fuel(void) {
   kc_state s;
   kc_init(&s, 2, MAP, 1);
-  /* coal: 21 in the market, prices 1..8 three each, filled from the top: the cheapest left is 2 */
-  CHECK(kc_fuel_price(&s, KC_COAL) == 2, "coal price %d", kc_fuel_price(&s, KC_COAL));
-  CHECK(kc_fuel_cost(&s, KC_COAL, 4) == 2 + 2 + 2 + 3, "4 coal cost %d", kc_fuel_cost(&s, KC_COAL, 4));
+  /* wood: 21 in the market, prices 1..8 three each, filled from the top: the cheapest left is 2 */
+  CHECK(kc_fuel_price(&s, KC_WOOD) == 2, "wood price %d", kc_fuel_price(&s, KC_WOOD));
+  CHECK(kc_fuel_cost(&s, KC_WOOD, 4) == 2 + 2 + 2 + 3, "4 wood cost %d", kc_fuel_cost(&s, KC_WOOD, 4));
   CHECK(kc_fuel_price(&s, KC_URANIUM) == 15, "uranium price %d", kc_fuel_price(&s, KC_URANIUM));
   int last = 0;
   for (int k = 1; k <= s.fuel_mkt[KC_OIL]; k++) {
@@ -166,21 +166,21 @@ static void test_fuel(void) {
     last = c;
   }
   CONTROL(kc_fuel_cost(&s, KC_URANIUM, 3) == -1, "buying more uranium than the market holds is refused");
-  /* storage: a coal plant 3 (burns 2) and the coal-or-oil plant 6 (burns 2) */
+  /* storage: a wood plant 3 (burns 2) and the wood-or-oil plant 6 (burns 2) */
   kc_player p = { 0 };
   p.plants[0] = 0, p.plants[1] = 3, p.plants[2] = -1;
-  CHECK(kc_plants[3].kind == KC_K_HYBRID, "plant 6 is coal or oil");
-  CHECK(kc_store_room(&p, KC_COAL) == 8 && kc_store_room(&p, KC_OIL) == 4, "rooms %d %d", kc_store_room(&p, KC_COAL), kc_store_room(&p, KC_OIL));
+  CHECK(kc_plants[3].kind == KC_K_HYBRID, "plant 6 is wood or oil");
+  CHECK(kc_store_room(&p, KC_WOOD) == 8 && kc_store_room(&p, KC_OIL) == 4, "rooms %d %d", kc_store_room(&p, KC_WOOD), kc_store_room(&p, KC_OIL));
   p.fuel[KC_OIL] = 3;
-  CHECK(kc_store_room(&p, KC_COAL) == 5, "oil in the shared store leaves coal room %d", kc_store_room(&p, KC_COAL));
+  CHECK(kc_store_room(&p, KC_WOOD) == 5, "oil in the shared store leaves wood room %d", kc_store_room(&p, KC_WOOD));
   CHECK(kc_store_room(&p, KC_GARBAGE) == 0, "no garbage room");
   p.ncity = 2;
-  p.fuel[KC_COAL] = 1, p.fuel[KC_OIL] = 1;
-  CHECK(kc_can_power(&p) == 1, "one hybrid run on one coal and one oil: %d", kc_can_power(&p));
-  p.fuel[KC_COAL] = 4;
+  p.fuel[KC_WOOD] = 1, p.fuel[KC_OIL] = 1;
+  CHECK(kc_can_power(&p) == 1, "one hybrid run on one wood and one oil: %d", kc_can_power(&p));
+  p.fuel[KC_WOOD] = 4;
   CHECK(kc_can_power(&p) == 2, "both run: %d", kc_can_power(&p));
   printf("ok   fuel prices, storage and power\n");
-  p.fuel[KC_COAL] = 0, p.fuel[KC_OIL] = 0;
+  p.fuel[KC_WOOD] = 0, p.fuel[KC_OIL] = 0;
   CONTROL(kc_can_power(&p) == 0, "no fuel lights nothing");
 }
 
@@ -256,15 +256,15 @@ static void test_auction(void) {
   s.p[s.cur].plants[0] = 8, s.p[s.cur].plants[1] = 9, s.p[s.cur].plants[2] = 10;
   for (int i = 8; i <= 10; i++) s.loc[i] = KC_L_OWNED;
   int me = s.cur;
-  s.p[me].fuel[KC_COAL] = 6; /* plant 13 (coal 3) stores 6: taken from the market */
-  s.fuel_mkt[KC_COAL] -= 6;
+  s.p[me].fuel[KC_WOOD] = 6; /* plant 13 (wood 3) stores 6: taken from the market */
+  s.fuel_mkt[KC_WOOD] -= 6;
   kc_apply(&s, bk_move_pack(KC_M_OPEN, 0, 0, 0, 0, 0, 0, 0), NULL);
   kc_apply(&s, bk_move_pack(KC_M_DROP, 0, 0, 0, 0, 0, 0, 0), NULL);
   CHECK(s.phase == KC_PH_DISCARD && s.cur == me, "four plants: scrap one");
-  int coal_plant = -1;
+  int wood_plant = -1;
   for (int i = 0; i < 3; i++)
-    if (kc_plants[s.p[me].plants[i]].kind == KC_K_COAL) coal_plant = i;
-  kc_apply(&s, bk_move_pack(KC_M_DISCARD, coal_plant, 0, 0, 0, 0, 0, 0), NULL);
+    if (kc_plants[s.p[me].plants[i]].kind == KC_K_WOOD) wood_plant = i;
+  kc_apply(&s, bk_move_pack(KC_M_DISCARD, wood_plant, 0, 0, 0, 0, 0, 0), NULL);
   CHECK(kc_nplants(&s.p[me]) == 3, "three plants after scrapping");
   CHECK(!invariant_error(&s), "after scrapping: %s", invariant_error(&s));
   printf("ok   auctions: bids, raises, drops, the opener again, a fourth plant\n");

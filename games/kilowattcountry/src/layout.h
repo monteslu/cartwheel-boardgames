@@ -39,7 +39,7 @@ static inline t3_vec3 ly_deck(void) { return (t3_vec3){ -12.0f, 0.03f, -0.1f }; 
 /* set-aside plants (four at most): a row beside the deck, at LY_ASIDE_SCALE, large enough to read from the couch */
 #define LY_ASIDE_SCALE 0.8f
 static inline t3_vec3 ly_aside(int i) { return (t3_vec3){ -10.55f + (float)i * 0.98f, 0.03f, -0.1f }; }
-/* a fuel cube's cell, slot 0 the cheapest: coal, oil, garbage, uranium rows top to bottom */
+/* a fuel cube's cell, slot 0 the cheapest: wood, oil, garbage, uranium rows top to bottom */
 static inline float ly_fuel_row_z(int f) { return -5.45f + (float)f * 1.4f; }
 static inline t3_vec3 ly_fuel_slot(int f, int j) {
   float x = f == KC_URANIUM ? LY_FUEL_X0 + 0.22f + (float)j * (LY_FUEL_W / 12.0f)

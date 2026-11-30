@@ -210,13 +210,13 @@ export const scenes = [
       ring: [{ target: 'map', for: 2.4 }, { target: 'sanJoseSpot', at: 2.8 }], zoom: hold('map', 1.6) },
     { text: 'On the left are the plants for sale. The front row can be bought now. The row behind it comes later.',
       ring: [{ target: 'marketNow', at: 1.6, for: 2.4 }, { target: 'marketLater', at: 4.0 }], zoom: hold('zMarket') },
-    { text: 'On the right is the fuel market: coal, oil, garbage and uranium.', ring: 'fuel', zoom: hold('zFuel') },
+    { text: 'On the right is the fuel market: wood, oil, garbage and uranium.', ring: 'fuel', zoom: hold('zFuel') },
     { text: 'Each company has a panel at the top, with its money, its cities, and its place in the turn order.', ring: 'panels', zoom: hold('zPanels') },
     { text: 'And the plants you own sit in your tray along the near edge.', ring: 'trayAmberPiece', zoom: hold('zTrays'), caption: 'top' },
   ] },
   { id: 'card', clip: { capture: 'main', from: 3368 }, caption: 'top', lines: [
     { text: 'Let\'s read a plant card. The big number is the plant\'s number, and also its opening bid.', zoom: { target: 'bigCard', scale: 1.3 }, ring: { target: 'bigNumber', at: 1.4 } },
-    { text: 'The middle shows the fuel it burns each round. This one burns two coal or oil.', zoom: { target: 'bigCard', scale: 1.3 }, ring: 'bigFuel' },
+    { text: 'The middle shows the fuel it burns each round. This one burns two wood or oil.', zoom: { target: 'bigCard', scale: 1.3 }, ring: 'bigFuel' },
     { text: 'The house at the bottom shows how many cities it can light.', zoom: { target: 'bigCard', scale: 1.3 }, ring: 'bigHouse' },
   ] },
   // game frame = 4253 + 60 t: the cursor hops along the market at 4517 and 4577 and opens plant 6 at 4649; Cobalt takes

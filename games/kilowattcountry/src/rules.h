@@ -12,9 +12,9 @@
  *      out; the last one in pays its bid. If the opener did not win, it opens again. A company holds at most three
  *      plants: a fourth replaces one of the three. Each plant bought is replaced from the deck, and the market is
  *      sorted again. A round in which nobody buys loses the market's lowest plant.
- *   3. Fuel. Last in order first, each company buys coal, oil, garbage or uranium from the fuel market. Each fuel
+ *   3. Fuel. Last in order first, each company buys wood, oil, garbage or uranium from the fuel market. Each fuel
  *      fills its track from the expensive end, so the cheapest cube left sets the price and prices climb as a fuel
- *      runs short. A plant stores up to twice what it burns in a round (a plant that burns coal or oil stores
+ *      runs short. A plant stores up to twice what it burns in a round (a plant that burns wood or oil stores
  *      either).
  *   4. Build. Last in order first, each company builds houses in cities. The first house costs only the house.
  *      Every later one also pays the cheapest route from any of its cities along the links. In step 1 a city has

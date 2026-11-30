@@ -12,6 +12,10 @@
 // region-<key>-N.png   one per region: where it lies (alpha), laid dark over a region out of play
 // table.png            dark oiled wood planks (tiles)
 // glow.png             a soft round light (the glow under a powered city)
+// fuel-wood.png        a wood fuel cube's face: warm brown with a fine grain and a darker edge (each face of the cube)
+// fuel-oil-side.png    an oil barrel's side: glossy black with light steel hoops and light rims top and bottom (a light
+//                      edge so the black piece reads on the dark market, the plant cards and the night maps)
+// fuel-oil-cap.png     an oil barrel's lid: black with a light steel rim and a bung
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -212,6 +216,50 @@ function glow() {
   writePng('glow.png', S, S, px);
 }
 
+/* the fuel pieces: a wood cube's face, an oil barrel's side and lid */
+function fuelWood() {
+  const S = 128, px = new Float32Array(S * S * 4);
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const u = x / S, v = y / S;
+      const g = fbm(u * 2, v * 9, 31, 4), grain = Math.sin(v * 48 + g * 7 + fbm(u * 6, v * 3, 37, 3) * 3) * 0.5 + 0.5;
+      let c = mix(hex(0x8a5428), hex(0xb47a42), 0.35 + (g - 0.5) * 0.5);
+      c = mix(c, hex(0x5e3418), smooth(0.72, 0.95, grain) * 0.45); /* the darker late-wood lines */
+      const e = Math.min(x, y, S - 1 - x, S - 1 - y) / S; /* a darker edge: the cube's corners read on the market */
+      c = c.map((t) => t * (0.62 + 0.38 * smooth(0.0, 0.07, e)));
+      const i = (y * S + x) * 4;
+      px[i] = c[0], px[i + 1] = c[1], px[i + 2] = c[2], px[i + 3] = 1;
+    }
+  writePng('fuel-wood.png', S, S, px);
+}
+const STEEL = hex(0xc4cad4), OIL = hex(0x0b0b0d);
+function fuelOilSide() {
+  const W = 64, H = 128, px = new Float32Array(W * H * 4);
+  const band = (v, at, half) => 1 - smooth(half * 0.6, half, Math.abs(v - at));
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const v = (y + 0.5) / H;
+      const k = Math.max(band(v, 0.0, 0.06), band(v, 1.0, 0.06), band(v, 0.33, 0.03), band(v, 0.67, 0.03));
+      const c = mix(OIL, STEEL, k);
+      const i = (y * W + x) * 4;
+      px[i] = c[0], px[i + 1] = c[1], px[i + 2] = c[2], px[i + 3] = 1;
+    }
+  writePng('fuel-oil-side.png', W, H, px);
+}
+function fuelOilCap() {
+  const S = 64, px = new Float32Array(S * S * 4);
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const r = Math.hypot(x + 0.5 - S / 2, y + 0.5 - S / 2) / (S / 2);
+      const b = Math.hypot(x + 0.5 - S * 0.68, y + 0.5 - S * 0.4) / (S / 2); /* the bung */
+      const k = Math.max(smooth(0.8, 0.86, r), 1 - smooth(0.1, 0.14, b) - (1 - smooth(0.05, 0.08, b)) * 0.6);
+      const c = mix(OIL, STEEL, k);
+      const i = (y * S + x) * 4;
+      px[i] = c[0], px[i + 1] = c[1], px[i + 2] = c[2], px[i + 3] = 1;
+    }
+  writePng('fuel-oil-cap.png', S, S, px);
+}
+
 /* the old single-map files and the maps no longer made go */
 for (const f of readdirSync(OUT))
   if (/^(map|region)[-.]/.test(f) && !DATA.maps.some((m) => f.startsWith(`map-${m.key}.`) || f.startsWith(`region-${m.key}-`))) if (!ONLY) rmSync(join(OUT, f));
@@ -223,4 +271,7 @@ for (const m of DATA.maps) {
 if (!ONLY) {
   table();
   glow();
+  fuelWood();
+  fuelOilSide();
+  fuelOilCap();
 }
