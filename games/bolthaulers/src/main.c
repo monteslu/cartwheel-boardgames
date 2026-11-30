@@ -247,6 +247,10 @@ static void tile_show(tile_nodes *t, const bh_cell *c, int seat) {
   show(t->dish, k == BH_K_SHIELD);
 }
 
+/* the seat-area check (tests/seat-shots.mjs): the share of the screen the hull boards cover, the smallest board scale,
+ * and the share the seat panels under them cover */
+static float seat_cover, seat_scale, seat_hud_cover;
+
 /* ── shell ── */
 
 static int count_players(void) { return V.g.players; }
@@ -699,6 +703,9 @@ static void init(void *user) {
   show(V.ghost.root, false);
   show(V.fly.root, false);
   bk_deltas_init(&V.deltas);
+  cw_debug_f32("bk.seat_cover", &seat_cover);
+  cw_debug_f32("bk.seat_scale", &seat_scale);
+  cw_debug_f32("bk.seat_hud_cover", &seat_hud_cover);
   cw_debug_i32("bh.phase", &V.d_phase);
   cw_debug_i32("bh.round", &V.d_round);
   cw_debug_i32("bh.turn", &V.d_turn);
@@ -839,9 +846,12 @@ static void update_tiles(float dt) {
     bool seat_on = s < V.players;
     t3_vec3 b = bh_board_pos(V.players, s);
     show(V.board[s], seat_on), show(V.strip[s], seat_on);
+    float bs = seat_on ? bh_board_scale(V.players, s) : 1; /* two seats: bigger boards, tiles and all */
     if (seat_on) {
       cw_node3d_set_position(V.board[s], (t3_vec3){ b.x, -0.004f, b.z });
-      cw_node3d_set_position(V.strip[s], (t3_vec3){ b.x, 0.078f, b.z - BH_H * BH_CELL * 0.5f - 0.15f });
+      cw_node3d_set_scale(V.board[s], (t3_vec3){ bs, 1, bs });
+      cw_node3d_set_position(V.strip[s], (t3_vec3){ b.x, 0.078f, b.z - (BH_H * BH_CELL * 0.5f + 0.15f) * bs });
+      cw_node3d_set_scale(V.strip[s], (t3_vec3){ bs, 1, bs });
       cw_color c = bk_seat_color(s);
       set_color(V.strip[s], c);
       set_emissive(V.strip[s], (cw_color){ c.r * 0.25f, c.g * 0.25f, c.b * 0.25f, 1 });
@@ -849,7 +859,11 @@ static void update_tiles(float dt) {
     for (int c = 0; c < BH_CELLS; c++) {
       bool on = seat_on && bh_in_frame(sh->round, c);
       show(V.socket[s][c], on);
-      if (on) { t3_vec3 p = bh_cell_pos(V.players, s, c); cw_node3d_set_position(V.socket[s][c], (t3_vec3){ p.x, 0.014f, p.z }); }
+      if (on) {
+        t3_vec3 p = bh_cell_pos(V.players, s, c);
+        cw_node3d_set_position(V.socket[s][c], (t3_vec3){ p.x, 0.014f, p.z });
+        cw_node3d_set_scale(V.socket[s][c], (t3_vec3){ bs, 1, bs });
+      }
       const bh_cell *x = seat_on ? &sh->s[s].cell[c] : NULL;
       tile_nodes *t = &V.cell[s][c];
       tile_show(t, x, s);
@@ -861,6 +875,7 @@ static void update_tiles(float dt) {
         }
         cw_node3d_set_position(t->root, p);
         cw_node3d_set_quaternion(t->root, turn_quat(x->turn));
+        cw_node3d_set_scale(t->root, (t3_vec3){ bs, bs, bs });
       }
     }
   }
@@ -903,6 +918,8 @@ static void update_tiles(float dt) {
     at.y = (1 - e) * V.fly_from.y + sinf(e * (float)M_PI) * 1.2f;
     if (p > 0.85f) at.y = 0.06f * sinf((p - 0.85f) / 0.15f * (float)M_PI); /* the settle */
     cw_node3d_set_position(V.fly.root, at);
+    float fs = 1 + (bh_board_scale(V.players, V.fly_seat) - 1) * e; /* lands at its board's size */
+    cw_node3d_set_scale(V.fly.root, (t3_vec3){ fs, fs, fs });
     cw_node3d_set_quaternion(V.fly.root, t3_quat_slerp(yaw(0), turn_quat(V.fly_turn), e));
   }
   /* debris: tumbling off the hull, sliding on the mat, then sinking out of sight */
@@ -1049,6 +1066,8 @@ static void update_controls(void) {
     t3_vec3 p = bh_cell_pos(V.players, st->seat, V.g.ui_cell);
     p.y = 0.08f + 0.03f * sinf((float)cw_time() * 2.5f);
     cw_node3d_set_position(V.ghost.root, p);
+    float gk = bh_board_scale(V.players, st->seat);
+    cw_node3d_set_scale(V.ghost.root, (t3_vec3){ gk, gk, gk });
     cw_node3d_set_quaternion(V.ghost.root, turn_quat(V.g.ui_turn));
     V.d_ghost_shown++;
   }
@@ -1062,6 +1081,7 @@ static void update_controls(void) {
   if (tg >= 0) {
     t3_vec3 at = cw_node3d_position(V.target[tg]);
     float w = 0.66f, h = 0.66f;
+    if (tg >= TG_CELL && tg < TG_CELL + BK_MAX_SEATS * BH_CELLS) w = h = 0.66f * bh_board_scale(V.players, (tg - TG_CELL) / BH_CELLS);
     if (tg < TG_CELL) w = h = 0.66f * bh_yard_scale();
     else if (tg >= TG_LOCK && tg < TG_OPT) w = 1.3f, h = 0.56f;
     else if (tg >= TG_OPT) w = 2.36f, h = 0.7f;
@@ -1116,12 +1136,27 @@ static void text_c(cw_font f, const char *s, cw_vec2 at, float size, cw_color c)
 
 static void panel(cw_rect r, float ts) { cw_r2d_round_rect(r, ts * 0.4f, 8, cw_rgba(0.06f, 0.07f, 0.08f, 0.86f)); }
 
+static void seat_cover_measure(cw_vec2 sz) {
+  seat_cover = seat_hud_cover = 0, seat_scale = 9;
+  for (int s = 0; s < V.players; s++) {
+    t3_vec3 b = bh_board_pos(V.players, s);
+    float k = bh_board_scale(V.players, s), hx = (BH_W * BH_CELL + 0.3f) * 0.5f * k, hz = (BH_H * BH_CELL + 0.3f) * 0.5f * k;
+    cw_vec2 q[4] = { to_screen((t3_vec3){ b.x - hx, 0, b.z - hz }), to_screen((t3_vec3){ b.x + hx, 0, b.z - hz }), to_screen((t3_vec3){ b.x + hx, 0, b.z + hz }), to_screen((t3_vec3){ b.x - hx, 0, b.z + hz }) };
+    float a2 = 0;
+    for (int i = 0; i < 4; i++) a2 += q[i].x * q[(i + 1) % 4].y - q[(i + 1) % 4].x * q[i].y;
+    seat_cover += fabsf(a2) * 0.5f / (sz.x * sz.y);
+    float ts = sz.y * 0.034f * k;
+    seat_hud_cover += ts * (V.players >= 4 ? 11.8f : 13.4f) * ts * 2.5f / (sz.x * sz.y);
+    seat_scale = fminf(seat_scale, k);
+  }
+}
 static void seat_hud(int s, float ts) {
+  ts *= bh_board_scale(V.players, s); /* the panel and its words at its board's scale */
   cw_font f = cw_ui_font_sans();
   const bh_state *st = &V.vs;
   const bh_seat *p = &shown()->s[s];
   t3_vec3 b = bh_board_pos(V.players, s);
-  cw_vec2 top = to_screen((t3_vec3){ b.x, 0, b.z + BH_H * BH_CELL * 0.5f + 0.28f });
+  cw_vec2 top = to_screen((t3_vec3){ b.x, 0, b.z + (BH_H * BH_CELL * 0.5f + 0.28f) * bh_board_scale(V.players, s) });
   cw_color col = bk_seat_color(s);
   char line[64];
   const bk_seat *seat = &V.g.seat[s];
@@ -1261,6 +1296,7 @@ static void hud(void) {
   float ts = sz.y * 0.034f;
   const bh_state *st = bh_game_state(&V.g);
   for (int s = 0; s < V.players; s++) seat_hud(s, ts);
+  seat_cover_measure(sz);
   labels(ts);
   bk_deltas_draw(&V.deltas, f, ts * 1.2f);
   /* the round and phase, top left */

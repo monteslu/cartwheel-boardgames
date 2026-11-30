@@ -7,17 +7,49 @@
 #include <string.h>
 
 #include "boardkit/bk_card.h"
+#include "boardkit/bk_view.h"
 #include "cartwheel/ui.h"
 
 /* ── layout ── */
 
-t3_vec3 bh_board_pos(int players, int seat) {
-  float span = players >= 4 ? 4.75f : 5.4f;
-  return (t3_vec3){ ((float)seat - (float)(players - 1) * 0.5f) * span, 0, 2.55f };
+/* the boards' row: each board (4.5 by 3.3) with its seat panel under it (about 1 deep at the table camera), the back
+ * edge under the plaques. Four seats sit closer (the camera is further back for them); fewer keep the gap their
+ * panels need, across the width three boards fill, and two grow as far as the screen's foot lets them. */
+#define BOARD_W (BH_W * BH_CELL + 0.3f)
+#define BOARD_D (BH_H * BH_CELL + 0.3f)
+#define SEAT_D (BOARD_D + 1.03f)
+typedef struct board_area { float x, z, s; } board_area;
+static board_area board_at(int players, int seat) {
+  static board_area cache[5][4];
+  static bool done[5];
+  if (players < 1 || players > 4 || seat < 0 || seat >= players) return (board_area){ 0, 2.55f, 1 };
+  if (!done[players]) {
+    bool four = players >= 4;
+    float gap = four ? 0.25f : 0.9f, w = 3 * BOARD_W + 2 * gap;
+    if (four) w = 4 * BOARD_W + 3 * gap;
+    bk_seat_layout L = { .space = { -0.5f * w, 2.55f - BOARD_D * 0.5f, w, 4.65f }, .w = BOARD_W, .h = SEAT_D, .gap = gap, .max_scale = four ? 1 : 0,
+                         .arrange = BK_SEATS_ROW, .align_x = 0.5f, .align_y = 0 };
+    bk_seat_area a[4];
+    bk_seat_areas(&L, players, a);
+    float span = four ? 4.75f : 5.4f;
+    for (int i = 0; i < players; i++) {
+      /* the boards keep their spacing (a hull per third of the row); only their size changes */
+      float s = a[i].scale < 1 ? 1 : a[i].scale, x = ((float)i - (float)(players - 1) * 0.5f) * span;
+      if (players == 2) x = ((float)i - 0.5f) * (BOARD_W * s + gap);
+      cache[players][i] = (board_area){ x, L.space.y + BOARD_D * 0.5f * s, s };
+    }
+    done[players] = true;
+  }
+  return cache[players][seat];
 }
+t3_vec3 bh_board_pos(int players, int seat) {
+  board_area b = board_at(players, seat);
+  return (t3_vec3){ b.x, 0, b.z };
+}
+float bh_board_scale(int players, int seat) { return board_at(players, seat).s; }
 t3_vec3 bh_cell_pos(int players, int seat, int cell) {
-  t3_vec3 b = bh_board_pos(players, seat);
-  return (t3_vec3){ b.x + (float)(cell % BH_W - 3) * BH_CELL, 0, b.z + (float)(cell / BH_W - 2) * BH_CELL };
+  board_area b = board_at(players, seat);
+  return (t3_vec3){ b.x + (float)(cell % BH_W - 3) * BH_CELL * b.s, 0, b.z + (float)(cell / BH_W - 2) * BH_CELL * b.s };
 }
 float bh_yard_scale(void) { return 1.4f; }
 t3_vec3 bh_yard_pos(int slot) { return (t3_vec3){ ((float)slot - 3.5f) * 1.05f, 0, -0.95f }; }
@@ -31,7 +63,7 @@ t3_vec3 bh_opt_pos(int i, int n) { return (t3_vec3){ ((float)i - (float)(n - 1) 
 t3_vec3 bh_plaque_pos(int players, int seat, int which) {
   t3_vec3 b = bh_board_pos(players, seat);
   static const float DX[3] = { 0, -1.35f, 1.35f };
-  return (t3_vec3){ b.x + DX[which], 0, b.z - 2.0f };
+  return (t3_vec3){ b.x + DX[which], 0, b.z - BOARD_D * 0.5f * bh_board_scale(players, seat) - 0.35f }; /* above the board's back edge */
 }
 
 /* ── colours ── */

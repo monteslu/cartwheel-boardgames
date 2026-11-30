@@ -17,6 +17,9 @@
 #define BH_FACE_STARS 302  /* the starfield beyond the dock */
 
 t3_vec3 bh_board_pos(int players, int seat);
+/* a hull board's scale: 1 at three and four seats; two seats' boards (the tiles on them, and the panel under each)
+ * grow into the room the missing board used (bk_seat_areas), down to the screen's foot */
+float bh_board_scale(int players, int seat);
 t3_vec3 bh_cell_pos(int players, int seat, int cell);
 t3_vec3 bh_yard_pos(int slot);
 t3_vec3 bh_track_pos(int space);
