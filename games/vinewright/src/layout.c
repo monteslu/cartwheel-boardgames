@@ -6,22 +6,35 @@ static ly_point P(float x, float z) { return (ly_point){ x, z }; }
 void ly_table_make(ly_table *t, int players) {
   t->players = players;
   float top = -LY_BOARD_H * 0.5f;
-  if (players <= 2) {
-    t->est[0] = P(-LY_SIDE - LY_EST_W, -LY_EST_H * 0.5f);
-    t->est[1] = P(LY_SIDE, -LY_EST_H * 0.5f);
+  for (int i = 0; i < BK_MAX_SEATS; i++) t->sc[i] = 1.0f;
+  if (players <= 2) { /* the room two more estates would take goes to these two */
+    float s = 1.3f;
+    t->sc[0] = t->sc[1] = s;
+    t->est[0] = P(-LY_SIDE - LY_EST_W * s, -LY_EST_H * s * 0.5f);
+    t->est[1] = P(LY_SIDE, -LY_EST_H * s * 0.5f);
+  } else if (players == 3) { /* the left side holds one estate, larger */
+    float s = 1.3f;
+    t->sc[0] = s;
+    t->est[0] = P(-LY_SIDE - LY_EST_W * s, -LY_EST_H * s * 0.5f);
+    t->est[1] = P(LY_SIDE, top);
+    t->est[2] = P(LY_SIDE, top + LY_EST_H + 0.6f);
   } else {
     t->est[0] = P(-LY_SIDE - LY_EST_W, top);
     t->est[1] = P(LY_SIDE, top);
     t->est[2] = P(LY_SIDE, top + LY_EST_H + 0.6f);
     t->est[3] = P(-LY_SIDE - LY_EST_W, top + LY_EST_H + 0.6f);
   }
-  t->min_x = -LY_SIDE - LY_EST_W;
-  t->max_x = LY_SIDE + LY_EST_W;
+  t->min_x = 1e9f, t->max_x = -1e9f;
+  for (int i = 0; i < (players < 2 ? 2 : players); i++) {
+    if (t->est[i].x < t->min_x) t->min_x = t->est[i].x;
+    if (t->est[i].x + LY_EST_W * t->sc[i] > t->max_x) t->max_x = t->est[i].x + LY_EST_W * t->sc[i];
+  }
   t->min_z = top;
   t->max_z = -top;
 }
 
-ly_point ly_on_est(const ly_table *t, int seat, float x, float z) { return P(t->est[seat].x + x, t->est[seat].z + z); }
+float ly_est_scale(const ly_table *t, int seat) { return t->sc[seat]; }
+ly_point ly_on_est(const ly_table *t, int seat, float x, float z) { float s = t->sc[seat]; return P(t->est[seat].x + x * s, t->est[seat].z + z * s); }
 
 ly_point ly_dawn(int row) { return P(-9.3f + 3.1f * (float)row, -12.5f); }
 
@@ -49,10 +62,11 @@ ly_point ly_field(const ly_table *t, int seat, int f) { return ly_on_est(t, seat
 
 ly_point ly_vine(const ly_table *t, int seat, int f, int i, int n) {
   ly_point c = ly_field(t, seat, f);
+  float s = t->sc[seat];
   int rows = n <= 2 ? 1 : (n + 1) / 2, r = i / 2;
   float row_h = 3.8f / (float)rows;
   bool alone = n % 2 == 1 && i == n - 1; /* an odd last vine stands in the middle of its row */
-  return P(c.x + (alone ? 0.0f : i % 2 ? 1.1f : -1.1f), c.z - 1.5f + row_h * ((float)r + 0.5f));
+  return P(c.x + s * (alone ? 0.0f : i % 2 ? 1.1f : -1.1f), c.z + s * (-1.5f + row_h * ((float)r + 0.5f)));
 }
 
 ly_point ly_grape(const ly_table *t, int seat, int colour, int i) { return ly_on_est(t, seat, 15.55f + 1.0f * (float)i, 0.85f + 1.05f * (float)colour); }

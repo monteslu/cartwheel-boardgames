@@ -30,11 +30,13 @@ typedef struct ly_point { float x, z; } ly_point;
 typedef struct ly_table {
   int players;
   ly_point est[BK_MAX_SEATS]; /* each estate's top-left corner */
+  float sc[BK_MAX_SEATS];       /* each estate's scale: fewer players, bigger estates */
   float min_x, max_x, min_z, max_z;
 } ly_table;
 
 void ly_table_make(ly_table *t, int players);
 ly_point ly_on_est(const ly_table *t, int seat, float x, float z);
+float ly_est_scale(const ly_table *t, int seat);
 /* the shared board */
 ly_point ly_dawn(int row);
 ly_point ly_plaque(int action);            /* an action's plaque (its name and picture) */
