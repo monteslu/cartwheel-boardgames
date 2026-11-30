@@ -1,0 +1,11 @@
+Bottleworks: credits and licences
+
+Inspired by Power Grid: Factory Manager (Friedemann Friese). Our own rules text, tile values, theme, names, art and
+layout; no component, art or text of the original is used.
+
+Code, rules and art: this repository (MIT, see LICENSE). The machines, crew, tiles, order tiles and power gauge are
+built by code in games/bottleworks/src; the floor is painted by games/bottleworks/tools/make-textures.mjs; every
+sound is synthesised at load by games/bottleworks/src/sound.c (no audio files). The launcher art is made from the
+game's own frames by games/bottleworks/tools/make-art.sh. No third-party art or audio is shipped.
+
+Font in the game: Fira Sans, the engine's built-in sans (cartwheel-engine), SIL Open Font License 1.1.

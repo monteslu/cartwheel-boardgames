@@ -1,0 +1,21 @@
+# r187 program states bottleworks draws (cmake/programs.cmake, tools/programs.mjs)
+# seeded from the cart's missing states
+standard+map+rep+shadow+l1001
+standard+vcol+shadow+ds+l1001
+standard+map+shadow+l1001
+standard+shadow+l1001
+standard+shadow+ds+l1001
+standard+l1001
+standard+map+instbig+shadow+l1001
+standard+vcol+shadow+l1001
+standard+map+trans+shadow+l1001
+standard+trans+shadow+l1001
+standard+vcol+trans+shadow+ds+l1001
+standard+vcol+trans+shadow+l1001
+# closure (tools/programs.mjs): 6 state(s), the surveyed materials in the environments surveyed for their class
+standard+ds+l1001
+standard+map+instbig+l1001
+standard+map+l1001
+standard+map+rep+l1001
+standard+vcol+ds+l1001
+standard+vcol+l1001

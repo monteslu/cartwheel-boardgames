@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml/badge.svg)](https://github.com/monteslu/cartwheel-boardgames/actions/workflows/ci.yml)
 
-Twenty tabletop games for one shared screen, built with
+Twenty-one tabletop games for one shared screen, built with
 [cartwheel-engine](https://github.com/monteslu/cartwheel-engine). Every game:
 
 - plays on one screen with up to four people, even when they share a single gamepad;
@@ -42,6 +42,7 @@ and open one in any wasmcart player.
 | [Wealdmark](#wealdmark) | 1-4 | lay land tiles into one countryside and stand wardens on its lanes, towns and meadows | playable |
 | [Saltmark](#saltmark) | 1-4 | trade along the routes of the North Sea and the Baltic and open offices in real towns | playable |
 | [Cinder Run](#cinder-run) | 1-4 | race three cars down a road through the ash that falls away behind you | playable |
+| [Bottleworks](#bottleworks) | 1-4 | run a soda bottling works for five rounds while the power price climbs | playable |
 
 <!-- One section per game, in the table's order. Template:
 ### <Title>
@@ -298,6 +299,17 @@ and by being the last crew left racing; a crew with no car left rolls boulders d
 - **Players:** 2-4 crews of three cars, any mix of people and computer opponents; one person races a Normal computer crew
 - **Folder:** `games/cinderrun`
 - **Credits:** inspired by Thunder Road: Vendetta
+
+### Bottleworks
+
+![Four soda works in round three: bottling carousels turning, robot arms swinging and crate racks on each floor, tiles waiting on the belt above, each works paying out by its meters](docs/screenshots/bottleworks.jpg)
+Run a soda bottling works for five rounds. Bid crew for your place in line, bring tiles to the market belt, then
+buy bottlers, robot arms, crew bots and crate racks for your floor. Each shift pays for every batch you can both bottle
+and store, less the power you draw at a price that keeps rising; the last round pays double, and the most cash wins.
+
+- **Players:** 2-4 works, any mix of people and computer opponents; one person plays a Normal computer works
+- **Folder:** `games/bottleworks`
+- **Credits:** inspired by Power Grid: Factory Manager
 
 ## For developers
 
