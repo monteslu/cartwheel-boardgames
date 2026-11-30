@@ -38,6 +38,9 @@
  *   where you have a house.
  * Most points wins; a tie goes to more coins, then to the later seat.
  *
+ * The market holds 15 cards with two players, 21 with three and 26 with four (decks of 8, 7, 6 and 5 cards, the lowest
+ * first), each costing one good (a maker two: its own and timber).
+ *
  * Chance: the goods of the towns at setup (each town's good drawn from a pool by its distance from Osaka), and each
  * market card drawn from the deck of the lowest tier left. Both are chance nodes; nothing is hidden. Flat state. */
 #ifndef KI_RULES_H

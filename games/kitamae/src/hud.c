@@ -207,6 +207,14 @@ void ki_paint_face(int face, cw_vec2 px) {
 }
 
 /* ── panels ─────────────────────────────────────────────────────────── */
+/* what the pointer can rest on in the HUD (laid out as it is drawn, read by the focus panel the same frame) */
+enum { HIT_CARD = 1, HIT_GOOD };
+static struct { cw_rect r; int kind, a; } HITS[160];
+static int NHITS;
+static void hit_add(cw_rect r, int kind, int a) {
+  if (NHITS < 160) HITS[NHITS].r = r, HITS[NHITS].kind = kind, HITS[NHITS].a = a, NHITS++;
+}
+
 /* the seats down the two sides of the table: 0 and 2 on the left, 1 and 3 on the right */
 #define COL_X 0.006f
 #define COL_W 0.122f
@@ -231,6 +239,7 @@ cw_vec2 ki_hud_panel_point(int seat) {
 static void draw_panels(const char *const *names) {
   on_ground(0x231b15); /* the seat panels over the table */
   const ki_state *s = ki_game_state(KV.g);
+  NHITS = 0;
   cw_vec2 sz = cw_r2d_canvas_size();
   int turn = bk_match_turn(KV.g->match);
   for (int p = 0; p < s->players; p++) {
@@ -285,6 +294,7 @@ static void draw_panels(const char *const *names) {
     for (int g = 0; g < KI_GOODS; g++) {
       float cx = x0 + gw * ((float)g + 0.5f);
       ki_hud_icon(KI_ICON_GOOD0 + g, cw_v2(cx - small * 0.45f, y + small * 0.6f), ic * 1.1f, rgb(KI_GOOD_RGB[g], 1));
+      hit_add(cw_rect_make(cx - small * 0.45f - ic * 0.55f, y, gw, small * 1.2f), HIT_GOOD, g);
       snprintf(line, sizeof line, "%d", pl->goods[g]);
       text(cx + small * 0.25f, y, small, pl->goods[g] ? CW_WHITE : cw_hex(0x8a8070ff), line, 0, 0);
     }
@@ -304,6 +314,8 @@ static void draw_panels(const char *const *names) {
         if (x + w > x1 + 1) x = x0, y += cell + gap;
         if (y + cell > r.y + r.h - u * 0.03f) break;
         cw_r2d_round_rect(cw_rect_make(x, y, cell, cell), cell * 0.18f, 4, rgb(KI_PATRON_RGB[pt], 1));
+        for (int c = 0; c < KI_NCARD; c++)
+          if (s->where[c] == KI_W_HAND + p && KI_CARD[c].type == t && KI_CARD[c].patron == pt) { hit_add(cw_rect_make(x, y, w, cell), HIT_CARD, c); break; }
         ki_hud_icon(t >= KI_C_FORESTER ? KI_ICON_GOOD0 + t - KI_C_FORESTER : KI_ICON_CTYPE0 + t, cw_v2(x + cell * 0.5f, y + cell * 0.5f), cell * 0.85f, CW_WHITE);
         if (cnt[t][pt] > 1) {
           snprintf(line, sizeof line, "%d", cnt[t][pt]);
@@ -489,18 +501,59 @@ static const char *phase_words(const ki_state *s, char *buf, size_t cap) {
 /* ── the focus panel: what the cursor is on, in full ─────────────────── */
 static float line_h(float size);
 static float fit(char *s, size_t cap, float size, float min_size, float max_w);
+/* a card lying on the table at p (scale k of a market card) under the canvas point q */
+static bool over_card(t3_vec3 p, float k, cw_vec2 q) {
+  cw_vec2 a = ki_view_screen((t3_vec3){ p.x - KI_CARD_W * 0.5f * k, p.y, p.z - KI_CARD_H * 0.5f * k });
+  cw_vec2 b = ki_view_screen((t3_vec3){ p.x + KI_CARD_W * 0.5f * k, p.y, p.z + KI_CARD_H * 0.5f * k });
+  return q.x >= fminf(a.x, b.x) && q.x <= fmaxf(a.x, b.x) && q.y >= fminf(a.y, b.y) && q.y <= fmaxf(a.y, b.y);
+}
+static bool over_spot(t3_vec3 p, float r, cw_vec2 q) {
+  cw_vec2 c = ki_view_screen(p), e = ki_view_screen((t3_vec3){ p.x + r, p.y, p.z });
+  return hypotf(q.x - c.x, q.y - c.y) <= fabsf(e.x - c.x);
+}
+/* what the pointer rests on: a HUD chip or goods icon, a card on the table, a town or a province's seal (0 nothing) */
+static int pointer_subject(const ki_state *s, int *card, int *town, int *prov, int *good) {
+  cw_pointer pt = cw_input_pointer();
+  if (!pt.present) return 0;
+  cw_vec2 q = cw_r2d_window_to_canvas(pt.pos);
+  for (int i = NHITS - 1; i >= 0; i--) {
+    cw_rect r = HITS[i].r;
+    if (q.x < r.x || q.x > r.x + r.w || q.y < r.y || q.y > r.y + r.h) continue;
+    if (HITS[i].kind == HIT_CARD) *card = HITS[i].a;
+    else *good = HITS[i].a;
+    return 1;
+  }
+  for (int i = 0; i < KV.g->hand_n; i++)
+    if (KV.card_shown[KV.g->hand_card[i]] && over_card(ly_hand(i, KV.g->hand_n), LY_HAND_W / KI_CARD_W, q)) *card = KV.g->hand_card[i];
+  if (*card >= 0) return 1;
+  for (int k = 0; k < KI_MARKET; k++)
+    if (s->market[k] >= 0 && over_card(ly_market(k), 1, q)) { *card = s->market[k]; return 1; }
+  for (int p = 0; p < s->players; p++)
+    if (ki_discard_top(s, p) >= 0 && over_card(ly_pile(p), 1, q)) { *card = ki_discard_top(s, p); return 1; }
+  for (int t = 1; t < KI_NTOWN; t++)
+    if (over_spot(ly_town(t), 0.4f, q)) { *town = t; return 1; }
+  for (int p = 0; p < KI_NPROV; p++)
+    if (over_spot(ly_prov(p), 0.3f, q)) { *prov = p; return 1; }
+  return 0;
+}
+
 static void draw_focus(const ki_state *s, int turn) {
   on_ground(0xf5ebd1); /* the paper focus panel */
-  if (turn < 0 || bk_match_over(KV.g->match)) return;
-  int tg = bk_select_target(KV.g->sel, turn);
-  if (tg < 0 || KV.g->tmove[tg] == BK_MOVE_NONE) return;
-  int card = -1, town = -1, prov = -1;
-  if (tg >= LY_T_HAND0 && tg < LY_T_MARKET0) card = KV.g->hand_card[tg - LY_T_HAND0];
-  else if (tg >= LY_T_MARKET0 && tg < LY_T_PILE0) card = s->market[tg - LY_T_MARKET0];
-  else if (tg >= LY_T_PILE0 && tg < LY_T_LINK0) card = ki_discard_top(s, tg - LY_T_PILE0);
-  else if (tg >= LY_T_TOWN0 && tg < LY_T_HIRE0) town = tg - LY_T_TOWN0;
-  else if (tg >= LY_T_PROV0 && tg < LY_T_TRADE0) prov = tg - LY_T_PROV0;
-  if (card < 0 && town < 0 && prov < 0) return;
+  if (s->phase == KI_PH_SETUP) return;
+  int card = -1, town = -1, prov = -1, good = -1, tg = -1;
+  if (!pointer_subject(s, &card, &town, &prov, &good)) { /* else what the pad's cursor is on */
+    if (turn < 0 || bk_match_over(KV.g->match)) return;
+    tg = bk_select_target(KV.g->sel, turn);
+    if (tg < 0 || KV.g->tmove[tg] == BK_MOVE_NONE) return;
+    if (tg >= LY_T_HAND0 && tg < LY_T_MARKET0) card = KV.g->hand_card[tg - LY_T_HAND0];
+    else if (tg >= LY_T_MARKET0 && tg < LY_T_PILE0) card = s->market[tg - LY_T_MARKET0];
+    else if (tg >= LY_T_PILE0 && tg < LY_T_LINK0) card = ki_discard_top(s, tg - LY_T_PILE0);
+    else if (tg >= LY_T_TOWN0 && tg < LY_T_HIRE0) town = tg - LY_T_TOWN0;
+    else if (tg >= LY_T_PROV0 && tg < LY_T_TRADE0) prov = tg - LY_T_PROV0;
+  } else
+    for (int k = 0; k < KI_MARKET; k++) if (card >= 0 && s->market[k] == card) tg = LY_T_MARKET0 + k; /* (its price) */
+  if (card < 0 && town < 0 && prov < 0 && good < 0) return;
+  if (turn < 0) turn = s->cur;
   cw_vec2 sz = cw_r2d_canvas_size();
   const ki_state *st0 = s;
   (void)st0;
@@ -541,6 +594,19 @@ static void draw_focus(const ki_state *s, int turn) {
     }
     y += wrap(r.x + pad, y, W, fs, cw_rgba(0.35f, 0.25f, 0.15f, 1), patron_rule(card)) + pad * 0.5f;
     y += wrap(r.x + pad, y, W, fs, ink, ki_card_effect(card)) + pad * 0.5f;
+  } else if (good >= 0) {
+    char nm[24];
+    snprintf(nm, sizeof nm, "%s", KI_GOOD_NAMES[good]);
+    nm[0] = (char)(nm[0] - 32);
+    text(r.x + pad, y, sz.y * 0.032f, ink, nm, 0, 0);
+    ki_hud_icon(KI_ICON_GOOD0 + good, cw_v2(r.x + r.w - pad - fs, y + fs * 0.8f), fs * 2, rgb(KI_GOOD_RGB[good], 1));
+    y += sz.y * 0.05f;
+    int towns = 0;
+    for (int t = 1; t < KI_NTOWN; t++) towns += s->good[t] == good;
+    snprintf(line, sizeof line, "The market buys and sells it for %d coins. %d town%s make%s it; a house there costs %d coins for each house.",
+             KI_PRICE[good], towns, towns == 1 ? "" : "s", towns == 1 ? "s" : "", KI_BASE[good]);
+    y += wrap(r.x + pad, y, W, fs, ink, line) + pad * 0.5f;
+    y += wrap(r.x + pad, y, W, fs, ink, good == KI_TIMBER ? "Every house takes a timber (a timber town's house takes rice too)." : "A house in one of its towns takes one, and timber.");
   } else if (town >= 0) {
     text(r.x + pad, y, sz.y * 0.032f, ink, KI_TOWNS[town].name, 0, 0);
     int g = s->good[town];
