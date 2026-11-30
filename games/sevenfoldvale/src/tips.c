@@ -79,6 +79,8 @@ static void say_hex(const sv_state *s, int h, bk_tip_text *t, bk_move legal) {
     if (s->town[h]) bk_tip_line(t, "Part of a town");
   } else {
     bk_tip_title(t, "%s hex, bare", SV_LAND_NAMES[land]);
+    bk_tip_line(t, "Settle it: reshape it to your home land (a step for each land between them on the cycle), then build");
+    bk_tip_line(t, "Next to it on the cycle: %s and %s", SV_LAND_NAMES[(land + SV_LANDS - 1) % SV_LANDS], SV_LAND_NAMES[(land + 1) % SV_LANDS]);
   }
   if (me >= 0 && s->p[me].folk >= 0 && !b) {
     int steps = sv_steps(s, me, land);
@@ -221,8 +223,13 @@ static bool describe(int thing, bk_tip_text *t, void *user) {
         char first[112];
         snprintf(first, sizeof first, "%s", t->lines[0]);
         char *colon = strchr(first, ':');
-        if (colon && colon - first < 40) *colon = 0;
-        if (strlen(first) < 48) bk_tip_title(t, "%s", first);
+        if (colon && colon - first < 48 && colon[1] == ' ' && colon[2]) { /* "Name: what it does": the name heads the box */
+          *colon = 0;
+          bk_tip_title(t, "%s", first);
+          char rest[112];
+          snprintf(rest, sizeof rest, "%c%s", (colon[2] >= 'a' && colon[2] <= 'z') ? colon[2] - 32 : colon[2], colon + 3);
+          snprintf(t->lines[0], sizeof t->lines[0], "%s", rest);
+        } else if (strlen(first) < 48) bk_tip_title(t, "%s", first);
       }
       bk_tip_card(t, face);
     } else if (thing < SV_T_POWER0) say_path(s, thing - SV_T_PATH0, t);
