@@ -5,6 +5,8 @@
 //   - the badge over the stack: its digit, read by matching the glyph against Fira Sans (the engine's sans) digits
 //     drawn by ImageMagick, must equal the rules' count for that city and fever; the digit is the fever's colour and
 //     its contrast against the plate is measured from the pixels (WCAG, 4.5:1 or more);
+//   - no badge covers a city's name or another badge (feverline.badge_hits 0: a badge in the way of a name moves beside
+//     its stack's top);
 //   - the cubes themselves: the dark bands across the stack (the spacer and bevels between two cubes) counted along
 //     the stack's axis must give the rules' count too.
 // Where each stack stands on screen comes from the game (feverline.stacks: its foot and top, the badge's box); the
@@ -50,7 +52,7 @@ async function capture(gpu, run) {
     st = await h.state();
     const png = join(OUT, `${gpu}-${run.tag}.png`);
     await h.shot(png);
-    const rec = { frame: h.frame, ncity: st['feverline.ncity'], turn: st['feverline.turn'], cubes: st['feverline.city_cubes'], stacks: st['feverline.stacks'], canvasW: st['feverline.canvas_w'] };
+    const rec = { frame: h.frame, ncity: st['feverline.ncity'], turn: st['feverline.turn'], cubes: st['feverline.city_cubes'], stacks: st['feverline.stacks'], canvasW: st['feverline.canvas_w'], badgeHits: st['feverline.badge_hits'] };
     writeFileSync(join(OUT, `${gpu}-${run.tag}.json`), JSON.stringify(rec));
     console.log(`info ${gpu} ${run.tag}: captured frame ${h.frame} (turn ${rec.turn})`);
   } finally {
@@ -187,7 +189,9 @@ function analyze(gpu, run) {
       total++, multi += want >= 2;
       if (o[0] !== want) { lines.push(`city ${i} fever ${c}: the view drew ${o[0]}, the rules have ${want}`); wrongCubes++; continue; }
       const b = readBadge(im, o.slice(5, 9), FEVER[c]);
-      const k = readCubes(im, [o[1], o[2]], [o[3], o[4]], FEVER[c], o[6] + o[8]);
+      // up to just over the stack's top face (where the badge over it begins; a badge moved aside or higher, off a city's
+      // name, leaves the scan the same length)
+      const k = readCubes(im, [o[1], o[2]], [o[3], o[4]], FEVER[c], o[4] - 2 * k0);
       if (b.digit !== want) wrongBadge++, lines.push(`city ${i} fever ${c}: the badge reads ${b.digit ?? 'nothing'} for ${want} cubes ${b.why}`);
       else minRatio = Math.min(minRatio, b.ratio), minH = Math.min(minH, b.height);
       if (k.cubes !== want) wrongCubes++, lines.push(`city ${i} fever ${c}: the stack reads as ${k.cubes} cubes (${k.runs} lit runs) for ${want}${argv.includes('--profiles') ? ' ' + k.prof.map((v) => Math.round(v * 99)).join(',') : ''}`);
@@ -206,7 +210,7 @@ function analyze(gpu, run) {
       }
   });
   writePng(join(OUT, `${gpu}-${run.tag}-crops.png`), cols * CW, rows * CH, sheet);
-  return { total, multi, wrongBadge, wrongCubes, minRatio, minH, lines };
+  return { total, multi, wrongBadge, wrongCubes, minRatio, minH, lines, badgeHits: rec.badgeHits };
 }
 
 let failed = 0;
@@ -219,6 +223,7 @@ for (const gpu of gpusArg(argv)) {
   say(a.total >= 10 && a.multi >= 3, `${gpu}: the seeded mid-game has ${a.total} stacks on the map, ${a.multi} of two or three cubes`);
   say(a.wrongBadge === 0, `${gpu}: every badge reads the count of its stack (${a.total - a.wrongBadge} of ${a.total}; digits ${a.minH} px tall or more)`);
   say(a.minRatio >= 4.5, `${gpu}: the badge digits stand out from their plates at ${a.minRatio.toFixed(2)}:1 or more (WCAG 4.5:1)`);
+  say(a.badgeHits === 0, `${gpu}: no badge covers a city's name or another badge (feverline.badge_hits ${a.badgeHits})`);
   say(a.wrongCubes === 0, `${gpu}: every stack of cubes counts out to the rules count from the picture (${a.total - a.wrongCubes} of ${a.total})`);
   const controlFails = k.wrongBadge > 0 && k.wrongCubes > 0;
   say(controlFails, `CONTROL ${gpu}: plain merged cubes with no badge (FEVERLINE_TEST_PLAIN_CUBES=1) misread: badges ${k.wrongBadge} of ${k.total} wrong, cube counts ${k.wrongCubes} of ${k.total} wrong`);

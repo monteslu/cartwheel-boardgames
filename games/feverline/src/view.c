@@ -85,6 +85,9 @@ static struct {
   /* per city and fever (feverline.stacks, for the count test): count, the stack's foot and top on screen, the badge's
    * box (x, y, w, h; 0 when none is drawn), in canvas units (feverline.canvas_w across): 9 floats a stack */
   float stack_px[FV_NCITY * FV_NCOL * 9];
+  /* the city names as drawn this frame (a badge keeps off them) and how many badges still cover a name or another badge */
+  cw_rect label[FV_NCITY];
+  int32_t badge_hits;
   /* 2D */
   cw_texture art;
   int roles;
@@ -561,6 +564,7 @@ void view_init(cw_tree *t) {
   show(V.marker, false);
   t3_release(tor), t3_release(mk);
   cw_debug_field("feverline.stacks", V.stack_px, CW_DBG_F32, FV_NCITY * FV_NCOL * 9);
+  cw_debug_i32("feverline.badge_hits", &V.badge_hits);
   V.snd_tick = synth(0);
   V.snd_drop = synth(1);
   V.snd_chime = synth(2);
@@ -1060,8 +1064,12 @@ static void hud_top(const tg_game *g, float u) {
 
 /* a count badge over each stack of cubes: the number in the fever's colour on a dark plate (over 4.5:1 for every
  * fever), so a stack's size reads at a glance from the couch; feverline.stacks says where each one is drawn */
+static bool hits(cw_rect a, cw_rect b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
 static void hud_counts(const fv_state *s, float u) {
   memset(V.stack_px, 0, sizeof V.stack_px);
+  cw_rect placed[FV_NCITY * FV_NCOL];
+  int np = 0;
+  V.badge_hits = 0;
   for (int i = 0; i < FV_N; i++)
     for (int c = 0; c < FV_NCOL; c++) {
       int n = s->cubes[i][c];
@@ -1075,7 +1083,24 @@ static void hud_counts(const fv_state *s, float u) {
       char num[4];
       snprintf(num, sizeof num, "%d", n);
       float size = 17 * u, w = 15 * u, h = 20 * u;
-      float x = 2 * roundf((b.x - w * 0.5f) * 0.5f), y = 2 * roundf((b.y - h - 2 * u) * 0.5f);
+      /* over the stack; when that covers a city's name (Novosibirsk, Lahore, Surabaya ran under theirs) or another badge,
+       * beside the stack's top instead, or a little higher */
+      const float DXS[9] = { 0, 0.5f * w + 6 * u, -0.5f * w - 6 * u, 0, 0, w + 6 * u, -w - 6 * u, 0.5f * w + 6 * u, -0.5f * w - 6 * u };
+      const float DYS[9] = { 0, h * 0.5f + 2 * u, h * 0.5f + 2 * u, -h * 0.6f, -h * 1.2f, 0, 0, -h * 0.6f, -h * 0.6f };
+      float x = 0, y = 0;
+      int hit = 1;
+      for (int k = 0; k < 9 && hit; k++) {
+        x = 2 * roundf((b.x - w * 0.5f + DXS[k]) * 0.5f), y = 2 * roundf((b.y - h - 2 * u + DYS[k]) * 0.5f);
+        cw_rect r = { x, y, w, h };
+        hit = 0;
+        for (int q = 0; q < FV_N && !hit; q++) hit = hits(r, V.label[q]);
+        for (int q = 0; q < np && !hit; q++) hit = hits(r, placed[q]);
+      }
+      if (hit) { /* nowhere clear: over the stack as before, counted */
+        x = 2 * roundf((b.x - w * 0.5f) * 0.5f), y = 2 * roundf((b.y - h - 2 * u) * 0.5f);
+        V.badge_hits++;
+      }
+      placed[np++] = (cw_rect){ x, y, w, h };
       cw_r2d_round_rect((cw_rect){ x, y, w, h }, 4 * u, 4, cw_rgba(0.015f, 0.02f, 0.04f, 0.94f));
       cw_r2d_round_rect_lines((cw_rect){ x, y, w, h }, 4 * u, 1.5f * u, 4, with_a(rgba(FEVER_RGBA[c]), 0.7f));
       text(num, x + w * 0.5f, y + h * 0.5f - size * 0.62f, size, rgba(FEVER_RGBA[c]), CW_ALIGN_CENTER);
@@ -1093,7 +1118,9 @@ static void hud_labels(const tg_game *g, float u) {
     int most = 0;
     for (int c = 0; c < FV_NCOL; c++) most = s->cubes[i][c] > most ? s->cubes[i][c] : most;
     cw_color col = most == 3 ? rgba(0xffb8a0ff) : cw_rgba(0.92f, 0.94f, 0.98f, 0.78f);
-    text(FV_CITIES[i].name, p.x, p.y + 2 * u, (big ? 19 : 15) * u, big ? rgba(0xfff0c0ff) : col, CW_ALIGN_CENTER);
+    float fs = (big ? 19 : 15) * u, lw = text_w(FV_CITIES[i].name, fs);
+    text(FV_CITIES[i].name, p.x, p.y + 2 * u, fs, big ? rgba(0xfff0c0ff) : col, CW_ALIGN_CENTER);
+    V.label[i] = (cw_rect){ p.x - lw * 0.5f, p.y + 2 * u + fs * 0.12f, lw, fs * 1.02f };
   }
   hud_counts(s, u);
   /* the tracks' and decks' names on the left wing */
@@ -1133,6 +1160,19 @@ static const char *const HELP[] = {
   "Surges raise the spread rate, put 3 cubes on a city and bring recent fever cards back; a calm card slows one spread.",
   "Each agent has a power, listed below. A cured fever is easy to treat; with no cubes left on the map it is gone.",
 };
+
+/* a one-line box for a computer's turn: under the map, on its frame and the panels' top border, never over the map
+ * itself (at two agents the taller box covered the map's lower edge); text 15u (22 px at 1080) */
+static cw_rect under_map_box(const tg_game *g, const char *s, float u) {
+  cw_vec2 sz = cw_r2d_canvas_size();
+  bk_seat_area A[4];
+  seat_areas(g->roles, u, A);
+  float ptop = sz.y;
+  for (int r = 0; r < g->roles; r++) ptop = fminf(ptop, A[r].r.y);
+  float edge = view_to_screen(v3(0, LY_BOARD_Y, LY_BOARD_D * 0.5f)).y;
+  float tw = fminf(text_w(s, 15 * u) + 36 * u, sz.x - 40 * u), bh = 22 * u, by = fminf(edge + 1 * u, ptop + 11 * u - bh);
+  return (cw_rect){ 2 * roundf((sz.x * 0.5f - tw * 0.5f) * 0.5f), 2 * roundf(by * 0.5f), 2 * roundf(tw * 0.5f), 2 * roundf(bh * 0.5f) };
+}
 
 static void hud_choice(const tg_game *g, float u) {
   const fv_state *s = &g->shown;
@@ -1186,6 +1226,16 @@ static void hud_choice(const tg_game *g, float u) {
    * is, what the highlighted target does, and the buttons */
   float top = sz.y - 168 * u, yp = top - 24 * u, yi = yp - 34 * u, yh = yi - 26 * u, yw = yh - 22 * u;
   bool acting = g->turn >= 0 && !g->over && g->mode != UI_SETUP;
+  if (!person && acting) { /* a computer's turn: one line under the map (the four-line stack covered its lower edge) */
+    char who[260];
+    if (line[0]) snprintf(who, sizeof who, "The %s is planning: %s", fv_role_name(s->role[g->turn]), line);
+    else snprintf(who, sizeof who, "The %s is planning", fv_role_name(s->role[g->turn]));
+    cw_rect b = under_map_box(g, who, u);
+    FV_TIPGEO.choice = b;
+    cw_r2d_round_rect(b, 10 * u, 6, cw_rgba(0.01f, 0.02f, 0.05f, 0.82f));
+    text(who, sz.x * 0.5f, b.y + 2.5f * u, 15 * u, rgba(ROLE_RGBA[s->role[g->turn]]), CW_ALIGN_CENTER);
+    return;
+  }
   if (acting) {
     FV_TIPGEO.choice = (cw_rect){ sz.x * 0.5f - 500 * u, yw - 6 * u, 1000 * u, top - yw + 2 * u };
     cw_r2d_round_rect((cw_rect){ 2 * roundf((sz.x * 0.5f - 500 * u) * 0.5f), 2 * roundf((yw - 6 * u) * 0.5f), 2 * roundf(500 * u), 2 * roundf((top - yw + 2 * u) * 0.5f) },
@@ -1193,11 +1243,6 @@ static void hud_choice(const tg_game *g, float u) {
     char pw[160];
     snprintf(pw, sizeof pw, "%s: %s", fv_role_name(s->role[g->turn]), fv_role_power(s->role[g->turn]));
     text(pw, sz.x * 0.5f, yw, 16 * u, with_a(rgba(ROLE_RGBA[s->role[g->turn]]), 0.95f), CW_ALIGN_CENTER);
-  }
-  if (!person && acting) {
-    char who[96];
-    snprintf(who, sizeof who, "The %s is planning", fv_role_name(s->role[g->turn]));
-    text(who, sz.x * 0.5f, yh, 18 * u, rgba(ROLE_RGBA[s->role[g->turn]]), CW_ALIGN_CENTER);
   }
   if (line[0]) text(line, sz.x * 0.5f, yi, 18 * u, rgba(0xf4f6faff), CW_ALIGN_CENTER);
   if (person) {
@@ -1243,9 +1288,11 @@ void view_hud(const tg_game *g, float dt) {
       const char *what = s->phase == FV_PH_DRAW ? "draws two cards" : s->phase == FV_PH_INFECT || s->phase == FV_PH_SURGE ? "watches the fever spread" : "acts";
       char who[96];
       snprintf(who, sizeof who, "The %s %s", fv_role_name(s->role[s->cur]), what);
-      float tw = text_w(who, 18 * u) + 40 * u, ty = sz.y - 168 * u - 34 * u;
-      cw_r2d_round_rect((cw_rect){ 2 * roundf((sz.x * 0.5f - tw * 0.5f) * 0.5f), 2 * roundf((ty - 4 * u) * 0.5f), 2 * roundf(tw * 0.5f), 2 * roundf(15 * u) }, 10 * u, 6, cw_rgba(0.01f, 0.02f, 0.05f, 0.72f));
-      text(who, sz.x * 0.5f, ty, 18 * u, rgba(ROLE_RGBA[s->role[s->cur]]), CW_ALIGN_CENTER);
+      /* below the map: on its frame and the gap over the agents' panels, never over the map itself (at two agents the
+       * taller panels pushed it up over the map's lower edge); it may sit on the panels' top border, above their words */
+      cw_rect bb = under_map_box(g, who, u);
+      cw_r2d_round_rect(bb, 10 * u, 6, cw_rgba(0.01f, 0.02f, 0.05f, 0.82f));
+      text(who, sz.x * 0.5f, bb.y + 2.5f * u, 15 * u, rgba(ROLE_RGBA[s->role[s->cur]]), CW_ALIGN_CENTER);
     }
     /* the banner: eased in and out */
     if (V.banner[0] && V.banner_t < 3.0f && !g->over) {
