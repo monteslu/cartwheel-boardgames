@@ -1045,26 +1045,25 @@ static void hud_cursor(const tg_game *g, float u) {
   }
 }
 
-/* plates in the wing (payment, tunnel) and ticket cards on offer, each where its cursor point lies */
-static void hud_plates(const tg_game *g, float u) {
+/* plates in the wing (payment, tunnel) and ticket cards on offer, each where its cursor point lies, at alpha a */
+static void hud_plates(const tg_game *g, const tg_target *target, int ntargets, int t, float u, float a) {
   const ll_state *s = &g->shown;
-  int t = tg_cursor(g);
-  for (int i = 0; i < g->ntargets; i++) {
-    const tg_target *tt = &g->target[i];
+  for (int i = 0; i < ntargets; i++) {
+    const tg_target *tt = &target[i];
     bool on = i == t;
     cw_vec2 p = view_to_screen(tt->at);
     if (tt->kind == TG_KEEP) {
       const ll_ticket *T = &LL_MAP->ticket[tt->value];
       float w = 250 * u, h = 58 * u, x = snap(p.x - w * 0.5f), y = snap(p.y - h * 0.5f);
-      cw_r2d_round_rect((cw_rect){ x, y, w, h }, 8 * u, 6, on ? hexc(0xfff6d8, 1) : hexc(0xefe4c8, 0.97f));
-      cw_r2d_round_rect_lines((cw_rect){ x, y, w, h }, 8 * u, on ? 3 * u : 1.5f * u, 6, on ? hexc(0xc0601a, 1) : hexc(0x8a6a40, 1));
+      cw_r2d_round_rect((cw_rect){ x, y, w, h }, 8 * u, 6, on ? hexc(0xfff6d8, a) : hexc(0xefe4c8, 0.97f * a));
+      cw_r2d_round_rect_lines((cw_rect){ x, y, w, h }, 8 * u, on ? 3 * u : 1.5f * u, 6, on ? hexc(0xc0601a, a) : hexc(0x8a6a40, a));
       char v[8];
       snprintf(v, sizeof v, "%d", T->value);
-      cw_r2d_circle(cw_v2(x + 30 * u, y + h * 0.5f), 21 * u, 28, T->is_long ? hexc(0x7a4a1a, 1) : hexc(0x4a5a6a, 1));
-      text_plain(v, x + 30 * u, y + h * 0.5f - 14 * u, 24 * u, hexc(0xfbf7ee, 1), CW_ALIGN_CENTER);
-      text_plain(LL_MAP->city[T->a].name, x + 60 * u, y + 4 * u, 19 * u, INK, CW_ALIGN_LEFT);
-      text_plain(LL_MAP->city[T->b].name, x + 60 * u, y + 29 * u, 19 * u, INK, CW_ALIGN_LEFT);
-      if (T->is_long) text_plain("long", x + w - 10 * u, y + 4 * u, 15 * u, hexc(0x7a4a1a, 1), CW_ALIGN_RIGHT);
+      cw_r2d_circle(cw_v2(x + 30 * u, y + h * 0.5f), 21 * u, 28, T->is_long ? hexc(0x7a4a1a, a) : hexc(0x4a5a6a, a));
+      text_plain(v, x + 30 * u, y + h * 0.5f - 14 * u, 24 * u, hexc(0xfbf7ee, a), CW_ALIGN_CENTER);
+      text_plain(LL_MAP->city[T->a].name, x + 60 * u, y + 4 * u, 19 * u, with_a(INK, a), CW_ALIGN_LEFT);
+      text_plain(LL_MAP->city[T->b].name, x + 60 * u, y + 29 * u, 19 * u, with_a(INK, a), CW_ALIGN_LEFT);
+      if (T->is_long) text_plain("long", x + w - 10 * u, y + 4 * u, 15 * u, hexc(0x7a4a1a, a), CW_ALIGN_RIGHT);
       continue;
     }
     if (tt->kind != TG_PAY && tt->kind != TG_BACK && tt->kind != TG_RETURN && tt->kind != TG_TUNNEL_PAY && tt->kind != TG_TUNNEL_DROP && tt->kind != TG_PASS && tt->kind != TG_SETUP) continue;
@@ -1077,16 +1076,52 @@ static void hud_plates(const tg_game *g, float u) {
     cw_vec2 sz = cw_r2d_canvas_size();
     if (x + w > sz.x - 6 * u) x = sz.x - 6 * u - w;
     bool chosen = tt->kind == TG_SETUP && ((tt->setup == SU_MAP && tt->value == g->setup_map) || (tt->setup == SU_RIVALS && tt->value == g->setup_rivals) || (tt->setup == SU_LEVEL && tt->value == g->setup_level));
-    cw_r2d_round_rect((cw_rect){ x, y, w, h }, 9 * u, 6, on ? hexc(0xf2b84b, 1) : chosen ? hexc(0x3a6a5a, 0.97f) : hexc(0x2a2420, 0.92f));
-    cw_r2d_round_rect_lines((cw_rect){ x, y, w, h }, 9 * u, 2, 6, hexc(0xe8d8b0, 0.7f));
+    cw_r2d_round_rect((cw_rect){ x, y, w, h }, 9 * u, 6, on ? hexc(0xf2b84b, a) : chosen ? hexc(0x3a6a5a, 0.97f * a) : hexc(0x2a2420, 0.92f * a));
+    cw_r2d_round_rect_lines((cw_rect){ x, y, w, h }, 9 * u, 2, 6, hexc(0xe8d8b0, 0.7f * a));
     float lx = x + w * 0.5f;
     if (tt->kind == TG_PAY) {
-      mini_card(x + 8 * u, y + 5 * u, 40 * u, h - 10 * u, tt->value, s->hand[s->cur][tt->value], 1);
+      mini_card(x + 8 * u, y + 5 * u, 40 * u, h - 10 * u, tt->value, s->hand[s->cur][tt->value], a);
       lx += 22 * u;
     }
-    text_plain(lab, lx, y + h * 0.5f - fs * 0.62f, fs, on ? INK : hexc(0xfbf7ee, 1), CW_ALIGN_CENTER);
+    text_plain(lab, lx, y + h * 0.5f - fs * 0.62f, fs, on ? with_a(INK, a) : hexc(0xfbf7ee, a), CW_ALIGN_CENTER);
   }
   (void)s;
+}
+
+/* The plates stay up through the table's short beats. They are drawn while the table waits on a choice, and a move's
+ * beat (the table catching up, 6 to 18 frames) used to take them off and put them back: a CPU keeping its opening
+ * tickets in the self-playing pace flipped the ticket cards off and on about three times a second, a strobe. Now
+ * the last plates drawn are kept and held through a beat while the same choice goes on (HOLD frames at most, and
+ * not into a CPU's turn whose plates the table hides), and they swell in and fade out (PLATES_RATE a second), never
+ * blink: a new choice (another seat's turn, another mode) lets the old plates fade out before its own swell in.
+ * LAMPLINE_TEST_PLATES_OLD=1: the old on/off plates (the flash gate's control, tests/lampline-flash.mjs). */
+#define PLATES_HOLD 40
+#define PLATES_RATE 6.0f
+static struct { tg_target target[TG_MAX_TARGETS]; int n, cursor, off, turn, mode; float a; int old; } PL = { .old = -1 };
+static bool any_plate(void) { /* the kept plates draw something (hud_plates' kinds) */
+  for (int i = 0; i < PL.n; i++) {
+    int k = PL.target[i].kind;
+    if (k == TG_KEEP || k == TG_PAY || (k == TG_BACK && PL.mode != UI_STATION) || k == TG_RETURN || k == TG_TUNNEL_PAY || k == TG_TUNNEL_DROP || k == TG_PASS) return true;
+  }
+  return false;
+}
+static void hud_plates_held(const tg_game *g, float u, float dt) {
+  bool live = !tg_busy(g) && !g->dirty && g->turn >= 0 && (!tg_cpu(g, g->turn) || g->fast);
+  if (PL.old < 0) PL.old = cw_test_env("LAMPLINE_TEST_PLATES_OLD") != NULL;
+  if (PL.old) {
+    if (live) hud_plates(g, g->target, g->ntargets, tg_cursor(g), u, 1);
+    return;
+  }
+  bool same = PL.turn == g->turn && PL.mode == (int)g->mode;
+  if (live && (same || PL.a <= 0 || !any_plate())) {
+    if (!same) PL.a = 0; /* a new choice's plates swell in */
+    PL.n = g->ntargets, PL.cursor = tg_cursor(g), PL.off = 0, PL.turn = g->turn, PL.mode = (int)g->mode;
+    memcpy(PL.target, g->target, sizeof(tg_target) * (size_t)g->ntargets);
+  } else if (!live) PL.off++;
+  bool hold = live ? PL.turn == g->turn && PL.mode == (int)g->mode
+                   : PL.off < PLATES_HOLD && same && (g->turn < 0 || !tg_cpu(g, g->turn) || g->fast);
+  PL.a = hold ? fminf(1, PL.a + dt * PLATES_RATE) : fmaxf(0, PL.a - dt * PLATES_RATE);
+  if (PL.a > 0.004f && PL.n > 0) hud_plates(g, PL.target, PL.n, PL.cursor, u, PL.a * PL.a * (3 - 2 * PL.a));
 }
 
 /* the turn's words: who moves, what the cursor's target does, the buttons */
@@ -1245,7 +1280,7 @@ void view_hud(const tg_game *g, float dt) {
   }
   if (g->mode == UI_SETUP) {
     hud_setup(g, u);
-    hud_plates(g, u);
+    hud_plates(g, g->target, g->ntargets, tg_cursor(g), u, 1);
   } else if (g->match) {
     if (!g->help) hud_labels(g, u);
     hud_top(g, u);
@@ -1253,7 +1288,8 @@ void view_hud(const tg_game *g, float dt) {
     bk_deltas_draw(&V.deltas, font(), 24 * u);
     if (!g->over) {
       hud_tunnel(g, u);
-      if (!tg_busy(g) && !g->dirty && g->turn >= 0 && (!tg_cpu(g, g->turn) || g->fast)) hud_cursor(g, u), hud_plates(g, u);
+      if (!tg_busy(g) && !g->dirty && g->turn >= 0 && (!tg_cpu(g, g->turn) || g->fast)) hud_cursor(g, u);
+      hud_plates_held(g, u, dt);
       hud_choice(g, u);
     }
     if (V.banner[0] && V.banner_t < 3.2f && !g->over) {
@@ -1274,7 +1310,7 @@ void view_hud(const tg_game *g, float dt) {
       for (int i = 0; i < NLABELS; i++)
         BANNER_HITS += LABELS[i].x < bx + w && LABELS[i].x + LABELS[i].w > bx && LABELS[i].y < by + h && LABELS[i].y + LABELS[i].h > by;
     }
-    if (g->over) hud_end(g, u);
+    if (g->over) hud_end(g, u), PL.a = 0, PL.n = 0;
   }
   ll_tips_draw(g, dt, g->help || g->mode == UI_SETUP);
   if (bk_rules_begin(g->help)) view_help(g, sz, true), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
