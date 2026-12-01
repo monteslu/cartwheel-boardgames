@@ -339,7 +339,7 @@ export const scenes = [
     { text: 'The game ends the moment a lead boat sinks, or reaches the other harbor.', ring: 'result' },
     { text: 'And if the same position comes up three times, the game is a draw.', ring: 'result' },
   ] },
-  { id: 'tips', clip: { capture: 'main', from: fromMark('tips', 7000) }, lines: [
+  { id: 'tips', clip: { capture: 'main', from: fromMark('tips', 7000), to: fromMark('final turn', 8400, -10) }, lines: [
     { text: 'A few tips. Watch the waiting wind. It tells you what your rival will hold next.', ring: 'waitingLeft' },
     { text: 'Look at both of your rival\'s winds before you sail, and keep your lead boat out of their reach.', ring: 'cobaltWinds' },
     { text: 'Before you sail next to an enemy boat, check whether one of its winds can reach you.', ring: 'chart' },
