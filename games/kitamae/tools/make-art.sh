@@ -30,8 +30,9 @@ convert -size 3400x900 xc:none -font "$FONT" -pointsize 640 -gravity center -ker
   -fill "#f6ead0" -stroke "#f6ead0" -strokewidth 2 -annotate +0+0 "KITAMAE" \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 for i in 1 2 3 4; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$i.jpg"; done
-# the cover: a portrait of the Inland Sea in play, the name across the top
-convert "$OUT/key-0.png" -crop ${COVER_W:-1000}x${COVER_H:-1500}+${COVER_X:-1700}+${COVER_Y:-260} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
+# the cover: a portrait of the Inland Sea in play from the table's far edge, the name across the top over the wood and
+# the open sea, clear of the towns and travellers
+convert "$OUT/key-0.png" -crop ${COVER_W:-1000}x${COVER_H:-1500}+${COVER_X:-1560}+${COVER_Y:-0} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -15x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -8x-5 -fill "rgba(0,0,0,0.45)" -draw "rectangle 0,380 1920,700" \

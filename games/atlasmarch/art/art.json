@@ -6,8 +6,8 @@
   "title": "title.jpg",
   "screenshots": [
     { "path": "shot-1.jpg", "label": "Three armies at war across a map of the real world, troop counts on every region" },
-    { "path": "shot-2.jpg", "label": "Four players racing for capitals: Amber has taken a region and chooses how many troops move in" },
+    { "path": "shot-2.jpg", "label": "Four players racing for capitals: Amber picks which region to attack from the Prairies, the arrow drawn on the map" },
     { "path": "shot-3.jpg", "label": "A new war: choose the goal, conquer the world or take the capitals" },
-    { "path": "shot-4.jpg", "label": "Two players and the grey neutral army: the dice roll in the tray" }
+    { "path": "shot-4.jpg", "label": "Two players and the grey neutral army: Cobalt has taken Gallia and chooses how many troops move in" }
   ]
 }

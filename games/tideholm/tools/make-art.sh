@@ -35,8 +35,8 @@ convert -size 3600x700 xc:none -font "$FONT" -pointsize 380 -gravity center \
   -fill "#f3f0e2" -stroke "#f3f0e2" -strokewidth 2 -annotate +0+0 "$NAME" \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 for i in 0 1 2 3 4 5; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
-# the cover: a portrait of the island's middle, the name across the top
-convert "$OUT/key-0.png" -crop ${COVER_W:-1240}x${COVER_H:-1860}+${COVER_X:-1260}+${COVER_Y:-200} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
+# the cover: a portrait of the island's middle, the name across the top over the sea beyond it, clear of the lands
+convert "$OUT/key-0.png" -crop ${COVER_W:-1240}x${COVER_H:-1860}+${COVER_X:-1260}+${COVER_Y:-60} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 # the background: the table, darkened; the title: the same with the name over a band
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -20x-5 -quality 90 "$ART/background.jpg"

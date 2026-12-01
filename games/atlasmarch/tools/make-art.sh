@@ -31,8 +31,9 @@ convert -size 3400x760 xc:none -font "$FONT" -pointsize 500 -gravity center -ker
   -fill "#f3dfa8" -stroke "#f3dfa8" -strokewidth 3 -annotate +0+0 "ATLAS MARCH" \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 for i in 1 2 3 4; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$i.jpg"; done
-# the cover: a portrait of Europe and Africa at war, the name across the top
-convert "$OUT/key-0.png" -crop ${COVER_W:-900}x${COVER_H:-1350}+${COVER_X:-1560}+${COVER_Y:-420} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
+# the cover: a portrait of Europe and Africa at war from the map's top edge, the name across the top over the northern
+# sea, clear of the armies
+convert "$OUT/key-0.png" -crop ${COVER_W:-900}x${COVER_H:-1350}+${COVER_X:-1560}+${COVER_Y:-230} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -15x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -8x-5 -fill "rgba(0,0,0,0.45)" -draw "rectangle 0,400 1920,680" \
