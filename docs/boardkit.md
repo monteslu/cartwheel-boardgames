@@ -107,10 +107,12 @@ where the last match ended makes the next match, or a replay of a recording, pre
 and the replay diverges.
 
 The d-pad hops as the engine's cursors do (the target most nearly the way pressed, within about 60 degrees either
-side), with one addition in `bk_select_tick`: a straight press (one d-pad arm) that finds nothing there hops to the
-nearest target within about 80 degrees (`bk_select_hop_select`, `BK_SELECT_WIDE_CONE`), so a target lying more across
-the press than along it is still reached with the d-pad alone, and a press that used to do nothing does something.
-Diagonals and presses that find a target in the engine's cone hop exactly as before.
+side). A game may opt in to one addition with `bk_select_desc.wide_cone` (`BK_SELECT_WIDE_CONE`, about 80 degrees):
+a straight press (one d-pad arm) that finds nothing in the engine's cone hops to the nearest target in the wider one
+(`bk_select_hop_select`), so a target lying more across the press than along it is reached with the d-pad alone.
+It is off by default: with it, a press toward an edge that did nothing lands on something across it (a tool card
+beside a grid of panes), which a confirm then takes. Diagonals and presses that find a target in the engine's cone hop
+as before either way.
 
 A first tap on a target moves the cursor there (show a ghost of the move); a tap on the target already chosen
 confirms it. `bk_select_new` switches the engine's pointer channel on, so make it in init, before the match's

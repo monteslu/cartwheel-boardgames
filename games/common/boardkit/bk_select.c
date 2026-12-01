@@ -119,12 +119,12 @@ static void ways_of(float dz, cw_vec2 v, int *dx, int *dy) {
   if (ay >= ax * t) *dy = v.y > 0 ? 1 : -1;
 }
 
-int bk_select_hop_select(const cw_vec2 *pts, int n, int from, int dx, int dy, const cw_cursor_desc *d, cw_cursor_allow_fn allow,
-                         int player, void *user) {
+int bk_select_hop_select(const cw_vec2 *pts, int n, int from, int dx, int dy, const cw_cursor_desc *d, float wide_cone,
+                         cw_cursor_allow_fn allow, int player, void *user) {
   int to = cw_cursor_hop_select(pts, n, from, cw_v2((float)dx, (float)dy), d, allow, player, user);
-  if (to >= 0 || (dx != 0) == (dy != 0)) return to;
+  if (to >= 0 || (dx != 0) == (dy != 0) || !(wide_cone > 0)) return to;
   cw_cursor_desc wide = d ? *d : (cw_cursor_desc){ 0 };
-  wide.cone = BK_SELECT_WIDE_CONE;
+  wide.cone = wide_cone;
   return cw_cursor_hop_select(pts, n, from, cw_v2((float)dx, (float)dy), &wide, allow, player, user);
 }
 
@@ -145,10 +145,9 @@ bk_sel_event bk_select_tick(bk_select *s, int player) {
   }
   cw_vec2 stick = cw_input_vector(player, s->d.left, s->d.right, s->d.up, s->d.down, CW_DEADZONE_RADIAL, 0.2f);
   int to = cw_cursors_step(s->cur, player, stick);
-  /* a straight press (a d-pad arm) with nothing in the engine's cone hops to the nearest target in a wider one: a
-   * target that lies more across than along is still reachable with the d-pad alone, and the cursor does not shuttle
-   * between the two targets it can reach */
-  if (player >= 0 && player < CW_CURSOR_MAX_PLAYERS) {
+  /* desc.wide_cone: a straight press (a d-pad arm) with nothing in the engine's cone hops to the nearest target in a
+   * wider one, so a target that lies more across than along is reachable with the d-pad alone */
+  if (s->d.wide_cone > 0 && player >= 0 && player < CW_CURSOR_MAX_PLAYERS) {
     int dx, dy;
     ways_of(dz_of(&s->d.cursor), stick, &dx, &dy);
     bk_way *w = &s->way[player];
@@ -161,7 +160,7 @@ bk_sel_event bk_select_tick(bk_select *s, int player) {
     if (to < 0 && due && (dx != 0) != (dy != 0) && from >= 0 && from < n) {
       cw_vec2 stack[64], *pts = n <= 64 ? stack : malloc(sizeof *pts * (size_t)n);
       for (int i = 0; i < n; i++) pts[i] = cw_cursors_screen(s->cur, player, i);
-      int k = bk_select_hop_select(pts, n, from, dx, dy, &s->d.cursor, allow, player, s);
+      int k = bk_select_hop_select(pts, n, from, dx, dy, &s->d.cursor, s->d.wide_cone, allow, player, s);
       if (pts != stack) free(pts);
       if (k >= 0) cw_cursors_place(s->cur, player, k), to = k;
     }

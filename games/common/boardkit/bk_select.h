@@ -33,13 +33,17 @@ extern "C" {
 #endif
 
 #define BK_SELECT_MAX_TARGETS 1023
-/* the cone of a straight press when the engine's (1.75: about 60 degrees either side) holds nothing: about 80 degrees */
+/* a cone for a straight press when the engine's (1.75: about 60 degrees either side) holds nothing: about 80 degrees */
 #define BK_SELECT_WIDE_CONE 5.67f
 
 typedef struct bk_select_desc {
   cw_cursor_desc cursor;   /* the cursors' settings (zero fields: the engine's defaults) */
   cw_action left, right, up, down, confirm, back; /* the game's actions (back may be -1: none) */
   float pick_radius;       /* pointer: a tap within this many canvas px of a target's point picks it (56) */
+  float wide_cone;         /* 0: the engine's hop only. Else a straight press (one d-pad arm) that finds nothing in the
+                            * engine's cone hops to the nearest target within this cone (BK_SELECT_WIDE_CONE: about 80
+                            * degrees). Opt-in: a press toward an edge that did nothing then lands on something across
+                            * it (a tool card beside a grid), which a confirm would take */
 } bk_select_desc;
 
 typedef enum { BK_SEL_NONE, BK_SEL_MOVED, BK_SEL_CONFIRM, BK_SEL_BACK, BK_SEL_POINTED } bk_sel_kind;
@@ -67,16 +71,16 @@ void bk_select_pointer(bk_select *s, int seat, cw_tree *t);
 /* In fixed_update before the rules read input: this tick's click or tap (cw_input_pointer: live, or the recording's
  * in a replay) on an enabled target becomes a pick for the seat, which bk_select_tick(seat) reports. seat < 0: none. */
 void bk_select_feed(bk_select *s, int seat);
-/* In fixed_update: the player's stick or d-pad hops (cw_cursors_step, and bk_select_hop_select's wide cone for a straight
- * press the engine's cone finds nothing for), confirm, back and a recorded pick. */
+/* In fixed_update: the player's stick or d-pad hops (cw_cursors_step; with desc.wide_cone, bk_select_hop_select's wide cone
+ * for a straight press the engine's cone finds nothing for), confirm, back and a recorded pick. */
 bk_sel_event bk_select_tick(bk_select *s, int player);
 int bk_select_target(const bk_select *s, int player);
 void bk_select_place(bk_select *s, int player, int target);
 /* The hop of a press (dx, dy: -1, 0 or 1 each) from target `from` among pts (screen space): the engine's
  * (cw_cursor_hop_select); for a straight press (one of dx, dy zero) that finds nothing there, the same in a cone of
- * BK_SELECT_WIDE_CONE, so a d-pad alone reaches every target that lies mostly across the press. -1: none. */
-int bk_select_hop_select(const cw_vec2 *pts, int n, int from, int dx, int dy, const cw_cursor_desc *d, cw_cursor_allow_fn allow,
-                         int player, void *user);
+ * wide_cone (0: none), so a d-pad alone reaches a target that lies mostly across the press. -1: none. */
+int bk_select_hop_select(const cw_vec2 *pts, int n, int from, int dx, int dy, const cw_cursor_desc *d, float wide_cone,
+                         cw_cursor_allow_fn allow, int player, void *user);
 /* The pointer's hover target (-1 none), for drawing only. */
 int bk_select_hover(const bk_select *s);
 /* Highlight of a target for a player, eased 0..1 (1 under that player's cursor); call bk_select_update once a
