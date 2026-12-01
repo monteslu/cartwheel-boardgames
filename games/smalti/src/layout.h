@@ -20,6 +20,8 @@
 #define LY_TILE_H 0.30f        /* a tile's thickness */
 #define LY_SEAT_EDGE 17.7f     /* how far out from the middle a grown board may reach and stay on screen (its near corner too) */
 #define LY_TWO_SCALE 1.27f     /* two seats: each board's size against four seats' (side by side under the trays and pool) */
+#define LY_THREE_SCALE 1.2f    /* three seats: each board's size against four seats' (two over two: three boards and the
+                                * trays with the pool in the fourth place) */
 #define LY_POOL_SLOTS 8        /* tiles in one lane of the centre pool before they stack */
 
 typedef struct ly_point { float x, z; } ly_point;
@@ -34,7 +36,8 @@ typedef struct ly_table {
   ly_point marker_home;         /* the first-player marker in the pool */
   ly_point bag;                 /* where tiles go to the box and come from the bag (off the top edge) */
   ly_point runner;              /* the linen runner under the trays and pool: its centre and size */
-  float runner_w, runner_d;
+  float runner_w, runner_d;    /* runner_w over 20: the runner across the top (two seats); runner_d under 20: the
+                                * short one under the trays and pool (three seats); else the one down the middle */
   float min_x, max_x, min_z, max_z; /* what the camera must show */
 } ly_table;
 

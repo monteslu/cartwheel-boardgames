@@ -61,7 +61,7 @@ typedef struct popup {
 static struct {
   cw_tree *tree;
   cw_node world, camera, table_root;
-  cw_node runner[2]; /* the linen runner down the middle, and the one across the top (two seats) */
+  cw_node runner[3]; /* the linen runner down the middle, the one across the top (two seats), the short one (three) */
   t3_material *glass[MS_COLOURS], *glass_hi[MS_COLOURS], *ghost[MS_COLOURS];
   t3_geometry *tile_geo;
   tile_view tile[NTILES];
@@ -91,7 +91,7 @@ static struct {
 } V;
 
 /* debug fields: the share of the screen the seats' boards cover, and each board's scale (tests/seat-shots.mjs) */
-static float seat_cover, seat_scale[BK_MAX_SEATS];
+static float seat_cover, seat_scale[BK_MAX_SEATS], seat_share[BK_MAX_SEATS]; /* seat_share: each board's share of the screen */
 
 /* ── helpers ─────────────────────────────────────────────────────────── */
 
@@ -258,6 +258,7 @@ void view_init(cw_tree *t) {
   if (!cw_node_valid(V.camera)) CW_FATAL("smalti: main.cwscene has no Camera");
   cw_debug_f32("bk.seat_cover", &seat_cover);
   cw_debug_f32_array("bk.seat_scale", seat_scale, BK_MAX_SEATS);
+  cw_debug_f32_array("bk.seat_share", seat_share, BK_MAX_SEATS);
   V.table_root = cw_node_new("Node3D", "Table");
   cw_node_add_child(V.world, V.table_root);
 
@@ -286,20 +287,24 @@ void view_init(cw_tree *t) {
   cloth->sheen = 0.6f;
   cloth->sheen_roughness = 0.8f;
   cloth->sheen_color = (t3_color){ 0.35f, 0.55f, 0.55f };
-  /* two runners: down the middle (three and four seats) and across the top (two seats, under the trays and pool);
-   * view_start shows the one its layout asks for. The linen repeats about every 2.5 units either way. */
-  for (int k = 0; k < 2; k++) {
-    float w = k ? 90.0f : 10.2f, d = k ? 7.7f : 60.0f;
+  /* three runners: down the middle (four seats), across the top (two seats, under the trays and pool) and a short one
+   * under the trays and pool (three seats, their size from layout.c's three_seats); view_start shows the one its
+   * layout asks for. The linen repeats about every 2.5 units either way. */
+  for (int k = 0; k < 3; k++) {
+    ly_table three;
+    if (k == 2) ly_table_make(&three, 3, MS_MAX_TRAYS);
+    float w = k == 2 ? three.runner_w : k ? 90.0f : 10.2f, d = k == 2 ? three.runner_d : k ? 7.7f : 60.0f;
     t3_geometry *rg = t3_box_geometry_new(w, 0.04f, d, 1, 1, 1);
     t3_attribute *uv = rg->attributes[T3_ATTR_UV];
     float *f = (float *)uv->array;
     for (int i = 0; i < uv->count * 2; i += 2) f[i] *= w / 2.55f, f[i + 1] *= d / 2.5f;
-    V.runner[k] = mesh_node(V.table_root, k ? "RunnerAcross" : "Runner", rg, cloth, false, true);
+    V.runner[k] = mesh_node(V.table_root, k == 2 ? "RunnerShort" : k ? "RunnerAcross" : "Runner", rg, cloth, false, true);
     cw_node3d_set_position(V.runner[k], (t3_vec3){ 0, 0.02f, 0 });
     t3_release(rg);
   }
   t3_release(cloth);
   cw_node_set(V.runner[1], "visible", cw_val_bool(false));
+  cw_node_set(V.runner[2], "visible", cw_val_bool(false));
 
   /* glass */
   static const char *const NAMES[MS_COLOURS] = { "cobalt", "amber", "coral", "jade", "pearl" };
@@ -403,11 +408,10 @@ static t3_vec3 slot_pos(slot s, const ms_state *st) {
   return (t3_vec3){ p.x, y, p.z };
 }
 
-/* the runner down the middle, or (across) the one across the top at z */
-static void show_runner(bool across, ly_point at) {
-  cw_node_set(V.runner[0], "visible", cw_val_bool(!across));
-  cw_node_set(V.runner[1], "visible", cw_val_bool(across));
-  if (across) cw_node3d_set_position(V.runner[1], (t3_vec3){ at.x, 0.02f, at.z });
+/* runner k (0 down the middle, 1 across the top, 2 the short one under the trays and pool) at its place */
+static void show_runner(int k, ly_point at) {
+  for (int i = 0; i < 3; i++) cw_node_set(V.runner[i], "visible", cw_val_bool(i == k));
+  if (k) cw_node3d_set_position(V.runner[k], (t3_vec3){ at.x, 0.02f, at.z });
 }
 
 void view_start(const mg_game *g) {
@@ -416,7 +420,7 @@ void view_start(const mg_game *g) {
   V.players = g->players;
   V.lay = g->lay;
   V.trays_n = g->lay.trays;
-  show_runner(V.lay.runner_w > 20, V.lay.runner);
+  show_runner(V.lay.runner_w > 20 ? 1 : V.lay.runner_d < 20 ? 2 : 0, V.lay.runner);
   t3_texture *bt = texture("textures/board.png", true);
   t3_material *bm = physical(0xcfc6b8, 0.7f, 0);
   t3_material_set_map(bm, bt);
@@ -925,7 +929,7 @@ void view_hud(const mg_game *g) {
   float u = sz.y / 720.0f;
   const ms_state *st = &g->shown;
   seat_cover = 0;
-  for (int s = 0; s < BK_MAX_SEATS; s++) seat_scale[s] = s < g->players ? V.lay.scale[s] : 0;
+  for (int s = 0; s < BK_MAX_SEATS; s++) seat_scale[s] = s < g->players ? V.lay.scale[s] : 0, seat_share[s] = 0;
   for (int s = 0; s < g->players; s++) { /* each board on screen, by its projected corners (shoelace) */
     ly_point o = V.lay.board[s];
     float bw = LY_BOARD_W * V.lay.scale[s], bh = LY_BOARD_H * V.lay.scale[s];
@@ -933,7 +937,8 @@ void view_hud(const mg_game *g) {
                      project((t3_vec3){ o.x + bw, BOARD_TOP, o.z + bh }), project((t3_vec3){ o.x, BOARD_TOP, o.z + bh }) };
     float a = 0;
     for (int i = 0; i < 4; i++) a += q[i].x * q[(i + 1) % 4].y - q[(i + 1) % 4].x * q[i].y;
-    seat_cover += fabsf(a) * 0.5f / (sz.x * sz.y);
+    seat_share[s] = fabsf(a) * 0.5f / (sz.x * sz.y);
+    seat_cover += seat_share[s];
   }
   /* under each breakage cell, what a tile there costs, as a number */
   for (int s = 0; s < g->players; s++) {
@@ -1098,7 +1103,7 @@ void view_attract(void) {
     float dist = fmaxf(w * 0.5f / (tanv * 16.0f / 9.0f), h * 0.5f / tanv) * 1.08f + 1.0f, tilt = 0.30f;
     cw_node3d_set_position(V.camera, (t3_vec3){ 0, dist * cosf(tilt), 0.35f + dist * sinf(tilt) });
     cw_node3d_look_at(V.camera, (t3_vec3){ 0, 0, 0.35f }, (t3_vec3){ 0, 1, 0 });
-    show_runner(false, (ly_point){ 0, 0 });
+    show_runner(0, (ly_point){ 0, 0 });
     V.attract = true;
   }
   for (int i = 0; i < NTILES; i++) {

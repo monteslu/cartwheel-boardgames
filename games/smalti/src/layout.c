@@ -35,17 +35,50 @@ static void two_seats(ly_table *t, int trays) {
   t->max_z = -top + 0.3f;
 }
 
+/* three seats: two over two, as four seats stand but every board grown to LY_THREE_SCALE: two boards across the top, the
+ * third under the first, and the trays and the pool side by side in the fourth place (under a short runner). The box
+ * is as wide as four seats' and a little taller, so the camera stands about where it does for four and the trays and
+ * pool keep their size on screen while the boards grow. */
+static void three_seats(ly_table *t, int trays) {
+  const float s = LY_THREE_SCALE, gap = 0.8f, bw = LY_BOARD_W * s, bh = LY_BOARD_H * s, edge = 16.5f, top = -(2 * bh + gap) * 0.5f;
+  for (int i = 0; i < 3; i++) t->scale[i] = s;
+  t->board[0] = (ly_point){ -edge, top };
+  t->board[1] = (ly_point){ edge - bw, top };
+  t->board[2] = (ly_point){ -edge, top + bh + gap };
+  /* the trays in three rows (rows of up to three), then the pool, in the room right of the third board */
+  static const int ROWS5[] = { 2, 1, 2 }, ROWS7[] = { 2, 3, 2 }, ROWS9[] = { 3, 3, 3 };
+  const int *rows = trays == 5 ? ROWS5 : trays == 7 ? ROWS7 : ROWS9;
+  const float step = 2.75f, left = -edge + bw + gap, cz = top + bh + gap + bh * 0.5f, cx = left + 0.2f + LY_TRAY_R + step;
+  int k = 0;
+  for (int r = 0; r < 3; r++)
+    for (int c = 0; c < rows[r]; c++) t->tray[k++] = (ly_point){ cx + (c - (rows[r] - 1) * 0.5f) * step, cz + (r - 1) * step };
+  t->pool_w = 9.0f;
+  t->pool_h = 6.9f;
+  t->pool = (ly_point){ edge - t->pool_w * 0.5f, cz };
+  t->marker_home = (ly_point){ t->pool.x, cz - 2.9f };
+  t->bag = (ly_point){ t->pool.x * 0.5f, top - 8.0f };
+  t->runner = (ly_point){ (left - 0.3f + edge + 0.3f) * 0.5f, cz };
+  t->runner_w = edge + 0.3f - (left - 0.3f);
+  t->runner_d = bh + 0.4f;
+  t->min_x = -edge - 0.3f;
+  t->max_x = edge + 0.3f;
+  t->min_z = top - 0.3f;
+  t->max_z = -top + 0.3f;
+}
+
 void ly_table_make(ly_table *t, int players, int trays) {
   memset(t, 0, sizeof *t);
   t->players = players;
   t->trays = trays;
   const float side = 4.9f; /* half the middle column's width, boards beyond it */
-  /* seats in play order round the table, clockwise: four: left top, right top, right bottom, left bottom; three:
-   * left top, right middle, left bottom; two: left and right. Each side's boards share their column (bk_seat_areas):
-   * two stacked fill it at four seats' size, a board alone grows into the room the missing one leaves, out toward
-   * the screen's edge and as tall as that width allows, kept against the middle column */
+  /* seats in play order round the table, clockwise: four: left top, right top, right bottom, left bottom; three and
+   * two: their own layouts (three_seats, two_seats). Each side's boards share their column (bk_seat_areas) */
   if (players == 2) {
     two_seats(t, trays);
+    return;
+  }
+  if (players == 3) {
+    three_seats(t, trays);
     return;
   }
   int side_of[BK_MAX_SEATS], nside[2] = { 0, 0 }, at[BK_MAX_SEATS];
