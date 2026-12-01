@@ -16,9 +16,10 @@ if (!process.env.CW_GPU_SUITE_INNER) {
 }
 let failed = 0;
 for (const gpu of gpusArg(process.argv)) {
-  /* seed 3: rounds two to four (the windows filling, panes lighting, dice thrown and set) */
-  const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/flash-check.mjs'), '--app', 'rosewindow_auto', '--frames', '1500', '--from', '600',
-    '--gpu', gpu, '--host', 'romdev', '--env', JSON.stringify({ ROSEWINDOW_SEED: '3' }), '--label', `rosewindow ${gpu}`],
+  /* seed 3, short waits between moves (a quiet stretch of a board game would prove nothing): fifteen seconds of rolls,
+   * dice set in the windows and panes lighting behind them */
+  const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/flash-check.mjs'), '--app', 'rosewindow_auto', '--frames', '1100', '--from', '200',
+    '--gpu', gpu, '--host', 'romdev', '--env', JSON.stringify({ ROSEWINDOW_SEED: '3', ROSEWINDOW_FAST: '1' }), '--label', `rosewindow ${gpu}`],
   { encoding: 'utf8', env: { ...process.env, CW_PROJECT_ROOT: ROOT } });
   const out = `${r.stdout || ''}${r.stderr || ''}`;
   console.log(out.trim());
