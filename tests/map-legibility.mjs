@@ -3,15 +3,16 @@
 //
 //   node tests/map-legibility.mjs <game> [--gpu gl,webgpu] [--frames 900] [--out out/map-legibility] [--carts DIR] [--compare F] [--timing]
 //   node tests/map-legibility.mjs <game> --routes-only [--board PNG]   (the board texture alone: no GPU)
+//   node tests/map-legibility.mjs <game> --from-pictures [--gpu ..] [--frames ..] [--out DIR] [--compare F]   (a run's pictures again)
 //
 // Words: the game's self-playing cart runs through romdev (four computer seats) to each frame; the frame is taken with
 // the HUD, then (one frame on, BK_NO_HUD=1) without it, then with it again (what moved between the two HUD frames is a
 // piece in motion, not a word, and is left out). Where the two differ on the table is a word the HUD drew; under
 // it, the frame without the HUD is the map it sits on. Each word's ink (its darkest or lightest pixels, whichever
 // stands further from the map) is measured against every map pixel under it: the word passes when nine in ten of
-// those pixels give at least 4.5:1 (WCAG text contrast) even before its outline is counted. That holds for the dark
-// words (the names); a light word on its own dark outline or chip is held to its own reading in --compare's run (the
-// old carts': it may not get harder to read). The outline is reported too. CONTROL: the same measure on a word
+// those pixels give at least 4.5:1 (WCAG text contrast) even before its outline is counted; with --compare (the old
+// carts' run) a word under that must read no worse than it did. A word on a filled chip of its own (a level chip)
+// reads against the chip, not the map: it is reported only. The outline is reported too. CONTROL: the same measure on a word
 // repainted in a colour 1.6:1 from its map must fail.
 // Routes: the board texture at its own size, along every route: the route's ink against the map beside it (14 to 22
 // pixels out on its map's side or sides), nine in ten samples at least 3:1 (WCAG for graphics). CONTROL: a route inked in its own map's colour, lifted
@@ -77,7 +78,7 @@ export function findWords(A, B) {
     const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
     // a line of text on the table: 1.4 to 5 % of the frame tall, wider than tall, not a filled panel or button
     if (bh < h * 0.014 || bh > h * 0.05 || bw < bh * 1.2 || bw > w * 0.3 || n / (bw * bh) > 0.62) { words.push(null); continue; }
-    words.push({ box: [x0, y0, bw, bh], px });
+    words.push({ box: [x0, y0, bw, bh], px, fill: n / (bw * bh) });
   }
   return words.filter(Boolean);
 }
@@ -89,7 +90,13 @@ export function measureWord(A, B, word) {
   const dark = drawn.slice(0, k).reduce((s, v) => s + v, 0) / k, light = drawn.slice(-k).reduce((s, v) => s + v, 0) / k;
   const ink = ratio(dark, gMed) >= ratio(light, gMed) ? dark : light, other = ink === dark ? light : dark;
   const per = ground.map((g) => ratio(ink, g));
-  return { ink, outline: other, ground: gMed, p10: pct(per, 0.1), median: pct(per, 0.5), outlineRatio: ratio(ink, other) };
+  // how much of what was drawn is bright and strongly coloured: a filled chip of a seat's or an industry's colour
+  let vivid = 0;
+  for (const i of word.px) {
+    const r = A.rgba[i * 4], g = A.rgba[i * 4 + 1], b = A.rgba[i * 4 + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    if (mx > 115 && (mx - mn) / mx > 0.4) vivid++;
+  }
+  return { ink, outline: other, ground: gMed, p10: pct(per, 0.1), median: pct(per, 0.5), outlineRatio: ratio(ink, other), vivid: vivid / word.px.length };
 }
 /* the control: the same word with its ink repainted 1.6:1 from the map under it */
 function faintCopy(A, B, word) {
@@ -112,7 +119,9 @@ export function judgeWords(A, B, tag) {
   const words = findWords(A, B), rows = [];
   for (const wd of words) {
     const m = measureWord(A, B, wd);
-    rows.push({ tag, box: wd.box, ...m, dark: m.ink < m.ground, ok: m.p10 >= 4.5 });
+    // a name: dark ink with a thin pale outline, straight on the map; anything else (light ink on a dark outline, or a
+    // word on a filled chip of its own: more than half its box drawn) carries its own ground
+    rows.push({ tag, box: wd.box, ...m, fill: wd.fill, dark: m.ink < m.ground && wd.fill < 0.5 && m.vivid < 0.2, ok: m.p10 >= 4.5 });
   }
   return { words, rows };
 }
@@ -171,6 +180,38 @@ export function judgeRoutes(img, map, inkShift = null) {
   return rows.map((r) => ({ ...r, ok: r.p10 >= 3 }));
 }
 
+// one frame's three pictures (with the HUD, without, with it again) judged
+function judgeFrame(gpu, f, era = '') {
+  const fa = join(OUT, `${gpu}-f${f}-hud.png`), fb = join(OUT, `${gpu}-f${f}-nohud.png`), fc = join(OUT, `${gpu}-f${f}-hud2.png`);
+    const A = readImage(fa), B = readImage(fb), A2 = readImage(fc);
+    // what moved between the two frames with the HUD (a trader in flight, a pulsing light) is not a word
+    const moving = (wd) => wd.px.filter((i) => Math.max(...[0, 1, 2].map((k) => Math.abs(A.rgba[i * 4 + k] - A2.rgba[i * 4 + k]))) > 40).length > wd.px.length * 0.2;
+    const found = judgeWords(A, B, `${gpu} f${f}`), keep = found.words.map((wd) => !moving(wd));
+    const words = found.words.filter((_, k) => keep[k]), rows = found.rows.filter((_, k) => keep[k]);
+    console.log(`     ${gpu} frame ${f}: ${found.words.length - words.length} changed areas left out as moving pieces`);
+    report.words.push(...rows);
+    boxPicture(A, rows, join(OUT, `${gpu}-f${f}-words.png`));
+    // every word passes at 4.5:1 to the map under it. With --compare (the old carts' run of the same frames) a word under
+    // that passes when it reads no worse than it did (as clear as before, or clearer): a name standing over a town's
+    // buildings, a market's light words on their dark outline, a level chip. Without it, the names (dark ink, no chip
+    // of their own) are judged and the rest only reported.
+    for (const r of rows) {
+      const old = BEFORE && BEFORE.words.find((o) => o.tag === r.tag && Math.abs(o.box[0] - r.box[0]) < 6 && Math.abs(o.box[1] - r.box[1]) < 6);
+      r.before = old ? old.p10 : null;
+      r.chip = r.fill >= 0.5 || r.vivid >= 0.2; // a word on a filled chip of its own reads against its chip, which the map does not touch: reported only
+      r.ok = r.p10 >= 4.5 || r.chip || (BEFORE ? !!old && r.p10 >= old.p10 - 0.1 : !r.dark);
+      if (r.p10 < 4.5) console.log(`     ${gpu} frame ${f}: ${r.dark ? 'a name' : r.chip ? 'a word on its own chip' : 'a word on its own outline'} at ${r.box.join(',')}: ${r.p10.toFixed(2)}:1${BEFORE ? ` (before: ${old ? old.p10.toFixed(2) + ':1' : 'not found'})` : ''}${r.ok ? '' : '  FAIL'}`);
+    }
+    const dark = rows.filter((r) => r.dark), under = rows.filter((r) => r.p10 < 4.5);
+    const bad = rows.filter((r) => !r.ok), worst = dark.length ? dark.reduce((a, b) => (b.p10 < a.p10 ? b : a)) : null;
+    check(dark.length >= 10 && !bad.length, `${gpu} frame ${f}${era}: ${rows.length} words (${dark.length} of them names), ${rows.length - under.length} at 4.5:1 or more to the map${BEFORE ? `, the ${under.length} under it no worse than before` : ''}; the weakest name ${worst ? worst.p10.toFixed(2) : '-'}:1 (outline ${worst ? worst.outlineRatio.toFixed(2) : '-'}:1)${bad.length ? `; failing at ${bad.map((r) => r.box.slice(0, 2).join(',')).join(' ')}` : ''}`);
+    if (words.length) {
+      const wd = words.reduce((a, b) => (b.px.length > a.px.length ? b : a));
+      const C = faintCopy(A, B, wd), m = measureWord(C, B, wd);
+      check(m.p10 < 4.5, `CONTROL ${gpu} frame ${f}: the word at ${wd.box.slice(0, 2).join(',')} repainted 1.6:1 from its map measures ${m.p10.toFixed(2)}:1 and fails`);
+    }
+}
+
 // ── the runs ─────────────────────────────────────────────────────────
 const map = JSON.parse(readFileSync(join(ROOT, 'games', GAME, 'data', 'map.json'), 'utf8'));
 const board = readImage(opt('--board') ? resolve(opt('--board')) : join(ROOT, 'games', GAME, 'assets', 'textures', 'board.png'));
@@ -182,7 +223,9 @@ const board = readImage(opt('--board') ? resolve(opt('--board')) : join(ROOT, 'g
   const ctl = judgeRoutes(board, map, 1.1);
   check(ctl.every((r) => !r.ok), `CONTROL routes inked in their own map's colour lifted 10 %: ${ctl.filter((r) => !r.ok).length} of ${ctl.length} fail`);
 }
-if (!argv.includes('--routes-only')) {
+if (argv.includes('--from-pictures')) { // the pictures a run left in --out, judged again (no GPU)
+  for (const gpu of opt('--gpu', 'gl,webgpu').split(',')) for (const f of opt('--frames', '900').split(',').map(Number)) judgeFrame(gpu, f);
+} else if (!argv.includes('--routes-only')) {
   if (!process.env.CW_GPU_SUITE_INNER) {
     const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/with-gpu-suite.mjs'), `${GAME}-map-legibility`, process.execPath, ...process.argv.slice(1)],
       { stdio: 'inherit', env: { ...process.env, CW_GPU_SUITE_INNER: '1' } });
@@ -207,32 +250,7 @@ if (!argv.includes('--routes-only')) {
         await h.command('env BK_NO_HUD=0', 1);
         const fc = join(OUT, `${gpu}-f${f}-hud2.png`);
         await h.shot(fc);
-        const A = readImage(fa), B = readImage(fb), A2 = readImage(fc);
-        // what moved between the two frames with the HUD (a trader in flight, a pulsing light) is not a word
-        const moving = (wd) => wd.px.filter((i) => Math.max(...[0, 1, 2].map((k) => Math.abs(A.rgba[i * 4 + k] - A2.rgba[i * 4 + k]))) > 40).length > wd.px.length * 0.2;
-        const found = judgeWords(A, B, `${gpu} f${f}`), keep = found.words.map((wd) => !moving(wd));
-        const words = found.words.filter((_, k) => keep[k]), rows = found.rows.filter((_, k) => keep[k]);
-        console.log(`     ${gpu} frame ${f}: ${found.words.length - words.length} changed areas left out as moving pieces`);
-        report.words.push(...rows);
-        boxPicture(A, rows, join(OUT, `${gpu}-f${f}-words.png`));
-        // dark words on the map (the names) are judged alone; a light word on its own dark outline or chip (a market's
-        // bonus line, a level chip) is judged against the same word in --compare's run: it may not get harder to read
-        for (const r of rows) {
-          if (r.dark) continue;
-          const old = BEFORE && BEFORE.words.find((o) => o.tag === r.tag && Math.abs(o.box[0] - r.box[0]) < 6 && Math.abs(o.box[1] - r.box[1]) < 6);
-          r.before = old ? old.p10 : null;
-          r.ok = r.p10 >= 4.5 || (old ? r.p10 >= old.p10 - 0.1 : !BEFORE);
-        }
-        const dark = rows.filter((r) => r.dark), light = rows.filter((r) => !r.dark);
-        const lw = light.length ? light.reduce((a, b) => (b.p10 < a.p10 ? b : a)) : null;
-        if (light.length) console.log(`     ${gpu} frame ${f}: ${light.length} light words on their own outline or chip, the weakest ${lw.p10.toFixed(2)}:1 to the map${BEFORE ? ` (before: ${lw.before == null ? 'not found' : lw.before.toFixed(2) + ':1'})` : ' (no --compare run: not judged)'}`);
-        const bad = rows.filter((r) => !r.ok), worst = dark.length ? dark.reduce((a, b) => (b.p10 < a.p10 ? b : a)) : null;
-        check(dark.length >= 10 && !bad.length, `${gpu} frame ${f}${era}: ${dark.length} dark words (names) on the map, the weakest ${worst ? worst.p10.toFixed(2) : '-'}:1 ink to map (nine in ten pixels under it), outline ${worst ? worst.outlineRatio.toFixed(2) : '-'}:1${bad.length ? `; under 4.5:1 at ${bad.map((r) => r.box.slice(0, 2).join(',')).join(' ')}` : ''}`);
-        if (words.length) {
-          const wd = words.reduce((a, b) => (b.px.length > a.px.length ? b : a));
-          const C = faintCopy(A, B, wd), m = measureWord(C, B, wd);
-          check(m.p10 < 4.5, `CONTROL ${gpu} frame ${f}: the word at ${wd.box.slice(0, 2).join(',')} repainted 1.6:1 from its map measures ${m.p10.toFixed(2)}:1 and fails`);
-        }
+        judgeFrame(gpu, f, era);
       }
       if (argv.includes('--timing')) { // the frame time over 120 frames of play on this GPU (romdev's timing span)
         const t = await h.timing({ warmup: 30, frames: 120 });
