@@ -10,6 +10,7 @@
  *   CUPOLA_SEATS=p,c1,...   skip the menus (bk_lobby_test_start: p a person on a pad, h a hot seat, c0..c2 a CPU)
  *   CUPOLA_SEED=<n>         the match seed (default 2026, then the next for each rematch)
  *   CUPOLA_GIFTS=0|1        gifts off or on, skipping the setup card (unset: people choose on the setup card)
+ *   CUPOLA_HELP=0           no how-to card when a match begins (tooltip pictures)
  *   CUPOLA_NEWCOMER=1|lost  a test player on seat 0's pad who knows only what the screen shows (see newcomer_tick);
  *                           lost only walks the cursor (a control)
  *   BK_NO_HUD=1             the island alone (the launcher art's key frames)

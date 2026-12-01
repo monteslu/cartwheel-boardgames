@@ -183,5 +183,36 @@
       "bk.tip_zoom_missing": 0
     },
     "note": "every gift (on the seat panels and the gift panel of the seat to move) shows its emblem big in its tooltip. Control: the gifts lose their close-up, which must fail"
+  },
+  {
+    "name": "cupola-tips-rules",
+    "app": "cupola_auto",
+    "frames": 400,
+    "env": {
+      "CUPOLA_SEATS": "c1,c1,c1,c1",
+      "CUPOLA_SEED": "4",
+      "CUPOLA_GIFTS": "1",
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "CUPOLA_SEATS": "c1,c1,c1,c1",
+      "CUPOLA_SEED": "4",
+      "CUPOLA_GIFTS": "1",
+      "BK_TIP_SWEEP": "1",
+      "CUPOLA_TIP_DROP_RULE": "Keeper"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "cu.tip_rule_missing",
+      "cu.tip_rule_kinds"
+    ],
+    "expect": {
+      "cu.tip_rule_missing": 0,
+      "cu.tip_rule_kinds": 1
+    },
+    "note": "every gift tooltip (and so its close look) carries the gift rule in words from the rules data (cu_gift_text). Control: the Keeper gift (seat 1 at seed 4) loses its rule words, which must be counted"
   }
 ]

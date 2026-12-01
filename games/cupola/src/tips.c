@@ -17,6 +17,7 @@
 
 #include "art.h"
 #include "boardkit/bk_tip.h"
+#include "cartwheel/debug.h"
 #include "cartwheel/pick3d.h"
 #include "cartwheel/shell.h"
 #include "cartwheel/ui.h"
@@ -38,6 +39,18 @@ _Static_assert(R_COUNT <= BK_TIP_REGIONS_MAX, "cupola: too many tooltip regions"
 static bk_tip *TIP;
 static const cg_game *G;
 static void face(int thing, cw_rect r, void *user);
+
+/* The rule words check: a gift's tooltip (and so its close look) carries the gift's rule in words from the rules' own
+ * data (cu_gift_text). Every describe checks it: cu.tip_rule_missing counts the gifts whose words lack it,
+ * cu.tip_rule_kinds is 1 once a gift was checked. Control: CUPOLA_TIP_DROP_RULE=<gift name> empties that gift's rule
+ * words, which must be counted. */
+static int32_t RULE_MISSING, RULE_KINDS;
+static void rule_check(const bk_tip_text *t, const char *text) {
+  bool ok = false;
+  for (int i = 0; i < t->nlines; i++) ok |= text[0] && strstr(t->lines[i], text) != NULL;
+  RULE_KINDS |= 1;
+  if (!ok) RULE_MISSING++;
+}
 
 /* a seat's name: its side, numbered in teams */
 static void seat_name(const cu_state *s, int seat, char *buf, size_t cap) {
@@ -112,7 +125,7 @@ static void say_space(const cu_state *s, int c, bk_tip_text *x, bool builder_tit
     bk_tip_line(x, "Stands on %s", level_words(h));
     bk_tip_line(x, "Steps one space any way: up one level at most, down any number");
     for (int p = 0; p < s->players; p++)
-      if (cu_side_of(s, p) == side) seat_name(s, p, who, sizeof who), bk_tip_line(x, "Moved by %s (%s)", who, cg_seat_label(G, p));
+      if (cu_side_of(s, p) == side) seat_name(s, p, who, sizeof who), bk_tip_line(x, "Moved by %s (%s)", who, G->level[p] >= 0 ? "the computer" : "a person");
     if (h == 2) {
       bool threat = false;
       for (int d = 0; d < CU_CELLS; d++) threat |= cu_adjacent(c, d) && s->h[d] == 3 && cu_builder_at(s, d, NULL) < 0;
@@ -175,7 +188,9 @@ static void say_gift(const cu_state *s, int seat, bk_tip_text *x) {
   x->kind = "gift";
   x->accent = cupola_side_color(cu_side_of(s, seat));
   bk_tip_title(x, "%s: %s's gift", cu_gift_name(gg), who);
-  bk_tip_line(x, "%s", cu_gift_text(gg));
+  const char *drop = cw_test_env("CUPOLA_TIP_DROP_RULE");
+  bk_tip_line(x, "%s", drop && !strcmp(drop, cu_gift_name(gg)) ? "" : cu_gift_text(gg));
+  rule_check(x, cu_gift_text(gg));
   bk_tip_line(x, "It bends the rule only on %s's own turn", who);
   if (gg == CU_SIROCCO && s->blocker == seat && s->up_blocked) bk_tip_line(x, "In force now: rivals may not step up until %s's next turn", who);
   x->face = face;
@@ -189,13 +204,15 @@ static void say_seat(const cu_state *s, int seat, bk_tip_text *x) {
   x->kind = "seat";
   x->accent = cupola_side_color(side);
   bk_tip_title(x, "%s%s", who, !cu_terminal(s) && s->seat == seat ? ", to play" : "");
-  bk_tip_line(x, "Played by %s", G->level[seat] >= 0 ? cg_seat_label(G, seat) : "a person");
+  if (G->level[seat] >= 0) bk_tip_line(x, "Played by the computer, %s", G->level[seat] == 0 ? "Easy" : G->level[seat] == 1 ? "Normal" : "Hard");
+  else bk_tip_line(x, "Played by a person");
   if (s->players == 4) bk_tip_line(x, "Shares the %s builders with %s %d", cg_side_name(side), cg_side_name(side), 2 - seat / 2);
   if (!(s->alive >> side & 1)) bk_tip_line(x, "Out: it could not step and build when its turn came");
   else {
     int a = s->at[side][0], b = s->at[side][1];
     if (a < 0 && b < 0) bk_tip_line(x, "Its builders are not on the terrace yet");
-    else if (a >= 0 && b >= 0) bk_tip_line(x, "Builders on %s and %s", level_words(s->h[a]), level_words(s->h[b]));
+    else if (a >= 0 && b >= 0 && s->h[a] == s->h[b]) bk_tip_line(x, "Both builders on %s", level_words(s->h[a]));
+    else if (a >= 0 && b >= 0) bk_tip_line(x, "One builder on %s, the other on %s", level_words(s->h[a]), level_words(s->h[b]));
     else bk_tip_line(x, "One builder on %s, one still to set", level_words(s->h[a >= 0 ? a : b]));
   }
   if (G->gifts && s->gift[seat]) bk_tip_line(x, "Gift: %s, %s", cu_gift_name(s->gift[seat]), cu_gift_text(s->gift[seat]));
@@ -253,6 +270,8 @@ static void face(int thing, cw_rect r, void *user) {
 void cu_tips_init(const cg_game *g) {
   G = g;
   /* north is the rules and the shoulders page the choices here; west is free: the kit's default look button */
+  cw_debug_i32("cu.tip_rule_missing", &RULE_MISSING);
+  cw_debug_i32("cu.tip_rule_kinds", &RULE_KINDS);
   TIP = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .face_kinds = FACES, .radius = 40, .user = NULL });
 }
 

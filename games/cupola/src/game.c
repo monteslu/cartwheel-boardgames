@@ -6,6 +6,7 @@
 
 #include "boardkit/bk_shell.h"
 #include "cartwheel/core.h"
+#include "cartwheel/debug.h"
 #include "cartwheel/render2d.h"
 #include "cartwheel/shell.h"
 
@@ -130,7 +131,8 @@ static void begin_match(cg_game *g, int help) {
   g->last_serial = 0;
   bool person = false;
   for (int i = 0; i < g->players; i++) person = person || g->level[i] < 0;
-  g->help = help >= 0 ? help != 0 : person && g->matches == 0;
+  const char *hs = cw_test_env("CUPOLA_HELP"); /* test switch: 0, no how-to card when a match begins (tooltip pictures) */
+  g->help = help >= 0 ? help != 0 : person && g->matches == 0 && !(hs && !strcmp(hs, "0"));
   g->start_help = g->help;
 }
 
