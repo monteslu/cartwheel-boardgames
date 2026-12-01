@@ -16,6 +16,9 @@
 // goods row, from the lanes (the lines from the edges' middles to the station, the station itself aside) and from each
 // other, and the lowest point on the plaza (rl.town_base_mm 0: nothing floats or sinks). CONTROL that must fail: the same
 // measurement with the buildings 10% bigger (SMOKESTACK_TOWN_GROW=1.1) falls under the minimums.
+// The colour rings (rl.ring_px, each city's far corners; per city the first seen clear of its buildings): each ring at
+// least 3:1 against its edge lines. CONTROLS that must fail: the ring straight on the plaza under 3:1, and the far left
+// corner alone (where the rings were read before the bigger buildings) with plaza points on buildings.
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -67,29 +70,52 @@ async function run(gpu) {
     town_clear_mm: st['rl.town_clear_mm'], town_base_mm: st['rl.town_base_mm'], grown_clear_mm: grown };
   console.log(`${gpu}: ${JSON.stringify(m)}`);
   // the cities' colour rings on the table: each ring against the edge lines either side of it at least 3:1 (WCAG non-text
-  // contrast), read from the frame at the points the game projects (rl.ring_px). CONTROL that must fail: the same colours
-  // against the bare plaza (the old boundary) fall under 3:1 for the dark ring, so the measurement can tell.
+  // contrast), read from the frame at the points the game projects (rl.ring_px: per city, out from the centre through
+  // each of the ring's far left, far and far right corners, the plaza, the inner edge line, the ring and the outer edge
+  // line). A building can stand in front of a corner, so per city the first corner seen clear is measured: its plaza
+  // point is bare plaza (within TOL per channel of the median plaza: one material under one light), its ring point the
+  // city's ring colour (within TOL of the median of its three corners) and its two edge lines one shade (they are). Every
+  // city must have such a corner. CONTROLS that must fail: the ring straight on the plaza falls under 3:1 for the dark
+  // ring, so the contrast measurement can tell; the far left corner alone (where the rings were read before the bigger
+  // buildings) puts plaza points on buildings, so the clear-corner test can tell.
   const img = readImage(join(OUT, `${gpu}-table.png`)), sx = img.w / 1920, sy = img.h / 1080;
   const px = (x, y) => { const i = 4 * (Math.round(y * sy) * img.w + Math.round(x * sx)); return [img.rgba[i], img.rgba[i + 1], img.rgba[i + 2]]; };
   const lum = (c) => { const l = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * l(c[0]) + 0.7152 * l(c[1]) + 0.0722 * l(c[2]); };
   const ratio = (a, b) => { const x = lum(a) + 0.05, y = lum(b) + 0.05; return Math.max(x, y) / Math.min(x, y); };
+  const TOL = 24, near = (a, b) => a.every((v, c) => Math.abs(v - b[c]) <= TOL);
+  const median = (cs) => [0, 1, 2].map((c) => cs.map((x) => x[c]).sort((p, q) => p - q)[cs.length >> 1]);
   const rp = st['rl.ring_px'] || [];
-  let cities = 0, minEdge = Infinity, minPlaza = Infinity;
-  for (let k = 0; k < 16; k++) {
-    if (!(rp[k * 8] >= 0)) continue;
-    const pt = (i) => [rp[k * 8 + 2 * i], rp[k * 8 + 2 * i + 1]];
-    const [plaza, , ring] = [0, 1, 2, 3].map((i) => px(...pt(i)));
-    // each edge line is a few pixels wide: the pixel along the way from the ring's middle out to the plaza point (and to
-    // the outer point) that stands out most from the ring is the line's own colour
-    const across = (a, b) => { let best = null, br = 0; const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])); for (let t = 1; t <= n; t++) { const c = px(a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n), r = ratio(ring, c); if (r > br) br = r, best = c; } return [best, br]; };
-    const [inner, ri] = across(pt(2), pt(0)), [outer, ro] = across(pt(2), pt(3));
-    const e = Math.min(ri, ro), p = ratio(ring, plaza);
-    console.log(`  city ${k}: ring ${ring} inner ${inner} outer ${outer} plaza ${plaza}: edges ${e.toFixed(2)}:1, plaza ${p.toFixed(2)}:1`);
-    cities++, minEdge = Math.min(minEdge, e), minPlaza = Math.min(minPlaza, p);
+  const CORNER = ['far left', 'far', 'far right'];
+  const at = [];
+  for (let k = 0; k < 16; k++)
+    for (let ci = 0; ci < 3; ci++) {
+      const o = (k * 3 + ci) * 8;
+      if (!(rp[o] >= 0)) continue;
+      const pt = (i) => [rp[o + 2 * i], rp[o + 2 * i + 1]];
+      const [plaza, , ring] = [0, 1, 2, 3].map((i) => px(...pt(i)));
+      // each edge line is a few pixels wide: the pixel along the way from the ring's middle out to the plaza point (and to
+      // the outer point) that stands out most from the ring is the line's own colour
+      const across = (a, b) => { let best = null, br = 0; const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])); for (let t = 1; t <= n; t++) { const c = px(a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n), r = ratio(ring, c); if (r > br) br = r, best = c; } return [best, br]; };
+      const [inner, ri] = across(pt(2), pt(0)), [outer, ro] = across(pt(2), pt(3));
+      at.push({ k, ci, xy: pt(2), plaza, ring, inner, outer, edge: Math.min(ri, ro), onPlaza: ratio(ring, plaza) });
+    }
+  const plazaMed = median(at.map((x) => x.plaza));
+  const ks = [...new Set(at.map((x) => x.k))];
+  let minEdge = Infinity, minPlaza = Infinity;
+  const unseen = [];
+  for (const k of ks) {
+    const mine = at.filter((x) => x.k === k), ringMed = median(mine.map((x) => x.ring));
+    const pick = mine.find((x) => near(x.plaza, plazaMed) && near(x.ring, ringMed) && near(x.inner, x.outer));
+    for (const x of mine) console.log(`  city ${k} ${CORNER[x.ci]} at ${x.xy}: ring ${x.ring} inner ${x.inner} outer ${x.outer} plaza ${x.plaza}: edges ${x.edge.toFixed(2)}:1, plaza ${x.onPlaza.toFixed(2)}:1${x === pick ? '  <- measured' : ''}`);
+    if (!pick) { unseen.push(k); continue; }
+    minEdge = Math.min(minEdge, pick.edge), minPlaza = Math.min(minPlaza, pick.onPlaza);
   }
+  const farLeftOff = at.filter((x) => x.ci === 0 && !near(x.plaza, plazaMed)).map((x) => `city ${x.k} ${x.plaza}`);
   if (!MEASURE) {
-    check(cities >= 4 && minEdge >= 3, `${gpu}: every city ring (${cities}) stands out from its edge lines at least 3:1 (lowest ${minEdge.toFixed(2)}:1)`);
+    check(ks.length >= 4 && !unseen.length, `${gpu}: every city (${ks.length}) has a ring corner seen clear (bare plaza, its ring colour, both edge lines one shade)${unseen.length ? ': none for city ' + unseen.join(', ') : ''}`);
+    check(ks.length - unseen.length >= 4 && minEdge >= 3, `${gpu}: every city ring stands out from its edge lines at least 3:1 (lowest ${minEdge.toFixed(2)}:1)`);
     check(minPlaza < 3, `${gpu}: CONTROL: a ring straight on the plaza falls under 3:1 (lowest ${minPlaza.toFixed(2)}:1), so the check can fail`);
+    check(farLeftOff.length > 0, `${gpu}: CONTROL: at the far left corner alone plaza points land on buildings (${farLeftOff.join('; ') || 'none'}), so the clear-corner test can fail`);
   }
   await shoot('city', 650, 'SMOKESTACK_CAM=city SMOKESTACK_CLEAN=1');
   const tr = await shoot('train', 1150, 'SMOKESTACK_CAM=train SMOKESTACK_CLEAN=1');

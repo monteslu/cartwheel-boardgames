@@ -14,9 +14,10 @@ typedef struct rl_view_stats {
    * (not the station) and another building, a footprint's rectangle each; and the lowest building point against the
    * plaza (view.c town_clearance) */
   int32_t town_clear_mm[4], town_base_mm;
-  /* per settlement that is a city (else -1s): screen points (1920x1080) of its plaza, the ring's inner edge line, the
-   * ring and its outer edge line, along the ring's far left corner (tests/smokestack-models.mjs reads the colours there) */
-  int32_t ring_px[16 * 8];
+  /* per settlement that is a city (else -1s), for each of the ring's far left, far and far right corners: screen points
+   * (1920x1080) of its plaza, the ring's inner edge line, the ring and its outer edge line, out from the centre through
+   * that corner (ring_points; tests/smokestack-models.mjs reads the colours there) */
+  int32_t ring_px[16 * 3 * 8];
 } rl_view_stats;
 
 void rl_view_init(cw_tree *tree, cw_node world, cw_node cam, rl_game *g);

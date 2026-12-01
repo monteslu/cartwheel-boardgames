@@ -171,7 +171,7 @@ static void init(void *user) {
   cw_debug_i32("rl.town_mm", &V.town_mm);
   cw_debug_i32("rl.town_px", &V.town_px);
   cw_debug_i32("rl.loco_tris", &V.loco_tris);
-  cw_debug_field("rl.ring_px", (void *)rl_view_stats_get()->ring_px, CW_DBG_I32, 16 * 8);
+  cw_debug_field("rl.ring_px", (void *)rl_view_stats_get()->ring_px, CW_DBG_I32, 16 * 3 * 8);
   cw_debug_field("rl.town_clear_mm", (void *)rl_view_stats_get()->town_clear_mm, CW_DBG_I32, 4);
   cw_debug_field("rl.town_base_mm", (void *)&rl_view_stats_get()->town_base_mm, CW_DBG_I32, 1);
   cw_debug_i32("rl.target", &V.target);

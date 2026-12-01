@@ -989,21 +989,28 @@ static void model_stats(void) {
   RV.stats.town_mm = (int32_t)lround(mm / n), RV.stats.town_px = (int32_t)lround(px / n);
 }
 
+/* rl.ring_px: per city, for each of the ring's three far corners (far left, far, far right: the neighbouring hexes, some
+ * raised, lie behind them), four screen points along a line out from the centre through the corner (the plaza, the inner
+ * edge line, the ring, the outer edge line) for tests/smokestack-models.mjs to read the colours at. A building can stand
+ * in front of a corner's points (the bigger buildings cover the far left corner's plaza in some cities): the test takes,
+ * city by city, a corner it sees clear */
 static void ring_points(void) {
   const rl_state *s = rl_game_state(RV.g);
   const rl_map_def *m = rl_map(s->map);
-  static const float R[4] = { 0.72f, 0.78f, 0.865f, 0.95f };
+  static const float R[4] = { 0.72f, 0.78f, 0.865f, 0.95f }, CORNERS[3] = { 210, 270, 330 };
   cw_rect vp = { 0, 0, 1920, 1080 };
-  float a = 210.0f * (float)M_PI / 180.0f; /* the far left corner: no goods cube or building between it and the camera */
   for (int k = 0; k < 16; k++)
-    for (int i = 0; i < 4; i++) {
-      int32_t *o = &RV.stats.ring_px[k * 8 + i * 2];
-      o[0] = o[1] = -1;
-      if (k >= m->nset || s->set_kind[k] != RL_CITY) continue;
-      t3_vec3 c = rl_hex_at(s->map, m->set_hex[k], 0.0045f);
-      t3_vec3 p = { c.x + cosf(a) * R[i] * RL_HEX_SIZE, c.y, c.z + sinf(a) * R[i] * RL_HEX_SIZE };
-      cw_vec2 q = cw_camera3d_world_to_screen(RV.cam, vp, p, NULL);
-      o[0] = (int32_t)lroundf(q.x), o[1] = (int32_t)lroundf(q.y);
+    for (int ci = 0; ci < 3; ci++) {
+      float a = CORNERS[ci] * (float)M_PI / 180.0f;
+      for (int i = 0; i < 4; i++) {
+        int32_t *o = &RV.stats.ring_px[(k * 3 + ci) * 8 + i * 2];
+        o[0] = o[1] = -1;
+        if (k >= m->nset || s->set_kind[k] != RL_CITY) continue;
+        t3_vec3 c = rl_hex_at(s->map, m->set_hex[k], 0.0045f);
+        t3_vec3 p = { c.x + cosf(a) * R[i] * RL_HEX_SIZE, c.y, c.z + sinf(a) * R[i] * RL_HEX_SIZE };
+        cw_vec2 q = cw_camera3d_world_to_screen(RV.cam, vp, p, NULL);
+        o[0] = (int32_t)lroundf(q.x), o[1] = (int32_t)lroundf(q.y);
+      }
     }
 }
 
