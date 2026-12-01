@@ -403,6 +403,7 @@ void view_init(cw_tree *t) {
   t3_release(bg);
   t3_material *paint = matte(0xffffff, 0.88f);
   t3_material_set_map(paint, texture("textures/board.png"));
+  paint->color = (t3_color){ 0.72f, 0.72f, 0.72f }; /* the painted regions a shade deeper, so pawns, stones and cards stand off them */
   t3_geometry *pg = t3_plane_geometry_new(18.0f, 10.0f, 1, 1);
   flip_v(pg);
   cw_node face = mesh_node(V.root, "BoardFace", pg, paint, false, true);
