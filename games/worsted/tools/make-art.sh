@@ -14,7 +14,8 @@ if [ "${1:-}" = --shots-inner ]; then # (inside the GPU lock)
   s() { node "$ROOT/scripts/romdev-shot.mjs" "$@"; }
   s "$AUTO" ${F1:-330} "$OUT/play-1.png" WORSTED_SEED=5
   s "$AUTO" ${F2:-760} "$OUT/play-2.png" WORSTED_SEED=9 WORSTED_SEATS=c1,c2,c0,c1
-  s "$GAME" ${F3:-150} "$OUT/play-3.png" WORSTED_SEED=9 WORSTED_SEATS=p,c1,c2 WORSTED_HELP=0
+  # (BK_TIP_POINTER rests a mouse on the bare table right of the hand, so no tooltip covers the ringed spaces)
+  s "$GAME" ${F3:-150} "$OUT/play-3.png" WORSTED_SEED=9 WORSTED_SEATS=p,c1,c2 WORSTED_HELP=0 BK_TIP_POINTER=0.93,0.8
   s "$AUTO" ${F4:-700} "$OUT/play-4.png" WORSTED_SEED=5 WORSTED_SEATS=c2,c0
   s "$AUTO" ${FK:-780} "$OUT/key-0.png" --size 3840x2160 WORSTED_SEED=9 WORSTED_SEATS=c1,c2,c0,c1 BK_NO_HUD=1
   exit 0
@@ -31,8 +32,9 @@ convert -size 3400x760 xc:none -font "$FONT" -pointsize 500 -gravity center -ker
   -fill "#f4e6c2" -stroke "#f4e6c2" -strokewidth 3 -annotate +0+0 "WORSTED" \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 for i in 1 2 3 4; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$i.jpg"; done
-# the cover: a portrait of the mill towns in play, the name across the top
-convert "$OUT/key-0.png" -crop ${COVER_W:-1000}x${COVER_H:-1500}+${COVER_X:-1350}+${COVER_Y:-330} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
+# the cover: a portrait of the mill towns in play, the name across the top over the table above the map, clear of the
+# buildings and trains
+convert "$OUT/key-0.png" -crop ${COVER_W:-1000}x${COVER_H:-1500}+${COVER_X:-1350}+${COVER_Y:-20} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -15x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -8x-5 -fill "rgba(0,0,0,0.45)" -draw "rectangle 0,400 1920,680" \

@@ -17,8 +17,8 @@ if [ "${1:-}" = --shots-inner ]; then # (inside the GPU lock)
   printf '%s' '[{"frame":200,"buttons":["south"]},{"frame":203,"buttons":[]},{"frame":240,"buttons":["left"]},{"frame":243,"buttons":[]},{"frame":262,"buttons":["left"]},{"frame":265,"buttons":[]},{"frame":290,"buttons":["south"]},{"frame":293,"buttons":[]}]' > "$OUT/turn.json"
   CW_PROJECT_ROOT="$ROOT" node "$ROOT/deps/cartwheel-engine/tools/run-cart.mjs" --host romdev --app sunpeaktrail --frames 340 \
     --shot "$OUT/play-0.png" --env '{"SUNPEAKTRAIL_SEATS":"p:c1:c1","SUNPEAKTRAIL_ROUTE":"0","SUNPEAKTRAIL_SEED":"21"}' --gpu webgpu --input "$OUT/turn.json" > /dev/null
-  s "${SHOT1:-2600}" "$OUT/play-1.png" SUNPEAKTRAIL_SEED=4
-  s "${SHOT2:-5200}" "$OUT/play-2.png" SUNPEAKTRAIL_SEED=4
+  s "${SHOT1:-2500}" "$OUT/play-1.png" SUNPEAKTRAIL_SEED=4
+  s "${SHOT2:-5300}" "$OUT/play-2.png" SUNPEAKTRAIL_SEED=4
   s "${SHOT3:-1200}" "$OUT/play-3.png" SUNPEAKTRAIL_SEED=8 SUNPEAKTRAIL_ROUTE=1
   s "${KEY:-1800}" "$OUT/key-0.png" --size 3840x2160 BK_NO_HUD=1 SUNPEAKTRAIL_SEED=4
   for f in play-0 play-1 play-2 play-3 key-0; do [ -s "$OUT/$f.png" ] || { echo "make-art: no frame $f" >&2; exit 1; }; done
