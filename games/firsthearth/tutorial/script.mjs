@@ -316,7 +316,6 @@ export const targets = {
   cards: { box: [340, 475, 580, 145] },
   buildings: { box: [995, 490, 630, 125] },
   infoLine: { box: [255, 635, 1410, 56] },
-  options: { box: [480, 520, 960, 210] },
   rollLine: { box: [520, 115, 880, 64] },
   panels: { box: [495, 12, 925, 100] },
   myPanel: { box: [495, 12, 455, 100] },
@@ -363,7 +362,7 @@ export const scenes = [
   { id: 'home', clip: { capture: 'main', from: fromMark('main', 'card', 5650, 6), to: fromMark('main', 'bought', 5860), speed: 0.5 }, lines: [
     { text: 'Second, bring your kin home. At each gathering place, roll a die for every kin there.', ring: 'rollLine' },
     { text: 'Every three pips at the forest make one wood. Clay needs four, stone five, gold six, and food needs only two, at the hunting grounds.', ring: 'gather' },
-    { text: 'Then pay for each card or building your kin visited, or let it go.', ring: 'options' },
+    { text: 'Then pay for each card or building your kin visited, or let it go.', ring: ['cards', 'buildings'] },
   ] },
   { id: 'feed', clip: { capture: 'main', from: fromMark('main', 'bought', 5866), to: fromMark('main', 'round 2', 6300, 388), speed: 0.5 }, lines: [
     { text: 'Third, feed your village. Your field gives its food first, then each kin eats one.', ring: 'myPanel' },
