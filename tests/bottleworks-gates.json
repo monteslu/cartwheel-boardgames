@@ -205,5 +205,30 @@
       "bk.tip_zoom_missing": 0
     },
     "note": "every factory tile and order tile tooltip shows its face big. Control: the order tiles close-up removed must fail"
+  },
+  {
+    "name": "bottleworks-tip-rules",
+    "app": "bottleworks_auto",
+    "frames": 120,
+    "env": {
+      "BK_TIP_RULES": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "tile7"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_rules",
+      "bk.tip_rules_missing",
+      "bk.tip_rules_ok"
+    ],
+    "expect": {
+      "bk.tip_rules_ok": 1
+    },
+    "note": "the rules in words: every factory tile says what it bottles, stores, draws and needs (each number from the tile data the rules read), where it goes and the robot limit; every order tile says that lower numbers act first and its discount. Control: one tile left without its rule words must fail"
   }
 ]

@@ -62,20 +62,59 @@ static void tile_words(int tile, bk_tip_text *t) {
   t->kind = "tile";
   t->accent = cw_hex((BW_KIND_RGB[d->kind] << 8) | 0xff);
   bk_tip_title(t, "%s", title);
+  char item[16];
+  snprintf(item, sizeof item, "tile%d", tile);
+  bool drop = bk_tip_rule_dropped(item); /* the rules check's control */
   bw_tile_lines(d, lines);
-  for (int i = 0; i < 4 && lines[i][0]; i++) bk_tip_line(t, "%s", lines[i]);
-  if (d->flags & BW_TF_SPARE) bk_tip_line(t, "A spare tile (the white dot): in the first round's market");
+  for (int i = 0; i < 4 && lines[i][0] && !drop; i++) bk_tip_line(t, "%s", lines[i]);
+  if (d->flags & BW_TF_SPARE && !drop) bk_tip_line(t, "A spare tile (the white dot): in the first round's market");
   bk_tip_card(t, tile);
 }
 
 static void order_words(int n, bk_tip_text *t) {
   t->kind = "order";
   bk_tip_title(t, "Order tile %d", n);
-  bk_tip_line(t, "Lower numbers act first in the market, building and the shift");
+  char item[16];
+  snprintf(item, sizeof item, "order%d", n);
   int d = bw_discount(n);
-  if (d) bk_tip_line(t, "%d cash off every tile bought and every temp hired", d);
-  else bk_tip_line(t, "No discount");
+  if (!bk_tip_rule_dropped(item)) {
+    bk_tip_line(t, "Lower numbers act first in the market, building and the shift");
+    if (d) bk_tip_line(t, "%d cash off every tile bought and every temp hired", d);
+    else bk_tip_line(t, "No discount");
+  }
   bk_tip_card(t, BW_FACE_ORD0 + n);
+}
+
+/* the rules check (BK_TIP_RULES=1): every factory tile and order tile says its rule, every number from the rules' data */
+static void rules_check(void) {
+  bk_tip_rules_reset();
+  char item[16], need[48];
+  for (int i = 0; i < BW_NTILE; i++) {
+    const bw_tile_def *d = &BW_TILE[i];
+    bk_tip_text t;
+    memset(&t, 0, sizeof t);
+    tile_words(i, &t);
+    snprintf(item, sizeof item, "tile%d", i);
+    if (d->store) snprintf(need, sizeof need, "%d crate", d->store), bk_tip_rule_expect(&t, item, need);
+    if (d->bottle) snprintf(need, sizeof need, "%d batch", d->bottle), bk_tip_rule_expect(&t, item, need);
+    if (d->kind == BW_SAVER) snprintf(need, sizeof need, "saves %d power", d->power), bk_tip_rule_expect(&t, item, need), bk_tip_rule_expect(&t, item, "saver bay");
+    else if (d->kind != BW_RACK) snprintf(need, sizeof need, "draws %d power", d->power), bk_tip_rule_expect(&t, item, need);
+    if (d->kind == BW_RACK) bk_tip_rule_expect(&t, item, "no crew no power");
+    if (d->kind == BW_BOTTLER) snprintf(need, sizeof need, "needs %d crew", d->crew), bk_tip_rule_expect(&t, item, need);
+    if (d->kind == BW_CREWBOT) snprintf(need, sizeof need, "work of %d crew", d->crew), bk_tip_rule_expect(&t, item, need);
+    if (d->kind == BW_DESK) snprintf(need, sizeof need, "%d fewer crew", d->crew), bk_tip_rule_expect(&t, item, need), bk_tip_rule_expect(&t, item, "desk bay");
+    if (d->kind == BW_ARM || d->kind == BW_CREWBOT) bk_tip_rule_expect(&t, item, "one robot per running bottler");
+    if (d->flags & BW_TF_SPARE) bk_tip_rule_expect(&t, item, "spare");
+  }
+  for (int n = 1; n <= BW_ORDER_TILES; n++) {
+    bk_tip_text t;
+    memset(&t, 0, sizeof t);
+    order_words(n, &t);
+    snprintf(item, sizeof item, "order%d", n);
+    bk_tip_rule_expect(&t, item, "lower numbers act first");
+    if (bw_discount(n)) snprintf(need, sizeof need, "%d cash off every tile every temp", bw_discount(n)), bk_tip_rule_expect(&t, item, need);
+    else bk_tip_rule_expect(&t, item, "no discount");
+  }
 }
 
 /* the words for a thing (a target's or a region's) */
@@ -293,6 +332,7 @@ void bw_tips_hide(float dt) {
 }
 
 void bw_tips_draw(float dt) {
+  if (bk_tip_rules_on()) rules_check();
   bw_game *g = BV.g;
   const bw_state *s = bw_game_state(g);
   cw_vec2 sz = cw_r2d_canvas_size();
