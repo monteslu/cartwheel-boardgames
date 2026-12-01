@@ -237,6 +237,11 @@ static void tips_draw(const nf_state *s, float dt, bool covered) {
   }
   int turn = tip_turn();
   bool person = turn >= 0 && !nf_game_is_cpu(&V.g, turn);
+  if (person) { /* the person's own mat: name plate, stones and ledger stay in view */
+    t3_vec3 m = nf_mat_pos(s->players, turn);
+    cw_rect r = proj(m, NF_MAT_W * 0.5f, NF_MAT_D * 0.5f);
+    bk_tip_keepout(TIP, cw_rect_make(r.x, r.y - 56 * u, r.w, r.h + 56 * u));
+  }
   if (tip_lot.w > 0) bk_tip_keepout(TIP, tip_lot);
   bk_tip_keepout(TIP, cw_rect_make(cs.x * 0.15f, 100 * u, cs.x * 0.7f, 60 * u)); /* the line of whose move it is */
   bk_tip_draw(TIP, V.g.sel, person ? turn : -1, dt);
