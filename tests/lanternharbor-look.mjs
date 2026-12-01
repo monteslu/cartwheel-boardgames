@@ -86,12 +86,20 @@ function boatRatio(im, row, deck) { /* the deck (the fore deck's patch when the 
   return ratio(hull, water);
 }
 
-async function capture(app, gpu, frame, tag, env = '') {
+// untilPrompt: step on in ranges of 10 frames (at most 300) until the prompt line shows: when the CPUs act depends on
+// the seats' layout (they steer by the screen), so a fixed frame may land between turns
+async function capture(app, gpu, frame, tag, env = '', untilPrompt = false) {
   const h = await openCart(app, { gpu, seed: 1, tag: `look-${tag}-${gpu}` });
   const file = join(OUT, `${gpu}-${tag}.png`);
   try {
     if (env) await h.command(`env ${env}`);
     await h.step(frame - h.frame);
+    const PROMPT = ROWS.indexOf('prompt') * 4;
+    for (let k = 0; untilPrompt && k < 30; k++) {
+      const look = (await h.state())['game.look_px'] || [];
+      if (look[PROMPT] >= 0) break;
+      await h.step(10);
+    }
     await h.shot(file);
     const st = await h.state();
     const c = { file, look: st['game.look_px'] || [], players: st['game.players'], round: st['game.round'] };
@@ -159,7 +167,7 @@ for (const [i, s] of SEATS.entries()) {
 
 for (const gpu of gpusArg(process.argv)) {
   const four = await capture('lanternharbor_auto', gpu, 2100, 'four-seats');
-  const three = await capture('lanternharbor', gpu, 1900, 'three-seats', 'LANTERNHARBOR_SEATS=c1,c1,c1 LANTERNHARBOR_SEED=1 LANTERNHARBOR_FAST=1');
+  const three = await capture('lanternharbor', gpu, 1900, 'three-seats', 'LANTERNHARBOR_SEATS=c1,c1,c1 LANTERNHARBOR_SEED=1 LANTERNHARBOR_FAST=1', true);
   const title = await capture('lanternharbor', gpu, 400, 'title');
   const dusk = await capture('lanternharbor_auto', gpu, 2100, 'four-seats-dusk-control', 'LANTERNHARBOR_LOOK=dusk');
   await closeUp(gpu, 'lanternharbor_auto', 2100);
