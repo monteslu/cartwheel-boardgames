@@ -24,7 +24,7 @@ const T = {
   order: { dur: 22.4, at: [0.6, 7.08, 13.78, 19.19] },
   market: { dur: 18.49, at: [0.6, 7.67, 14.21] },
   build: { dur: 17.23, at: [0.6, 7.36, 10.9] },
-  hire: { dur: 6.66, at: [0.6] },
+  hire: { dur: 10.91, at: [0.6, 6.31] },
   shift: { dur: 17.93, at: [0.6, 5.1, 12.45, 15.6] },
 };
 const fr = (s) => Math.round(s * 60);
@@ -33,6 +33,22 @@ const fr = (s) => Math.round(s * 60);
 const PH = { pick: 2, bid: 3, pledge: 4, market: 5, extra: 6, build: 7, place: 8, hire: 9, run: 10, power: 11, over: 12 };
 const mine = (s) => s['bw.turn'] === 0 && !s['bw.help'] && s['bw.ntargets'] > 0 && s['bw.phase'] !== PH.over;
 const FRAMES = 10200;
+const HIRE = 13; // bw.tkind of a hire plate (game.c BW_KIND_KEYS)
+
+/** walk the cursor with the d-pad to target t, toward it on the screen (bw.tpx), one press every few frames */
+async function walkTo(play, t) {
+  const tried = new Set();
+  for (let n = 0; n < 20; n++) {
+    const s = await play.state(), cur = s['bw.cursor'];
+    if (cur === t) return;
+    const dx = s['bw.tpx'][2 * t] - s['bw.tpx'][2 * cur], dy = s['bw.tpx'][2 * t + 1] - s['bw.tpx'][2 * cur + 1];
+    const order = Math.abs(dx) >= Math.abs(dy) ? [dx > 0 ? 'right' : 'left', dy > 0 ? 'down' : 'up'] : [dy > 0 ? 'down' : 'up', dx > 0 ? 'right' : 'left'];
+    const b = order.find((x) => !tried.has(`${cur}:${x}`)) || order[0];
+    tried.add(`${cur}:${b}`);
+    await play.tap(b, { after: 8, settle: 6 });
+  }
+  throw new Error(`build: the cursor never reached target ${t}`);
+}
 
 /** one scene's steps: a failure marks the scene missed and the build carries on */
 async function scene(play, name, fn) {
@@ -65,20 +81,23 @@ async function part(play, name, phases, dur, notBefore = 0) {
 }
 
 export const captures = {
-  // One person (Cherry) on one pad against a Normal computer works (Blueberry), seed 11: the how-to-play card read
+  // One person (Cherry) on one pad against a Normal computer works (Blueberry), seed 32: the how-to-play card read
   // over the goal scene, then round 1 part by part. In each part the person waits on the narration, then takes the
-  // choice the cursor starts on (the game's suggestion) for every choice that part brings. The round pays, and round 2
-  // begins.
+  // choice the cursor starts on (the game's suggestion) for every choice that part brings, except the hire: she ends
+  // the order part on tile 8 (a discount of three) with cash left for a temp, so she hires one for four. Seed 32 was
+  // picked with a headless run of the rules and the computer (several search seeds): that hire is open in each. The
+  // round pays, and round 2 begins.
   main: {
     app: 'bottleworks',
     seed: 1,
-    env: { BOTTLEWORKS_SEATS: 'p,c1', BOTTLEWORKS_SEED: '11' },
+    env: { BOTTLEWORKS_SEATS: 'p,c1', BOTTLEWORKS_SEED: '32' },
     log: LOG,
     frames: FRAMES,
-    pad: [[919, 'south'], [3770, 'south'], [3839, 'south'], [4879, 'south'], [4948, 'south'], [5017, 'south'], [6038, 'south'], [6107, 'south'], [6176, 'south'], [7695, 'south']],
+    pad: [[919, 'south'], [3770, 'south'], [3839, 'south'], [3944, 'south'], [4013, 'south'], [4981, 'south'], [5050, 'south'], [5119, 'south'], [5579, 'south'], [5648, 'south'], [5717, 'south'], [6534, 'right'], [6706, 'south'], [7746, 'south']],
     expect: [
       { frame: 120, state: { 'bw.help': 1, 'bw.round': 1 }, why: 'the how-to-play card' },
       { frame: FRAMES, state: { 'bw.round': (v) => v >= 2, 'bw.pad_kinds': (v) => v[5] >= 1 && v[14] >= 1, 'bw.cash': (v) => v[0] !== 18 }, why: 'round 1 played through: tiles to market, a shift run, the works paid' },
+      { frame: FRAMES, state: { 'bw.pad_kinds': (v) => v[HIRE] >= 1 }, why: 'Cherry hired a temp from the pad' },
     ],
     shots: Array.from({ length: 22 }, (_, k) => 200 + 460 * k),
     async build(play) {
@@ -94,8 +113,42 @@ export const captures = {
       let S = TB + fr(T.table.dur);
       await scene(play, 'order', async () => { S = await part(play, 'order', [PH.pick, PH.bid, PH.pledge], T.order.dur, S); });
       await scene(play, 'market', async () => { S = await part(play, 'market', [PH.market, PH.extra], T.market.dur, S + fr(T.order.dur)); });
-      await scene(play, 'build', async () => { S = await part(play, 'build', [PH.build, PH.place], T.build.dur, S + fr(T.market.dur)); });
-      await scene(play, 'hire', async () => { S = await part(play, 'hire', [PH.hire], T.hire.dur, S + fr(T.build.dur)); });
+      // build: Blueberry (order tile 1) builds and hires first, then Cherry takes the suggestion for each choice (in
+      // seed 32: a bottler, set in a bay, then done building), and her hire decision comes up
+      await scene(play, 'build', async () => {
+        await play.waitFor((x) => x['bw.round'] > 1 || x['bw.phase'] >= PH.build, { every: 2, what: 'the build part', limit: 4000 });
+        if ((await play.now()) < S + fr(T.market.dur)) await play.until(S + fr(T.market.dur));
+        S = await play.now();
+        await play.mark('scene build');
+        let first = true;
+        for (let n = 0; n < 12; n++) {
+          const s = await play.waitFor((x) => x['bw.round'] > 1 || mine(x), { every: 2, what: 'a choice in build', limit: 3000 });
+          if (s['bw.round'] > 1) throw new Error('build: round 1 ended before Cherry hired');
+          if (s['bw.phase'] === PH.hire) return;
+          await play.wait(4);
+          if (!mine(await play.state())) continue;
+          const want = first ? S + fr(T.build.at[1]) : (await play.now()) + 50;
+          first = false;
+          if (want - 4 > (await play.now())) await play.until(want - 4);
+          await play.tap('south', { after: 4, settle: 12 });
+        }
+        throw new Error('build: no hire decision for Cherry');
+      });
+      // hire: Cherry's order tile 8 takes three off the price, so a temp costs four; she walks to Hire 1 and takes it
+      await scene(play, 'hire', async () => {
+        await play.waitFor((x) => mine(x) && x['bw.phase'] === PH.hire, { every: 2, what: "Cherry's hire decision", limit: 600 });
+        if ((await play.now()) < S + fr(T.build.dur)) await play.until(S + fr(T.build.dur));
+        S = await play.now();
+        await play.mark('scene hire');
+        const s = await play.state();
+        const plates = s['bw.tkind'].map((k, t) => (k === HIRE ? t : -1)).filter((t) => t >= 0);
+        if (plates.length < 2) throw new Error(`build: no temp she can pay for (cash ${s['bw.cash'][0]})`);
+        await play.until(S + fr(T.hire.at[1] - 0.4));
+        await walkTo(play, plates[1]);
+        await play.tapAt(S + fr(T.hire.at[1] + 2.6), 'south', { settle: 12 });
+        await play.waitFor((x) => x['bw.pad_kinds'][HIRE] >= 1, { every: 2, what: 'the hire', limit: 120 });
+        await play.mark('hired');
+      });
       await scene(play, 'shift', async () => { S = await part(play, 'shift', [PH.run], T.shift.dur, S + fr(T.hire.dur)); });
       // the power tile and the pay: round 2 begins
       await scene(play, 'pay', async () => {
@@ -108,8 +161,9 @@ export const captures = {
       await play.mark('end');
     },
   },
-  // The same match to its end with short waits (no how-to-play card): the person confirms what the cursor offers every
-  // few frames, the computer plays its own way; the fifth round pays double and the results card shows.
+  // Another match (seed 11) to its end with short waits (no how-to-play card): the person confirms what the cursor
+  // offers every few frames, the computer plays its own way; the fifth round pays double and the results card shows,
+  // the person ahead (186 to 145 when built).
   ending: {
     app: 'bottleworks',
     seed: 1,
@@ -119,6 +173,7 @@ export const captures = {
     pad: [[8, 'south'], [23, 'south'], [38, 'south'], [53, 'south'], [68, 'south'], [83, 'south'], [98, 'south'], [113, 'south'], [128, 'south'], [143, 'south'], [158, 'south'], [173, 'south'], [188, 'south'], [203, 'south'], [218, 'south'], [233, 'south'], [248, 'south'], [263, 'south'], [278, 'south'], [293, 'south'], [308, 'south'], [323, 'south'], [338, 'south'], [353, 'south'], [368, 'south'], [383, 'south'], [398, 'south'], [413, 'south'], [428, 'south'], [443, 'south'], [458, 'south'], [473, 'south'], [488, 'south'], [503, 'south'], [518, 'south'], [533, 'south'], [548, 'south'], [563, 'south'], [578, 'south'], [593, 'south'], [608, 'south'], [623, 'south'], [638, 'south'], [653, 'south'], [668, 'south'], [683, 'south'], [698, 'south'], [713, 'south'], [728, 'south'], [743, 'south'], [758, 'south'], [773, 'south'], [788, 'south'], [803, 'south'], [818, 'south'], [833, 'south'], [848, 'south'], [863, 'south'], [878, 'south'], [893, 'south'], [908, 'south'], [923, 'south'], [938, 'south'], [953, 'south'], [968, 'south'], [983, 'south'], [998, 'south'], [1013, 'south'], [1028, 'south'], [1043, 'south'], [1058, 'south'], [1073, 'south']],
     expect: [
       { frame: 1600, state: { 'bw.phase': PH.over, 'bw.games_done': 1, 'bw.winner': (v) => v === 0 || v === 1 }, why: 'five rounds played, a winner' },
+      { frame: 1600, state: { 'bw.cash': (v) => v[0] > v[1] }, why: 'the person ends ahead, not a computer blowout' },
     ],
     shots: [800, 950, 1050, 1150, 1300, 1550],
     async build(play) {
@@ -179,26 +234,27 @@ export const scenes = [
     { text: 'You always keep one crew back from a bid, and the crew you bid wait on the tile until the shift.', ring: 'panelCherry', caption: 'bottom' },
     { text: 'The last player takes the last tile for nothing.', ring: 'status', caption: 'top' },
   ] },
-  { id: 'market', clip: { capture: 'main', from: 3926 }, lines: [
+  { id: 'market', clip: { capture: 'main', from: 4028 }, lines: [
     { text: 'Second, the market. In order, you bring one tile to the belt for every free crew: the cheapest tile of any column.', ring: 'supply' },
     { text: 'The columns hold crate racks, bottlers, robot arms, crew bots, control desks and power savers.', ring: 'supply' },
     { text: 'In the first round, three spare tiles wait on the belt as well.', ring: 'belt' },
   ] },
-  { id: 'build', clip: { capture: 'main', from: 5160 }, lines: [
+  { id: 'build', clip: { capture: 'main', from: 5137 }, lines: [
     { text: 'Third, build. Each free crew buys one tile from the belt, to set in an empty bay, or to keep for later.', ring: [{ target: 'belt', for: 3.0 }, { target: 'floorCherry', at: 3.2 }] },
     { text: 'A crew can also tear down a tile you no longer want.', ring: 'floorCherry' },
     { text: 'A tile you kept goes into a bay later for no crew at all. The last two bays cost ten to open.', ring: 'floorCherry' },
   ] },
-  { id: 'hire', clip: { capture: 'main', from: 6330 }, lines: [
+  { id: 'hire', clip: { capture: 'main', from: 6171 }, lines: [
     { text: 'Then you may take on up to two temps for next round. Each one costs seven, less your discount.', ring: 'panelCherry', caption: 'bottom' },
+    { text: 'Cherry\'s order tile takes three off, so she hires one temp for four.', ring: 'status', caption: 'top' },
   ] },
-  { id: 'shift', clip: { capture: 'main', from: 6775 }, lines: [
+  { id: 'shift', clip: { capture: 'main', from: 6826 }, lines: [
     { text: 'Fourth, the shift. Your crew come home, and you choose which machines run.', ring: 'floorCherry' },
     { text: 'Each running bottler needs its crew. A robot runs only beside a running bottler, and one crew always stays free.', ring: 'floorCherry' },
     { text: 'Crew bots and the control desk cut the crew you need.', ring: 'floorCherry' },
     { text: 'Then the power price goes up.', ring: ['roundBox', 'powerTrack'], caption: 'top' },
   ] },
-  { id: 'pay', clip: { capture: 'main', from: 7690 }, lines: [
+  { id: 'pay', clip: { capture: 'main', from: 7720 }, lines: [
     { text: 'Fifth, the pay. Ten for each batch you can both bottle and store, less your power times the price.', ring: 'panels', caption: 'bottom' },
     { text: 'Then the next round begins, with new order tiles.', ring: 'orderTiles' },
   ] },
