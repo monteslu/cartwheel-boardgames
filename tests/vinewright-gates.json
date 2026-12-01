@@ -258,5 +258,35 @@
     "script": "tests/vinewright-contrast.mjs",
     "webgpu": false,
     "note": "Every text colour against what it is drawn on as WCAG 2 contrast ratios (4.5:1, 3:1 for large text), the see-through backdrops blended over the table, turf, soil and board; the control, a seat's blue on the oak table, must fail."
+  },
+  {
+    "name": "vinewright-tip-rules",
+    "note": "The rules in words, in the cart (BK_TIP_RULES=1, kit bk_tip_rule_expect): every visitor option's cost and steps, every wine order's wants and points and every structure's cost are in its tooltip's words, built from the rules' own data. The control leaves one visitor's words out (BK_TIP_DROP_RULE=visitor 10), which must fail.",
+    "app": "vinewright",
+    "frames": 200,
+    "env": {
+      "VINEWRIGHT_SEATS": "c1,c0",
+      "VINEWRIGHT_SEED": "3",
+      "BK_TIP_RULES": "1"
+    },
+    "controlEnv": {
+      "VINEWRIGHT_SEATS": "c1,c0",
+      "VINEWRIGHT_SEED": "3",
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "visitor 10"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_rules_ok",
+      "bk.tip_rules",
+      "bk.tip_rules_missing"
+    ],
+    "expect": {
+      "bk.tip_rules_ok": 1
+    }
   }
 ]

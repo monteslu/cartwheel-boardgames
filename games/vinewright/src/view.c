@@ -1550,8 +1550,11 @@ static void card_words(bk_tip_text *t, int cls, int kind, int seat) {
   if (cls == 0) bk_tip_title(t, "%s vine", vw_vine[kind].name);
   else if (cls == 1) bk_tip_title(t, "Wine order: %d points", vw_order[kind].vp);
   else bk_tip_title(t, "%s (%s visitor)", vw_visitor[kind].name, kind < VW_SUMMER_VIS ? "summer" : "winter");
+  char item[24];
+  snprintf(item, sizeof item, "%s %d", cls == 0 ? "vine" : cls == 1 ? "order" : "visitor", kind);
   char L[BK_TIP_LINES][112]; /* the rule in words, from the rules' own data */
   int n = vw_card_lines(cls, kind, L, BK_TIP_LINES - 1);
+  if (bk_tip_rule_dropped(item)) n = 0; /* the rules-in-words check's control */
   for (int i = 0; i < n; i++) bk_tip_line(t, "%s", L[i]);
   bk_tip_card(t, cls == 0 ? FACE_VINE + kind : cls == 1 ? FACE_ORDER + kind : FACE_VIS + kind);
   if (seat >= 0) bk_tip_line(t, "In %s's hand", mg_seat_name(seat));
@@ -1608,7 +1611,7 @@ static bool describe(int thing, bk_tip_text *t, void *user) {
     t->kind = "structure";
     t->accent = bk_seat_color(r.seat);
     bk_tip_title(t, "%s%s", vw_struct[r.a].name, (pl->structs >> r.a) & 1u ? "" : " (not built)");
-    { char L[BK_TIP_LINES][112]; int n = vw_struct_lines(r.a, L, BK_TIP_LINES - 1); for (int i = 0; i < n; i++) bk_tip_line(t, "%s", L[i]); }
+    { char item[24]; snprintf(item, sizeof item, "structure %d", r.a); char L[BK_TIP_LINES][112]; int n = bk_tip_rule_dropped(item) ? 0 : vw_struct_lines(r.a, L, BK_TIP_LINES - 1); for (int i = 0; i < n; i++) bk_tip_line(t, "%s", L[i]); }
     if ((pl->structs >> r.a) & 1u) bk_tip_line(t, "Built by %s", mg_seat_name(r.seat));
     return true;
   case R_GRAPE:
@@ -1713,11 +1716,84 @@ static void tip_regions(const mg_game *g) {
   for (int d = 0; d < VW_DECKS; d++) add_region(R_DECK, 0, d, 0, screen_box(at2(ly_deck(d), BOARD_TOP), LY_DECK_W * 0.5f, LY_DECK_H * 0.5f));
 }
 
+
+/* the rules in words, checked in the cart (BK_TIP_RULES=1): every visitor option's steps, every order's wants and
+ * points and every structure's cost and effect must be in the tooltip's words, item by item (kit bk_tip_rule_expect) */
+static const char *step_key(int op) {
+  switch (op) {
+  case O_COIN: case O_OTHERS_COIN: case O_COIN_STRUCT: return "coin";
+  case O_VP: case O_OTHERS_VP: case O_VP_KINDS: return "point";
+  case O_RES: return "income";
+  case O_DRAW_VINE: return "vine";
+  case O_DRAW_ORDER: case O_FILL: case O_DISC_ORDER: return "order";
+  case O_DRAW_SV: return "summer";
+  case O_DRAW_WV: return "winter";
+  case O_PLANT: case O_PLANT_FREE: return "plant";
+  case O_BUILD: return "build";
+  case O_HARVEST: return "harvest";
+  case O_MAKE: return "make";
+  case O_SELL_GRAPES: case O_SELL_WINE: return "sell";
+  case O_TRAIN: return "train";
+  case O_UPROOT: return "uproot";
+  case O_DISC_WINE: return "pour";
+  case O_DISC_VINE: return "vine";
+  case O_GRAPE: return "grape";
+  case O_AGE: return "ages";
+  case O_TEMP: return "worker";
+  default: return NULL;
+  }
+}
+static void tip_rules_check(void) {
+  static bool done;
+  if (done || !bk_tip_rules_on()) return;
+  done = true;
+  bk_tip_rules_reset();
+  for (int v = 0; v < VW_VISITORS; v++) {
+    bk_tip_text t;
+    memset(&t, 0, sizeof t);
+    card_words(&t, 2, v, -1);
+    char item[24];
+    snprintf(item, sizeof item, "visitor %d", v);
+    for (int o = 0; o < vw_visitor[v].noptions; o++) {
+      const vw_option *op = &vw_visitor[v].opt[o];
+      char need[48];
+      if (op->pay) { snprintf(need, sizeof need, "pay %d", op->pay); bk_tip_rule_expect(&t, item, need); }
+      for (int i = 0; i < VW_OPT_STEPS; i++) {
+        const char *key = step_key(op->step[i].op);
+        if (!key) continue;
+        snprintf(need, sizeof need, "%s", key);
+        bk_tip_rule_expect(&t, item, need);
+      }
+    }
+  }
+  for (int k = 0; k < VW_ORDERS; k++) {
+    bk_tip_text t;
+    memset(&t, 0, sizeof t);
+    card_words(&t, 1, k, -1);
+    char item[24], need[48];
+    snprintf(item, sizeof item, "order %d", k);
+    for (int i = 0; i < vw_order[k].nwine; i++) { snprintf(need, sizeof need, "%s wine %d", vw_wine_name[vw_order[k].kind[i]], vw_order[k].min[i]); bk_tip_rule_expect(&t, item, need); }
+    snprintf(need, sizeof need, "%d point", vw_order[k].vp);
+    bk_tip_rule_expect(&t, item, need);
+  }
+  for (int st = 0; st < VW_STRUCTS; st++) {
+    bk_tip_text t;
+    memset(&t, 0, sizeof t);
+    char item[24], need[48];
+    snprintf(item, sizeof item, "structure %d", st);
+    char L[BK_TIP_LINES][112];
+    int n = bk_tip_rule_dropped(item) ? 0 : vw_struct_lines(st, L, BK_TIP_LINES);
+    for (int i = 0; i < n; i++) bk_tip_line(&t, "%s", L[i]);
+    snprintf(need, sizeof need, "costs %d coins", vw_struct[st].cost);
+    bk_tip_rule_expect(&t, item, need);
+  }
+}
 static void tips_init(void) { V.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = TIP_KINDS, .face_kinds = TIP_FACES }); }
 
 /* the tooltip box, last in the HUD */
 static void draw_tips(const mg_game *g) {
   TIP_GAME = g;
+  tip_rules_check();
   if (g->over || g->help) { bk_tip_hide(V.tip, 1.0f / 60.0f); return; }
   tip_regions(g);
   int person = !mg_seat_is_cpu(g, g->turn) && !mg_busy(g) ? g->turn : -1;
