@@ -342,8 +342,9 @@ function table() {
     for (let x = 0; x < 512; x++) {
       const plank = Math.floor(x / 128), u = x / 512, v = y / 512;
       const g = fbm(u * 3 + plank * 7.1, v * 40, 5, 5), ring2 = Math.sin((v * 60 + g * 9 + plank * 3) * 1.0) * 0.5 + 0.5;
-      let c = mix(hex(0x3b2414), hex(0x6a4226), 0.35 + ring2 * 0.35 + (g - 0.5) * 0.6);
-      if (x % 128 < 2 || x % 128 > 125) c = shade(c, 0.45);
+      // a calm grain (a busy one is all weak edges round the pieces), darker than the hides so they stand off it
+      let c = mix(hex(0x33200f), hex(0x5e3a20), 0.38 + ring2 * 0.2 + (g - 0.5) * 0.35);
+      if (x % 128 < 2 || x % 128 > 125) c = shade(c, 0.72);
       img.px.set(c.slice(0, 3), (y * 512 + x) * 4);
       img.px[(y * 512 + x) * 4 + 3] = 1;
     }
@@ -357,9 +358,9 @@ function mat() {
   const outline = [[20, 40], [140, 10], [370, 22], [492, 8], [500, 160], [486, 360], [500, 490], [330, 500], [150, 492], [12, 502], [24, 300], [8, 150]];
   poly(img, outline, (x, y) => {
     const blot = fbm(x / 60, y / 60, 12, 5), fine = fbm(x / 9, y / 22, 31, 3);
-    let c = mix(hex(0xb8925f), hex(0x7a5a38), blot * 0.85 + (fine - 0.5) * 0.25);
+    let c = mix(hex(0xe2c28e), hex(0xab8a60), blot * 0.85 + (fine - 0.5) * 0.25);
     const ex = Math.min(x, 512 - x) / 256, ey = Math.min(y, 512 - y) / 256, edge = Math.min(ex, ey);
-    return shade(c, 0.48 + 0.52 * Math.min(1, edge * 2.4)); // the edge darkens like cured hide
+    return shade(c, 0.66 + 0.34 * Math.min(1, edge * 2.4)); // the edge darkens like cured hide (still lighter than the table)
   });
   grain(img, 0.25, 14, 21);
   // hair-grain: short soft strokes running one way

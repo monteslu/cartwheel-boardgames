@@ -142,7 +142,7 @@ const MAP = JSON.parse(readFileSync(join(HERE, '..', 'data', 'map.json'), 'utf8'
 
 // ── the board ──────────────────────────────────────────────────────
 const BW = 2048;
-const SEA_DEEP = 0x2f5a63, SEA_SHALLOW = 0x6f9c98, INK = 0x231a12;
+const SEA_DEEP = 0x163a46, SEA_SHALLOW = 0x2f5e68, INK = 0x231a12; // a deep sea, so the pale lands stand off it at 3:1 along every coast
 export function board(path = join(OUT, 'board.png')) {
   const R = rasterize(BW);
   const { rw, rh, region, country } = R;
@@ -160,15 +160,16 @@ export function board(path = join(OUT, 'board.png')) {
     while (used.has(k)) k++;
     shadeOf[r] = k;
   }
-  const SH = [1.0, 0.84, 1.13, 0.93];
+  const SH = [1.0, 0.88, 1.1, 0.94];
+  const LAND_LIFT = 1.3; // pale lands over the deep sea: 3:1 along the coasts at the table camera
   for (let y = 0; y < rh; y++)
     for (let x = 0; x < rw; x++) {
       const i = y * rw + x, u = x / rw, v = y / rh;
       const n = fbm(u * 18, v * 9, 3, 5), fine = vnoise(x * 0.9, y * 0.9, 11);
       let c;
       if (!land[i]) {
-        const t = Math.max(0, 1 - coast[i] / 22);
-        c = mix(hex(SEA_DEEP), hex(SEA_SHALLOW), t * t * 0.85);
+        const t = Math.max(0, 1 - coast[i] / 12);
+        c = mix(hex(SEA_DEEP), hex(SEA_SHALLOW), t * t * 0.5);
         c = shade(c, 0.9 + n * 0.22 + (fine - 0.5) * 0.04);
         // old-map ripple lines following the coast
         const rip = coast[i] > 3 && coast[i] < 20 && Math.abs(((coast[i] - 3) % 6) - 3) < 0.6 ? 0.1 * (1 - coast[i] / 20) : 0;
@@ -176,7 +177,7 @@ export function board(path = join(OUT, 'board.png')) {
       } else {
         const r = region[i];
         const base = r >= 0 ? hex(MAP.conts[MAP.regions[r].cont].rgb) : hex(0xa89c86);
-        c = shade(base, (r >= 0 ? SH[shadeOf[r] % 4] : 0.9) * (0.86 + n * 0.28 + (fine - 0.5) * 0.05));
+        c = shade(base, LAND_LIFT * (r >= 0 ? SH[shadeOf[r] % 4] : 0.9) * (0.86 + n * 0.28 + (fine - 0.5) * 0.05));
         // a touch lighter inland, darker by the coast
         c = shade(c, 0.93 + 0.07 * Math.min(1, coast[i] / 16));
       }
@@ -228,8 +229,9 @@ function table() {
     for (let x = 0; x < S; x++) {
       const plank = Math.floor(y / 128), u = x / S, v = y / S;
       const g = fbm(u * 40, v * 3 + plank * 7.1, 5, 5), ring2 = Math.sin((u * 50 + g * 9 + plank * 3) * 1.0) * 0.5 + 0.5;
-      let c = mix(hex(0x2a1a10), hex(0x4a3020), 0.35 + ring2 * 0.3 + (g - 0.5) * 0.6);
-      if (y % 128 < 2 || y % 128 > 125) c = shade(c, 0.5);
+      // a calm grain: a busy one is all weak edges round the board
+      let c = mix(hex(0x2a1a10), hex(0x4a3020), 0.4 + ring2 * 0.16 + (g - 0.5) * 0.3);
+      if (y % 128 < 2 || y % 128 > 125) c = shade(c, 0.75);
       img.px.set(c.slice(0, 3), (y * S + x) * 4);
       img.px[(y * S + x) * 4 + 3] = 1;
     }

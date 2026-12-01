@@ -440,7 +440,7 @@ void view_init(cw_tree *t) {
   tt->wrap_s = tt->wrap_t = T3_REPEAT;
   t3_material *wood = matte(0xffffff, 0.65f);
   t3_material_set_map(wood, tt);
-  wood->color = (t3_color){ 2.8f, 2.65f, 2.5f }; /* the dark walnut map lifted: the table reads lit, the board still darker (bk_contrast.h, the scene check) */
+  wood->color = (t3_color){ 3.5f, 3.3f, 3.1f }; /* the dark walnut map lifted: the table reads lit, the board still darker (bk_contrast.h, the scene check) */
   t3_geometry *tg = t3_plane_geometry_new(80, 50, 1, 1);
   {
     float *f = (float *)tg->attributes[T3_ATTR_UV]->array;
@@ -456,6 +456,7 @@ void view_init(cw_tree *t) {
   cw_node3d_set_position(slab, v3(0, (LY_BOARD_Y - 0.01f) * 0.5f, 0));
   t3_release(bg);
   t3_material *paint_m = matte(0xffffff, 0.85f);
+  paint_m->color = (t3_color){ 1.55f, 1.55f, 1.6f }; /* the night map lifted: its seas and lands read at the couch, the cities still brightest (the scene check) */
   t3_material_set_map(paint_m, texture("textures/board_world.png"));
   V.board_mat = paint_m; /* the map's picture goes on it (apply_map) */
   t3_geometry *pg = t3_plane_geometry_new(LY_BOARD_W, LY_BOARD_D, 1, 1);

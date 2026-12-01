@@ -383,8 +383,9 @@ function table() {
     for (let x = 0; x < S; x++) {
       const plank = Math.floor(y / 128), u = x / S, v = y / S;
       const g = fbm(u * 40 + plank * 5.3, v * 3, 23, 5), grain = Math.sin((u * 64 + g * 8 + plank * 2) * 1.0) * 0.5 + 0.5;
-      let c = mix(hex(0x1e140e), hex(0x4a3020), 0.3 + grain * 0.3 + (g - 0.5) * 0.7);
-      if (y % 128 < 2 || y % 128 > 125) c = shade(c, 0.5);
+      // a calm grain: a busy one is all weak edges round the board and its pieces
+      let c = mix(hex(0x1e140e), hex(0x4a3020), 0.42 + grain * 0.14 + (g - 0.5) * 0.32);
+      if (y % 128 < 2 || y % 128 > 125) c = shade(c, 0.78);
       img.px.set(c.slice(0, 3), (y * S + x) * 4);
       img.px[(y * S + x) * 4 + 3] = 1;
     }
@@ -451,7 +452,7 @@ function board() {
     circle(img, x, y, R + 4, hex(RIM[r.kind]));
     circle(img, x, y, R - 2, (px, py) => {
       const n = fbm(px * 0.03, py * 0.03, 31, 3);
-      return mix(r.deep ? hex(0x4a3c3a) : hex(0x8a7a64), r.deep ? hex(0x5e4a44) : hex(0xa89478), n);
+      return mix(r.deep ? hex(0x64524c) : hex(0xa89880), r.deep ? hex(0x7a6458) : hex(0xc8b494), n); // pale floors: the rooms stand off the rock
     });
     ring(img, x, y, R * 0.7, 2, hex(0x000000, 0.25));
   }

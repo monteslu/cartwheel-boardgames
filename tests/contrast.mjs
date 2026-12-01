@@ -34,7 +34,7 @@ const EXPECT_FAIL = argv.includes('--expect-fail');
 if (argv.includes('--carts')) process.env.BG_CART_DIR = opt('--carts');
 const ALL = readFileSync(join(ROOT, 'games.txt'), 'utf8').split('\n').map((l) => l.trim().split(/\s+/)[0]).filter((l) => l && !l.startsWith('#'));
 // scenes being reworked by another hand right now: measured and reported, not judged
-const SCENE_SKIP = new Set((process.env.CONTRAST_SCENE_SKIP || 'lanternharbor').split(',').filter(Boolean));
+const SCENE_SKIP = new Set((process.env.CONTRAST_SCENE_SKIP || '').split(',').filter(Boolean));
 const games = argv.filter((a, i) => !a.startsWith('--') && !VALUED.has(argv[i - 1]));
 
 // ---- self-test: the measurement on a frame drawn here ----

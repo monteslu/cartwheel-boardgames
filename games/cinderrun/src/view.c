@@ -193,6 +193,18 @@ static void collect_parts(int md, t3_object *o) {
 }
 static bool named(const md_part *p, const char *n) { return strncmp(p->name, n, strlen(n)) == 0; }
 
+/* a crew's paint: the seat colour (sRGB) in the material's linear space, then pushed further from its own grey, so
+ * under the dusty wear map each crew still reads at a glance (red as red, not pink-brown) */
+#define PAINT_SATURATE 1.3f
+#define PAINT_LIFT 1.2f /* the wear map darkens: lifted back so gold reads gold, not olive */
+static t3_color crew_paint(int team) {
+  cw_color c = bk_seat_color(team);
+  float l[3] = { powf(c.r, 2.2f), powf(c.g, 2.2f), powf(c.b, 2.2f) };
+  float y = 0.2126f * l[0] + 0.7152f * l[1] + 0.0722f * l[2];
+  for (int i = 0; i < 3; i++) l[i] = clampf((y + (l[i] - y) * PAINT_SATURATE) * PAINT_LIFT, 0.004f, 1.0f);
+  return (t3_color){ l[0], l[1], l[2] };
+}
+
 static void load_models(void) {
   for (int md = 0; md < MD_COUNT; md++) {
     cw_res r = cw_res_load(MODEL_FILE[md], CW_RES_GLTF);
@@ -204,9 +216,8 @@ static void load_models(void) {
       if (named(&MD[md].p[i], "Paint")) paint = MD[md].p[i].m;
     if (!paint || !paint->map) CW_FATAL("cinderrun: %s has no painted part with its wear map", MODEL_FILE[md]);
     for (int t = 0; t < CR_MAX_TEAMS; t++) { /* the crew's colour through the wear map: matte, dusty, chipped */
-      cw_color c = bk_seat_color(t);
       t3_material *m = t3_material_clone(paint);
-      m->color = (t3_color){ c.r, c.g, c.b };
+      m->color = crew_paint(t);
       m->version++;
       MD[md].paint[t] = m;
     }

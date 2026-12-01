@@ -273,8 +273,8 @@ static void rock(cw_node parent) {
       float deep = (z - LY_DEEP_Z) * 1.4f; /* the depths lie toward -z (away from the players) */
       deep = deep > 0.5f ? 0 : deep < -0.5f ? 1 : 0.5f - deep;
       float n = hnoise(x * 0.9f, z * 0.9f), m = hnoise(x * 4.1f + 7, z * 4.1f), cr = fabsf(hnoise(x * 0.7f + 3, z * 0.7f + 5) - 0.5f);
-      float r = 0.36f + 0.1f * n, g = 0.29f + 0.08f * n, bl = 0.22f + 0.06f * n; /* warm earth (sRGB-ish, made linear below) */
-      float dr = 0.2f + 0.06f * n, dg = 0.14f + 0.04f * n, db = 0.15f + 0.04f * n; /* basalt with a red undertone */
+      float r = 0.42f + 0.1f * n, g = 0.34f + 0.08f * n, bl = 0.26f + 0.06f * n; /* warm earth (sRGB-ish, made linear below) */
+      float dr = 0.27f + 0.06f * n, dg = 0.2f + 0.04f * n, db = 0.21f + 0.04f * n; /* basalt with a red undertone, lit enough to read the rooms on it */
       r += (dr - r) * deep, g += (dg - g) * deep, bl += (db - bl) * deep;
       float k2 = (0.82f + 0.3f * m) * (cr < 0.02f ? 0.65f : 1.0f) * (1 - 0.45f * Wl[k] * (H[k] > 0.1f ? 1 : 0));
       /* the lip of a carved wall catches a little light */
@@ -488,6 +488,7 @@ void hb_build(hb_board *b, cw_node parent) {
   tt->wrap_s = tt->wrap_t = T3_REPEAT;
   t3_material *wood = matte(0xffffff, 0.72f);
   t3_material_set_map(wood, tt);
+  wood->color = (t3_color){ 1.6f, 1.55f, 1.5f }; /* the dark wood map lifted: the table reads lit around the board (the scene check, tests/contrast.mjs) */
   t3_geometry *tg = t3_plane_geometry_new(140, 110, 1, 1);
   {
     float *f = (float *)tg->attributes[T3_ATTR_UV]->array;

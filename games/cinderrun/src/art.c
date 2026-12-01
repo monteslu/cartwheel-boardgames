@@ -71,7 +71,8 @@ uint8_t *art_road(int w, int h, uint32_t seed, bool finish) {
         if ((lane == 1 && fv < 0.06f) || (lane == CR_LANES - 2 && fv > 0.94f)) paint = 1.0f;
         if ((lane == 1 && fv < 0.16f && fu < 0.05f) || (lane == CR_LANES - 2 && fv > 0.84f && fu < 0.05f)) paint = 1.0f;
         float wear = clampf(fbm(u * 5, v * 2, seed + 21, 3) * 1.4f - 0.15f, 0, 1);
-        r = mixf(r, 0.78f, paint * wear * 0.85f), g = mixf(g, 0.62f, paint * wear * 0.85f), b = mixf(b, 0.3f, paint * wear * 0.85f);
+        float coat = paint * (0.6f + 0.4f * wear) * 0.95f; /* worn, but still clear at the couch: rows and lanes read at 3:1 on the grit */
+        r = mixf(r, 0.86f, coat), g = mixf(g, 0.72f, coat), b = mixf(b, 0.38f, coat);
       }
       if (finish && u > CR_SEC_ROWS - 0.5f) { /* the chequered line at the far edge */
         int cu = (int)floorf(u * 4), cv = (int)floorf(v * 4);
