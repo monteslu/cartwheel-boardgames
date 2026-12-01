@@ -10,7 +10,7 @@
 //             of stone terraces round their blocks, a compass rose and a cartouche; the real rivers, the canals (water
 //             between towpaths) and railways (rails on sleepers) between the places, each on a pale verge, each town's
 //             block of build spaces with the industries each takes, the brewing villages, the outside markets with their
-//             bonus (world x -8.2..8.2, z -6.2..6.2 on 2048 x 1549 pixels; src/layout.h uses the same numbers)
+//             bonus (world x -8.2..8.2, z -6.2..6.2 on 2048 x 1548 pixels for the land, written at twice that: src/layout.h uses the same world numbers)
 // price.png   the price board: coal 1..7 and iron 1..5, two spaces a price
 // table.png   the oak of the table
 // icons.png   the 2D art: the six industries, coal, iron, beer, money, income, points, a link, a card (256 px cells; src/view_internal.h names them)
@@ -400,64 +400,83 @@ function board() {
     } else if (l.canal) drawCanal(a, b);
     else drawRail(a, b);
   }
+  // The land is drawn at BW x BH; the pieces drawn from here on (the building spots, the towns' spaces and their
+  // emblems, the frame) are drawn on it enlarged S times, so the emblems stay sharp on a 4K screen and, filtered
+  // along the board's slant, at 1080p.
+  const S = 2, big = upscale(img, S), BX = (x) => wx(x) * S, BZ = (z) => wz(z) * S;
   // each line's building spot: a pale disc where the boat or the train will stand
   for (const l of MAP.lines) {
     const [x, z] = l.mid;
-    circle(img, wx(x), wz(z), 21, hex(0x2a1e14, 0.8));
-    circle(img, wx(x), wz(z), 18, hex(0xefe3c2));
-    ring(img, wx(x), wz(z), 12, 2, hex(l.canal && l.rail ? 0x5a4a3a : l.canal ? 0x3d7896 : 0x2a2a2e, 0.8));
+    circle(big, BX(x), BZ(z), 21 * S, hex(0x2a1e14, 0.8));
+    circle(big, BX(x), BZ(z), 18 * S, hex(0xefe3c2));
+    ring(big, BX(x), BZ(z), 12 * S, 2 * S, hex(l.canal && l.rail ? 0x5a4a3a : l.canal ? 0x3d7896 : 0x2a2a2e, 0.8));
   }
-  const sw = (MAP.slot * KX) / 2;
+  const sw = (MAP.slot * KX * S) / 2;
   // towns and villages: a plate under the spaces; each space shows the industries it takes (a shared space split in two)
   for (const p of MAP.places) {
-    const cx = wx(p.x), cy = wz(p.z), hw = (p.w * KX) / 2 + 10, hh = (p.h * KZ) / 2 + 10;
-    rbox(img, cx + 3, cy + 5, hw, hh, 12, hex(0x000000, 0.28), 6);
+    const cx = BX(p.x), cy = BZ(p.z), hw = (p.w * KX * S) / 2 + 10 * S, hh = (p.h * KZ * S) / 2 + 10 * S;
+    rbox(big, cx + 3 * S, cy + 5 * S, hw, hh, 12 * S, hex(0x000000, 0.28), 6 * S);
     if (p.kind === 'm') {
-      rbox(img, cx, cy, hw, hh, 12, hex(0x5a2e2a));
-      rbox(img, cx, cy, hw - 4, hh - 4, 10, hex(0x7a3e36));
+      rbox(big, cx, cy, hw, hh, 12 * S, hex(0x5a2e2a));
+      rbox(big, cx, cy, hw - 4 * S, hh - 4 * S, 10 * S, hex(0x7a3e36));
       p.at.forEach(([x, z], k) => {
-        const sx = wx(x), sy = wz(z);
+        const sx = BX(x), sy = BZ(z);
         const used = p.spaces.map((n) => n > k);
-        rbox(img, sx, sy, sw - 2, sw - 2, 6, hex(used[2] ? 0xe8d8b4 : used[1] ? 0xd8c4a0 : 0xc4ae8c));
+        rbox(big, sx, sy, sw - 2 * S, sw - 2 * S, 6 * S, hex(used[2] ? 0xe8d8b4 : used[1] ? 0xd8c4a0 : 0xc4ae8c));
         // spaces in play only with more players: pips for 3 and 4 players
         const need = used[2] ? 2 : used[1] ? 3 : 4;
-        if (need > 2) for (let i = 0; i < need; i++) circle(img, sx - sw * 0.6 + i * sw * 0.4, sy + sw * 0.7, 4.5, hex(0x5a2e2a, 0.9));
+        if (need > 2) for (let i = 0; i < need; i++) circle(big, sx - sw * 0.6 + i * sw * 0.4, sy + sw * 0.7, 4.5 * S, hex(0x5a2e2a, 0.9));
       });
       continue;
     }
-    rbox(img, cx, cy, hw, hh, 12, hex(p.kind === 'v' ? 0x5a4426 : 0x3a2c22));
-    p.slots.forEach((s, k) => {
-      const sx = wx(p.at[k][0]), sy = wz(p.at[k][1]);
-      rbox(img, sx, sy, sw - 2, sw - 2, 6, hex(0xf2e6c8));
-      const inds = [...s].map((ch) => IND[ch]).sort((a, b) => a - b);
+    rbox(big, cx, cy, hw, hh, 12 * S, hex(p.kind === 'v' ? 0x5a4426 : 0x3a2c22));
+    p.slots.forEach((sl, k) => {
+      const sx = BX(p.at[k][0]), sy = BZ(p.at[k][1]);
+      rbox(big, sx, sy, sw - 2 * S, sw - 2 * S, 6 * S, hex(0xf2e6c8));
+      const inds = [...sl].map((ch) => IND[ch]).sort((a, b) => a - b);
       if (inds.length === 1) {
-        rbox(img, sx, sy + sw * 0.72, sw - 6, sw * 0.18, 3, hex(IND_RGB[inds[0]]));
-        industry(img, inds[0], sx, sy - sw * 0.1, sw * 0.62, hex(INK), hex(0xf2e6c8));
+        rbox(big, sx, sy + sw * 0.72, sw - 6 * S, sw * 0.18, 3 * S, hex(IND_RGB[inds[0]]));
+        industry(big, inds[0], sx, sy - sw * 0.13, sw * 0.72, hex(INK), hex(0xf2e6c8)); // as large as the space allows
       } else {
-        line(img, sx, sy - sw + 6, sx, sy + sw - 6, 2.5, hex(0x8a7a5a));
+        line(big, sx, sy - sw + 6 * S, sx, sy + sw - 6 * S, 2.5 * S, hex(0x8a7a5a));
         inds.forEach((d, h) => {
           const hx = sx + (h ? 1 : -1) * sw * 0.5;
-          rbox(img, hx, sy + sw * 0.72, sw * 0.42, sw * 0.18, 3, hex(IND_RGB[d]));
-          industry(img, d, hx, sy - sw * 0.1, sw * 0.38, hex(INK), hex(0xf2e6c8));
+          rbox(big, hx, sy + sw * 0.72, sw * 0.42, sw * 0.18, 3 * S, hex(IND_RGB[d]));
+          industry(big, d, hx - sw * 0.02, sy - sw * 0.12, sw * 0.4, hex(INK), hex(0xf2e6c8));
         });
       }
     });
   }
   // the frame: a ruled edge round a band of moorland green, a square at each corner
-  const band = hex(0x4f5a3c), rule = hex(0x3a2a18);
-  for (let y = 0; y < BH; y++)
-    for (let x = 0; x < BW; x++) {
-      const e = Math.min(x, y, BW - 1 - x, BH - 1 - y);
-      if (e >= 12 && e < 22) blend(img, x, y, band, 0.92);
+  const W2 = BW * S, H2 = BH * S, band = hex(0x4f5a3c), rule = hex(0x3a2a18);
+  for (let y = 0; y < H2; y++)
+    for (let x = 0; x < W2; x++) {
+      const e = Math.min(x, y, W2 - 1 - x, H2 - 1 - y);
+      if (e >= 12 * S && e < 22 * S) blend(big, x, y, band, 0.92);
     }
-  for (const [inset, th] of [[10, 4.5], [22, 2], [12, 1]]) {
-    line(img, inset, inset, BW - inset, inset, th, rule);
-    line(img, inset, BH - inset, BW - inset, BH - inset, th, rule);
-    line(img, inset, inset, inset, BH - inset, th, rule);
-    line(img, BW - inset, inset, BW - inset, BH - inset, th, rule);
+  for (const [inset, th] of [[10 * S, 4.5 * S], [22 * S, 2 * S], [12 * S, 1 * S]]) {
+    line(big, inset, inset, W2 - inset, inset, th, rule);
+    line(big, inset, H2 - inset, W2 - inset, H2 - inset, th, rule);
+    line(big, inset, inset, inset, H2 - inset, th, rule);
+    line(big, W2 - inset, inset, W2 - inset, H2 - inset, th, rule);
   }
-  for (const [x, y] of [[17, 17], [BW - 17, 17], [17, BH - 17], [BW - 17, BH - 17]]) { rbox(img, x, y, 11, 11, 1, rule); rbox(img, x, y, 6, 6, 1, hex(0xd8b060)); }
-  writePng(join(OUT, 'board.png'), img, true);
+  for (const [x, y] of [[17 * S, 17 * S], [W2 - 17 * S, 17 * S], [17 * S, H2 - 17 * S], [W2 - 17 * S, H2 - 17 * S]]) { rbox(big, x, y, 11 * S, 11 * S, 1, rule); rbox(big, x, y, 6 * S, 6 * S, 1, hex(0xd8b060)); }
+  writePng(join(OUT, 'board.png'), big, true);
+}
+// an image s times larger, bilinear in linear light (the land under the sharp pieces)
+function upscale(img, s) {
+  const out = image(img.w * s, img.h * s);
+  for (let y = 0; y < out.h; y++) {
+    const fy = Math.min(img.h - 1, Math.max(0, (y + 0.5) / s - 0.5)), y0 = Math.floor(fy), y1 = Math.min(img.h - 1, y0 + 1), ty = fy - y0;
+    for (let x = 0; x < out.w; x++) {
+      const fx = Math.min(img.w - 1, Math.max(0, (x + 0.5) / s - 0.5)), x0 = Math.floor(fx), x1 = Math.min(img.w - 1, x0 + 1), tx = fx - x0;
+      for (let c = 0; c < 4; c++) {
+        const a = img.px[(y0 * img.w + x0) * 4 + c], b = img.px[(y0 * img.w + x1) * 4 + c], d = img.px[(y1 * img.w + x0) * 4 + c], e = img.px[(y1 * img.w + x1) * 4 + c];
+        out.px[(y * out.w + x) * 4 + c] = (a * (1 - tx) + b * tx) * (1 - ty) + (d * (1 - tx) + e * tx) * ty;
+      }
+    }
+  }
+  return out;
 }
 
 // ── the price board: coal (seven prices) and iron (five), two spaces each, the price under each pair ─────
@@ -509,10 +528,32 @@ function table() {
 
 // ── 2D icons: 0..5 the industries, 6 coal, 7 iron, 8 beer, 9 money, 10 income, 11 points, 12 a link, 13 a card,
 //    14 a wild card, 15 a market ─────
+//    Each cell gets a dark rim round its shapes (a light one round the dark coal) so the emblem keeps a hard,
+//    high-contrast edge on any colour it is drawn on, and the industries are drawn large in their cells.
+function outline(img, cell, t, col) {
+  const x0 = cell * 256, S = 256, a = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) a[y * S + x] = img.px[(y * img.w + x0 + x) * 4 + 3];
+  const offs = [];
+  for (let dy = -Math.ceil(t); dy <= Math.ceil(t); dy++) for (let dx = -Math.ceil(t); dx <= Math.ceil(t); dx++) { const d = Math.hypot(dx, dy); if (d <= t + 0.5) offs.push([dx, dy, Math.min(1, t + 0.5 - d)]); }
+  const rim = new Float32Array(S * S);
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      let m = 0;
+      for (const [dx, dy, w] of offs) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < S && yy < S) { const v = a[yy * S + xx] * w; if (v > m) { m = v; if (m >= 1) break; } } }
+      rim[y * S + x] = m;
+    }
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) { // the rim goes UNDER the shapes: shape over rim
+      const i = (y * img.w + x0 + x) * 4, p = img.px, sa = p[i + 3], ra = rim[y * S + x] * col[3];
+      const oa = sa + ra * (1 - sa);
+      for (let k = 0; k < 3; k++) p[i + k] = oa > 0 ? (p[i + k] * sa + col[k] * ra * (1 - sa)) / oa : 0;
+      p[i + 3] = oa;
+    }
+}
 function icons() {
   const N = 16, img = image(256 * N, 256, [0, 0, 0, 0]);
   const C = (k) => 128 + k * 256;
-  for (let k = 0; k < 6; k++) industry(img, k, C(k), 132, 100, hex(0xf6ecd2), [0, 0, 0, 0]);
+  for (let k = 0; k < 6; k++) industry(img, k, C(k) - (k === 0 || k === 1 || k === 3 ? 8 : 0), 132, 104, hex(0xfff6e0), hex(0x140c06));
   { const cx = C(6); poly(img, [[cx - 70, 100], [cx, 60], [cx + 70, 100], [cx + 70, 190], [cx, 230], [cx - 70, 190]], hex(0x3a3a3e)); poly(img, [[cx - 70, 100], [cx, 140], [cx, 230], [cx - 70, 190]], hex(0x26262a)); poly(img, [[cx - 70, 100], [cx, 60], [cx + 70, 100], [cx, 140]], hex(0x55555a)); }
   { const cx = C(7); poly(img, [[cx - 70, 100], [cx, 60], [cx + 70, 100], [cx + 70, 190], [cx, 230], [cx - 70, 190]], hex(0xd8743a)); poly(img, [[cx - 70, 100], [cx, 140], [cx, 230], [cx - 70, 190]], hex(0xa85424)); poly(img, [[cx - 70, 100], [cx, 60], [cx + 70, 100], [cx, 140]], hex(0xf09a60)); }
   { const cx = C(8); industry(img, 5, cx, 128, 104, hex(0xb07a3a), hex(0x5a3a1a)); }
@@ -523,6 +564,7 @@ function icons() {
   { const cx = C(13); rbox(img, cx + 10, 136, 62, 90, 14, hex(0x000000, 0.35)); rbox(img, cx, 128, 62, 90, 14, hex(0xf6ecd2)); rbox(img, cx, 80, 50, 22, 6, hex(0x8a6a44)); }
   { const cx = C(14); rbox(img, cx, 128, 62, 90, 14, hex(0xf0d060)); const pts = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i / 10) * Math.PI * 2, r = i % 2 ? 18 : 44; pts.push([cx + Math.cos(a) * r, 128 + Math.sin(a) * r]); } poly(img, pts, hex(0x6a4a14)); }
   { const cx = C(15); poly(img, [[cx - 90, 110], [cx, 50], [cx + 90, 110]], hex(0xd0806a)); rbox(img, cx, 170, 78, 62, 6, hex(0xd0806a)); rbox(img, cx, 192, 18, 40, 3, hex(0x3a2a1c)); }
+  for (let k = 0; k < N; k++) outline(img, k, 14, k === 6 ? hex(0xf2e6c8) : hex(0x140c06));
   writePng(join(OUT, 'icons.png'), img, false);
 }
 

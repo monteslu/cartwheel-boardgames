@@ -10,7 +10,8 @@
  * WORSTED_SEED=<n>, WORSTED_FAST=1 (CPUs without pauses), WORSTED_TEST_HIDE=<kind> (the table never offers that kind of
  * move to a person: the every-move test's control), WORSTED_HELP=0 (no how-to-play card at the start),
  * WORSTED_TEST_MUTE=1 (no sound is played: the sound check's control), WORSTED_TEST_FOOT=<n> (the bottom band's lines
- * padded to n characters: the layout check), BK_NO_HUD=1 (the launcher art: the table alone). Debug command `replay`:
+ * padded to n characters: the layout check), WORSTED_TEST_NO_ANISO=1 (the board and the table without anisotropic
+ * filtering), BK_TEST_FACE_FLAT=1 (card and tile faces without their mipmapped copy: bk_card.c), BK_NO_HUD=1 (the launcher art: the table alone). Debug command `replay`:
  * replay the match so far from its own input recording and compare the state (wo.replay_match) and the input hash
  * (wo.replay_hash_match). */
 #include <math.h>

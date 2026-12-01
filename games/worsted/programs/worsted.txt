@@ -38,3 +38,5 @@ standard+vcol+instbig+ds+l1001
 standard+vcol+instbig+ds+l1001+xplain
 standard+vcol+trans+ds+l1001
 standard+vcol+trans+ds+l1001+xplain
+# boardkit: the face copy quad (bk_cards_mipmapped)
+basic+map

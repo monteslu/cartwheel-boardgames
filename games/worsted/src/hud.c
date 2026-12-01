@@ -21,6 +21,12 @@ static cw_color rgb(uint32_t c, float a) {
   k.a = a;
   return k;
 }
+/* an industry's colour deepened, as the backing of its light emblem: the emblem's edge reads at 4.5:1 or more on it */
+static cw_color deep(uint32_t c) {
+  cw_color k = rgb(c, 1);
+  k.r *= 0.62f, k.g *= 0.62f, k.b *= 0.62f;
+  return k;
+}
 /* what the HUD text being drawn sits on (bk_contrast.h): every colour the helpers draw is made readable on it, a seat
  * colour as that seat's ink; card faces (no ground) keep their colours */
 static cw_color GROUND;
@@ -89,11 +95,11 @@ static void paint_card(int c, float w, float h) {
     int seen = 0, ind[WO_NIND], n = 0;
     for (int j = 0; j < WO_PLACES[c].nslot; j++) seen |= WO_SLOT_MASK[WO_PLACES[c].slot0 + j];
     for (int i = 0; i < WO_NIND; i++) if (seen & (1 << i)) ind[n++] = i;
-    float s = fminf(w * 0.8f / (float)(n > 0 ? n : 1), h * 0.2f);
+    float s = fminf(w * 0.86f / (float)(n > 0 ? n : 1), h * 0.25f);
     for (int k = 0; k < n; k++) {
       float cx = w * 0.5f + ((float)k - (float)(n - 1) * 0.5f) * s;
-      cw_r2d_circle(cw_v2(cx, h * 0.72f), s * 0.46f, 24, rgb(WO_IND_RGB[ind[k]], 1));
-      wo_hud_icon(WO_ICON_IND0 + ind[k], cw_v2(cx, h * 0.72f), s * 0.7f, CW_WHITE);
+      cw_r2d_circle(cw_v2(cx, h * 0.72f), s * 0.48f, 32, deep(WO_IND_RGB[ind[k]]));
+      wo_hud_icon(WO_ICON_IND0 + ind[k], cw_v2(cx, h * 0.72f), s * 0.86f, CW_WHITE);
     }
     return;
   }
@@ -109,41 +115,41 @@ static void paint_card(int c, float w, float h) {
   cw_r2d_rect(cw_rect_make(w * 0.04f, w * 0.04f, w * 0.92f, h * 0.2f), rgb(band, 1));
   face_text(w * 0.5f, h * 0.055f, h * 0.1f, cw_hex(0xf3e9d0ff), "Industry", w * 0.8f);
   if (ind >= 0) {
-    cw_r2d_circle(cw_v2(w * 0.5f, h * 0.5f), w * 0.3f, 32, rgb(band, 1));
-    wo_hud_icon(WO_ICON_IND0 + ind, cw_v2(w * 0.5f, h * 0.5f), w * 0.46f, CW_WHITE);
+    cw_r2d_circle(cw_v2(w * 0.5f, h * 0.5f), w * 0.3f, 32, deep(band));
+    wo_hud_icon(WO_ICON_IND0 + ind, cw_v2(w * 0.5f, h * 0.5f), w * 0.54f, CW_WHITE);
   } else { /* mill or works */
     for (int k = 0; k < 2; k++) {
       float cx = w * (0.3f + 0.4f * (float)k);
-      cw_r2d_circle(cw_v2(cx, h * 0.5f), w * 0.19f, 28, rgb(WO_IND_RGB[k], 1));
-      wo_hud_icon(WO_ICON_IND0 + k, cw_v2(cx, h * 0.5f), w * 0.3f, CW_WHITE);
+      cw_r2d_circle(cw_v2(cx, h * 0.5f), w * 0.19f, 28, deep(WO_IND_RGB[k]));
+      wo_hud_icon(WO_ICON_IND0 + k, cw_v2(cx, h * 0.5f), w * 0.35f, CW_WHITE);
     }
   }
   face_text(w * 0.5f, h * 0.74f, h * 0.14f, ink, IND_CARD_NAMES[c - WO_NTOWN], w * 0.9f);
 }
 static void paint_tile(int ind, int lv, float w, float h) {
   cw_r2d_rect(cw_rect_make(0, 0, w, h), cw_hex(0x2e2218ff));
-  cw_r2d_rect(cw_rect_make(w * 0.05f, w * 0.05f, w * 0.9f, h * 0.3f), rgb(WO_IND_RGB[ind], 1));
+  cw_r2d_rect(cw_rect_make(w * 0.05f, w * 0.05f, w * 0.9f, h * 0.32f), deep(WO_IND_RGB[ind]));
   char b[32];
   if (lv < 0) {
-    wo_hud_icon(WO_ICON_IND0 + ind, cw_v2(w * 0.5f, h * 0.2f), h * 0.24f, cw_rgba(1, 1, 1, 0.5f));
+    wo_hud_icon(WO_ICON_IND0 + ind, cw_v2(w * 0.5f, h * 0.21f), h * 0.3f, cw_rgba(1, 1, 1, 0.5f));
     face_text(w * 0.5f, h * 0.48f, h * 0.15f, cw_hex(0xb8a888ff), "none left", w * 0.85f);
     return;
   }
   const wo_tile_def *t = &WO_TILES[ind][lv];
-  wo_hud_icon(WO_ICON_IND0 + ind, cw_v2(w * 0.32f, h * 0.2f), h * 0.24f, CW_WHITE);
+  wo_hud_icon(WO_ICON_IND0 + ind, cw_v2(w * 0.32f, h * 0.21f), h * 0.3f, CW_WHITE);
   snprintf(b, sizeof b, "%d", lv + 1);
   text(w * 0.78f, h * 0.06f, h * 0.24f, CW_WHITE, b, 1, 0);
   /* the cost, big; what it scores, big */
   snprintf(b, sizeof b, "%d", t->cost);
-  wo_hud_icon(WO_ICON_MONEY, cw_v2(w * 0.17f, h * 0.5f), h * 0.16f, CW_WHITE);
+  wo_hud_icon(WO_ICON_MONEY, cw_v2(w * 0.17f, h * 0.5f), h * 0.2f, CW_WHITE);
   text(w * 0.3f, h * 0.38f, h * 0.24f, cw_hex(0xf6e6b8ff), b, 0, 0);
   snprintf(b, sizeof b, "%d", t->vp);
-  wo_hud_icon(WO_ICON_POINTS, cw_v2(w * 0.17f, h * 0.78f), h * 0.16f, CW_WHITE);
+  wo_hud_icon(WO_ICON_POINTS, cw_v2(w * 0.17f, h * 0.78f), h * 0.2f, CW_WHITE);
   text(w * 0.3f, h * 0.66f, h * 0.24f, cw_hex(0xf2d27aff), b, 0, 0);
   /* coal and iron it needs, as cubes */
   int n = 0;
-  for (int i = 0; i < t->coal; i++, n++) wo_hud_icon(WO_ICON_COAL, cw_v2(w * 0.72f + (float)(n % 2) * w * 0.17f, h * 0.5f + (float)(n / 2) * h * 0.13f), h * 0.12f, CW_WHITE);
-  for (int i = 0; i < t->iron; i++, n++) wo_hud_icon(WO_ICON_IRON, cw_v2(w * 0.72f + (float)(n % 2) * w * 0.17f, h * 0.5f + (float)(n / 2) * h * 0.13f), h * 0.12f, CW_WHITE);
+  for (int i = 0; i < t->coal; i++, n++) wo_hud_icon(WO_ICON_COAL, cw_v2(w * 0.71f + (float)(n % 2) * w * 0.19f, h * 0.5f + (float)(n / 2) * h * 0.15f), h * 0.16f, CW_WHITE);
+  for (int i = 0; i < t->iron; i++, n++) wo_hud_icon(WO_ICON_IRON, cw_v2(w * 0.71f + (float)(n % 2) * w * 0.19f, h * 0.5f + (float)(n / 2) * h * 0.15f), h * 0.16f, CW_WHITE);
 }
 static const char *const BTN_WORDS[LY_BTNS] = { "Take a loan", "Scout", "Pass", "Done" };
 static void paint_plaque(int i, float w, float h) {
@@ -164,8 +170,8 @@ static void paint_market(int t, float w, float h) {
     float cx = n == 1 ? w * 0.5f : w * (0.3f + 0.4f * (float)(k % 2)), cy = n == 1 ? h * 0.5f : h * (k < 2 ? 0.32f : 0.7f);
     if (n == 3 && k == 2) cx = w * 0.5f;
     float r = n == 1 ? w * 0.36f : w * 0.2f;
-    cw_r2d_circle(cw_v2(cx, cy), r, 28, rgb(WO_IND_RGB[inds[k]], 1));
-    wo_hud_icon(WO_ICON_IND0 + inds[k], cw_v2(cx, cy), r * 1.4f, CW_WHITE);
+    cw_r2d_circle(cw_v2(cx, cy), r, 28, deep(WO_IND_RGB[inds[k]]));
+    wo_hud_icon(WO_ICON_IND0 + inds[k], cw_v2(cx, cy), r * 1.6f, CW_WHITE);
   }
 }
 void wo_paint_face(int face, cw_vec2 px) {
@@ -343,8 +349,8 @@ static void draw_labels(void) {
     cw_vec2 c = wo_view_screen((t3_vec3){ WO_SLOT_X[k], LY_BOARD_Y, WO_SLOT_Z[k] + LY_SLOT * 0.5f });
     cw_rect tab = cw_rect_make(c.x - r * 1.75f, c.y - r * 1.0f, r * 3.5f, r * 2.0f);
     if (s->slot_flip[k]) cw_r2d_round_rect(cw_rect_make(tab.x - r * 0.25f, tab.y - r * 0.25f, tab.w + r * 0.5f, tab.h + r * 0.5f), r * 0.9f, 6, cw_hex(0xf2d27aff));
-    cw_r2d_round_rect(tab, r * 0.75f, 6, rgb(WO_IND_RGB[s->slot_ind[k]], 1));
-    wo_hud_icon(WO_ICON_IND0 + s->slot_ind[k], cw_v2(tab.x + r * 0.95f, c.y), r * 1.6f, CW_WHITE);
+    cw_r2d_round_rect(tab, r * 0.75f, 6, deep(WO_IND_RGB[s->slot_ind[k]]));
+    wo_hud_icon(WO_ICON_IND0 + s->slot_ind[k], cw_v2(tab.x + r * 0.95f, c.y), r * 2.0f, CW_WHITE);
     char b[8];
     snprintf(b, sizeof b, "%d", s->slot_lvl[k] + 1);
     text(tab.x + r * 2.6f, c.y - r * 1.02f, r * 1.8f, CW_WHITE, b, 1, 0);
@@ -503,7 +509,7 @@ static void draw_help(cw_vec2 sz, bool prompt) {
   float x0 = r.x + sz.x * 0.04f, cw = (r.w - sz.x * 0.08f) / 3.0f;
   for (int i = 0; i < WO_NIND; i++) {
     float cx = x0 + cw * (float)(i % 3), cy = y + sz.y * 0.065f * (float)(i / 3);
-    cw_r2d_circle(cw_v2(cx + sz.y * 0.022f, cy + sz.y * 0.02f), sz.y * 0.022f, 24, rgb(WO_IND_RGB[i], 1));
+    cw_r2d_circle(cw_v2(cx + sz.y * 0.022f, cy + sz.y * 0.02f), sz.y * 0.022f, 24, deep(WO_IND_RGB[i]));
     wo_hud_icon(WO_ICON_IND0 + i, cw_v2(cx + sz.y * 0.022f, cy + sz.y * 0.02f), sz.y * 0.034f, CW_WHITE);
     text(cx + sz.y * 0.055f, cy - sz.y * 0.002f, sz.y * 0.025f, ink, WO_IND_NAMES[i], 0, 0);
     text(cx + sz.y * 0.055f, cy + sz.y * 0.024f, sz.y * 0.021f, cw_rgba(0.35f, 0.25f, 0.16f, 1), FLIP[i], 0, 0);

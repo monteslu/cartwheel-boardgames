@@ -8,6 +8,7 @@
 
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_view.h"
+#include "cartwheel/debug.h"
 #include "cartwheel/render3d.h"
 #include "cartwheel/resource.h"
 #include "geom.h"
@@ -30,12 +31,25 @@ static t3_vec3 v3(float x, float y, float z) { return (t3_vec3){ x, y, z }; }
 static void show(cw_node n, bool on) { cw_node_set(n, "visible", cw_val_bool(on)); }
 static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 
+/* The board, the price board and the table lie flat and are seen at a slant: anisotropic filtering samples them along
+ * the slant, so the mip level follows the less shrunk direction and the spaces' emblems stay sharp across the board
+ * (WORSTED_TEST_NO_ANISO=1 turns it off: the sharpness check's control). */
+#define WO_ANISO 8
+static t3_texture *FLAT_TEX[3];
+static int NFLAT;
+static void sync_aniso(void) {
+  float a = cw_test_env("WORSTED_TEST_NO_ANISO") ? 1 : WO_ANISO;
+  for (int i = 0; i < NFLAT; i++)
+    if (FLAT_TEX[i]->anisotropy != a) FLAT_TEX[i]->anisotropy = a; /* (read at each draw: no upload) */
+}
 static t3_texture *texture(const char *path) {
   if (!cw_res_texture_set_srgb(path, true)) CW_FATAL("worsted: %s was loaded as data before it could be said to be colour", path);
   cw_res r = cw_res_load(path, CW_RES_TEXTURE);
   if (cw_res_wait(r) != CW_RES_STATE_READY) CW_FATAL("worsted: texture %s did not load", path);
   t3_texture *t = cw_res_texture(r);
   if (!t) CW_FATAL("worsted: %s is not a texture", path);
+  if (NFLAT < 3) FLAT_TEX[NFLAT++] = t;
+  t->anisotropy = WO_ANISO;
   return t;
 }
 static void flip_v(t3_geometry *g) {
@@ -205,10 +219,12 @@ static void paint(int face, cw_vec2 px, void *user) {
 
 void wo_view_init(cw_tree *tree, cw_node world, cw_node cam, wo_game *g) {
   memset(&WV, 0, sizeof WV);
+  NFLAT = 0;
   WV.tree = tree, WV.world = world, WV.cam = cam, WV.g = g;
   WV.icons = cw_texture_load("textures/icons.png", &(cw_texture_desc){ .mipmaps = true });
   if (!WV.icons.id) CW_FATAL("worsted: textures/icons.png did not load");
   bk_cards_init(tree, paint, NULL);
+  bk_cards_mipmapped(true); /* the tiles and cards lie at a slant: sharp faces */
   wo_sound_init();
   /* the table: oak planks */
   t3_texture *tt = texture("textures/table.png");
@@ -341,7 +357,7 @@ void wo_view_init(cw_tree *tree, cw_node world, cw_node cam, wo_game *g) {
   }
   for (int j = 0; j < LY_HAND_SLOTS; j++) {
     WV.hand[j] = bk_card_new(world, "Card", &(bk_card_desc){ .width = LY_CARD_W, .height = LY_CARD_H, .thickness = 0.02f, .corner = 0.1f,
-                                                             .front = WO_FACE_CARD0, .back = -1, .face_px = 320 });
+                                                             .front = WO_FACE_CARD0, .back = -1, .face_px = 400 }); /* (at 4K a hand card spans about 300 px) */
     WV.hand_face[j] = -1;
     show(WV.hand[j], false);
     /* a glow in the seat's colour under a card that may be played now */
@@ -743,6 +759,7 @@ static void sync_sound(void) {
 }
 
 void wo_view_update(float dt) {
+  sync_aniso();
   if (!WV.g->match) return;
   sync_sound();
   sync_buildings(dt);
