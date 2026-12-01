@@ -831,7 +831,7 @@ static void hud_caption(const nf_state *s, float u) {
 }
 
 static void hud_howto(float u, cw_vec2 cs, bool page) {
-  float w = 1240 * u, h = 820 * u, x = (cs.x - w) * 0.5f, y = (cs.y - h) * 0.5f;
+  float w = 1300 * u, h = 820 * u, x = (cs.x - w) * 0.5f, y = (cs.y - h) * 0.5f;
   if (!page) cw_r2d_rect(cw_rect_make(0, 0, cs.x, cs.y), cw_rgba(0.01f, 0.02f, 0.03f, 0.55f));
   paper_card(cw_rect_make(x, y, w, h));
   nf_text(V.display, "How to play Northlight Fair", cs.x * 0.5f, y + 26 * u, 50 * u, INK, CW_ALIGN_CENTER);
@@ -851,8 +851,16 @@ static void hud_howto(float u, cw_vec2 cs, bool page) {
   ly += 6 * u;
   static const int show[] = { NF_AMBER, NF_BANNER, NF_FIELD, NF_RAIN, NF_CRAFT0, NF_LAND0, NF_FEUD, NF_FROST, NF_RAID, NF_STORM };
   static const char *const names[] = { "Amber", "Banners", "Fields", "Rain", "Crafts", "Landmarks", "Feud", "Frost", "Raid", "Storm" };
+  /* the right column starts where its longest line still ends inside the card (Landmarks ran past its edge) */
+  float right = x + 70 * u + w * 0.5f - 20 * u;
+  for (int i = 1; i < 10; i += 2) {
+    char b[96];
+    snprintf(b, sizeof b, "%s: %s", names[i], effect_words(show[i]));
+    float tw = cw_font_measure(V.text, b, &(cw_text_style){ .size = 23 * u }).width;
+    right = fminf(right, x + w - 44 * u - 34 * u - tw);
+  }
   for (int i = 0; i < 10; i++) {
-    float cx = x + 70 * u + (float)(i % 2) * (w * 0.5f - 20 * u), cy = ly + 22 * u + (float)(i / 2) * 50 * u;
+    float cx = i % 2 ? right : x + 70 * u, cy = ly + 22 * u + (float)(i / 2) * 50 * u;
     cw_r2d_circle(cw_v2(cx, cy), 21 * u, 20, cw_rgba(0.98f, 0.95f, 0.88f, 1));
     nf_icon(show[i], cw_v2(cx, cy), 17 * u, 1);
     char b[96];
