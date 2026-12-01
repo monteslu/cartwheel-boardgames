@@ -22,9 +22,12 @@
       "th.games_done": 1,
       "th.pad_moves": 0
     },
-    "note": "the self-playing cart: three CPUs (Normal, Hard, Easy) settle the island, roll, build, draw and play charts, trade with each other and the bank (every trade built on the trade table by pressing the pad's actions) until one reaches ten points (frame 1768); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs",
+    "note": "the self-playing cart: three CPUs (Normal, Hard, Easy) settle the island, roll, build, draw and play charts, trade with each other and the bank (every trade built on the trade table by pressing the pad's actions) until one reaches ten points (frame 1768); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: another seed (9, one frame short) deals another game, which must differ (one frame short alone ends on the same still end table, which the WebGPU leg could not tell apart)",
     "env": {
       "TIDEHOLM_MAP": "wild"
+    },
+    "controlEnv": {
+      "TIDEHOLM_SEED": "9"
     }
   },
   {
@@ -54,7 +57,10 @@
       "th.games_done": 1,
       "th.pad_moves": 0
     },
-    "note": "four CPUs (Normal, Hard, Easy, Normal): a full four-player game ends with a legal winner (frame 2825), both GPU hosts agree. Control: the run one frame short differs"
+    "note": "four CPUs (Normal, Hard, Easy, Normal): a full four-player game ends with a legal winner (frame 2825), both GPU hosts agree. Control: another seed (9, one frame short) deals another game, which must differ (one frame short alone ends on the same still end table, which the WebGPU leg could not tell apart)",
+    "controlEnv": {
+      "TIDEHOLM_SEED": "9"
+    }
   },
   {
     "name": "tideholm-cpu-game-classic",
@@ -79,9 +85,12 @@
       "th.games_done": 1,
       "th.pad_moves": 0
     },
-    "note": "the self-playing cart on the Classic island (the large hexagon in rows of 3, 4, 5, 4 and 3, nine harbours evenly round its coast): three CPUs settle it, roll, build, trade and play charts until one reaches ten points (frame 2447); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs",
+    "note": "the self-playing cart on the Classic island (the large hexagon in rows of 3, 4, 5, 4 and 3, nine harbours evenly round its coast): three CPUs settle it, roll, build, trade and play charts until one reaches ten points (frame 2447); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: another seed (9, one frame short) deals another game, which must differ (one frame short alone ends on the same still end table, which the WebGPU leg could not tell apart)",
     "env": {
       "TIDEHOLM_MAP": "classic"
+    },
+    "controlEnv": {
+      "TIDEHOLM_SEED": "9"
     }
   },
   {
@@ -274,7 +283,10 @@
       "th.games_done": 1,
       "th.pad_moves": 0
     },
-    "note": "the self-playing cart on the Outer Isles (a home island of 19 and three small outer isles, 13 points to win, one island bonus point at most): 3 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target (frame 2445); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
+    "note": "the self-playing cart on the Outer Isles (a home island of 19 and three small outer isles, 13 points to win, one island bonus point at most): 3 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target (frame 2445); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: another seed (9, one frame short) deals another game, which must differ (one frame short alone ends on the same still end table, which the WebGPU leg could not tell apart)",
+    "controlEnv": {
+      "TIDEHOLM_SEED": "9"
+    }
   },
   {
     "name": "tideholm-cpu-game-cross",
@@ -303,7 +315,10 @@
       "th.games_done": 1,
       "th.pad_moves": 0
     },
-    "note": "the self-playing cart on the Crosswater (four islands round a cross of water, the setup on any one or two of them, 12 points, one bonus point for the first foreign island and two for each after): 4 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target (frame 2981); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
+    "note": "the self-playing cart on the Crosswater (four islands round a cross of water, the setup on any one or two of them, 12 points, one bonus point for the first foreign island and two for each after): 4 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target (frame 2981); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: another seed (9, one frame short) deals another game, which must differ (one frame short alone ends on the same still end table, which the WebGPU leg could not tell apart)",
+    "controlEnv": {
+      "TIDEHOLM_SEED": "9"
+    }
   },
   {
     "name": "tideholm-cpu-game-saltwaste",
@@ -332,7 +347,10 @@
       "th.games_done": 1,
       "th.pad_moves": 0
     },
-    "note": "the self-playing cart on the Saltwaste (a big island cut by a belt of dunes, a far coast past it and two islets, 12 points, one bonus point at most): 3 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target (frame 1640); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
+    "note": "the self-playing cart on the Saltwaste (a big island cut by a belt of dunes, a far coast past it and two islets, 12 points, one bonus point at most): 3 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target (frame 1640); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: another seed (9, one frame short) deals another game, which must differ (one frame short alone ends on the same still end table, which the WebGPU leg could not tell apart)",
+    "controlEnv": {
+      "TIDEHOLM_SEED": "9"
+    }
   },
   {
     "name": "tideholm-cpu-game-scattered",
@@ -361,7 +379,10 @@
       "th.games_done": 1,
       "th.pad_moves": 0
     },
-    "note": "the self-playing cart on the Scattered Sea (four islands scattered at random each game, 12 points, one bonus point at most): 4 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target (frame 3627); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
+    "note": "the self-playing cart on the Scattered Sea (four islands scattered at random each game, 12 points, one bonus point at most): 4 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target (frame 3627); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: another seed (9, one frame short) deals another game, which must differ (one frame short alone ends on the same still end table, which the WebGPU leg could not tell apart)",
+    "controlEnv": {
+      "TIDEHOLM_SEED": "9"
+    }
   },
   {
     "name": "tideholm-newcomer-sea",
