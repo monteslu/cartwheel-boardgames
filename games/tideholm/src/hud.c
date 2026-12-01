@@ -775,6 +775,10 @@ void th_view_hud(float dt, bool help) {
     for (int i = 0; i < TH_PILLS; i++) {
       const th_pill *pl = &TV.pill[i];
       if (!pl->live || pl->seat != q || !pl->value) continue;
+      int younger = 0; /* the newest three only: the row stays off the island */
+      for (int j = 0; j < TH_PILLS; j++)
+        younger += j != i && TV.pill[j].live && TV.pill[j].seat == q && TV.pill[j].value && (TV.pill[j].age < pl->age || (TV.pill[j].age == pl->age && j > i));
+      if (younger >= 3) continue;
       float t = pl->age / TH_PILL_LIFE, a = t < 0.12f ? t / 0.12f : t > 0.7f ? (1 - t) / 0.3f : 1;
       char num[8];
       snprintf(num, sizeof num, "%+d", pl->value);
