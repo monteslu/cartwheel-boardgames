@@ -20,6 +20,7 @@
 #include <string.h>
 
 #include "boardkit/bk_tip.h"
+#include "cartwheel/debug.h"
 #include "cartwheel/pick3d.h"
 #include "view_internal.h"
 
@@ -40,6 +41,21 @@ static struct {
 
 static const char *const GROUND[] = { "Open ground", "Forest", "River", "Hills", "Lake", "Mountain peak" };
 static const char *const LEVELS[3] = { "Computer, Easy", "Computer, Normal", "Computer, Hard" };
+
+
+/* the rule-words check (the sweep): every face with a rule says it in words, from the rules' own data; the control
+ * SMOKESTACK_TIP_DROP_RULE=1 empties one rule's words, which must fail */
+static int32_t RULE_MISSING = -1;
+static bool drop_rule(int id) {
+  const char *d = cw_test_env("SMOKESTACK_TIP_DROP_RULE");
+  return d && d[0] == '1' && id == 0;
+}
+static bool says(const bk_tip_text *t, const char *w) {
+  if (!w[0]) return true;
+  for (int i = 0; i < t->nlines; i++)
+    if (strstr(t->lines[i], w)) return true;
+  return false;
+}
 
 static int turn_seat(void) { return RV.g->match && !bk_match_over(RV.g->match) ? bk_match_turn(RV.g->match) : -1; }
 static cw_color seat_rgb(int p) { return cw_hex((RL_SEAT_RGB[p] << 8) | 0xff); }
@@ -162,10 +178,16 @@ static void say_cube(const rl_state *s, int k, int slot, bk_tip_text *t) {
 static void say_job(const rl_state *s, int a, bk_tip_text *t) {
   t->kind = "job";
   bk_tip_title(t, "%s", RL_ACTION_NAMES[a]);
-  char w[80];
-  snprintf(w, sizeof w, "%s", RL_ACTION_TEXT[a]);
-  w[0] = (char)(w[0] >= 'a' && w[0] <= 'z' ? w[0] - 32 : w[0]);
-  bk_tip_line(t, "%s", w);
+  static const char *const HOW[RL_ACTIONS] = {
+    "Four tiles this round instead of three",
+    "Once this round: a town you choose becomes a city of a colour you pick, and two goods go into it",
+    "Your engine grows by one car at once (at most 6)",
+    "Two goods come out of the bag and you put each in a city with room",
+    "You lay track first this round, ahead of the turn order",
+    "You haul first this round, ahead of the turn order",
+  };
+  if (!drop_rule(a)) bk_tip_line(t, "What it does: %s", RL_ACTION_TEXT[a]); /* the rules' own words */
+  bk_tip_line(t, "%s", HOW[a]);
   bk_tip_line(t, "One job each a round, chosen in turn order after the bid");
   int o = s->action_owner[a];
   if (o >= 0) {
@@ -314,7 +336,21 @@ static void region(thing x, cw_rect r) {
   bk_tip_region(T.tip, T.nreg++, r);
 }
 
-void rl_tips_init(void) { T.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .face_kinds = FACES, .radius = 30 }); }
+void rl_tips_init(void) {
+  T.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .face_kinds = FACES, .radius = 30 });
+  cw_debug_i32("rl.tip_rule_missing", &RULE_MISSING);
+}
+
+static void audit_rules(const rl_state *s) {
+  int miss = 0;
+  for (int a = 0; a < RL_ACTIONS; a++) {
+    bk_tip_text t;
+    memset(&t, 0, sizeof t);
+    say_job(s, a, &t);
+    if (!says(&t, RL_ACTION_TEXT[a])) miss++;
+  }
+  RULE_MISSING = miss;
+}
 
 void rl_tips_draw(float dt, bool covered, const char *const *names) {
   if (!T.tip) return;
@@ -325,6 +361,7 @@ void rl_tips_draw(float dt, bool covered, const char *const *names) {
   const rl_map_def *mp = rl_map(s->map);
   cw_vec2 sz = cw_r2d_canvas_size();
   float u = sz.y / 1080.0f;
+  if (cw_test_env("BK_TIP_SWEEP")) audit_rules(s);
   /* the valley: hexes (a settlement's hex is the settlement), then the goods, given later so they win */
   for (int h = 0; h < mp->nhex; h++) {
     t3_vec3 c = rl_hex_at(s->map, h, 0.0f);

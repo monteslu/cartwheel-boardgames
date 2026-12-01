@@ -186,5 +186,28 @@
       "bk.tip_zoom_missing": 0
     },
     "note": "every job card and option plaque tooltip shows its face close up. Control: the job cards lose their close-up, which must fail"
+  },
+  {
+    "name": "smokestack-tips-rules",
+    "app": "smokestack_auto",
+    "frames": 300,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "SMOKESTACK_TIP_DROP_RULE": "1"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "rl.tip_rule_missing"
+    ],
+    "expect": {
+      "rl.tip_rule_missing": 0
+    },
+    "note": "every job card tooltip says what the job does in the rules own words (RL_ACTION_TEXT), not only its name: the tooltip and the close look read the same text. Control: the Track Gang loses its rule words, which must fail"
   }
 ]
