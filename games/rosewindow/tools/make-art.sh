@@ -14,7 +14,7 @@ if [ "${1:-}" = --shots-inner ]; then # (inside the GPU lock)
   s ${SHOT0:-900} "$OUT/play-0.png" ROSEWINDOW_SEED=3
   s ${SHOT1:-2000} "$OUT/play-1.png" ROSEWINDOW_SEED=3
   s ${SHOT2:-3000} "$OUT/play-2.png" ROSEWINDOW_SEED=3
-  s ${SHOT3:-4000} "$OUT/play-3.png" ROSEWINDOW_SEED=3
+  s ${SHOT3:-3300} "$OUT/play-3.png" ROSEWINDOW_SEED=3
   s ${KEY:-3600} "$OUT/key-0.png" --size 3840x2160 ROSEWINDOW_SEED=3 BK_NO_HUD=1 # (no HUD: cover, background, title, icon)
   exit 0
 fi
@@ -33,9 +33,10 @@ convert -size 3000x760 xc:none -font "$FONT" -pointsize 400 -gravity center \
 mkdir -p "$ROOT/docs/screenshots"
 convert "$OUT/play-2.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/rosewindow.jpg"
 for i in 0 1 2 3; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
-# the cover: a portrait of two lit windows, the name across the top
-convert "$OUT/key-0.png" -crop 960x1440+${COVER_X:-1870}+${COVER_Y:-560} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
-"$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
+# the cover: a portrait of one lit window under the sash, the name across the foot (across the top it covered the
+# tool cards)
+convert "$OUT/key-0.png" -crop 800x1200+${COVER_X:-1140}+${COVER_Y:-880} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
+"$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png" bottom
 # the background: the table, darkened; the title: the same with the name over a band
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -20x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -30x-5 -fill "rgba(0,0,0,0.55)" -draw "rectangle 0,380 1920,700" \
