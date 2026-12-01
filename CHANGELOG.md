@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.6.0
+
+Three new games, so the collection holds thirty, and a polish pass over every game, on engine v0.93.1.
+
+- **Atlas March**, a new game for two to four: raise troops from the regions and continents you hold, trade sets of
+  cards for more, and attack your neighbours with the dice across 42 regions of real geography. Every hand lies face
+  up. Conquer everyone, or play capitals, the shorter game. Computer opponents at Easy, Normal and Hard.
+- **Vinewright**, a new game for two to four: grow a hillside vineyard through the seasons. Pick a row of the dawn
+  track each spring, send workers to the summer and winter actions to plant, build, harvest, make wine and fill wine
+  orders, with visitors to help. Every hand lies face up. Computer opponents at Easy, Normal and Hard.
+- **Tideholm**, a new game for three or four: settle a new island each game, on the Classic hexagon or a Wild coast.
+  Roll for timber, clay, kelp, salt and basalt, build paths, hamlets and towns, trade with the bank and each other,
+  and keep the corsair off your lands. Four sea maps (Outer Isles, Crosswater, Saltwaste, Scattered Sea) add ships,
+  sailing, the pirate and a bonus for each new island. Every hand lies face up. Computer opponents at Easy, Normal and
+  Hard.
+- **Look closer, every game:** pointing at or selecting a card, tile, piece or panel shows what it is and does in
+  words, and the look button opens a close-up. Cards and tiles with their own rules say those rules in full. The box
+  keeps clear of the neighbouring cards and of your own panel.
+- **Bigger tableaus at fewer seats:** the room left by an empty seat goes to the seats that play, so two or three
+  players each get a larger, easier to read area.
+- **Contrast, every game:** every text stands at least 4.5:1 against what is behind it, and each scene is bright
+  enough with clear standouts; a check measures it on both renderers.
+- **Sharper card and tile faces:** faces seen at a slant use mipmapped, anisotropically filtered copies, so icons and
+  numbers no longer break up or blur.
+- **Models:** new and more detailed pieces in Cinder Run, Smokestack, Cupola, Sevenfold Vale, Sunpeak Trail, Wealdmark,
+  Ashlar, Hoardwake and Lantern Harbor (boat-shaped boats); Rose Window's dice are translucent with white pips;
+  Tramontane's lead boat stands apart and its board is larger.
+- **Maps and boards:** livelier Saltmark and Worsted maps; Fever Line's cubes have outlines and counts; Kilowatt
+  Country burns wood (brown) and oil (black), with clean energy on light green cards.
+- **Fixes:** Vinewright's board face lines up with its worker spots; Hoardwake's news banners stay up long enough to
+  read; overlaps fixed in Bottleworks, Lampline, Worsted, Facet, Northlight Fair and Fever Line.
+
 ## 0.5.0
 
 - **Bottleworks**, a new game for two to four: run a soda bottling works over five rounds. Bid for turn order with
