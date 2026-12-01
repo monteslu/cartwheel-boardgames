@@ -97,6 +97,10 @@ static void note(float x, float y, float w, float h, float em, cw_color c, cw_co
   float x0 = p[0].x, x1 = p[0].x, y0 = p[0].y, y1 = p[0].y;
   for (int i = 1; i < 4; i++) x0 = fminf(x0, p[i].x), x1 = fmaxf(x1, p[i].x), y0 = fminf(y0, p[i].y), y1 = fmaxf(y1, p[i].y);
   audit_text *e = &A.list[A.n++];
+  if (!isfinite(x0) || !isfinite(x1) || !isfinite(y0) || !isfinite(y1) || !isfinite(em)) { /* a text placed nowhere: not noted (and no NaN in the JSON) */
+    A.n--;
+    return;
+  }
   e->x0 = x0 / cv.x, e->x1 = x1 / cv.x, e->y0 = y0 / cv.y, e->y1 = y1 / cv.y;
   e->px = em * xf_scale() / cv.y * 1080.0f;
   e->c = c, e->o = o, e->ow = ow, e->prompt = prompt, e->covered = false, e->transient = bk__audit_transient, e->serial = FILL_SERIAL;
