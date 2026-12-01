@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "boardkit/bk_tip.h"
+#include "cartwheel/debug.h"
 #include "view_internal.h"
 
 static const char *const KINDS[] = { "card", "action", "wonder", "discard", "seat", "points", "coins", "shields", "learning", "goods", "age", "order", NULL };
@@ -33,6 +34,21 @@ static struct {
   thing reg[BK_TIP_REGIONS_MAX];
   int nreg;
 } T;
+
+
+/* the rule-words check (the sweep): every face with a rule says it in words, from the rules' own data; the control
+ * ASHLAR_TIP_DROP_RULE=1 empties one rule's words, which must fail */
+static int32_t RULE_MISSING = -1;
+static bool drop_rule(int id) {
+  const char *d = cw_test_env("ASHLAR_TIP_DROP_RULE");
+  return d && d[0] == '1' && id == 0;
+}
+static bool says(const bk_tip_text *t, const char *w) {
+  if (!w[0]) return true;
+  for (int i = 0; i < t->nlines; i++)
+    if (strstr(t->lines[i], w)) return true;
+  return false;
+}
 
 static int turn_seat(void) { return AV.g->match && !bk_match_over(AV.g->match) ? bk_match_turn(AV.g->match) : -1; }
 static cw_color seat_rgb(int p) { return cw_hex((AS_SEAT_RGB[p] << 8) | 0xff); }
@@ -85,6 +101,7 @@ static void say_card(const as_state *s, int inst, bk_tip_text *t) {
   t->kind = "card";
   bk_tip_title(t, "%s", c->name);
   as_card_words(card, w, sizeof w);
+  if (drop_rule(card - 1)) w[0] = 0;
   bk_tip_line(t, "%s card. %s", AS_KIND_NAMES[c->kind], w);
   cost_words(pc->cost, pc->coin_cost, w, sizeof w);
   char chain[96] = "";
@@ -253,7 +270,9 @@ static bool say(thing x, bk_tip_text *t) {
     t->kind = "discard";
     bk_tip_title(t, "Discard pile: %d card%s", s->discard_n, s->discard_n == 1 ? "" : "s");
     bk_tip_line(t, "Sold cards, and the last card of each hand at the end of an age");
-    bk_tip_line(t, "On top: %s", AS_CARDS[as_type(top)].name);
+    char w[200];
+    as_card_words(as_type(top), w, sizeof w);
+    bk_tip_line(t, "On top: %s. %s", AS_CARDS[as_type(top)].name, w);
     bk_tip_card(t, as_type(top));
     return true;
   }
@@ -308,7 +327,26 @@ static void region(thing x, cw_rect r) {
   bk_tip_region(T.tip, T.nreg++, r);
 }
 
-void as_tips_init(void) { T.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .face_kinds = FACES, .radius = 40 }); }
+void as_tips_init(void) {
+  T.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .face_kinds = FACES, .radius = 40 });
+  cw_debug_i32("as.tip_rule_missing", &RULE_MISSING);
+}
+
+/* every card of the game, as its tooltip shows it: its effect in the rules' words */
+static void audit_rules(const as_state *s) {
+  int miss = 0;
+  for (int i = 0; i < AS_INSTANCES; i++) {
+    int card = as_type(i);
+    if (card <= 0) continue;
+    bk_tip_text t;
+    char w[200];
+    memset(&t, 0, sizeof t);
+    say_card(s, i, &t);
+    as_card_words(card, w, sizeof w);
+    if (!says(&t, w)) miss++;
+  }
+  RULE_MISSING = miss;
+}
 
 static void card_region(thing x, int inst) {
   float k = AV.scale[inst];
@@ -322,6 +360,7 @@ void as_tips_draw(float dt, bool covered) {
   const as_state *s = as_game_state(AV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
   int turn = turn_seat();
+  if (cw_test_env("BK_TIP_SWEEP")) audit_rules(s);
   /* the table: wonders and their coins, the discard pile, then the cards in each city (oldest first: a later card
    * lies over the one before) and the hands, the lifted hand and the plaques last (later wins under the pointer) */
   for (int p = 0; p < s->players; p++) {

@@ -283,5 +283,30 @@
       "bk.tip_zoom_missing": 0
     },
     "note": "every card, plaque and discard pile tooltip shows its face close up. Control: the cards lose their close-up, which must fail"
+  },
+  {
+    "name": "ashlar-tips-rules",
+    "app": "ashlar_auto",
+    "frames": 300,
+    "env": {
+      "ASHLAR_SEED": "5",
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "ASHLAR_SEED": "5",
+      "BK_TIP_SWEEP": "1",
+      "ASHLAR_TIP_DROP_RULE": "1"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "as.tip_rule_missing"
+    ],
+    "expect": {
+      "as.tip_rule_missing": 0
+    },
+    "note": "every card of the game (all instances, the societies too) says its effect in words in its tooltip, from the same card data the rules read, with every number. Control: one card loses its effect words, which must fail"
   }
 ]
