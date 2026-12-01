@@ -159,7 +159,9 @@ static void icon_landmark(float cx, float cy, float r) {
   cw_vec2 roof[3] = { { cx - r * 0.3f, cy - r * 0.8f }, { cx + r * 0.3f, cy - r * 0.8f }, { cx, cy - r * 1.05f } };
   cw_r2d_polygon(roof, 3, cw_hex(0x3a2a1aff));
 }
-static void icon_chart(int k, float cx, float cy, float r) {
+void th_icon_chart(int k, float cx, float cy, float r);
+static void icon_chart(int k, float cx, float cy, float r) { th_icon_chart(k, cx, cy, r); }
+void th_icon_chart(int k, float cx, float cy, float r) {
   switch (k) {
   case TH_C_PRIVATEER: icon_ship(cx, cy, r); break;
   case TH_C_CAUSEWAY: icon_bridge(cx, cy, r); break;
@@ -365,7 +367,9 @@ int th_option_face(const th_state *s, bk_move m) {
 /* ── the players' open hands, down the left ── */
 /* the hands down the left: the column shared by the players there are, so three players get taller, wider panels
  * (bigger cards and text) and no empty space is left where a fourth would sit */
-static cw_rect panel_rect(int seat) {
+cw_rect th_hud_panel_rect(int seat);
+static cw_rect panel_rect(int seat) { return th_hud_panel_rect(seat); }
+cw_rect th_hud_panel_rect(int seat) {
   cw_vec2 sz = cw_r2d_canvas_size();
   int n = TV.g && TV.g->match ? th_game_state(TV.g)->players : 4;
   float gap = 0.01f, h = (0.832f - gap * (float)(n - 1)) / (float)n;
@@ -464,7 +468,7 @@ static void cost_words(const int8_t cost[TH_RES], char *buf, size_t cap) {
   for (int r = 0; r < TH_RES && n < cap; r++)
     if (cost[r]) n += (size_t)snprintf(buf + n, cap - n, "%s%d %s", n ? ", " : "", cost[r], TH_RES_NAMES[r]);
 }
-static void lands_words(const th_state *s, int v, char *buf, size_t cap) {
+void th_lands_words(const th_state *s, int v, char *buf, size_t cap) {
   const th_geo *G = th_geometry();
   size_t n = 0;
   buf[0] = 0;
@@ -494,7 +498,9 @@ static void hand_words(const int8_t v[TH_RES], char *buf, size_t cap) {
   if (!n) snprintf(buf, cap, "nothing yet");
 }
 
-static void choice_words(const th_state *s, int seat, bk_move m, char *l1, char *l2, size_t cap) {
+void th_choice_words(const th_state *s, int seat, bk_move m, char *l1, char *l2, size_t cap);
+static void choice_words(const th_state *s, int seat, bk_move m, char *l1, char *l2, size_t cap) { th_choice_words(s, seat, m, l1, l2, cap); }
+void th_choice_words(const th_state *s, int seat, bk_move m, char *l1, char *l2, size_t cap) {
   int k = th_mv_kind(m), a = th_mv_a(m), b = th_mv_b(m);
   char c[160];
   l1[0] = l2[0] = 0;
@@ -502,14 +508,14 @@ static void choice_words(const th_state *s, int seat, bk_move m, char *l1, char 
   case TH_MV_HAMLET:
     if (s->phase == TH_PH_SETUP_HAMLET) snprintf(l1, cap, s->setup_step >= s->players ? "Place your second hamlet here: it takes a card from each land around it" : "Place your first hamlet here");
     else { cost_words(TH_COST_HAMLET, c, sizeof c); snprintf(l1, cap, "Build a hamlet here (1 point): %s", c); }
-    lands_words(s, a, c, sizeof c);
+    th_lands_words(s, a, c, sizeof c);
     snprintf(l2, cap, "Lands: %s", c);
     TV.stats.cost_shown++;
     break;
   case TH_MV_TOWN:
     cost_words(TH_COST_TOWN, c, sizeof c);
     snprintf(l1, cap, "Raise this hamlet to a town (2 points, two cards a roll): %s", c);
-    lands_words(s, a, c, sizeof c);
+    th_lands_words(s, a, c, sizeof c);
     snprintf(l2, cap, "Lands: %s", c);
     TV.stats.cost_shown++;
     break;
@@ -584,130 +590,6 @@ static void choice_words(const th_state *s, int seat, bk_move m, char *l1, char 
     snprintf(l2, cap, "The lands, numbers and harbours are dealt anew each game; 6 and 8 never touch. The rules are the same on both");
     break;
   default: break;
-  }
-}
-
-/* ── what the pointer is over, in words (the focus band shows it while the pointer moves; otherwise the cursor's) ── */
-static const char *const RES_USE[TH_RES] = {
-  "paths and hamlets", "paths and hamlets", "hamlets and charts", "hamlets, towns and charts", "towns and charts",
-};
-static cw_vec2 to_px(t3_vec3 p) {
-  cw_vec2 sz = cw_r2d_canvas_size();
-  float depth = 0;
-  return cw_camera3d_world_to_screen(TV.cam, cw_rect_make(0, 0, sz.x, sz.y), p, &depth);
-}
-static float dist2(cw_vec2 a, cw_vec2 b) { return (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y); }
-static void owner_words(const th_state *s, int p, char *l2, size_t cap) {
-  const th_player *pl = &s->p[p];
-  snprintf(l2, cap, "%s: %d points, %d cards, %d hamlets, %d towns, longest run %d, %d Privateers played", TH_SEAT_NAMES[p], th_points(s, p),
-           th_cards(s, p), TH_HAMLETS - pl->hamlets_left, TH_TOWNS - pl->towns_left, pl->path_len, pl->played_privateers);
-}
-/* true (and the words) when the pointer is over something with a meaning: a hand's card, a panel, a land, a harbour,
- * a building or a path */
-static bool hover_words(const th_state *s, char *l1, char *l2, size_t cap) {
-  static cw_vec2 last;
-  static double moved = -100;
-  cw_pointer pt = cw_input_pointer();
-  if (!pt.present) return false;
-  cw_vec2 p = cw_r2d_window_to_canvas(pt.pos);
-  if (dist2(p, last) > 4) last = p, moved = cw_time();
-  if (cw_time() - moved > 4.0) return false; /* a still pointer gives the band back to the pad's cursor */
-  l1[0] = l2[0] = 0;
-  /* the hands */
-  for (int q = 0; q < s->players; q++) {
-    cw_rect r = panel_rect(q);
-    if (p.x < r.x || p.y < r.y || p.x > r.x + r.w || p.y > r.y + r.h) continue;
-    for (int k = 0; k < TH_RES; k++) {
-      cw_vec2 c = th_hud_res_point(q, k);
-      if (p.x >= c.x - r.w * 0.045f && p.x <= c.x + r.w * 0.13f && fabsf(p.y - c.y) <= r.h * 0.15f) {
-        snprintf(l1, cap, "%s holds %d %s, face up. %s builds %s", TH_SEAT_NAMES[q], s->p[q].res[k], TH_RES_NAMES[k], TH_RES_NAMES[k], RES_USE[k]);
-        snprintf(l2, cap, "%s trades %d %s for any one card at the bank", TH_SEAT_NAMES[q], th_ratio(s, q, k), TH_RES_NAMES[k]);
-        return true;
-      }
-    }
-    if (p.y > r.y + r.h * 0.68f) { /* the charts row */
-      size_t n = (size_t)snprintf(l1, cap, "%s's charts:", TH_SEAT_NAMES[q]);
-      bool any = false;
-      for (int k = 0; k < TH_CHARTS && n < cap; k++)
-        if (s->p[q].charts[k]) n += (size_t)snprintf(l1 + n, cap - n, " %d %s", s->p[q].charts[k], TH_CHART_NAMES[k]), any = true;
-      if (!any && n < cap) snprintf(l1 + n, cap - n, " none");
-      snprintf(l2, cap, "Longest run of paths %d%s; Privateers played %d%s", s->p[q].path_len, s->longest == q ? " (Longest Path, 2 points)" : "",
-               s->p[q].played_privateers, s->fleet == q ? " (Largest Fleet, 2 points)" : "");
-      return true;
-    }
-    owner_words(s, q, l1, cap);
-    snprintf(l2, cap, "Every card and chart a player holds is shown face up");
-    return true;
-  }
-  /* the island: buildings, paths, harbours, lands (nearest first, within reach) */
-  const th_geo *G = th_geometry();
-  cw_vec2 sz = cw_r2d_canvas_size();
-  float reach = sz.y * 0.03f, best = reach * reach;
-  int kind = 0, which = -1;
-  for (int v = 0; v < G->nv; v++) {
-    if (!s->vbuild[v]) continue;
-    float x, z;
-    th_vert_xz(v, &x, &z);
-    float d = dist2(p, to_px((t3_vec3){ x, 0.25f, z }));
-    if (d < best) best = d, kind = 1, which = v;
-  }
-  for (int h = 0; h < TH_HARBOURS; h++) {
-    int e = s->harbour_edge[h], c0 = G->e_cell[e][0], land = th_land(s, c0) ? c0 : G->e_cell[e][1];
-    float cx, cz, mx, mz, yaw;
-    th_cell_xz(land, &cx, &cz);
-    th_edge_xz(e, &mx, &mz, &yaw);
-    float dx = mx - cx, dz = mz - cz, l = sqrtf(dx * dx + dz * dz);
-    float d = dist2(p, to_px((t3_vec3){ mx + dx / l * 0.72f, 0.15f, mz + dz / l * 0.72f })) * 0.6f;
-    if (d < best) best = d, kind = 2, which = h;
-  }
-  if (kind) goto found;
-  best = sz.y * sz.y * 0.0036f;
-  for (int e = 0; e < G->ne; e++) {
-    if (s->eowner[e] < 0) continue;
-    float x, z, yaw;
-    th_edge_xz(e, &x, &z, &yaw);
-    float d = dist2(p, to_px((t3_vec3){ x, 0.15f, z }));
-    if (d < best) best = d, kind = 3, which = e;
-  }
-  if (kind) goto found;
-  best = sz.y * sz.y * 0.0036f;
-  for (int c = 0; c < TH_CELLS; c++) {
-    if (!th_land(s, c)) continue;
-    float x, z;
-    th_cell_xz(c, &x, &z);
-    float d = dist2(p, to_px((t3_vec3){ x, 0.1f, z }));
-    if (d < best * 9) { if (kind != 4 || d < best) best = d, kind = 4, which = c; }
-  }
-found:
-  switch (kind) {
-  case 1: {
-    char c[160];
-    lands_words(s, which, c, sizeof c);
-    snprintf(l1, cap, "%s's %s: %s a card from each land around it when its number is rolled", TH_SEAT_NAMES[s->vowner[which]],
-             s->vbuild[which] == TH_B_TOWN ? "town (2 points)" : "hamlet (1 point)", s->vbuild[which] == TH_B_TOWN ? "two of" : "one of");
-    snprintf(l2, cap, "Lands: %s", c);
-    return true;
-  }
-  case 2: {
-    int k = s->harbour_kind[which];
-    if (k == 1) snprintf(l1, cap, "A harbour: any three of one kind for one card, for a player with a hamlet or town on its corners");
-    else snprintf(l1, cap, "A %s harbour: two %s for one card, for a player with a hamlet or town on its corners", TH_RES_NAMES[k - 2], TH_RES_NAMES[k - 2]);
-    snprintf(l2, cap, "Otherwise the bank takes four of a kind for one");
-    return true;
-  }
-  case 3:
-    snprintf(l1, cap, "%s's path: hamlets are built at the end of a player's own paths", TH_SEAT_NAMES[s->eowner[which]]);
-    owner_words(s, s->eowner[which], l2, cap);
-    return true;
-  case 4: {
-    int t = s->terrain[which];
-    if (t == TH_T_DUNES) snprintf(l1, cap, "Dunes: they yield nothing");
-    else snprintf(l1, cap, "%s: yields %s to the buildings on its corners when %d is rolled (%d chances in 36)", TH_TERRAIN_NAMES[t],
-                  TH_RES_NAMES[t - 1], s->number[which], th_pips(s->number[which]));
-    if (s->corsair == which) snprintf(l2, cap, "The corsair is here: this land yields nothing until it sails on");
-    return true;
-  }
-  default: return false;
   }
 }
 
@@ -824,6 +706,7 @@ static void draw_help(cw_vec2 sz, bool prompt) {
     text(cx, cy - sz.y * 0.035f, sz.y * 0.028f, ink, WHAT[i], 0, 0);
     icon_row(cx, cy + sz.y * 0.025f, sz.y * 0.016f, COST[i], ink);
   }
+  cw_prompt_text(cw_ui_font_sans(), "Point at anything, or move the cursor onto it, to read what it is    {look} look closer", -1, cw_v2(sz.x * 0.5f, r.y + r.h - sz.y * (prompt ? 0.11f : 0.06f)), sz.y * 0.027f, ink, CW_ALIGN_CENTER);
   if (prompt) cw_prompt_text(cw_ui_font_sans(), "{ok} back to the island", -1, cw_v2(sz.x * 0.5f, r.y + r.h - sz.y * 0.06f), sz.y * 0.032f, ink, CW_ALIGN_CENTER);
 }
 
@@ -882,7 +765,8 @@ void th_view_hud(float dt, bool help) {
       fit_text(sz.x * 0.5f, sz.y * 0.912f, sz.y * 0.025f, sz.x * 0.96f, cw_hex(0xcfc2a6ff), l2, 1, 0);
     }
     cw_prompt_text(f, "{up|down} choose an island    {ok} play on it", p, cw_v2(sz.x * 0.5f, sz.y * 0.955f), sz.y * 0.031f, cw_rgba(1, 1, 1, 0.95f), CW_ALIGN_CENTER);
-    (void)dt, (void)help;
+    th_tips_draw(dt, true);
+    (void)help;
     return;
   }
   /* changes to the hands: pills beside each panel (right of it, in the panel's own rows), newest outermost; they swell in
@@ -940,11 +824,8 @@ void th_view_hud(float dt, bool help) {
     char l1[256], l2[256];
     int hv = bk_select_hover(TV.g->sel);
     if (hv >= 0 && TV.g->tmove[hv] != BK_MOVE_NONE && TV.g->ton[hv]) m = TV.g->tmove[hv]; /* a lit choice under the pointer */
-    bool hover = hv < 0 && hover_words(s, l1, l2, sizeof l1);
-    if (hover) {
-      fit_text(sz.x * 0.5f, sz.y * 0.872f, sz.y * 0.031f, sz.x * 0.96f, cw_hex(0xf6e9cbff), l1, 1, 0);
-      if (l2[0]) fit_text(sz.x * 0.5f, sz.y * 0.912f, sz.y * 0.025f, sz.x * 0.96f, cw_hex(0xcfc2a6ff), l2, 1, 0);
-    } else if (m != BK_MOVE_NONE) {
+    /* the band: the cursor's choice (anything else the pointer rests on is told in its tooltip) */
+    if (m != BK_MOVE_NONE) {
       choice_words(s, turn, m, l1, l2, sizeof l1);
       fit_text(sz.x * 0.5f, sz.y * 0.872f, sz.y * 0.031f, sz.x * 0.96f, cw_hex(0xf6e9cbff), l1, 1, 0);
       if (l2[0]) fit_text(sz.x * 0.5f, sz.y * 0.912f, sz.y * 0.025f, sz.x * 0.96f, cw_hex(0xcfc2a6ff), l2, 1, 0);
@@ -956,7 +837,7 @@ void th_view_hud(float dt, bool help) {
       cw_prompt_text(f, prompt_for(s, tg, TV.g->trade_open), turn, at, sz.y * 0.031f, ink, CW_ALIGN_CENTER);
     }
   }
-  (void)dt;
+  th_tips_draw(dt, help || bk_match_over(TV.g->match));
   if (help) draw_help(sz, true);
 }
 

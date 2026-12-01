@@ -106,10 +106,13 @@ async function play(gpu, { control = '' } = {}) {
     /* the pointer resting over a player's hand (no press): the band names what is there, and nothing is played */
     {
       const kk = (h.loaded.fbWidth || 1280) / 1280;
+      const shown0 = (await h.state())['bk.tip_shown'];
       await call('input', { op: 'pointer', x: Math.round(120 * kk), y: Math.round(78 * kk), left: false }, h.session);
       await h.step(6);
-      const t = await st();
+      const t = await st(), tip = await h.state();
       check(t.decisions === 0, `${gpu}: a pointer resting on a hand plays nothing (decisions ${t.decisions})`);
+      check(tip['bk.tip_shown'] > shown0 && tip['bk.tip_pointer'] === 1 && tip['bk.tip_focus'] >= 1024,
+        `${gpu}: the pointer resting on a hand shows its tooltip (shown ${shown0} to ${tip['bk.tip_shown']}, focus ${tip['bk.tip_focus']}, by the pointer ${tip['bk.tip_pointer']})`);
       await shot('2b-hover');
     }
     /* the pointer: tap a lit corner away from the cursor twice (the first looks: the cursor moves there; the second plays) */

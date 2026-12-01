@@ -150,5 +150,68 @@
       "th.kinds_missing": 0
     },
     "note": "a newcomer on one pad against two Easy CPUs, using only what the screen offers: the confirm the how-to-play card and every prompt name, every 20 frames, which closes the card and then takes whatever the cursor starts on each time (the newcomer switch starts it on a kind of move not made yet; a trade walks the cursor through the trade table step by step); every move is legal by construction (only legal choices are lit). The game ends with a legal winner (frame 4911) and by then the newcomer has made every kind of move: hamlets, paths, a town, rolls, ending turns, drawing and playing charts, a bank trade, an offer, accepting and declining offers, giving back cards on a 7, moving the corsair, choosing whom it robs and picking cards (th.kinds_missing 0). Control: the same presses on the back action, which only closes the card and takes back a step of a turn, so no game is played"
+  },
+  {
+    "name": "tideholm-tips",
+    "app": "tideholm_auto",
+    "frames": 3000,
+    "env": {
+      "TIDEHOLM_SEATS": "c1,c2,c0,c1",
+      "TIDEHOLM_SEED": "5",
+      "TIDEHOLM_MAP": "wild",
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "TIDEHOLM_SEATS": "c1,c2,c0,c1",
+      "TIDEHOLM_SEED": "5",
+      "TIDEHOLM_MAP": "wild",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "harbour"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "tooltips (bk_tip.h): through a four-seat CPU game every land, number token, harbour, corner and side on offer, path, hamlet, town, the corsair, every plaque and every seat panel part (each kind of card in the open hands, each chart held, the points, the run and the fleet) has words every frame, the tokens, harbours, plaques, cards and charts show their faces close up, the pointer can rest on each, and every kind of the inventory is seen. Control: the harbours lose their words, which must fail"
+  },
+  {
+    "name": "tideholm-tips-zoom",
+    "app": "tideholm_auto",
+    "frames": 900,
+    "env": {
+      "TIDEHOLM_SEATS": "c1,c2,c0,c1",
+      "TIDEHOLM_SEED": "5",
+      "TIDEHOLM_MAP": "wild",
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "TIDEHOLM_SEATS": "c1,c2,c0,c1",
+      "TIDEHOLM_SEED": "5",
+      "TIDEHOLM_MAP": "wild",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": "card"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every number token, harbour, plaque, card in a hand and chart held shows its face close up in its tooltip. Control: the cards in the hands lose their close-up, which must fail"
   }
 ]

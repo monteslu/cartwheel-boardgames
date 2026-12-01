@@ -83,5 +83,7 @@ int th_option_face(const th_state *s, bk_move m);         /* hud.c */
 cw_vec2 th_hud_res_point(int seat, int res);              /* hud.c: a resource's count in a seat's panel */
 cw_vec2 th_hud_vp_point(int seat);                        /* hud.c: a seat's points */
 void th_icon_res(int r, float cx, float cy, float rad);   /* hud.c: a resource's icon */
+void th_tips_init(void);                                  /* tips.c: the tooltips (after the game's actions) */
+void th_tips_draw(float dt, bool covered);                /* tips.c: in the HUD pass, last */
 
 #endif

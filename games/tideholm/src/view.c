@@ -303,6 +303,7 @@ void th_view_init(cw_tree *tree, cw_node world, cw_node cam, th_game *g) {
   TV.tree = tree, TV.world = world, TV.cam = cam, TV.g = g;
   build_static();
   th_sound_init();
+  th_tips_init();
   bk_deltas_init(&TV.deltas);
   /* the camera: the sea board in the middle, the plaques on the right, the players' hands on the left (the HUD) */
   float d = 15.9f;
