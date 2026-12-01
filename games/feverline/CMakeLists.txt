@@ -4,7 +4,7 @@
 #   feverline_test_rules   the rules, full games and their controls, headless (native only; tests/feverline-rules.mjs)
 #   feverline_cpu_bench    all-CPU teams over seeded games: the win rate per setup and team size (native only)
 set(FEVERLINE_RULES src/rules.c)
-set(FEVERLINE_SRC src/main.c src/game.c src/view.c ${FEVERLINE_RULES})
+set(FEVERLINE_SRC src/main.c src/game.c src/view.c src/tips.c ${FEVERLINE_RULES})
 set(FEVERLINE_META TITLE "Fever Line" DESCRIPTION "Four fevers spread across a map of real cities, the world or one of eight regions. Travel, treat, share cards and cure them all as one team with every card face up, alone or with friends and computer teammates." AUTHOR "Luis Montes")
 set(FEVERLINE_ASSETS ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets)
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/art/art.json)

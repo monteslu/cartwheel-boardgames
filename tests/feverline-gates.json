@@ -95,5 +95,58 @@
     "name": "feverline-flash",
     "script": "tests/feverline-flash.mjs",
     "note": "romdev, GL and WebGPU: twenty seconds of mid-game (the cubes' glow, the danger halos, ripples, the badges) checked frame by frame against the photosensitive flash rules (the engine flash-check) held to 2 flashes a second, whose 8 Hz strobe control must fail"
+  },
+  {
+    "name": "feverline-tips",
+    "app": "feverline_auto",
+    "frames": 2400,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "fever"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "tooltips (bk_tip.h): through CPU turns every city, pawn, drawn action plate, track, deck, discard pile, top bar panel, agent panel and hand card has words every frame, the pointer can rest on each, and every kind of the inventory is seen. Control: the fever panels lose their words, which must fail"
+  },
+  {
+    "name": "feverline-tips-rules",
+    "app": "feverline_auto",
+    "frames": 600,
+    "env": {
+      "BK_TIP_RULES": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "surge"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_rules_ok",
+      "bk.tip_rules",
+      "bk.tip_rules_missing"
+    ],
+    "expect": {
+      "bk.tip_rules_ok": 1
+    },
+    "note": "the rules in words (bk_tip_rule_expect): every agent says its role power (its portrait), and a surge on the discard pile what it does, from the rules own words. Control: the surge loses its words, which must fail"
   }
 ]

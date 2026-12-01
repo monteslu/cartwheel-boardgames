@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "cartwheel/debug.h"
 #include "cartwheel/shell.h"
 #include "layout.h"
 
@@ -255,7 +256,7 @@ static void start_match(tg_game *g) {
   g->started = true;
   g->wait = beat_ticks(g, 50);
   for (int i = 0; i < g->seats; i++)
-    if (g->seat_level[i] < 0) g->help = true; /* people start with the how-to-play card open */
+    if (g->seat_level[i] < 0 && !cw_test_env("FEVERLINE_NO_HELP")) g->help = true; /* people start with the how-to-play card open */
 }
 
 void tg_begin(tg_game *g, int seats, const int *seat_level, int setup, int agents, int map, uint64_t seed, bool fast, bool skip_setup) {

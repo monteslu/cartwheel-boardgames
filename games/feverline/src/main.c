@@ -7,6 +7,7 @@
  *   FEVERLINE_AGENTS=2..4      agents for one person alone (the setup card's default) or one CPU seat alone
  *   FEVERLINE_SEED=<n>         the match's seed (default from the frame the match began)
  *   FEVERLINE_FAST=1           short beats (a self-playing run)
+ *   FEVERLINE_NO_HELP=1        no how-to-play card at the start (the tooltip pictures)
  *   BK_NO_HUD=1                the table alone (the launcher art's key frames, tools/make-art.sh)
  * The feverline_auto cart starts a team of four Normal CPUs on the Normal setup with short beats, match after match.
  *

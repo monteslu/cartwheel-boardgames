@@ -18,6 +18,7 @@
 #include "cartwheel/shell.h"
 #include "cartwheel/ui.h"
 #include "layout.h"
+#include "tips.h"
 #include "three.h"
 
 /* the fevers' colours and the agents' (tools/make-textures.mjs paints with the same) */
@@ -565,6 +566,7 @@ void view_init(cw_tree *t) {
   V.snd_chime = synth(2);
   V.snd_boom = synth(3);
   V.sound_ok = true;
+  fv_tips_init();
 }
 
 /* lay the table out for a map: its picture on the board, a lit stone in each city's colour, the halos and clinics
@@ -957,6 +959,7 @@ static void hud_agents(const tg_game *g, float u0) {
     float x = A[r].r.x, y = A[r].r.y, w = A[r].r.w, h = A[r].r.h, u = u0 * A[r].scale;
     bool turn = !g->over && (s->phase == FV_PH_DISCARD ? s->disc_role == r : s->cur == r);
     panel(x, y, w, h, 1);
+    FV_TIPGEO.agent[r] = (cw_rect){ x, y, w, h }, FV_TIPGEO.nhand[r] = 0;
     cw_color rc = rgba(ROLE_RGBA[s->role[r]]);
     if (turn) cw_r2d_round_rect_lines((cw_rect){ 2 * roundf((x - 3 * u) * 0.5f), 2 * roundf((y - 3 * u) * 0.5f), 2 * roundf((w + 6 * u) * 0.5f), 2 * roundf((h + 6 * u) * 0.5f) }, 12, 3 * u, 6, rc);
     art_cell(ART_ROLE0 + s->role[r], cw_v2(x + 34 * u, y + 34 * u), 56 * u, 1);
@@ -973,6 +976,7 @@ static void hud_agents(const tg_game *g, float u0) {
     for (int i = 0; i < k; i++) {
       float tx = x + 8 * u + (float)(i % cols) * (tw + 6 * u), ty = y + 62 * u + (float)(i / cols) * (th + 3 * u);
       int col = fv_colour(cards[i]);
+      if (FV_TIPGEO.nhand[r] < FV_TIP_HAND) FV_TIPGEO.hand_city[r][FV_TIPGEO.nhand[r]] = cards[i], FV_TIPGEO.hand[r][FV_TIPGEO.nhand[r]++] = (cw_rect){ tx, ty, tw, th };
       cw_r2d_round_rect((cw_rect){ tx, ty, tw, th }, 4 * u, 4, cw_rgba(0.06f, 0.08f, 0.12f, 0.95f));
       cw_r2d_round_rect((cw_rect){ tx, ty, 6 * u, th }, 2 * u, 3, rgba(FEVER_RGBA[col]));
       text(FV_CITIES[cards[i]].name, tx + 11 * u, ty + 0 * u, 15 * u, rgba(0xeef2f8ff), CW_ALIGN_LEFT);
@@ -1012,6 +1016,7 @@ static void hud_top(const tg_game *g, float u) {
   char line[96];
   /* outbreaks */
   panel(12 * u, y, 250 * u, h, 1);
+  FV_TIPGEO.outbreaks = (cw_rect){ 12 * u, y, 250 * u, h }, FV_TIPGEO.rate = (cw_rect){ 272 * u, y, 250 * u, h }; /* tips.c */
   snprintf(line, sizeof line, "Outbreaks %d of %d", s->outbreaks, FV_MAX_OUTBREAKS);
   text(line, 24 * u, y + 5 * u, 17 * u, rgba(0xffb090ff), CW_ALIGN_LEFT);
   for (int k = 0; k < FV_MAX_OUTBREAKS; k++)
@@ -1033,6 +1038,7 @@ static void hud_top(const tg_game *g, float u) {
   for (int c = 0; c < FV_NCOL; c++) {
     float x = fx + (float)c * (fw + 6 * u);
     panel(x, y, fw, h, 1);
+    FV_TIPGEO.fever[c] = (cw_rect){ x, y, fw, h };
     art_cell(c, cw_v2(x + 24 * u, y + h * 0.5f), 38 * u, s->cured[c] == 2 ? 0.45f : 1);
     text(COL_NAMES[c], x + 48 * u, y + 5 * u, 16 * u, rgba(FEVER_RGBA[c]), CW_ALIGN_LEFT);
     if (s->cured[c] == 2) snprintf(line, sizeof line, "wiped out");
@@ -1043,6 +1049,7 @@ static void hud_top(const tg_game *g, float u) {
   /* the deck and the turn */
   float dx = fx + 4 * (fw + 6 * u);
   panel(dx, y, sz.x - dx - 12 * u, h, 1);
+  FV_TIPGEO.deck = (cw_rect){ dx, y, sz.x - dx - 12 * u, h };
   int surges = 0;
   for (int c = FV_SURGE0; c < FV_CALM0; c++) surges += s->pcard[c] >= FV_PC_DECK && s->pcard[c] < FV_PC_DISCARD;
   snprintf(line, sizeof line, "City deck %d cards", fv_deck_left(s));
@@ -1180,6 +1187,7 @@ static void hud_choice(const tg_game *g, float u) {
   float top = sz.y - 168 * u, yp = top - 24 * u, yi = yp - 34 * u, yh = yi - 26 * u, yw = yh - 22 * u;
   bool acting = g->turn >= 0 && !g->over && g->mode != UI_SETUP;
   if (acting) {
+    FV_TIPGEO.choice = (cw_rect){ sz.x * 0.5f - 500 * u, yw - 6 * u, 1000 * u, top - yw + 2 * u };
     cw_r2d_round_rect((cw_rect){ 2 * roundf((sz.x * 0.5f - 500 * u) * 0.5f), 2 * roundf((yw - 6 * u) * 0.5f), 2 * roundf(500 * u), 2 * roundf((top - yw + 2 * u) * 0.5f) },
                       12 * u, 6, cw_rgba(0.01f, 0.02f, 0.05f, 0.72f));
     char pw[160];
@@ -1219,9 +1227,9 @@ static void hud_setup(const tg_game *g, float u) {
 }
 
 void view_hud(const tg_game *g, float dt) {
-  (void)dt;
   cw_vec2 sz = cw_r2d_canvas_size();
   float u = sz.y / 720.0f;
+  memset(&FV_TIPGEO, 0, sizeof FV_TIPGEO); /* what the HUD draws this frame (tips.c) */
   if (g->mode == UI_SETUP) {
     hud_setup(g, u);
     hud_choice(g, u);
@@ -1266,7 +1274,15 @@ void view_hud(const tg_game *g, float dt) {
       cw_prompt_text(font(), "{choose} back to the title", -1, cw_v2(sz.x * 0.5f, py + ph - 36 * u), 18 * u, cw_rgba(1, 1, 1, a), CW_ALIGN_CENTER);
     }
   }
+  fv_tips_draw(g, dt, g->help || g->mode == UI_SETUP);
   if (g->help) view_help(g, sz, true);
+}
+
+/* tips.c */
+int view_card_face(int city) { return card_face(city); }
+int view_discard_face(int which) {
+  if (which == 0) return V.pdisc_face < 0 ? -1 : V.pdisc_face == FACE_SURGE ? FACE_SURGE : card_face(V.pdisc_face);
+  return V.fdisc_face < 0 ? -1 : fever_face(V.fdisc_face);
 }
 
 void view_help(const tg_game *g, cw_vec2 sz, bool close_prompt) {
