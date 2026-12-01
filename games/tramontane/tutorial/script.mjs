@@ -1,5 +1,16 @@
 // Tramontane's tutorial video: the narration, what the screen shows on each line, and the gameplay it plays.
 // The tools in tools/tutorial read this file (tools/tutorial/README.md).
+import { readFileSync } from 'node:fs';
+
+// The build's marks (name and cart frame) from the pool job of 2026-12-01, so the script stands alone without out/; a newer
+// out/tutorial/tramontane/main-built.json (a rebuild) takes their place.
+const BUILT = {"main":[{"name":"scene goal","frame":2},{"name":"scene winds","frame":673},{"name":"scene table","frame":982},{"name":"scene card","frame":2872},{"name":"scene turn","frame":3881},{"name":"wind chosen","frame":4172},{"name":"boat chosen","frame":4366},{"name":"scene swap","frame":4795},{"name":"cobalt sailed","frame":4813},{"name":"scene cpu","frame":6029},{"name":"sink turn","frame":6526},{"name":"red square","frame":6685},{"name":"sunk","frame":6867},{"name":"tips","frame":6929},{"name":"final turn","frame":7702},{"name":"over","frame":7933}]};
+function builtText(capture) {
+  try { return readFileSync(new URL(`../../../out/tutorial/tramontane/${capture}-built.json`, import.meta.url), 'utf8'); } catch (e) {
+    if (BUILT[capture]) return JSON.stringify({ marks: BUILT[capture] });
+    throw e;
+  }
+}
 
 export const meta = {
   game: 'tramontane',
@@ -25,8 +36,37 @@ const T = {
   card: { dur: 16.82, at: [0.60, 5.03, 9.71] },
   turn: { dur: 15.24, at: [0.60, 6.83, 8.73, 12.84] },
   swap: { dur: 17.35, at: [0.60, 6.51, 11.89] },
+  cpu: { dur: 8.28, at: [0.60, 4.43] },
+  sink: { dur: 11.98, at: [0.60, 5.54, 7.68] },
+  ending: { dur: 14.53, at: [0.60, 5.52, 10.08] },
+  tips: { dur: 20.72, at: [0.60, 5.71, 10.95, 15.44] },
 };
 const fr = (s) => Math.round(s * 60);
+const FRAMES = 9000;
+/** a mark's frame in the schedule last built (out/tutorial/tramontane/main-built.json), else the fallback */
+function fromMark(name, fallback, after = 0) {
+  try {
+    const m = JSON.parse(builtText('main')).marks.find((x) => x.name === name);
+    if (m) return m.frame + after;
+  } catch { /* not built here yet */ }
+  return fallback;
+}
+/** frames after marks: [mark name, seconds after it] (a mark the build did not reach gives nothing) */
+function marksAt(list) {
+  let marks;
+  try { marks = JSON.parse(builtText('main')).marks; } catch { return []; }
+  const out = [];
+  for (const [name, sec] of list) {
+    const m = marks.find((x) => x.name === name);
+    if (m) out.push(Math.min(FRAMES, m.frame + fr(sec)));
+  }
+  return [...new Set(out)].sort((a, b) => a - b);
+}
+/** an expect entry at a mark (one that fails when the build did not reach it) */
+function expectAt(name, sec, state, why) {
+  const f = marksAt([[name, sec]])[0];
+  return f === undefined ? { frame: FRAMES, state: { [`mark ${name}`]: (v) => v === 'reached' }, why: `${why} (the build never reached it)` } : { frame: f, state, why };
+}
 
 // the game's phases (src/match.h) and what a pick is (game.pick_code: a wind 100 + card, a ship its square, a square
 // 1000 + the move's kind: 0 sail, 1 sink, 2 the lead boat into the other harbor)
@@ -90,26 +130,68 @@ async function playTurn(play) {
   return 'sail';
 }
 
+// The person's turns after the first, worked out headless with the game's own rules and search (rules.c; the Easy
+// computer seeded as bk_cpu seeds it, TRAMONTANE_SEED 125; the person a careful search). Keyed by the ply: the wind
+// (its card), the boat (its square) and the square as the n-th one lit, with the winds in hand before it (Crimson's
+// two, Cobalt's two, the waiting one) as a check that the cart plays the same match. Off the plan the person goes on
+// with playTurn().
+const PLAN = {
+  2: [2, 5, 1, [2, 15, 10, 11, 7]],
+  4: [7, 11, 0, [7, 15, 2, 11, 10]], // sinks the Cobalt boat on square 17
+  6: [10, 17, 2, [10, 15, 2, 7, 11]],
+  8: [11, 3, 0, [11, 15, 2, 10, 7]],
+  10: [7, 12, 2, [7, 15, 10, 11, 2]],
+  12: [15, 11, 0, [2, 15, 7, 11, 10]], // sinks the Cobalt lead boat: the win
+};
+let offPlan = false;
+/** the plan's turn: the wind, the boat and the square at frames at[0..2] (as soon as each is lit when passed) */
+async function planTurn(play, s, at = [], onTarget = null) {
+  const p = PLAN[s['game.ply']];
+  if (!p || JSON.stringify(s['game.hands']) !== JSON.stringify(p[3])) {
+    if (!offPlan) { offPlan = true; await play.mark(`OFF PLAN at ply ${s['game.ply']}: hands ${JSON.stringify(s['game.hands'])}`); }
+    return playTurn(play);
+  }
+  const pick = async (want, when, what) => {
+    const x = await play.state();
+    const i = typeof want === 'function' ? want(x) : x['game.pick_code'].slice(0, x['game.picks']).indexOf(want);
+    if (i < 0) throw new Error(`${what} is not lit (${JSON.stringify(x['game.pick_code'].slice(0, x['game.picks']))})`);
+    await stepTo(play, i);
+    return i;
+  };
+  await pick(100 + p[0], at[0], 'the wind');
+  await pressAt(play, at[0] ?? (await play.now()) + 20);
+  await pick(p[1], at[1], 'the boat');
+  await pressAt(play, at[1] ?? (await play.now()) + 20);
+  await pick((x) => (x['game.pick_code'][p[2]] >= 1000 ? p[2] : -1), at[2], 'the square');
+  if (onTarget) await onTarget();
+  const x = await play.state();
+  await pressAt(play, at[2] ?? (await play.now()) + 30);
+  return x['game.pick_code'][p[2]] === SINK ? 'sink' : x['game.pick_code'][p[2]] === HARBOR ? 'harbor' : 'sail';
+}
+
 export const captures = {
-  // Crimson (a person on one pad) against Cobalt (an Easy computer), match seed 2026, whose deal has Crimson sail first.
+  // Crimson (a person on one pad) against Cobalt (an Easy computer), match seed 125, whose deal has Crimson sail first.
   // The how-to-play card opens with the match: its first page for the goal, its second for the winds, then confirm
-  // shuts it. The first turn is walked through at the narration's pace (the first wind, boat and square). After that the
-  // person looks over each wind and boat for a square that sinks a boat or takes the harbor, and otherwise sails the
-  // first choice, until the match ends.
+  // shuts it. The first turn is walked through at the narration's pace (the first wind, boat and square). Then the
+  // person plays the plan above: on her third turn the square that sinks a Cobalt boat glows red and she takes it, as
+  // the sink scene says so; on her seventh she sails onto the Cobalt lead boat and wins.
   main: {
     app: 'tramontane',
     seed: 1,
-    env: { TRAMONTANE_SEATS: 'p:c0', TRAMONTANE_SEED: '2026' },
+    env: { TRAMONTANE_SEATS: 'p:c0', TRAMONTANE_SEED: '125' },
     log: LOG,
-    frames: 9000,
-    pad: [[703, 'right'], [967, 'south'], [4157, 'south'], [4351, 'south'], [4735, 'south'], [5882, 'south'], [5901, 'south'], [5918, 'east'], [5931, 'r'], [5947, 'south'], [5964, 'east'], [5977, 'r'], [5993, 'south'], [6010, 'east'], [6023, 'r'], [6039, 'south'], [6056, 'east'], [6071, 'east'], [6084, 'r'], [6100, 'south'], [6119, 'south'], [6136, 'east'], [6149, 'r'], [6165, 'south'], [6182, 'east'], [6195, 'r'], [6211, 'south'], [6228, 'east'], [6241, 'r'], [6257, 'south'], [6274, 'east'], [6287, 'r'], [6303, 'south'], [6320, 'east'], [6335, 'east'], [6348, 'r'], [6368, 'south'], [6405, 'south'], [6448, 'south'], [6571, 'south'], [6590, 'south'], [6677, 'south'], [6802, 'south'], [6821, 'south'], [6838, 'east'], [6851, 'r'], [6867, 'south'], [6884, 'east'], [6897, 'r'], [6913, 'south'], [6930, 'east'], [6943, 'r'], [6959, 'south'], [6976, 'east'], [6991, 'east'], [7004, 'r'], [7020, 'south'], [7039, 'south'], [7056, 'east'], [7069, 'r'], [7085, 'south'], [7102, 'east'], [7115, 'r'], [7131, 'south'], [7148, 'east'], [7163, 'east'], [7176, 'r'], [7196, 'south'], [7233, 'south'], [7276, 'south'], [7383, 'south'], [7402, 'south'], [7419, 'east'], [7432, 'r'], [7448, 'south'], [7465, 'east'], [7478, 'r'], [7494, 'south'], [7511, 'east'], [7526, 'east'], [7539, 'r'], [7555, 'south'], [7574, 'south'], [7591, 'east'], [7604, 'r'], [7620, 'south'], [7637, 'east'], [7650, 'r'], [7666, 'south'], [7683, 'east'], [7696, 'r'], [7712, 'south'], [7729, 'east'], [7744, 'east'], [7757, 'r'], [7777, 'south'], [7814, 'south'], [7857, 'south']],
+    frames: FRAMES,
+    pad: [[703, 'right'], [967, 'south'], [4157, 'south'], [4351, 'south'], [4735, 'south'], [5886, 'south'], [5903, 'r'], [5915, 'r'], [5927, 'r'], [5957, 'south'], [5974, 'r'], [6014, 'south'], [6598, 'south'], [6615, 'r'], [6627, 'r'], [6639, 'r'], [6670, 'south'], [6852, 'south'], [6979, 'south'], [6996, 'r'], [7008, 'r'], [7020, 'r'], [7032, 'r'], [7062, 'south'], [7079, 'r'], [7091, 'r'], [7131, 'south'], [7268, 'south'], [7285, 'r'], [7297, 'r'], [7327, 'south'], [7372, 'south'], [7481, 'south'], [7498, 'r'], [7510, 'r'], [7522, 'r'], [7534, 'r'], [7564, 'south'], [7581, 'r'], [7593, 'r'], [7633, 'south'], [7704, 'r'], [7774, 'south'], [7791, 'r'], [7803, 'r'], [7815, 'r'], [7827, 'r'], [7841, 'south'], [7918, 'south']],
     expect: [
-      // (set after the pool job from its replay log, main-check.json: ply 2 from frame 4840, Cobalt's win from 7940)
-      { frame: 5000, state: { 'game.help': 0, 'game.ply': (p) => p >= 2 }, why: 'the card shut, Crimson and Cobalt have sailed' },
-      { frame: 7000, state: { 'game.person_kinds': (k) => k[1] === 1 }, why: 'Crimson sank a Cobalt boat' },
-      { frame: 9000, state: { 'game.result': 2, 'game.end_reason': 1 }, why: 'Cobalt sank the Crimson lead boat and won' },
+      expectAt('scene swap', 0, { 'game.help': 0, 'game.ply': 1, 'game.turn': 1 }, 'the card shut, Crimson has sailed and passed her wind on'),
+      expectAt('scene cpu', 0, { 'game.turn': 1, 'game.ply': 3 }, 'the computer\'s clip starts on its own turn'),
+      expectAt('red square', 0, { 'game.phase': PH_TARGET, 'game.pick_code': (c) => c.includes(SINK) }, 'a square that sinks a boat is lit'),
+      expectAt('sunk', 0.2, { 'game.person_kinds': (k) => k[1] === 1, 'game.ply': 5 }, 'Crimson sank a Cobalt boat'),
+      expectAt('over', 0.2, { 'game.result': 1, 'game.end_reason': 1, 'game.person_kinds': (k) => k[1] === 2 }, 'Crimson sank the Cobalt lead boat and won'),
+      { frame: FRAMES, state: { 'game.result': 1 }, why: 'Crimson won' },
     ],
-    shots: [300, 900, 1400, 2200, 3000, 3600, 3900, 4100, 4300, 4600, 4900, 5300, 5700, 6100, 6500, 6900, 7300, 7700, 8100, 8500, 8990],
+    shots: [300, 900, 1400, 2200, 3000, 3600, 3900, 4100, 4300, 4600, ...marksAt([['scene swap', 3], ['scene cpu', 1], ['scene cpu', 5],
+      ['sink turn', 1.5], ['red square', 0.5], ['sunk', 0.5], ['sunk', 3], ['tips', 2], ['final turn', 2], ['over', 0.5], ['over', 8]])],
     async build(play) {
       const S = {};
       await step(play, 'goal', async () => {
@@ -146,26 +228,38 @@ export const captures = {
       });
       await step(play, 'swap', async () => {
         await play.until(S.swap || (await play.now())); await play.mark('scene swap');
-        await play.waitFor((x) => x['game.turn'] === 1, { every: 2, what: "Cobalt's turn" });
-        await play.mark('cobalt to sail');
         await play.waitFor((x) => x['game.turn'] === 0 || x['game.result'] !== 0, { every: 2, what: 'Cobalt sailing' });
         await play.mark('cobalt sailed');
         await play.until(Math.max(await play.now(), S.swap + fr(T.swap.dur)));
       });
-      // the match goes on: Crimson looks over her winds and boats each turn
+      // the match goes on: the plan's turns, the sink and the win at the narration's pace
       await step(play, 'play', async () => {
-        let n = 0;
         for (;;) {
-          const s = await play.waitFor((x) => mine(x) || x['game.result'] !== 0 || x['cw.frame'] >= 8200, { every: 4, what: 'a turn or the end', limit: 9000 });
+          const s = await play.waitFor((x) => mine(x) || x['game.result'] !== 0 || (x['game.turn'] === 1 && x['game.ply'] === 3 && !S.cpu) || x['cw.frame'] >= FRAMES - 1200,
+            { every: 2, what: 'a turn or the end', limit: FRAMES });
           if (s['game.result'] !== 0) break;
-          if (s['cw.frame'] >= 8200) throw new Error('the match did not end by frame 8200');
-          await play.wait(40);
-          const what = await playTurn(play);
-          await play.mark(`turn ${++n}: ${what}`);
+          if (s['cw.frame'] >= FRAMES - 1200) throw new Error(`the match did not end by frame ${FRAMES - 1200}`);
+          if (s['game.turn'] === 1) { S.cpu = s['cw.frame']; await play.mark('scene cpu'); continue; }
+          const ply = s['game.ply'], F = s['cw.frame'];
+          if (ply === 4) {
+            await play.until(Math.max(F, (S.cpu || 0) + fr(T.cpu.dur)));
+            await play.mark('sink turn');
+            const G = await play.now();
+            await planTurn(play, await play.state(), [G + fr(1.2), G + fr(2.4), G + fr(T.sink.at[1] - 0.1)], () => play.mark('red square'));
+            await play.waitFor((x) => x['game.ply'] === 5, { every: 2, limit: 600, what: 'the boat sunk' });
+            await play.mark('sunk');
+          } else if (ply === 12) {
+            await play.mark('final turn');
+            await planTurn(play, s, [F + fr(1.2), F + fr(2.2), F + fr(3.6)]);
+          } else {
+            if (ply === 6) await play.mark('tips');
+            await play.wait(30);
+            await planTurn(play, s);
+          }
         }
         await play.mark('over');
       });
-      await play.until(Math.max((await play.now()) + 1, 9000));
+      await play.until(FRAMES);
       await play.mark('end');
     },
   },
@@ -199,15 +293,15 @@ export const scenes = [
     { text: 'Welcome! Let\'s learn how to play this game.' },
     { text: 'Two fleets face off on a small sea chart, and the winds decide how every boat can sail.' },
   ] },
-  { id: 'goal', clip: { capture: 'main', from: 2 }, lines: [
+  { id: 'goal', clip: { capture: 'main', from: fromMark('scene goal', 2) }, lines: [
     { text: 'There are two ways to win.', ring: 'help' },
     { text: 'Either sink the other fleet\'s lead boat, or sail your own lead boat into the other fleet\'s harbor.', ring: 'help' },
     { text: 'This card shows the rules whenever you need them.', ring: 'help' },
   ] },
-  { id: 'winds', clip: { capture: 'main', from: 673 }, lines: [
+  { id: 'winds', clip: { capture: 'main', from: fromMark('scene winds', 673) }, lines: [
     { text: 'Its second page is all about the winds. We\'ll see them in play.', ring: 'help' },
   ] },
-  { id: 'table', clip: { capture: 'main', from: 982 }, lines: [
+  { id: 'table', clip: { capture: 'main', from: fromMark('scene table', 982) }, lines: [
     { text: 'Here is the table. We sail the red fleet, Crimson, from the near edge. The computer sails the blue fleet, Cobalt.', ring: ['crimsonPanel', 'cobaltPanel'] },
     { text: 'Each fleet has a lead boat in the middle, the tall ship with the gold flag, and four smaller boats beside it.', ring: ['crimsonLead', 'cobaltLead'] },
     { text: 'The lead boat sails just like the small boats. It is simply the one you must protect.', ring: ['crimsonLead', 'cobaltLead'] },
@@ -215,41 +309,37 @@ export const scenes = [
     { text: 'Five wind cards are in play. Each fleet holds two, and one waits at the side.', ring: ['crimsonWinds', 'cobaltWinds', 'waitingLeft'] },
     { text: 'The little flag on the first waiting wind shows which fleet sails first.', ring: 'waitingLeft' },
   ] },
-  { id: 'card', clip: { capture: 'main', from: 2872 }, lines: [
+  { id: 'card', clip: { capture: 'main', from: fromMark('scene card', 2872) }, lines: [
     { text: 'A wind card shows a boat in the middle, and the squares it can reach from there.', ring: 'card', zoom: { target: 'card', scale: 1.3 } },
     { text: 'Every wind has a name, like Zephyr or Squall, and its own pattern of moves.', ring: 'cardTip' },
     { text: 'Forward on a card always points toward the other fleet. Each card is drawn the way it works for the fleet holding it.', ring: 'card' },
   ] },
-  { id: 'turn', clip: { capture: 'main', from: 3881 }, lines: [
+  { id: 'turn', clip: { capture: 'main', from: fromMark('scene turn', 3881) }, lines: [
     { text: 'On your turn, choose one of the two wind cards in your hand. The squares it can reach glow on the chart.', ring: 'crimsonWinds' },
     { text: 'Then choose a boat to sail.', ring: 'chart' },
     { text: 'Then choose where it goes. A see through boat shows where it will land.', ring: 'chart' },
     { text: 'Your own boats block the way.', ring: 'chart' },
   ] },
-  { id: 'swap', clip: { capture: 'main', from: 4795 }, lines: [
+  { id: 'swap', clip: { capture: 'main', from: fromMark('scene swap', 4795), to: fromMark('scene cpu', 5900) }, lines: [
     { text: 'Now the clever part. The wind you used moves to the side, and you take the wind that was waiting.', ring: ['crimsonWinds', 'waitingLeft'] },
     { text: 'So the wind you just used is the next one your rival gets. Think before you hand it over!', ring: 'cobaltWinds' },
     { text: 'The cards pass back and forth all game, so the moves each fleet can make keep changing.', ring: ['crimsonWinds', 'cobaltWinds'] },
   ] },
-  { id: 'cpu', clip: { capture: 'main', from: 6461, to: 6560 }, lines: [
+  { id: 'cpu', clip: { capture: 'main', from: fromMark('scene cpu', 5900) }, lines: [
     { text: 'Now Cobalt reads the wind and sails, by the same rules.', ring: ['status', 'cobaltWinds'] },
     { text: 'While it thinks, the line at the top says it is reading the wind.', ring: 'status' },
   ] },
-  { id: 'sink', clip: { capture: 'main', from: 6560 }, lines: [
+  { id: 'sink', clip: { capture: 'main', from: fromMark('sink turn', 6400) }, lines: [
     { text: 'Sail onto an enemy boat to sink it. A square that would sink a boat glows red.', ring: 'chart' },
     { text: 'A sunk boat is gone for good.', ring: 'chart' },
     { text: 'The boats each fleet has left are shown in its panel at the top.', ring: ['crimsonPanel', 'cobaltPanel'] },
   ] },
-  { id: 'pass', clip: { capture: 'main', from: 5300, to: 5800 }, lines: [
-    { text: 'If none of your boats can sail, you still give one of your winds away.', ring: 'crimsonWinds' },
-    { text: 'It doesn\'t happen often, but the wind still changes hands.', ring: 'crimsonWinds' },
-  ] },
-  { id: 'ending', clip: { capture: 'main', from: 7840 }, lines: [
-    { text: 'Here, the computer sails onto our lead boat and sinks it. Cobalt takes the game.', ring: 'chart' },
+  { id: 'ending', clip: { capture: 'main', from: fromMark('final turn', 8400) }, lines: [
+    { text: 'Here, we sail onto the computer\'s lead boat and sink it. Crimson takes the game.', ring: 'chart' },
     { text: 'The game ends the moment a lead boat sinks, or reaches the other harbor.', ring: 'result' },
     { text: 'And if the same position comes up three times, the game is a draw.', ring: 'result' },
   ] },
-  { id: 'tips', clip: { capture: 'main', from: 7289 }, lines: [
+  { id: 'tips', clip: { capture: 'main', from: fromMark('tips', 7000) }, lines: [
     { text: 'A few tips. Watch the waiting wind. It tells you what your rival will hold next.', ring: 'waitingLeft' },
     { text: 'Look at both of your rival\'s winds before you sail, and keep your lead boat out of their reach.', ring: 'cobaltWinds' },
     { text: 'Before you sail next to an enemy boat, check whether one of its winds can reach you.', ring: 'chart' },
