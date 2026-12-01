@@ -356,7 +356,7 @@ export const scenes = [
     { text: 'The die nobody takes goes onto the round track at the top, and a new round begins.', ring: 'track' },
   ] },
   { id: 'scoring', clip: { capture: 'ending', from: fromMark('ending', 'scene scoring', 1964, -145) }, lines: [
-    { text: 'After ten rounds, the windows score.', ring: 'result' },
+    { text: 'After ten rounds, the windows score.' },
     { text: 'The goal cards on the table score for every window. One might pay for each row with five different colors.', ring: 'resultGoals' },
     { text: 'Your own color, the gem by your window, scores the numbers on its dice.', ring: 'resultColour' },
     { text: 'Each glass bead you have left is a point, and each empty space costs one.', ring: ['resultFavor', 'resultEmpty'] },
