@@ -125,6 +125,7 @@ static cw_rect panel_rect(int seat, int players) {
   float h = sz.y * (n == 2 ? 0.138f : n == 3 ? 0.128f : 0.118f);
   return cw_rect_make(sz.x * 0.012f + (float)seat * (w + gap), sz.y * 0.008f, w, h);
 }
+cw_rect am_hud_panel_rect(int seat) { return panel_rect(seat, am_game_state(AV.g)->players); }
 cw_vec2 am_hud_panel_point(int seat) {
   cw_rect r = panel_rect(seat, am_game_state(AV.g)->players);
   return cw_v2(r.x + r.w * 0.86f, r.y + r.h * 1.12f);
@@ -137,6 +138,9 @@ static void draw_panels(const char *const *names) {
   for (int p = 0; p < s->players; p++) {
     cw_rect r = panel_rect(p, s->players);
     float u = r.h;
+    AV.tip_panel[p] = r;
+    AV.tip_army[p] = AV.tip_income[p] = AV.tip_caps[p] = (cw_rect){ 0, 0, 0, 0 };
+    for (int k = 0; k < AM_TIP_TILES; k++) AV.tip_tile[p][k] = (cw_rect){ 0, 0, 0, 0 }, AV.tip_tile_card[p][k] = -1;
     bool now = p == turn && !bk_match_over(AV.g->match);
     cw_r2d_round_rect(r, u * 0.1f, 6, cw_rgba(0.09f, 0.07f, 0.05f, now ? 0.93f : 0.8f));
     if (now) cw_r2d_round_rect_lines(r, u * 0.1f, u * 0.03f, 6, seat_col(p));
@@ -159,9 +163,10 @@ static void draw_panels(const char *const *names) {
     snprintf(line, sizeof line, "%d", bk_counter_value(&AV.troops[p]));
     x += u * 0.24f;
     float w2 = text(x, y, u * 0.25f, CW_WHITE, line, 0, 0);
+    AV.tip_army[p] = cw_rect_make(r.x + u * 0.16f, y - u * 0.02f, x + w2 - r.x - u * 0.12f, u * 0.32f);
     snprintf(line, sizeof line, "+%d a turn", am_income(s, p));
-    text(r.x + r.w - u * 0.08f, y + u * 0.06f, small, cw_hex(0xf2d27aff), line, 2, 0);
-    (void)w2;
+    float w3 = text(r.x + r.w - u * 0.08f, y + u * 0.06f, small, cw_hex(0xf2d27aff), line, 2, 0);
+    AV.tip_income[p] = cw_rect_make(r.x + r.w - u * 0.12f - w3, y - u * 0.02f, w3 + u * 0.08f, u * 0.32f);
     /* the hand, face up: one tile per card, its design */
     float cx = r.x + u * 0.2f, cy = r.y + u * 0.7f, cs = u * 0.24f;
     int n = 0;
@@ -169,6 +174,7 @@ static void draw_panels(const char *const *names) {
       if (!((s->hand[p] >> c) & 1u)) continue;
       int d = am_card_design(c);
       cw_rect tile = cw_rect_make(cx + (float)n * cs * 0.86f, cy, cs * 0.76f, cs);
+      if (n < AM_TIP_TILES) AV.tip_tile[p][n] = tile, AV.tip_tile_card[p][n] = (int8_t)c;
       cw_r2d_round_rect(tile, cs * 0.08f, 4, cw_hex(0xf3ead2ff));
       am_hud_icon(d, cw_v2(tile.x + tile.w * 0.5f, tile.y + tile.h * 0.5f), tile.w * 0.9f, rgb(DESIGN_RGB[d], 1));
       n++;
@@ -177,7 +183,8 @@ static void draw_panels(const char *const *names) {
     if (s->goal == AM_GOAL_CAPITALS) {
       snprintf(line, sizeof line, "%d of %d capitals", am_capitals_held(s, p) + (s->capital[p] >= 0 && s->owner[s->capital[p]] == p), s->players);
       am_hud_icon(IC_CAPITAL, cw_v2(r.x + r.w - u * 0.08f - measure(small, line) - u * 0.14f, cy + u * 0.12f), u * 0.22f, cw_hex(0xf0c850ff));
-      text(r.x + r.w - u * 0.08f, cy + u * 0.02f, small, cw_hex(0xf0d890ff), line, 2, 0);
+      float wc = text(r.x + r.w - u * 0.08f, cy + u * 0.02f, small, cw_hex(0xf0d890ff), line, 2, 0);
+      AV.tip_caps[p] = cw_rect_make(r.x + r.w - u * 0.3f - wc, cy - u * 0.01f, wc + u * 0.26f, u * 0.27f);
     }
   }
 }
@@ -193,8 +200,8 @@ static void draw_labels(void) {
     char line[48];
     snprintf(line, sizeof line, "%s +%d", AM_CONTS[c].name, AM_CONTS[c].bonus);
     float w = measure(sz.y * 0.025f, line);
-    cw_r2d_round_rect(cw_rect_make(p.x - w * 0.5f - sz.y * 0.008f, p.y - sz.y * 0.004f, w + sz.y * 0.016f, sz.y * 0.034f), sz.y * 0.008f, 4,
-                      rgb(AM_CONTS[c].rgb, 0.85f));
+    AV.tip_cont[c] = cw_rect_make(p.x - w * 0.5f - sz.y * 0.008f, p.y - sz.y * 0.004f, w + sz.y * 0.016f, sz.y * 0.034f);
+    cw_r2d_round_rect(AV.tip_cont[c], sz.y * 0.008f, 4, rgb(AM_CONTS[c].rgb, 0.85f));
     text(p.x, p.y, sz.y * 0.025f, cw_hex(0x1a120cff), line, 1, 0);
   }
   /* name plates: the troop count on a disc in the owner's colour, then the region's name */
@@ -210,6 +217,7 @@ static void draw_labels(void) {
     float dw = counts ? fmaxf(r * 2, measure(ns, n) + r * 0.9f) : 0, gap = counts ? sz.y * 0.006f : 0;
     float x0 = c.x - (w + dw + gap) * 0.5f;
     box[t] = cw_rect_make(x0, c.y - size * 0.62f, w + dw + gap, size * 1.24f);
+    AV.tip_name[t] = box[t];
     for (int q = 0; q < t; q++)
       if (box[t].x < box[q].x + box[q].w && box[q].x < box[t].x + box[t].w && box[t].y < box[q].y + box[q].h && box[q].y < box[t].y + box[t].h) {
         if (!over) AV.stats.overlap_pair[0] = q, AV.stats.overlap_pair[1] = t;
@@ -259,7 +267,7 @@ void am_event_words(const am_state *s, char *buf, size_t cap) {
 }
 
 /* what the cursor's target does, in words */
-static void choice_words(const am_state *s, int turn, int tg, char *buf, size_t cap) {
+void am_choice_words(const am_state *s, int turn, int tg, char *buf, size_t cap) {
   const am_game *g = AV.g;
   buf[0] = 0;
   if (tg < 0) return;
@@ -381,7 +389,9 @@ static void draw_help(cw_vec2 sz, bool prompt) {
     wrap(r.x + sz.x * 0.045f, y, r.w - sz.x * 0.08f, sz.y * 0.028f, ink, LINES[i]);
     y += sz.y * (i == 0 || i == 2 || i == 3 ? 0.12f : 0.09f);
   }
-  if (prompt) cw_prompt_text(cw_ui_font_sans(), "{ok} start playing", -1, cw_v2(sz.x * 0.5f, r.y + r.h - sz.y * 0.055f), sz.y * 0.032f, ink, CW_ALIGN_CENTER);
+  if (prompt) cw_prompt_text(cw_ui_font_sans(), "{look} look closer at anything    {ok} start playing", -1, cw_v2(sz.x * 0.5f, r.y + r.h - sz.y * 0.055f), sz.y * 0.032f, ink, CW_ALIGN_CENTER);
+  else cw_prompt_text(cw_ui_font_sans(), "Rest the pointer or the cursor on anything to read what it is.    {look} look closer", -1,
+                      cw_v2(sz.x * 0.5f, r.y + r.h - sz.y * 0.055f), sz.y * 0.028f, ink, CW_ALIGN_CENTER);
 }
 
 /* ── the band at the foot: whose turn and what to do, what the choice under the cursor does, the prompt; the last
@@ -390,31 +400,6 @@ static void foot_box(int i, float x, float y, float w, float h) {
   float *r = &AV.foot[4 * i];
   r[0] = x, r[1] = y, r[2] = w, r[3] = h;
 }
-/* what the pointer is over (drawing only): a lit target, else any region's army or name, else -1 */
-static int hovered(void) {
-  int h = bk_select_hover(AV.g->sel);
-  if (h >= 0) return h;
-  cw_pointer pt = cw_input_pointer();
-  if (!pt.present) return -1;
-  cw_vec2 q = cw_r2d_window_to_canvas(pt.pos), sz = cw_r2d_canvas_size();
-  int best = -1;
-  float bd = sz.y * 0.035f;
-  for (int t = 0; t < AM_NTERR; t++) {
-    cw_vec2 a = am_view_screen(ly_region(t)), b = am_view_screen((t3_vec3){ AM_TERRS[t].lx, LY_BOARD_Y, AM_TERRS[t].lz });
-    float d = fminf(hypotf(a.x - q.x, a.y - q.y), hypotf(b.x - q.x, b.y - q.y));
-    if (d < bd) bd = d, best = t;
-  }
-  return best;
-}
-/* a region in words: name, continent and its bonus, owner and troops, capital */
-static void region_words(const am_state *s, int t, char *buf, size_t cap) {
-  int o = s->owner[t], cont = AM_TERRS[t].cont;
-  snprintf(buf, cap, "%s (%s, +%d held whole): %s, %d troop%s", AM_TERRS[t].name, AM_CONTS[cont].name, AM_CONTS[cont].bonus,
-           o < 0 ? "not dealt yet" : am_owner_name(o), s->troops[t], s->troops[t] == 1 ? "" : "s");
-  for (int p = 0; p < s->players; p++)
-    if (s->capital[p] == t) snprintf(buf + strlen(buf), cap - strlen(buf), ", %s's capital", AM_SEAT_NAMES[p]);
-}
-
 static void foot_draw(const am_state *s, int turn, const char *const *names) {
   cw_vec2 sz = cw_r2d_canvas_size();
   cw_font f = cw_ui_font_sans();
@@ -426,7 +411,11 @@ static void foot_draw(const am_state *s, int turn, const char *const *names) {
   float mid_w = sz.x * 0.62f, cx = sz.x * 0.36f;
   /* the round and goal, top right */
   snprintf(line, sizeof line, "Round %d  %s", s->round + 1, s->goal == AM_GOAL_CAPITALS ? "Capitals" : "World");
-  if (s->phase >= AM_PH_TRADE) text(sz.x * 0.985f, sz.y * 0.893f, sz.y * 0.024f, cw_hex(0xd8ccb0ff), line, 2, 0);
+  AV.tip_round = (cw_rect){ 0, 0, 0, 0 };
+  if (s->phase >= AM_PH_TRADE) {
+    float wr = text(sz.x * 0.985f, sz.y * 0.893f, sz.y * 0.024f, cw_hex(0xd8ccb0ff), line, 2, 0);
+    AV.tip_round = cw_rect_make(sz.x * 0.985f - wr - sz.y * 0.006f, sz.y * 0.889f, wr + sz.y * 0.012f, sz.y * 0.034f);
+  }
   if (bk_match_over(AV.g->match)) {
     if (AV.g->over_ticks > 240) cw_prompt_text(f, "{ok} play again", -1, cw_v2(cx, sz.y * 0.94f), sz.y * 0.032f, CW_WHITE, CW_ALIGN_CENTER);
     return;
@@ -437,15 +426,11 @@ static void foot_draw(const am_state *s, int turn, const char *const *names) {
   float ps = fit(line, sizeof line, sz.y * 0.028f, min_size, mid_w);
   float w0 = text(cx, sz.y * 0.892f, ps, seat_text(turn), line, 1, sz.y * 0.002f);
   foot_box(0, cx - w0 * 0.5f, sz.y * 0.892f, w0, line_h(ps));
-  int tg = bk_select_target(AV.g->sel, turn), hv = cpu ? -1 : hovered();
-  if (hv >= 0 && hv != tg && (hv < AM_NTERR || AV.g->act[hv].type != A_NONE)) { /* the pointer's word on what it is over */
-    if (AV.g->act[hv].type != A_NONE) choice_words(s, turn, hv, line, sizeof line);
-    else region_words(s, hv, line, sizeof line);
-    float cs = fit(line, sizeof line, sz.y * 0.026f, min_size, mid_w);
-    float w1 = text(cx, sz.y * 0.927f, cs, cw_hex(0xf4e7c8ff), line, 1, 0);
-    foot_box(1, cx - w1 * 0.5f, sz.y * 0.927f, w1, line_h(cs));
-  } else if (!(cpu && AV.g->stage == ST_BASE && tg >= 0 && AV.g->act[tg].type == A_NONE)) {
-    choice_words(s, turn, tg, line, sizeof line);
+  /* a person's cursor and pointer: the tooltip beside the thing says what it is and what choosing it does; a CPU's
+   * cursor: what it is lining up, here */
+  int tg = bk_select_target(AV.g->sel, turn);
+  if (cpu && !(AV.g->stage == ST_BASE && tg >= 0 && AV.g->act[tg].type == A_NONE)) {
+    am_choice_words(s, turn, tg, line, sizeof line);
     if (line[0]) {
       float cs = fit(line, sizeof line, sz.y * 0.026f, min_size, mid_w);
       float w1 = text(cx, sz.y * 0.927f, cs, cw_hex(0xf4e7c8ff), line, 1, 0);
@@ -500,6 +485,7 @@ static void draw_results(const char *const *names) {
 
 /* the dice under the attack: the rolled faces in words, beside the tray */
 static void draw_battle(const am_state *s) {
+  AV.tip_battle = (cw_rect){ 0, 0, 0, 0 };
   if (AV.dice_n == 0 || AV.die_t > 6.0f) return;
   cw_vec2 sz = cw_r2d_canvas_size();
   cw_vec2 p = am_view_screen((t3_vec3){ -1.6f, LY_BOARD_Y, 3.7f });
@@ -507,9 +493,22 @@ static void draw_battle(const am_state *s) {
   if (s->rolls > 1) snprintf(line, sizeof line, "%d rolls: attack -%d, defence -%d", s->rolls, s->lost_a, s->lost_d);
   else snprintf(line, sizeof line, "attack -%d, defence -%d", s->lost_a, s->lost_d);
   float w = measure(sz.y * 0.022f, line);
-  cw_r2d_round_rect(cw_rect_make(p.x - w * 0.5f - sz.y * 0.01f, p.y - sz.y * 0.006f, w + sz.y * 0.02f, sz.y * 0.034f), sz.y * 0.008f, 4, cw_rgba(0.08f, 0.06f, 0.04f, 0.85f));
+  AV.tip_battle = cw_rect_make(p.x - w * 0.5f - sz.y * 0.01f, p.y - sz.y * 0.006f, w + sz.y * 0.02f, sz.y * 0.034f);
+  cw_r2d_round_rect(AV.tip_battle, sz.y * 0.008f, 4, cw_rgba(0.08f, 0.06f, 0.04f, 0.85f));
   text(p.x, p.y, sz.y * 0.022f, CW_WHITE, line, 1, 0);
 }
+
+/* a hand card's or a plaque's place on the canvas (tipped toward the players), with a small margin */
+static cw_rect place_rect(t3_vec3 c, bool card, float lift) {
+  float k = card ? ly_card_scale(AV.g->hand_n) : 1.0f;
+  float hw = (card ? LY_CARD_W * k : LY_BTN_W) * 0.5f + 0.06f, hh = (card ? LY_CARD_H * k : LY_BTN_H) * 0.5f + 0.06f;
+  float cy = cosf(0.3f), sy = sinf(0.3f);
+  cw_vec2 a = am_view_screen((t3_vec3){ c.x - hw, c.y + hh * sy + (card ? 0.22f * lift : 0), c.z - hh * cy });
+  cw_vec2 b = am_view_screen((t3_vec3){ c.x + hw, c.y - hh * sy, c.z + hh * cy });
+  return cw_rect_make(fminf(a.x, b.x), fminf(a.y, b.y), fabsf(b.x - a.x), fabsf(b.y - a.y));
+}
+cw_rect am_hand_card_rect(int i) { return place_rect(ly_card(i, AV.g->hand_n), true, AV.card_lift[i]); }
+cw_rect am_plaque_rect(int i) { return place_rect(ly_button(i, AV.g->btn_n), false, 0); }
 
 /* the card or plaque under the cursor of the player to move: a frame round it in the player's colour */
 static void draw_focus(void) {
@@ -518,20 +517,13 @@ static void draw_focus(void) {
   int t = bk_select_target(AV.g->sel, turn);
   if (t < LY_T_CARD0 || AV.g->act[t].type == A_NONE) return;
   bool card = t < LY_T_BTN0;
-  t3_vec3 c = AV.g->tpos[t];
-  float k = card ? ly_card_scale(AV.g->hand_n) : 1.0f;
-  float hw = (card ? LY_CARD_W * k : LY_BTN_W) * 0.5f + 0.06f, hh = (card ? LY_CARD_H * k : LY_BTN_H) * 0.5f + 0.06f;
-  float cy = cosf(0.3f), sy = sinf(0.3f);
-  cw_vec2 a = am_view_screen((t3_vec3){ c.x - hw, c.y + hh * sy + (card ? 0.22f * AV.card_lift[t - LY_T_CARD0] : 0), c.z - hh * cy });
-  cw_vec2 b = am_view_screen((t3_vec3){ c.x + hw, c.y - hh * sy, c.z + hh * cy });
   cw_vec2 sz = cw_r2d_canvas_size();
-  cw_rect r = cw_rect_make(fminf(a.x, b.x), fminf(a.y, b.y), fabsf(b.x - a.x), fabsf(b.y - a.y));
+  cw_rect r = card ? am_hand_card_rect(t - LY_T_CARD0) : am_plaque_rect(t - LY_T_BTN0);
   float pulse = 0.75f + 0.25f * sinf(am_clock() * 3.0f);
   cw_r2d_round_rect_lines(r, sz.y * 0.008f, sz.y * 0.005f, 6, rgb(AM_SEAT_RGB[turn], pulse));
 }
 
 void am_view_hud(float dt, bool help, const char *const *names) {
-  (void)dt;
   if (!AV.g->match) return;
   const am_state *s = am_game_state(AV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
@@ -544,6 +536,7 @@ void am_view_hud(float dt, bool help, const char *const *names) {
   foot_draw(s, turn, names);
   if (bk_match_over(AV.g->match)) draw_results(names);
   if (help) draw_help(sz, true);
+  am_tips_draw(dt, help || bk_match_over(AV.g->match));
 }
 
 void am_view_help_page(cw_vec2 canvas) { draw_help(canvas, false); }

@@ -12,6 +12,7 @@
  * 2 the prompt, 3 the event line; w 0: not drawn) and the canvas size */
 #define AM_FOOT_BOXES 4
 #define AM_FOOT_FIELDS (AM_FOOT_BOXES * 4 + 2)
+#define AM_TIP_TILES 10 /* card tiles of a seat panel the tooltips name at most */
 
 /* card and plaque faces: 0..43 the cards, then the card back, then the plaques' roles */
 enum { AM_FACE_CARD0 = 0, AM_FACE_BACK = AM_NCARDS, AM_FACE_BTN0 = AM_FACE_BACK + 1, AM_FACE_LAST = AM_FACE_BTN0 + LY_BTNS };
@@ -64,6 +65,10 @@ typedef struct am_view_state {
   int last_decisions, last_serial;
   float foot[AM_FOOT_FIELDS];
   am_view_stats stats;
+  /* where the HUD drew its things this frame (canvas px), for the tooltips (tips.c); w 0: not drawn */
+  cw_rect tip_cont[AM_NCONT], tip_name[AM_NTERR], tip_panel[AM_MAX_P], tip_army[AM_MAX_P], tip_income[AM_MAX_P], tip_caps[AM_MAX_P];
+  cw_rect tip_tile[AM_MAX_P][AM_TIP_TILES], tip_round, tip_battle;
+  int8_t tip_tile_card[AM_MAX_P][AM_TIP_TILES];
 } am_view_state;
 
 extern am_view_state AV;
@@ -77,6 +82,12 @@ void am_paint_face(int face, cw_vec2 px);           /* hud.c */
 void am_hud_icon(int cell, cw_vec2 centre, float size, cw_color tint); /* hud.c: icons.png cells */
 cw_vec2 am_hud_panel_point(int seat);               /* hud.c: where a seat's numbers show */
 void am_event_words(const am_state *s, char *buf, size_t cap); /* hud.c */
+void am_choice_words(const am_state *s, int turn, int tg, char *buf, size_t cap); /* hud.c: what choosing a target does */
+cw_rect am_hand_card_rect(int i);                   /* hud.c: hand place i on the canvas */
+cw_rect am_plaque_rect(int i);                      /* hud.c: plaque place i on the canvas */
+cw_rect am_hud_panel_rect(int seat);                /* hud.c: a seat panel */
+void am_tips_init(void);                            /* tips.c: the tooltips (in init, after the actions) */
+void am_tips_draw(float dt, bool covered);          /* tips.c: last in the HUD pass; covered: a card or the results */
 const char *am_owner_name(int owner);               /* hud.c */
 
 #endif

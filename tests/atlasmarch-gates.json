@@ -59,5 +59,102 @@
     "fields": ["am.games_done", "am.decisions", "am.pad_moves", "am.cpu_moves", "am.hash"],
     "expect": { "am.games_done": 1 },
     "note": "a newcomer on one pad against CPU Easy and the neutral army, pressing only the confirm the how-to-play card and every prompt name, every 20 frames: it closes the card and then takes whatever the cursor starts on (the part of the move the table suggests) each time; a full game ends inside the budget (every move legal by construction: the cursor only stands on lit, legal choices). The pad-only bot that plays every kind of move is tests/atlasmarch-newcomer.mjs. Control: the same presses on the back action, which only steps back, so no game is played"
+  },
+  {
+    "name": "atlasmarch-tips",
+    "app": "atlasmarch_auto",
+    "frames": 6000,
+    "env": {
+      "ATLASMARCH_ONCE": "1",
+      "ATLASMARCH_SEATS": "c1,c2,c0",
+      "ATLASMARCH_SEED": "5",
+      "ATLASMARCH_GOAL": "1",
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "ATLASMARCH_ONCE": "1",
+      "ATLASMARCH_SEATS": "c1,c2,c0",
+      "ATLASMARCH_SEED": "5",
+      "ATLASMARCH_GOAL": "1",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "continent"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen",
+      "bk.tip_things"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "tooltips (bk_tip.h): three CPUs playing capitals; every frame every lit region, hand card and plaque, every region name and army, continent label, hand card and plaque on the table, seat panel part (army, income, capitals, the small cards), the round box and the last roll has words, the pointer can rest on each, every card shows its face big, and every kind of the inventory is seen. Control: the continents lose their words, which must fail"
+  },
+  {
+    "name": "atlasmarch-tips-zoom",
+    "app": "atlasmarch_auto",
+    "frames": 6000,
+    "env": {
+      "ATLASMARCH_ONCE": "1",
+      "ATLASMARCH_SEATS": "c1,c2,c0",
+      "ATLASMARCH_SEED": "5",
+      "ATLASMARCH_GOAL": "1",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": ""
+    },
+    "controlEnv": {
+      "ATLASMARCH_ONCE": "1",
+      "ATLASMARCH_SEATS": "c1,c2,c0",
+      "ATLASMARCH_SEED": "5",
+      "ATLASMARCH_GOAL": "1",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": "card"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every card tooltip (the hand on the table and the small cards in the seat panels) shows the card face big. Control: the cards lose their close-up, which must fail"
+  },
+  {
+    "name": "atlasmarch-tip-rules",
+    "app": "atlasmarch_auto",
+    "frames": 240,
+    "env": {
+      "ATLASMARCH_ONCE": "1",
+      "ATLASMARCH_SEATS": "c1,c2,c0",
+      "ATLASMARCH_SEED": "5"
+    },
+    "controlEnv": {
+      "ATLASMARCH_ONCE": "1",
+      "ATLASMARCH_SEATS": "c1,c2,c0",
+      "ATLASMARCH_SEED": "5",
+      "ATLASMARCH_TIP_DROP_RULE": "5"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "am.tip_rules_checked",
+      "am.tip_rules_missing"
+    ],
+    "expect": {
+      "am.tip_rules_missing": 0
+    },
+    "note": "the cards picture the rule of the sets: every card tooltip (held by anyone or by nobody; the close look shows the same lines) names its picture, says what a set is and what the next one is worth, and on a card showing a region its holder holds, the 2 extra troops there, from the rules' own facts. Control: one card says no rule, which must fail"
   }
 ]

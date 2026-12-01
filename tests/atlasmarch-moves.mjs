@@ -228,6 +228,17 @@ async function drive(gpu, { control = false, maxMoves = 900 } = {}) {
       await h2.command('env ATLASMARCH_SEATS=h,h,h ATLASMARCH_SEED=6 ATLASMARCH_FAST=1 ATLASMARCH_HELP=0');
       await h2.step(90);
       let s = await d2.st();
+      /* the tooltip: the pointer resting (no press) on a lit plaque shows its box at once, for that plaque */
+      {
+        const i = s.tkind.findIndex((v, t) => t >= BTN0 && v > 0);
+        const k = (h2.loaded.fbWidth || 1280) / 1280, b0 = await h2.state();
+        await call('input', { op: 'pointer', x: Math.round(s.tpx[2 * i] * k), y: Math.round(s.tpx[2 * i + 1] * k), left: false }, h2.session);
+        await h2.step(6);
+        const b1 = await h2.state();
+        check(i >= 0 && b1['bk.tip_shown'] > b0['bk.tip_shown'] && b1['bk.tip_focus'] === 1024 + 102 + (i - BTN0) /* the plaque's HUD region (src/tips.c R_BTN0) */ && b1['bk.tip_pointer'] === 1,
+          `${gpu}: the pointer resting on plaque ${i} shows its tooltip (shown ${b0['bk.tip_shown']} -> ${b1['bk.tip_shown']}, focus ${b1['bk.tip_focus']}, by the pointer ${b1['bk.tip_pointer']})`);
+        s = await d2.st();
+      }
       const via = used.pointer[K.mode] ? 'pad' : 'pointer';
       if (await playKind(d2, K.mode, via, { goal: 'capitals' })) {
         const a2 = await d2.st();

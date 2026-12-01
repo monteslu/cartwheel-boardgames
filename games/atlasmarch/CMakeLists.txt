@@ -5,7 +5,7 @@
 #   atlasmarch_cpu_bench    CPU level against CPU level over seeded games (native only)
 set(ATLASMARCH_RULES src/rules.c)
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/main.c)
-  set(ATLASMARCH_SRC src/main.c src/game.c src/view.c src/hud.c src/geom.c src/sound.c ${ATLASMARCH_RULES})
+  set(ATLASMARCH_SRC src/main.c src/game.c src/view.c src/hud.c src/tips.c src/geom.c src/sound.c ${ATLASMARCH_RULES})
   set(ATLASMARCH_META TITLE "Atlas March" DESCRIPTION "Raise armies, roll the dice and march across a map of the real world: take whole continents for more troops, trade in card sets, hold your borders and conquer every rival, or race for their capitals, against friends or the computer." AUTHOR "Luis Montes")
   set(ATLASMARCH_ASSETS ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets)
   set(ATLASMARCH_ART)

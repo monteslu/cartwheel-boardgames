@@ -145,6 +145,7 @@ static void init(void *user) {
   V.cam = cw_node_get(V.world, "Camera");
   am_game_init(&V.g, V.world);
   am_view_init(V.tree, V.world, V.cam, &V.g);
+  am_tips_init();
   cw_node_set(V.cam, "cull_layers", cw_val_int(3));
   DBG_I("players", players), DBG_I("phase", phase), DBG_I("round", round), DBG_I("turn", turn), DBG_I("goal", goal);
   DBG_I("decisions", decisions), DBG_I("undos", undos), DBG_I("pointer_picks", pointer_picks), DBG_I("pad_moves", pad_moves);
