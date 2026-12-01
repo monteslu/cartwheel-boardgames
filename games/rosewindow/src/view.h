@@ -28,7 +28,7 @@ cw_vec2 view_project(t3_vec3 p);
 void view_help_page(cw_vec2 canvas);
 
 /* for the tooltips (tips.c): the HUD's pictures and where it drew things this frame */
-void view_icon_die(cw_vec2 c, float s, int value, int colour); /* colour < 0: an ivory die */
+void view_icon_die(cw_vec2 c, float s, int value, int colour); /* glass with white pips; colour < 0: smoky clear glass (any colour) */
 void view_icon_swatch(cw_vec2 c, float s, int colour);
 cw_color view_glass(int colour);
 int view_card_face(bool goal, int kind); /* the bk_card face of a goal or tool card */
