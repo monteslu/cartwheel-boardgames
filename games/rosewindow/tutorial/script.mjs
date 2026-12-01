@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 // The build's marks (name and cart frame) from the pool job, so the script stands alone without out/; a newer
 // out/tutorial/rosewindow/<capture>-built.json (a rebuild) takes their place.
-const BUILT = {"ending":[{"name":"round 1","frame":71,"state":{"game.favour":[3,5]}},{"name":"round 2","frame":232,"state":{"game.favour":[3,5]}},{"name":"round 3","frame":393,"state":{"game.favour":[3,5]}},{"name":"round 4","frame":577,"state":{"game.favour":[3,5]}},{"name":"round 5","frame":738,"state":{"game.favour":[3,5]}},{"name":"round 6","frame":968,"state":{"game.favour":[3,4]}},{"name":"round 7","frame":1129,"state":{"game.favour":[3,4]}},{"name":"round 8","frame":1313,"state":{"game.favour":[3,4]}},{"name":"round 9","frame":1474,"state":{"game.favour":[3,0]}},{"name":"round 10","frame":1612,"state":{"game.favour":[3,0]}},{"name":"scene scoring","frame":1865,"state":{"game.favour":[1,0]}},{"name":"end","frame":4000,"state":{"game.favour":[1,0]}}],"main":[{"name":"scene goal","frame":44,"state":{"game.favour":[0,0]}},{"name":"scene frames","frame":820,"state":{"game.favour":[0,0]}},{"name":"scene table","frame":1663,"state":{"game.favour":[6,5]}},{"name":"scene pool","frame":2783,"state":{"game.favour":[6,5]}},{"name":"scene place","frame":3612,"state":{"game.favour":[6,5]}},{"name":"ghost","frame":3747,"state":{"game.favour":[6,5]}},{"name":"scene bram","frame":4345,"state":{"game.favour":[6,5]}},{"name":"scene rules","frame":4694,"state":{"game.favour":[6,5]}},{"name":"ghost","frame":4817,"state":{"game.favour":[6,5]}},{"name":"scene tools","frame":6024,"state":{"game.favour":[6,5]}},{"name":"on a tool","frame":6164,"state":{"game.favour":[6,5]}},{"name":"tool used","frame":6490,"state":{"game.favour":[5,5]}},{"name":"ghost","frame":6857,"state":{"game.favour":[5,5]}},{"name":"scene pass","frame":6952,"state":{"game.favour":[5,5]}},{"name":"passed","frame":7123,"state":{"game.favour":[5,5]}},{"name":"scene track","frame":7455,"state":{"game.favour":[5,5]}},{"name":"scene tips","frame":7820,"state":{"game.favour":[5,5]}},{"name":"ghost","frame":7888,"state":{"game.favour":[5,5]}},{"name":"ghost","frame":8140,"state":{"game.favour":[5,3]}},{"name":"ghost","frame":8508,"state":{"game.favour":[5,3]}},{"name":"ghost","frame":8614,"state":{"game.favour":[5,3]}},{"name":"end","frame":9600,"state":{"game.favour":[5,3]}}]};
+const BUILT = {"ending":[{"name":"round 1","frame":108},{"name":"ghost","frame":124},{"name":"ghost","frame":214},{"name":"round 2","frame":294},{"name":"ghost","frame":420},{"name":"round 3","frame":560},{"name":"ghost","frame":604},{"name":"ghost","frame":692},{"name":"round 4","frame":784},{"name":"ghost","frame":828},{"name":"ghost","frame":886},{"name":"round 5","frame":964},{"name":"ghost","frame":980},{"name":"ghost","frame":1058},{"name":"round 6","frame":1150},{"name":"ghost","frame":1180},{"name":"ghost","frame":1210},{"name":"round 7","frame":1288},{"name":"ghost","frame":1346},{"name":"ghost","frame":1436},{"name":"round 8","frame":1514},{"name":"ghost","frame":1530},{"name":"ghost","frame":1614},{"name":"round 9","frame":1700},{"name":"ghost","frame":1730},{"name":"ghost","frame":1838},{"name":"round 10","frame":1912},{"name":"scene scoring","frame":1964},{"name":"end","frame":5400}],"main":[{"name":"scene goal","frame":44,"state":{"game.favour":[0,0]}},{"name":"scene frames","frame":820,"state":{"game.favour":[0,0]}},{"name":"scene table","frame":1663,"state":{"game.favour":[6,5]}},{"name":"scene pool","frame":2783,"state":{"game.favour":[6,5]}},{"name":"scene place","frame":3612,"state":{"game.favour":[6,5]}},{"name":"ghost","frame":3747,"state":{"game.favour":[6,5]}},{"name":"scene bram","frame":4345,"state":{"game.favour":[6,5]}},{"name":"scene rules","frame":4694,"state":{"game.favour":[6,5]}},{"name":"ghost","frame":4817,"state":{"game.favour":[6,5]}},{"name":"scene tools","frame":6024,"state":{"game.favour":[6,5]}},{"name":"on a tool","frame":6164,"state":{"game.favour":[6,5]}},{"name":"tool used","frame":6490,"state":{"game.favour":[5,5]}},{"name":"ghost","frame":6857,"state":{"game.favour":[5,5]}},{"name":"scene pass","frame":6952,"state":{"game.favour":[5,5]}},{"name":"passed","frame":7123,"state":{"game.favour":[5,5]}},{"name":"scene track","frame":7455,"state":{"game.favour":[5,5]}},{"name":"scene tips","frame":7820,"state":{"game.favour":[5,5]}},{"name":"ghost","frame":7888,"state":{"game.favour":[5,5]}},{"name":"ghost","frame":8140,"state":{"game.favour":[5,3]}},{"name":"ghost","frame":8508,"state":{"game.favour":[5,3]}},{"name":"ghost","frame":8614,"state":{"game.favour":[5,3]}},{"name":"end","frame":9600,"state":{"game.favour":[5,3]}}]};
 function builtText(capture) {
   try { return readFileSync(new URL(`../../../out/tutorial/rosewindow/${capture}-built.json`, import.meta.url), 'utf8'); } catch (e) {
     if (BUILT[capture]) return JSON.stringify({ marks: BUILT[capture] });
@@ -240,32 +240,39 @@ export const captures = {
       await play.mark('end');
     },
   },
-  // The same seed played to its end with short waits: the person confirms the suggestion every 20 frames, as the
-  // newcomer gate does (so her frame and dice differ from the main capture's); the windows score, Bram ahead 27 to 23.
+  // The same seed played to its end with short waits: Rosa makes the plan's choices (the same frame and dice as the
+  // main capture) at her own pace, every round; the windows score, Rosa ahead 43 to 39.
   ending: {
     app: 'rosewindow',
     seed: 1,
     env: { ROSEWINDOW_SEATS: 'p,c1', ROSEWINDOW_SEED: '5', ROSEWINDOW_FAST: '1' },
     log: LOG,
-    frames: 4000,
-    pad: [[10, 'south'], [33, 'south'], [56, 'south'], [79, 'south'], [102, 'south'], [125, 'south'], [148, 'south'], [171, 'south'], [194, 'south'], [217, 'south'], [240, 'south'], [263, 'south'], [286, 'south'], [309, 'south'], [332, 'south'], [355, 'south'], [378, 'south'], [401, 'south'], [424, 'south'], [447, 'south'], [470, 'south'], [493, 'south'], [516, 'south'], [539, 'south'], [562, 'south'], [585, 'south'], [608, 'south'], [631, 'south'], [654, 'south'], [677, 'south'], [700, 'south'], [723, 'south'], [746, 'south'], [769, 'south'], [792, 'south'], [815, 'south'], [838, 'south'], [861, 'south'], [884, 'south'], [907, 'south'], [930, 'south'], [953, 'south'], [976, 'south'], [999, 'south'], [1022, 'south'], [1045, 'south'], [1068, 'south'], [1091, 'south'], [1114, 'south'], [1137, 'south'], [1160, 'south'], [1183, 'south'], [1206, 'south'], [1229, 'south'], [1252, 'south'], [1275, 'south'], [1298, 'south'], [1321, 'south'], [1344, 'south'], [1367, 'south'], [1390, 'south'], [1413, 'south'], [1436, 'south'], [1459, 'south'], [1482, 'south'], [1505, 'south'], [1528, 'south'], [1551, 'south'], [1574, 'south'], [1597, 'south'], [1620, 'south'], [1643, 'south'], [1666, 'south'], [1689, 'south'], [1712, 'south'], [1735, 'south'], [1758, 'south'], [1781, 'south'], [1804, 'south'], [1827, 'south'], [1850, 'south']],
-    expect: [{ frame: 4000, state: { 'game.over': 1, 'game.round': 10 }, why: 'ten rounds played, the windows scored' }],
-    shots: [1000, 1500, 2000, 2400, 2800, 3200, 3600, 3990],
+    frames: 5400,
+    pad: [[26, 'right'], [41, 'south'], [117, 'south'], [126, 'down'], [141, 'south'], [207, 'south'], [217, 'south'], [302, 'right'], [316, 'right'], [330, 'right'], [344, 'up'], [359, 'south'], [369, 'south'], [379, 'south'], [398, 'right'], [413, 'south'], [423, 'south'], [442, 'right'], [456, 'right'], [470, 'right'], [485, 'south'], [568, 'right'], [582, 'right'], [597, 'south'], [607, 'south'], [685, 'south'], [695, 'south'], [792, 'right'], [806, 'right'], [821, 'south'], [830, 'left'], [845, 'south'], [864, 'right'], [879, 'south'], [889, 'south'], [973, 'south'], [982, 'left'], [997, 'south'], [1051, 'south'], [1060, 'down'], [1075, 'south'], [1158, 'right'], [1173, 'south'], [1183, 'south'], [1203, 'south'], [1213, 'south'], [1296, 'right'], [1310, 'right'], [1324, 'right'], [1339, 'south'], [1349, 'south'], [1429, 'south'], [1439, 'south'], [1523, 'south'], [1533, 'south'], [1553, 'south'], [1563, 'south'], [1573, 'south'], [1592, 'right'], [1607, 'south'], [1617, 'south'], [1708, 'left'], [1723, 'south'], [1733, 'south'], [1776, 'up'], [1791, 'south'], [1801, 'south'], [1811, 'south'], [1831, 'south'], [1841, 'south'], [1921, 'south'], [1941, 'south']],
+    expect: [{ frame: 5400, state: { 'game.over': 1, 'game.round': 10, 'game.score': (p) => p[0] > p[1] }, why: 'ten rounds played, the windows scored, Rosa ahead' }],
+    shots: [1000, 1500, 2000, 2400, 2800, 3200, 3600, 4000, 4400, 4800, 5390],
     async build(play) {
       let round = 0;
+      const marks = async () => { const s = await play.state(); if (s['game.round'] !== round) { round = s['game.round']; await play.mark(`round ${round}`); } };
       await step(play, 'scoring', async () => {
+        for (let k = 0; k < PLAN.length; k++) {
+          // the table is ready for it when it offers the plan's first choice (the last decision's targets stay listed for a
+          // few frames after it is played)
+          const offered = (x) => mine(x) && x['game.target_code'].slice(0, x['game.ntargets']).includes(PLAN[k][0]);
+          await play.waitFor((x) => offered(x) || x['game.over'], { every: 2, limit: 3000, what: `Rosa's decision ${k}` });
+          await marks();
+          if ((await play.state())['game.over']) throw new Error(`the match ended before decision ${k}`);
+          await play.wait(6);
+          await enter(play, k);
+        }
         for (;;) {
-          const f = await play.now();
-          await pressAt(play, f + 8);
-          await play.until(f + 20);
-          const s = await play.state();
-          if (s['game.round'] !== round) { round = s['game.round']; await play.mark(`round ${round}`); }
+          const s = await play.waitFor((x) => x['game.over'] || x['game.round'] !== round, { every: 4, limit: 3000, what: 'the end' });
+          await marks();
           if (s['game.over']) break;
-          if (f > 3700) throw new Error('the match did not end');
         }
         await play.mark('scene scoring');
       });
-      await play.until(Math.max((await play.now()) + 1, 4000));
+      await play.until(Math.max((await play.now()) + 1, 5400));
       await play.mark('end');
     },
   },
@@ -348,7 +355,7 @@ export const scenes = [
   { id: 'track', clip: { capture: 'main', from: fromMark('main', 'scene track', 7468) }, lines: [
     { text: 'The die nobody takes goes onto the round track at the top, and a new round begins.', ring: 'track' },
   ] },
-  { id: 'scoring', clip: { capture: 'ending', from: fromMark('ending', 'scene scoring', 1865, -145) }, lines: [
+  { id: 'scoring', clip: { capture: 'ending', from: fromMark('ending', 'scene scoring', 1964, -145) }, lines: [
     { text: 'After ten rounds, the windows score.', ring: 'result' },
     { text: 'The goal cards on the table score for every window. One might pay for each row with five different colors.', ring: 'resultGoals' },
     { text: 'Your own color, the gem by your window, scores the numbers on its dice.', ring: 'resultColour' },
