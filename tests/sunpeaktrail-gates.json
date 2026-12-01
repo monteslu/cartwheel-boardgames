@@ -132,5 +132,29 @@
       "bk.tip_zoom_missing": 0
     },
     "note": "every hand card, find, market and reserve card tooltip shows the card face close up. Control: the market cards lose their close-up, which must fail"
+  },
+  {
+    "name": "sunpeaktrail-tips-rules",
+    "app": "sunpeaktrail_auto",
+    "frames": 600,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "SUNPEAKTRAIL_TIP_DROP_RULE": "18"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "sunpeaktrail.tip_rules_missing",
+      "sunpeaktrail.tip_rules_checked"
+    ],
+    "expect": {
+      "sunpeaktrail.tip_rules_missing": 0
+    },
+    "note": "every card type, and every card face on the table (hand, finds, market, reserve, a cave top find), says its rule in words in its tooltip and close look, built from the card table the rules read: the terrain and strength, the coins, or what an action draws, removes or moves, with every number. Control: the Local Guide card loses its rule words, which must fail"
   }
 ]

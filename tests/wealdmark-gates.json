@@ -213,5 +213,29 @@
       "bk.tip_zoom_missing": 0
     },
     "note": "every laid tile and the next tile show their painted tops close up. Control: the laid tiles lose their close-up, which must fail"
+  },
+  {
+    "name": "wealdmark-tips-rules",
+    "app": "wealdmark_auto",
+    "frames": 600,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "WEALDMARK_TIP_DROP_RULE": "0"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "wealdmark.tip_rules_missing",
+      "wealdmark.tip_rules_checked"
+    ],
+    "expect": {
+      "wealdmark.tip_rules_missing": 0
+    },
+    "note": "every tile kind, every way round, and every tile face on the table (laid tiles, the next tile, lit squares, turn marks), says its rules in words in its tooltip and close look, built from the kind table the rules read: its edges round from the top, whether its town edges are one town, a chapel and a banner with their points. Control: the chapel tile loses its rule words, which must fail"
   }
 ]

@@ -22,10 +22,12 @@
  * camera each frame. */
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_tip.h"
+#include "cartwheel/debug.h"
 #include "cartwheel/render3d.h"
 #include "cartwheel/shell.h"
 #include "layout.h"
@@ -106,18 +108,35 @@ static void say_action(int target, bk_tip_text *t) {
 }
 
 /* ── cards ── */
+/* a card's rule in words, from the card table the rules read (SP_CARDS: kind, power, draw, trash, guide): what playing it
+ * does, with every number. The tooltip, the close look and the rules check (tips_rules_audit) all use this. */
+static void card_rule(int type, char *buf, size_t cap) {
+  const sp_card *c = &SP_CARDS[type];
+  switch (c->kind) {
+  case SP_K_JUNGLE: snprintf(buf, cap, "Jungle %d: one move across jungle hexes whose strengths add up to %d or less", c->power, c->power); break;
+  case SP_K_WATER: snprintf(buf, cap, "Water %d: one move across water hexes whose strengths add up to %d or less", c->power, c->power); break;
+  case SP_K_COIN:
+    snprintf(buf, cap, "%d coin%s toward a buy, or one move into villages whose strengths add up to %d or less", c->power, c->power == 1 ? "" : "s", c->power);
+    break;
+  case SP_K_WILD: snprintf(buf, cap, "Any terrain %d: pick jungle, water or village for one move of strength %d", c->power, c->power); break;
+  default:
+    if (c->guide) snprintf(buf, cap, "Move %d hex onto any open hex next to you, whatever it needs", c->guide);
+    else if (c->trash) snprintf(buf, cap, "Draw %d card%s, then remove up to %d card%s from your deck for good", c->draw, c->draw == 1 ? "" : "s", c->trash, c->trash == 1 ? "" : "s");
+    else snprintf(buf, cap, "Draw %d card%s", c->draw, c->draw == 1 ? "" : "s");
+    break;
+  }
+}
+/* the rules check's control: SUNPEAKTRAIL_TIP_DROP_RULE=<card type> leaves that card's rule out of its tooltip */
+static int drop_rule(void) {
+  const char *v = cw_test_env("SUNPEAKTRAIL_TIP_DROP_RULE");
+  return v && *v ? atoi(v) : -1;
+}
 static void say_card_body(int type, bk_tip_text *t) {
   const sp_card *c = &SP_CARDS[type];
   if (type >= SP_FIRST_FIND) bk_tip_line(t, "A cave find: kept beside the hand, used once");
-  switch (c->kind) {
-  case SP_K_JUNGLE: bk_tip_line(t, "Jungle %d: one move across jungle hexes whose strengths add up to %d", c->power, c->power); break;
-  case SP_K_WATER: bk_tip_line(t, "Water %d: one move across water hexes whose strengths add up to %d", c->power, c->power); break;
-  case SP_K_COIN:
-    bk_tip_line(t, "%d coin%s toward a buy, or one move into villages whose strengths add up to %d", c->power, c->power == 1 ? "" : "s", c->power);
-    break;
-  case SP_K_WILD: bk_tip_line(t, "Any terrain %d: pick jungle, water or village for one move of strength %d", c->power, c->power); break;
-  default: bk_tip_line(t, "Action: %s", c->text); break;
-  }
+  char rule[112];
+  card_rule(type, rule, sizeof rule);
+  if (type != drop_rule()) bk_tip_line(t, "%s", rule);
   if (c->single && type < SP_FIRST_FIND) bk_tip_line(t, "Single use: it leaves the game once played");
   int half = sp_card_half(type);
   if (c->kind != SP_K_COIN) bk_tip_line(t, half % 2 ? "Pays half a coin toward a buy" : "Pays %d coin%s toward a buy", half / 2, half / 2 == 1 ? "" : "s");
@@ -186,7 +205,10 @@ static void say_hex(int h, int target, bk_tip_text *t) {
     bk_tip_line(t, "Nobody can enter it. End a move next to it to take its top find (once a turn)");
     if (c != SP_NO && s->cave_left[c] > 0) {
       int top = s->cave_find[c][SP_CAVE_FINDS - s->cave_left[c]];
-      bk_tip_line(t, "%d find%s left; the top one: %s (%s)", s->cave_left[c], s->cave_left[c] == 1 ? "" : "s", SP_CARDS[top].name, SP_CARDS[top].text);
+      char rule[112];
+      card_rule(top, rule, sizeof rule);
+      bk_tip_line(t, "%d find%s left; the top one is %s, used once:", s->cave_left[c], s->cave_left[c] == 1 ? "" : "s", SP_CARDS[top].name);
+      if (top != drop_rule()) bk_tip_line(t, "%s", rule);
       T.face_type = top, T.face_price = 0, T.face_left = 0;
       t->face_aspect = LY_CARD_W / LY_CARD_H;
     } else bk_tip_line(t, "Empty: every find has been taken");
@@ -357,12 +379,67 @@ static bool describe(int thing, bk_tip_text *t, void *user) {
     else say_route(t);
   }
   if (t->absent) return false;
+  if (thing < BK_TIP_REGION) { /* a choice's whole shape on the canvas, so the box sits beside it, never over it */
+    const tg_target *tt = &g->target[thing];
+    const sp_state *s = &g->shown;
+    const sp_map *m = sp_map_get(s->map);
+    switch (tt->kind) {
+    case TG_CARD: {
+      int index = 0, count = sp_count(s, s->cur, Z_HAND) + sp_count(s, s->cur, Z_TRAY);
+      for (int i = 0; i < thing; i++) index += g->target[i].kind == TG_CARD;
+      t->bounds = stage_rect(ly_hand_x(index, count), LY_HAND_Y - 14, ly_hand_w(count), LY_CARD_H + 14);
+      break;
+    }
+    case TG_MARKET: t->bounds = stage_rect(ly_mkt_x(tt->extra), ly_mkt_y(tt->extra), LY_MKT_W, LY_MKT_H); break;
+    case TG_RESERVE: t->bounds = stage_rect(ly_res_x(tt->extra), ly_res_y(tt->extra), LY_MKT_W, LY_RES_H); break;
+    case TG_HEX: t->bounds = world_box(ly_hex(m, tt->value), 0.8f, 0.8f); break;
+    case TG_BARRIER: t->bounds = world_box(ly_barrier(m, tt->value), 0.5f, 0.5f); break;
+    case TG_PLATE: {
+      cw_vec2 c = tg_unstage(g, tt->at);
+      t->bounds = stage_rect(c.x - LY_PLATE_W * 0.5f, c.y - LY_PLATE_H * 0.5f, LY_PLATE_W, LY_PLATE_H);
+      break;
+    }
+    default: break;
+    }
+  }
   if (T.face_type >= 0) t->face = face;
   return true;
 }
 
+/* the rules check (with BK_TIP_SWEEP): every card type's tooltip, and every card face on the table now, carries the
+ * card's rule in words (card_rule, from SP_CARDS). sunpeaktrail.tip_rules_missing counts those without it. */
+static int32_t RULES_MISSING, RULES_CHECKED;
+static bool has_line(const bk_tip_text *t, const char *want) {
+  for (int i = 0; i < t->nlines; i++)
+    if (strstr(t->lines[i], want)) return true;
+  return false;
+}
+static void rules_audit(void) {
+  char rule[112];
+  for (int ty = 0; ty < SP_NCARDS; ty++) {
+    bk_tip_text x;
+    memset(&x, 0, sizeof x);
+    say_card_body(ty, &x);
+    card_rule(ty, rule, sizeof rule);
+    RULES_CHECKED++;
+    if (!has_line(&x, rule)) RULES_MISSING++;
+  }
+  int n = T.g->ntargets;
+  for (int th = 0; th < n + R_COUNT; th++) {
+    int thing = th < n ? th : BK_TIP_REGION + (th - n);
+    bk_tip_text x;
+    memset(&x, 0, sizeof x);
+    if (!describe(thing, &x, NULL) || T.face_type < 0) continue;
+    int ty = T.face_type;
+    card_rule(ty, rule, sizeof rule);
+    RULES_CHECKED++;
+    if (!has_line(&x, rule)) RULES_MISSING++;
+  }
+}
 void tips_init(tg_game *g) {
   T.g = g;
+  cw_debug_i32("sunpeaktrail.tip_rules_missing", &RULES_MISSING);
+  cw_debug_i32("sunpeaktrail.tip_rules_checked", &RULES_CHECKED);
   T.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .face_kinds = FACES, .radius = 40 });
 }
 
@@ -373,11 +450,13 @@ void tips_draw(tg_game *g, float dt) {
   if (!shown || !g->match || g->help || g->over || g->mode == UI_SETUP) { bk_tip_hide(T.tip, dt); return; }
   const sp_state *s = &g->shown;
   const sp_map *m = sp_map_get(s->map);
+  const char *sw = cw_test_env("BK_TIP_SWEEP");
+  if (sw && strcmp(sw, "0")) rules_audit();
   /* the map: every hex on the open part of the screen, then the standing barriers */
-  for (int h = 0; h < m->nhex; h++) {
+  for (int h = 0; h < m->nhex; h++) { /* boxes as wide as a hex and as deep as its rows: no gaps between them */
     t3_vec3 c = ly_hex(m, h);
     if (!open_point(tg_project(g, c))) continue;
-    bk_tip_region(T.tip, R_HEX0 + h, world_box(c, 0.72f, 0.72f));
+    bk_tip_region(T.tip, R_HEX0 + h, world_box(c, 0.87f, 0.78f));
   }
   for (int b = 0; b < m->nblocks; b++) {
     if (s->block_owner[b]) continue;

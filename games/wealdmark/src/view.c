@@ -465,6 +465,7 @@ void view_init(cw_tree *t) {
   for (int k = 0; k < WM_KINDS; k++) {
     art_tile_top(k, TOP_PX, px);
     t3_texture *tx = t3_texture_new(TOP_PX, TOP_PX, px);
+    tx->flip_y = false; /* row 0 is the north edge, at v 0 on the slab: unflipped, the paint lies as the props and the rules do */
     V.top_mat[k] = physical(0xffffff, 0.92f, 0);
     t3_material_set_map(V.top_mat[k], tx);
     t3_release(tx);
