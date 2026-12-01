@@ -140,11 +140,11 @@ static void say_ship(const tm_state *s, int ship, bk_tip_text *t) {
   int side = ship_side(ship), cell = T.v->ship_cell[ship];
   t->kind = "ship";
   t->accent = fleet_rgb(side);
-  bk_tip_title(t, "%s %s%s", SIDE[side], ship_flag(ship) ? "flagship" : "cutter", cell < 0 ? ", sunk" : "");
+  bk_tip_title(t, "%s %s%s", SIDE[side], ship_flag(ship) ? "lead boat" : "boat", cell < 0 ? ", sunk" : "");
   if (ship_flag(ship)) {
     bk_tip_line(t, "Lose it and %s loses", SIDE[side]);
     bk_tip_line(t, "Sail it into the %s harbour to win", SIDE[1 - side]);
-  } else bk_tip_line(t, "Sails by the winds like the flagship; sinks an enemy ship by sailing onto it");
+  } else bk_tip_line(t, "Sails by the winds like the lead boat; sinks an enemy boat by sailing onto it");
   if (cell < 0) {
     bk_tip_line(t, "Out of the game");
     return;
@@ -161,10 +161,10 @@ static void say_cell(const tm_state *s, int cell, bk_tip_text *t) {
   if (h >= 0) {
     t->accent = fleet_rgb(h);
     bk_tip_title(t, "%s's harbour", SIDE[h]);
-    bk_tip_line(t, "%s wins by sailing its flagship in here", SIDE[1 - h]);
+    bk_tip_line(t, "%s wins by sailing its lead boat in here", SIDE[1 - h]);
   } else bk_tip_title(t, "Open water");
   int o = tm_owner(s->cell[cell]);
-  if (o >= 0) bk_tip_line(t, "%s's %s stands here", SIDE[o], tm_is_flag(s->cell[cell]) ? "flagship" : "cutter");
+  if (o >= 0) bk_tip_line(t, "%s's %s stands here", SIDE[o], tm_is_flag(s->cell[cell]) ? "lead boat" : "boat");
   else bk_tip_line(t, "Empty");
   if (T.m->phase == PH_TARGET)
     for (int i = 0; i < T.npicks; i++)
@@ -172,8 +172,8 @@ static void say_cell(const tm_state *s, int cell, bk_tip_text *t) {
         tm_move mv = T.picks[i].move;
         int from = tm_move_from(mv), cap = tm_move_captured(mv);
         bool flag = tm_is_flag(s->cell[from]);
-        bk_tip_line(t, "On offer: the %s %s sails here by %s", SIDE[s->to_move], flag ? "flagship" : "cutter", tm_wind_def(tm_move_card(mv))->name);
-        if (cap) bk_tip_line(t, "It sinks the %s %s", SIDE[1 - s->to_move], tm_is_flag(cap) ? "flagship: that wins" : "cutter");
+        bk_tip_line(t, "On offer: the %s %s sails here by %s", SIDE[s->to_move], flag ? "lead boat" : "boat", tm_wind_def(tm_move_card(mv))->name);
+        if (cap) bk_tip_line(t, "It sinks the %s %s", SIDE[1 - s->to_move], tm_is_flag(cap) ? "lead boat: that wins" : "boat");
         else if (flag && cell == tm_harbour(1 - s->to_move)) bk_tip_line(t, "It takes the harbour: that wins");
       }
 }
@@ -213,8 +213,8 @@ static bool say(thing x, bk_tip_text *t) {
     t->kind = "fleet";
     t->accent = fleet_rgb(side);
     bk_tip_title(t, "%s's ships", SIDE[side]);
-    bk_tip_line(t, "Flagship %s (the big sail): lose it and the game is lost", flag ? "afloat" : "sunk");
-    bk_tip_line(t, "Cutters afloat: %d of 4 (faded marks are sunk)", cut);
+    bk_tip_line(t, "Lead boat %s (the tall three-master): lose it and the game is lost", flag ? "afloat" : "sunk");
+    bk_tip_line(t, "Boats afloat: %d of 4 (faded marks are sunk)", cut);
     return true;
   }
   default: {
@@ -223,7 +223,7 @@ static bool say(thing x, bk_tip_text *t) {
     t->accent = fleet_rgb(side);
     bk_tip_title(t, "%s's wins: %d", SIDE[side], T.m->wins[side]);
     bk_tip_line(t, "Games won this match; %d drawn", T.m->wins[2]);
-    bk_tip_line(t, "A game is won by sinking the other flagship or taking its harbour");
+    bk_tip_line(t, "A game is won by sinking the other lead boat or taking its harbour");
     return true;
   }
   }
