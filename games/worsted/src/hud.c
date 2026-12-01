@@ -299,6 +299,12 @@ static void draw_labels(void) {
   float size = sz.y * 0.0215f;
   cw_rect box[WO_NPLACE * 2];
   int nbox = 0, over = 0, pc = s->players == 4 ? 0 : s->players == 3 ? 1 : 2;
+  /* the seat panels down the left: a name or a barrel's words near the board's left edge move right, clear of them
+   * (Manchester's barrel words ran under them); one still under a panel counts as an overlap */
+  cw_rect pan[4];
+  int npan = s->players < 1 ? 0 : s->players > 4 ? 4 : s->players;
+  for (int q = 0; q < npan; q++) pan[q] = panel_rect(q);
+  float clear = sz.y * 0.008f;
   for (int p = 0; p < WO_NPLACE; p++) {
     float bw, bh;
     wo_block_size(p, &bw, &bh);
@@ -314,6 +320,10 @@ static void draw_labels(void) {
       cw_vec2 c = wo_view_screen((t3_vec3){ d->x, LY_BOARD_Y, line ? d->z + bh * 0.5f + 0.08f : d->z - bh * 0.5f - 0.04f });
       float w = measure(sz2, nm);
       cw_rect b = line ? cw_rect_make(c.x - w * 0.5f, c.y, w, sz2 * 1.15f) : cw_rect_make(c.x - w * 0.5f, c.y - sz2 * 1.2f, w, sz2 * 1.15f);
+      for (int q = 0; q < npan; q++)
+        if (b.y < pan[q].y + pan[q].h && pan[q].y < b.y + b.h && b.x < pan[q].x + pan[q].w + clear) b.x = pan[q].x + pan[q].w + clear;
+      for (int q = 0; q < npan; q++)
+        if (b.x < pan[q].x + pan[q].w && pan[q].x < b.x + b.w && b.y < pan[q].y + pan[q].h && pan[q].y < b.y + b.h) over++;
       for (int q = 0; q < nbox; q++)
         if (b.x < box[q].x + box[q].w && box[q].x < b.x + b.w && b.y < box[q].y + box[q].h && box[q].y < b.y + b.h) over++;
       box[nbox++] = b;

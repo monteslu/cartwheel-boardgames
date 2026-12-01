@@ -12,7 +12,7 @@
 //   - the pointer: tap a lit line (the cursor goes there), tap again (the canal is laid, the card choice comes up), tap
 //     a lit card twice (it pays);
 //   - back while choosing the card takes the action back (pass chosen, then back: the action is open again);
-//   - no place name runs into another (wo.label_overlaps 0);
+//   - no place name runs into another or under a seat panel (wo.label_overlaps 0);
 //   - `replay`: the match so far replayed from its input recording must reach the same state and input hash.
 // Both GPUs must end in the same state hash at the same frame. CONTROLS that must fail: the same replay with
 // CW_TEST_SET_UNRECORDED=1 (the computer's presses left out of the recording) and with CW_TEST_POINTER_UNRECORDED=1
@@ -107,7 +107,7 @@ async function play(gpu, { control = '' } = {}) {
     await press('south', 25);
     s = await st();
     check(s.help === 0, `${gpu}: confirm closes the card (help ${s.help})`);
-    if (!control) check(s.label_overlaps === 0, `${gpu}: no place name runs into another (${s.label_overlaps})`);
+    if (!control) check(s.label_overlaps === 0, `${gpu}: no place name runs into another or under a seat panel (${s.label_overlaps})`);
     const c0 = s.cursor;
     check(s.tkind[c0] > 0, `${gpu}: the cursor starts on a lit choice (target ${c0}, kind ${s.tkind[c0]})`);
     await press('right', 20);
