@@ -54,11 +54,24 @@ static inline t3_vec3 ly_wonder(int seat) {
   if (LY_F[seat].wide) return ly_at(seat, -7.75f, -0.55f);
   return ly_at(seat, ly_west(seat) ? -4.15f : 4.15f, ly_far(seat) ? -0.3f : -0.6f);
 }
-/* the k-th card of a kind's column in a seat's city (k 0 the oldest, at the top; each next one covers it to its band) */
-static inline t3_vec3 ly_city(int seat, int kind, int k) {
+/* a quarter's city cards are drawn LY_CITY times LY_CARD_W, so the icons on their bands read from across the room; the
+ * city keeps its old edges on the mat (the side away from the wonder, the top), so it grows toward the wonder and down */
+#define LY_CITY 1.2f
+static inline float ly_city_scale(int seat) { return (LY_F[seat].wide ? 1.0f : LY_CITY) * LY_F[seat].s; }
+/* the k-th of n cards in a kind's column in a seat's city (k 0 the oldest, at the top; each next one covers it to its
+ * band; a column too long for the room above the waiting hand, or the mat's foot, closes up) */
+static inline t3_vec3 ly_city(int seat, int kind, int k, int n) {
   t3_vec3 p;
   if (LY_F[seat].wide) p = ly_at(seat, -4.95f + (float)kind * LY_COL, -1.15f + (float)k * LY_STRIP);
-  else p = ly_at(seat, (ly_west(seat) ? -2.2f : -2.2f - 6.0f * LY_COL + 4.4f) + (float)kind * LY_COL, (ly_far(seat) ? -1.0f : -2.4f) + (float)k * LY_STRIP);
+  else {
+    const float c = LY_CITY, col = LY_COL * c, hw = LY_CARD_W * 0.5f * c, hh = LY_CARD_H * 0.5f * c;
+    float x0 = ly_west(seat) ? -2.68f + hw : 2.68f - hw - 6.0f * col;
+    float top = ly_far(seat) ? -1.67f : -3.07f;          /* the first card's top edge */
+    float room = (ly_far(seat) ? 2.8f : 1.48f) - top;   /* to the mat's foot (far), or the waiting hand (near) */
+    float strip = LY_STRIP * c;
+    if (n > 1 && (float)(n - 1) * strip + 2.0f * hh > room) strip = fmaxf((room - 2.0f * hh) / (float)(n - 1), 0.25f * c);
+    p = ly_at(seat, x0 + (float)kind * col, top + hh + (float)k * strip);
+  }
   p.y = 0.012f + 0.004f * (float)k;
   return p;
 }

@@ -299,10 +299,11 @@ static void place_cards(const as_state *s, card_place *out) {
   for (int p = 0; p < s->players; p++) {
     const as_player *pl = &s->p[p];
     /* the city: a column per kind, oldest at the top */
-    int per_kind[AS_KINDS] = { 0 };
+    int per_kind[AS_KINDS] = { 0 }, of_kind[AS_KINDS] = { 0 };
+    for (int i = 0; i < pl->city_n; i++) of_kind[AS_CARDS[as_type(pl->city[i])].kind]++;
     for (int i = 0; i < pl->city_n; i++) {
       int inst = pl->city[i], k = AS_CARDS[as_type(inst)].kind;
-      out[inst] = (card_place){ true, ly_city(p, k, per_kind[k]), FLAT, ly_s(p), 1000 + p * 100 + k * 10 + per_kind[k], true };
+      out[inst] = (card_place){ true, ly_city(p, k, per_kind[k], of_kind[k]), FLAT, ly_city_scale(p), 1000 + p * 100 + k * 10 + per_kind[k], true };
       per_kind[k]++;
     }
     /* cards set under the wonder: their tops peek out from under the plinth's front */
@@ -590,8 +591,9 @@ void as_view_update(float dt) {
       int kind = AS_CARDS[card].kind, k = 0;
       for (int i = 0; i < pp->city_n; i++) k += AS_CARDS[as_type(pp->city[i])].kind == kind;
       bk_card_set_front(AV.ghost_card, card);
-      cw_node3d_set_position(AV.ghost_card, ly_city(city, kind, k));
-      cw_node3d_set_scale(AV.ghost_card, v3(ly_s(city), ly_s(city), ly_s(city)));
+      cw_node3d_set_position(AV.ghost_card, ly_city(city, kind, k, k + 1));
+      float gs = ly_city_scale(city);
+      cw_node3d_set_scale(AV.ghost_card, v3(gs, gs, gs));
       cw_node3d_set_quaternion(AV.ghost_card, FLAT);
       ghost_card = true;
     } else if (hover == LY_T_STAGE && pp->stages < 3) {
@@ -636,7 +638,7 @@ void as_view_update(float dt) {
   }
   /* sizes on screen (the legibility check reads them) */
   {
-    cw_vec2 a = as_view_screen(ly_city(0, 0, 0)), b = as_view_screen(ly_city(0, 1, 0));
+    cw_vec2 a = as_view_screen(ly_city(0, 0, 0, 1)), b = as_view_screen(ly_city(0, 1, 0, 1));
     AV.stats.small_px_w = (int32_t)lroundf(fabsf(b.x - a.x) * LY_CARD_W / LY_COL);
     AV.stats.seat_cover = (int32_t)lroundf(seat_cover() * 1000);
     cw_vec2 c = as_view_screen(ly_lifted(0, 7)), d = as_view_screen(ly_lifted(1, 7));

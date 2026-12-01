@@ -93,7 +93,7 @@ static float item_w(const item *t, float s) {
 static void paint_effect(int card, float x0, float x1, float cy, float size) {
   item it[AS_ITEMS];
   int n = effect_items(card, it);
-  if (n == 1) size *= 1.3f; /* one thing (points, a symbol, a good): as big as the band holds */
+  if (n == 1) size *= 1.15f; /* one thing (points, a symbol, a good): as big as the band holds */
   float total = 0;
   for (int i = 0; i < n; i++) total += item_w(&it[i], size);
   float s = size * (total > x1 - x0 ? (x1 - x0) / total : 1.0f);
@@ -157,7 +157,7 @@ static void paint_card(int card, float w, float h) {
   cw_r2d_round_rect(cw_rect_make(m, m, w - 2 * m, band), w * 0.05f, 6, as_rgb(AS_KIND_RGB[c->kind], 1));
   cw_r2d_rect(cw_rect_make(m, band * 0.5f, w - 2 * m, band * 0.5f + m), as_rgb(AS_KIND_RGB[c->kind], 1));
   cw_r2d_round_rect(cw_rect_make(w * 0.07f, band * 0.14f, w * 0.86f, band * 0.82f), w * 0.05f, 6, as_rgb(0xfbf5e6, 1));
-  paint_effect(card, w * 0.1f, w * 0.9f, band * 0.55f, band * 0.62f);
+  paint_effect(card, w * 0.09f, w * 0.91f, band * 0.55f, band * 0.7f); /* as big as the inset holds: it is all a city shows of a card */
   /* the body: the cost (empty: free) */
   float y0 = band + h * 0.05f, y1 = h * 0.83f;
   const as_parsed *pc = as_card_parsed(card);
