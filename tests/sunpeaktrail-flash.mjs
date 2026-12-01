@@ -3,7 +3,7 @@
 // each move past the camp fires, the cave crystals and the water. flash-check runs its own control on the same frames with an
 // 8 Hz full-screen strobe added, which must fail; it exits 0 only when the game passes and the control fails.
 //
-//   node tests/sunpeaktrail-flash.mjs [--gpu gl|webgpu|gl,webgpu]
+//   node tests/sunpeaktrail-flash.mjs [--gpu gl|webgpu|gl,webgpu] [--cart <another build's sunpeaktrail_auto.wasc>]
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { gpusArg, ROOT } from './lib/romdev.mjs';
@@ -17,7 +17,8 @@ let failed = 0;
 for (const gpu of gpusArg(process.argv)) {
   /* the river route mid-game: explorers walking, the camera moving with them, the market changing */
   const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/flash-check.mjs'), '--app', 'sunpeaktrail_auto', '--frames', '2400', '--from', '2000',
-    '--gpu', gpu, '--host', 'romdev', '--env', JSON.stringify({ SUNPEAKTRAIL_ROUTE: '0', SUNPEAKTRAIL_SEED: '4' }), '--label', `sunpeaktrail ${gpu}`],
+    '--gpu', gpu, '--host', 'romdev', '--env', JSON.stringify({ SUNPEAKTRAIL_ROUTE: '0', SUNPEAKTRAIL_SEED: '4' }), '--label', `sunpeaktrail ${gpu}`,
+    ...(process.argv.includes('--cart') ? ['--cart', process.argv[process.argv.indexOf('--cart') + 1]] : [])],
   { encoding: 'utf8', env: { ...process.env, CW_PROJECT_ROOT: ROOT } });
   const out = `${r.stdout || ''}${r.stderr || ''}`;
   console.log(out.trim());
