@@ -1,5 +1,16 @@
 // First Hearth's tutorial video: the narration, what the screen shows on each line, and the gameplay it plays.
 // The tools in tools/tutorial read this file (tools/tutorial/README.md).
+import { readFileSync } from 'node:fs';
+
+// The build's marks (name and cart frame) from the pool job of 2026-12-01, so the script stands alone without out/; a newer
+// out/tutorial/firsthearth/<capture>-built.json (a rebuild) takes their place.
+const BUILT = {"main":[{"name":"card at 2 (nominal 6)","frame":2},{"name":"scene goal","frame":2},{"name":"scene table","frame":765},{"name":"scene send","frame":2359},{"name":"forest","frame":3487},{"name":"scene cpu","frame":3532},{"name":"scene village","frame":3812},{"name":"village","frame":4209},{"name":"scene card","frame":5221},{"name":"card","frame":5644},{"name":"scene rest","frame":5725},{"name":"home","frame":5725},{"name":"buy","frame":5761},{"name":"bought","frame":5824},{"name":"round 2","frame":5870},{"name":"round 2 choice","frame":6186},{"name":"end","frame":9000}],"ending":[{"name":"round 1","frame":2},{"name":"round 2","frame":341},{"name":"round 3","frame":657},{"name":"round 4","frame":1112},{"name":"round 5","frame":1573},{"name":"round 6","frame":2113},{"name":"round 7","frame":2792},{"name":"round 8","frame":3200},{"name":"round 9","frame":3701},{"name":"round 10","frame":4319},{"name":"round 11","frame":4872},{"name":"last choice","frame":5274},{"name":"over","frame":5443},{"name":"end","frame":8000}]};
+function builtText(capture) {
+  try { return readFileSync(new URL(`../../../out/tutorial/firsthearth/${capture}-built.json`, import.meta.url), 'utf8'); } catch (e) {
+    if (BUILT[capture]) return JSON.stringify({ marks: BUILT[capture] });
+    throw e;
+  }
+}
 
 export const meta = {
   game: 'firsthearth',
@@ -32,6 +43,26 @@ const T = {
   card: { dur: 8.4, at: [0.6, 5.16] },
 };
 const fr = (s) => Math.round(s * 60);
+/** a clip's first frame: the mark of the schedule last built (out/tutorial/firsthearth/<capture>-built.json), else the fallback */
+function fromMark(capture, name, fallback, after = 0) {
+  try {
+    const m = JSON.parse(builtText(capture)).marks.find((x) => x.name === name);
+    if (m) return m.frame + after;
+  } catch { /* not built here yet */ }
+  return fallback;
+}
+// Shots at the narrated moments, from the marks of the schedule just built (written by scenario.mjs build before the
+// check runs): [mark name, seconds after it].
+function shotsAt(capture, frames, list) {
+  let marks;
+  try { marks = JSON.parse(builtText(capture)).marks; } catch { return []; }
+  const out = [];
+  for (const [name, sec] of list) {
+    const m = marks.find((x) => x.name === name);
+    if (m) out.push(Math.max(0, Math.min(frames, m.frame + fr(sec))));
+  }
+  return [...new Set(out)].sort((a, b) => a - b);
+}
 // where each scene of the main capture starts (cart frames after the how-to-play card opens, G): each starts where the
 // one before it ends, so the clips run on without a jump
 const G0 = 6; // the card opens a few frames after the load (measured by build: G)
@@ -82,148 +113,186 @@ async function confirm(play, f, changed) {
   }
   throw new Error(`a confirm at ${f} was never taken`);
 }
-/** the target on a place: the nearest to where that place's target stood at the first choice (all places open then) */
-function siteTarget(s, sitePx, site) {
-  let best = -1, bd = 1e9;
-  points(s).forEach((p, i) => { const d = Math.hypot(p[0] - sitePx[site][0], p[1] - sitePx[site][1]); if (d < bd) bd = d, best = i; });
-  return bd <= 6 ? best : -1;
+
+// The person's decisions (seat 0) for seed 4 against a Normal computer, worked out headless from the game's own rules
+// and computer (the same deal, dice and per-decision computer seeds as the cart, so the computer and the dice answer the
+// same way): the opening the narration walks through (two kin to the forest, two to the hearth, the last to the
+// cheapest lore card, which is then bought), then the choices of a deeper search than the Normal computer's. Each is
+// [the table's decision count before it, its kind (0 a place, else a menu), the target to pick, how many targets the
+// table offers, the count chip for a gathering place (-1 none), the chips offered, the place, the round]. The game
+// ends after round 11 (the cards cannot be refilled), 112 to 110 to the person.
+const PLAN = [
+  [0, 0, 1, 14, 1, 5, 1, 1], [2, 0, 4, 12, -1, 2, 5, 1], [4, 0, 3, 9, -1, 1, 8, 1], [5, 3, 0, 2, -1, 0, -1, 1],
+  [7, 0, 0, 13, 5, 6, 0, 2], [11, 0, 6, 14, -1, 1, 6, 3], [13, 0, 1, 12, 4, 5, 1, 3], [22, 0, 6, 13, -1, 1, 7, 4],
+  [24, 0, 4, 10, -1, 1, 8, 4], [26, 0, 0, 8, 3, 4, 0, 4], [29, 3, 0, 2, -1, 0, -1, 4], [30, 0, 8, 14, -1, 1, 8, 5],
+  [32, 0, 1, 12, 2, 5, 1, 5], [34, 0, 0, 9, 0, 2, 0, 5], [36, 0, 3, 9, -1, 1, 4, 5], [37, 2, 1, 2, -1, 0, -1, 5],
+  [38, 3, 0, 2, -1, 0, -1, 5], [41, 0, 6, 13, -1, 1, 7, 6], [43, 0, 6, 10, -1, 1, 10, 6], [44, 0, 4, 9, -1, 1, 8, 6],
+  [45, 0, 5, 8, -1, 1, 11, 6], [46, 0, 1, 7, 0, 2, 2, 6], [47, 0, 0, 6, -1, 1, 0, 6], [48, 2, 1, 2, -1, 0, -1, 6],
+  [49, 3, 0, 2, -1, 0, -1, 6], [50, 3, 0, 2, -1, 0, -1, 6], [51, 3, 0, 2, -1, 0, -1, 6], [52, 0, 6, 14, -1, 1, 6, 7],
+  [54, 0, 1, 12, 4, 5, 1, 7], [58, 2, 1, 2, -1, 0, -1, 7], [62, 0, 8, 13, -1, 1, 9, 8], [64, 0, 1, 11, 3, 5, 1, 8],
+  [66, 0, 5, 8, -1, 1, 11, 8], [70, 2, 1, 2, -1, 0, -1, 8], [71, 3, 0, 2, -1, 0, -1, 8], [72, 3, 0, 2, -1, 0, -1, 8],
+  [73, 0, 9, 14, -1, 1, 9, 9], [75, 0, 5, 12, -1, 1, 6, 9], [76, 0, 3, 11, 1, 4, 4, 9], [77, 0, 6, 10, -1, 1, 10, 9],
+  [78, 0, 5, 8, -1, 1, 11, 9], [79, 2, 1, 2, -1, 0, -1, 9], [80, 3, 0, 2, -1, 0, -1, 9], [81, 3, 0, 2, -1, 0, -1, 9],
+  [82, 3, 0, 2, -1, 0, -1, 9], [85, 0, 1, 13, 4, 6, 1, 10], [87, 0, 9, 10, -1, 1, 13, 10],
+  [97, 2, 1, 2, -1, 0, -1, 10], [98, 3, 0, 2, -1, 0, -1, 10], [99, 0, 8, 14, -1, 1, 8, 11],
+  [101, 0, 9, 12, -1, 1, 11, 11], [103, 0, 1, 10, 2, 4, 1, 11], [105, 0, 5, 7, -1, 1, 9, 11],
+  [106, 2, 1, 2, -1, 0, -1, 11], [107, 3, 0, 2, -1, 0, -1, 11], [108, 3, 0, 2, -1, 0, -1, 11],
+  [109, 3, 0, 2, -1, 0, -1, 11]];
+const ENV = { FIRSTHEARTH_SEATS: 'p,c1', FIRSTHEARTH_SEED: '4' };
+/** wait for the person's planned decision i: the table has counted the decisions before it and offers the planned
+ *  targets (a place, or a menu) */
+async function planWait(play, i, what = `decision ${i + 1}`) {
+  const [d, kind, , nt] = PLAN[i];
+  const ready = (x) => mineNow(x) && x[P + 'decisions'] === d && x[P + 'targets'] === nt && x[P + 'mode'] === (kind ? 2 : 0);
+  await play.waitFor(ready, { every: 2, limit: 4000, what });
+  await play.wait(8);
+  const s = await play.state();
+  if (!ready(s)) throw new Error(`${what}: the table changed (${s[P + 'decisions']} decisions, ${s[P + 'targets']} targets, mode ${s[P + 'mode']})`);
+  if (s[P + 'decisions'] > d) throw new Error(`${what}: past it`);
+  return s;
+}
+/** confirm target k at frame f; a press the table did not take yet (still showing a step, its targets about to be
+ *  laid out again) is pressed again a little later, the cursor walked back to k first */
+async function confirmOn(play, k, f, changed) {
+  await walkTo(play, k);
+  await play.tapAt(f, 'south');
+  for (let n = 0; n < 12; n++) {
+    await play.wait(6);
+    if (changed(await play.state())) return;
+    await play.wait(10);
+    if (changed(await play.state())) return;
+    await walkTo(play, k);
+    await play.tap('south', { after: 4, settle: 2 });
+  }
+  throw new Error(`a confirm on target ${k} at ${f} was never taken`);
+}
+/** the person's planned decision i: the target, and for a gathering place the count chip; at frames fPick / fChip
+ *  when given (else at once) */
+async function planDo(play, i, { fPick, fChip, walkChipAt } = {}) {
+  const [d, , idx, , chip, mx] = PLAN[i];
+  await walkTo(play, idx);
+  const f = fPick ?? (await play.now()) + 6;
+  if (chip < 0) { await confirmOn(play, idx, f, (x) => x[P + 'decisions'] > d); return; }
+  await confirmOn(play, idx, f, (x) => x[P + 'mode'] === 1 && x[P + 'targets'] === mx);
+  if (walkChipAt) await play.until(walkChipAt);
+  await walkTo(play, chip);
+  await confirmOn(play, chip, fChip ?? (await play.now()) + 6, (x) => x[P + 'decisions'] > d);
 }
 
 export const captures = {
   // A person (Ochre) on one pad against a Normal computer (River), round 1 and the start of round 2. The how-to-play card
   // is open as the match begins and the person closes it after the goal. Then, each choice waited on while the
-  // narration explains it: two kin to the forest (the count chips stepped from three to two), two kin to the hearth
-  // (else the garden or the tool bench, when the computer took the hearth), the last kin to the cheapest lore card (else
-  // the next open card, a building, or the hunting grounds). Home again, the person takes the card; the rest of the
-  // round plays out (the computer's kin, the feeding) and round 2 begins.
+  // narration explains it: two kin to the forest (the count chips stepped from three to two), two kin to the hearth,
+  // the last kin to the cheapest lore card. Home again, the person takes the card; the rest of the round plays out (the
+  // computer's kin, the feeding) and round 2 begins with the person's first planned choice.
   main: {
     app: 'firsthearth',
     seed: 1,
-    env: { FIRSTHEARTH_SEATS: 'p,c1', FIRSTHEARTH_SEED: '4' },
+    env: ENV,
     log: LOG,
     frames: 9000,
-    pad: [[735, 'south'], [2846, 'left'], [2858, 'left'], [2870, 'left'], [3056, 'south'], [3190, 'left'], [3470, 'south'], [3874, 'left'], [3886, 'left'], [3898, 'down'], [4192, 'south'], [5627, 'south'], [5849, 'south']],
+    pad: [[735, 'south'], [2846, 'left'], [2858, 'left'], [2870, 'left'], [3056, 'south'], [3190, 'left'], [3470, 'south'], [3874, 'left'], [3886, 'left'], [3898, 'down'], [4192, 'south'], [5627, 'south'], [5807, 'south'], [6070, 'up'], [6086, 'south'], [6105, 'right'], [6117, 'right'], [6129, 'right'], [6141, 'right'], [6153, 'right'], [6169, 'south']],
     expect: [
       { frame: at('goal', 3), state: { [P + 'help']: 1, [P + 'decisions']: 0 }, why: 'the how-to-play card is open as the match begins' },
-      { frame: at('send', T.send.at[3]), state: { [P + 'mode']: 1, [P + 'decisions']: 0 }, why: 'the forest chosen, the count chips up' },
+      { frame: at('send', T.send.at[3]), state: { [P + 'mode']: 1, [P + 'decisions']: 0, [P + 'cursor']: 1 }, why: 'the forest chosen, the chip for two kin' },
       { frame: at('cpu', 0.5), state: { [P + 'decisions']: (d) => d >= 1, [P + 'mode']: 0 }, why: 'two kin sent to the forest' },
-      { frame: at('card'), state: { [P + 'decisions']: (d) => d >= 3, [P + 'cpu_moves']: (c) => c >= 1 }, why: 'the village place taken' },
-      { frame: at('rest'), state: { [P + 'decisions']: (d) => d >= 5 }, why: 'the last kin on a card' },
-      { frame: 9000, state: { [P + 'round']: 2, [P + 'over']: 0, [P + 'decisions']: (d) => d >= 7, [P + 'score']: (p) => p[0] >= 2 }, why: 'round 1 played out (the card bought), round 2 begun' },
+      { frame: at('card'), state: { [P + 'decisions']: 4, [P + 'cpu_moves']: 2 }, why: 'two kin at the hearth, the computer answered' },
+      { frame: at('rest'), state: { [P + 'decisions']: (d) => d >= 5 }, why: 'the last kin on the cheapest card' },
+      { frame: 9000, state: { [P + 'round']: (r) => r >= 2, [P + 'over']: 0, [P + 'decisions']: (d) => d >= 8, [P + 'score']: (p) => p[0] >= 2 }, why: 'round 1 played out (the card bought), round 2 begun' },
     ],
-    shots: [at('goal', 3), at('table', 2), at('table', T.table.at[1] + 2), at('table', T.table.at[2] + 2), at('table', T.table.at[3] + 2),
-      at('send', T.send.at[1] + 1), at('send', T.send.at[2] + 2), at('send', T.send.at[3] + 1), at('send', T.send.dur - 0.5), at('cpu', 3),
-      at('village', 2), at('village', T.village.at[2] + 1), at('card', 2), at('card', T.card.at[1] + 2),
-      ...Array.from({ length: 9 }, (_, i) => at('rest', 6 + 6 * i)), 8999],
+    shots: shotsAt('main', 9000, [['scene goal', 3], ['scene table', 2], ['scene table', T.table.at[1] + 2], ['scene table', T.table.at[2] + 2],
+      ['scene table', T.table.at[3] + 2], ['scene send', T.send.at[1] + 1], ['scene send', T.send.at[2] + 2], ['scene send', T.send.at[3] + 1],
+      ['forest', 0.5], ['scene cpu', 3], ['scene village', 2], ['village', 0.5], ['scene card', 2], ['card', 0.5], ['buy', -1], ['buy', 0.5],
+      ['bought', 1], ['bought', 3], ['round 2', 0.5], ['round 2', 4], ['round 2 choice', 0.5], ['end', -0.1]]),
     async build(play) {
       const s0 = await play.waitFor((s) => s[P + 'help'] === 1, { every: 1, what: 'the how-to-play card' });
       const G = s0['cw.frame'];
       await play.mark(`card at ${G} (nominal ${G0})`);
       const F = (id, s = 0) => G + AT[id] + fr(s);
-      let last = { decisions: -1, frame: 0 };
-      const done = async () => { const s = await play.state(); last = { decisions: s[P + 'decisions'], frame: s['cw.frame'] }; };
-      let sitePx = null;
       // the goal over the how-to-play card; the card closes at the scene's end
       await play.mark('scene goal');
       await step(play, 'goal', async () => {
         await confirm(play, F('goal', T.goal.dur - 0.5), (s) => s[P + 'help'] === 0);
       });
       await play.until(F('table')); await play.mark('scene table');
-      // the first choice: every place is open, so target k is place k; the cursor walks to the forest, the chips step
-      // from three kin to two
+      // the first choice: every place is open; the cursor walks to the forest, the chips step from three kin to two
       await play.until(F('send')); await play.mark('scene send');
       await step(play, 'send', async () => {
-        const s = await myTurn(play, 'the first choice', last);
-        if (s[P + 'targets'] < 14) throw new Error(`the first choice has ${s[P + 'targets']} places, want 14`);
-        sitePx = points(s);
+        await planWait(play, 0, 'the first choice');
         await play.until(F('send', T.send.at[1] + 0.5));
-        await walkTo(play, SITE.forest);
-        await confirm(play, F('send', T.send.at[2] + 0.4), (x) => x[P + 'mode'] === 1);
-        await play.until(F('send', T.send.at[2] + 2.6));
-        const c = await play.state();
-        if (c[P + 'targets'] < 2) throw new Error(`only ${c[P + 'targets']} count chips`);
-        await walkTo(play, 1); // the chip for two kin
-        const d = c[P + 'decisions'];
-        await confirm(play, F('send', T.send.at[3] + 1.8), (x) => x[P + 'decisions'] > d);
-        await done(); await play.mark('forest');
+        await planDo(play, 0, { fPick: F('send', T.send.at[2] + 0.4), walkChipAt: F('send', T.send.at[2] + 2.6), fChip: F('send', T.send.at[3] + 1.8) });
+        await play.mark('forest');
       });
       await play.until(F('cpu')); await play.mark('scene cpu');
-      // the second choice: two kin to the hearth (else the garden, else the tool bench)
+      // the second choice: two kin to the hearth
       await play.until(F('village')); await play.mark('scene village');
       await step(play, 'village', async () => {
-        const s = await myTurn(play, 'the second choice', last);
-        if (!sitePx) throw new Error('no places known');
-        const site = [SITE.hearth, SITE.garden, SITE.tools].find((k) => siteTarget(s, sitePx, k) >= 0);
-        if (site === undefined) throw new Error('no village place open');
+        await planWait(play, 1, 'the second choice');
         await play.until(F('village', 1.0));
-        await walkTo(play, siteTarget(s, sitePx, site));
-        const d = s[P + 'decisions'];
-        await confirm(play, F('village', T.village.at[1] + 1.5), (x) => x[P + 'decisions'] > d);
-        await done(); await play.mark(`village place ${site}`);
+        await planDo(play, 1, { fPick: F('village', T.village.at[1] + 1.5) });
+        await play.mark('village');
       });
-      // the third choice: the last kin to the cheapest card (else another card, a building, the hunting grounds)
+      // the third choice: the last kin to the cheapest card
       await play.until(F('card')); await play.mark('scene card');
       await step(play, 'card', async () => {
-        const s = await myTurn(play, 'the third choice', last);
-        const site = [SITE.card0, SITE.card1, SITE.build0, SITE.build1, SITE.hunt].find((k) => siteTarget(s, sitePx, k) >= 0);
-        if (site === undefined) throw new Error('no card or building open');
+        await planWait(play, 2, 'the third choice');
         await play.until(F('card', 0.8));
-        await walkTo(play, siteTarget(s, sitePx, site));
-        const d = s[P + 'decisions'];
-        await confirm(play, F('card', T.card.at[1] + 1.6), (x) => x[P + 'decisions'] > d || x[P + 'mode'] === 1);
-        const x = await play.state();
-        if (x[P + 'mode'] === 1) await confirm(play, x['cw.frame'] + 20, (y) => y[P + 'decisions'] > d); // the hunting grounds: how many
-        await done(); await play.mark(`card place ${site}`);
+        await planDo(play, 2, { fPick: F('card', T.card.at[1] + 1.6) });
+        await play.mark('card');
       });
-      // the rest of the round: the person confirms each choice the table offers (a kin left over, the card to take,
-      // feeding), a little after it comes up; the computer plays its own
+      // the rest of the round: the computer's kin, the person's planned choices (the card bought), the feeding; then
+      // round 2 begins with the person's first choice there
       await play.until(F('rest')); await play.mark('scene rest');
       await step(play, 'rest', async () => {
-        let phase = -1;
-        for (let n = 0; n < 40; n++) {
-          const s = await play.waitFor((x) => x[P + 'round'] >= 2 || (mineNow(x) && (x[P + 'decisions'] > last.decisions || x['cw.frame'] > last.frame + 150)), { every: 2, limit: 3000, what: 'a choice or round 2' });
-          if (s[P + 'phase'] !== phase) { phase = s[P + 'phase']; await play.mark(`phase ${phase}`); }
-          if (s[P + 'round'] >= 2) break;
-          await play.until(Math.max(s['cw.frame'], last.frame + 60) + 50);
-          const d = s[P + 'decisions'];
-          try {
-            await confirm(play, (await play.now()) + 6, (x) => x[P + 'decisions'] > d || x[P + 'mode'] === 1 || x[P + 'round'] >= 2);
-            const x = await play.state();
-            if (x[P + 'mode'] === 1) await confirm(play, x['cw.frame'] + 20, (y) => y[P + 'decisions'] > d);
-            await play.mark(`person choice, phase ${phase}`);
-          } catch (e) { await play.mark('no choice was waiting'); }
-          await done();
+        const phase = (p, what) => play.waitFor((x) => x[P + 'phase'] === p, { every: 2, limit: 3000, what });
+        await phase(PH.resolve, 'the kin coming home'); await play.mark('home');
+        for (let i = 3; i < PLAN.length && PLAN[i][7] === 1; i++) {
+          await planWait(play, i);
+          if (PLAN[i][1] === 3) { await play.mark('buy'); await play.wait(40); }
+          await planDo(play, i);
         }
+        await play.mark('bought');
+        // the feeding and the new cards: no choice for anyone this round, the table shows them on its own
+        await play.waitFor((x) => x[P + 'round'] >= 2, { every: 2, limit: 3000, what: 'round 2' });
         await play.mark('round 2');
+        const i = PLAN.findIndex((x) => x[7] === 2);
+        await planWait(play, i);
+        await planDo(play, i);
+        await play.mark('round 2 choice');
       });
       await play.until(9000);
       await play.mark('end');
     },
   },
-  // The same table played to its end at the game's short self-playing beats: the person confirms what the cursor offers
-  // (the game's suggestion), a press every 20 frames, until the game ends and the final scores show.
+  // The same match played to its end at the game's short self-playing beats: the planned decisions at the person's own
+  // pace, until the game ends and the final scores show.
   ending: {
     app: 'firsthearth',
     seed: 1,
-    env: { FIRSTHEARTH_SEATS: 'p,c1', FIRSTHEARTH_SEED: '4', FIRSTHEARTH_FAST: '1' },
+    env: { ...ENV, FIRSTHEARTH_FAST: '1', FIRSTHEARTH_NO_HELP: '1' },
     log: LOG,
     frames: 8000,
-    pad: [[10, 'south'], [30, 'south'], [50, 'south'], [70, 'south'], [90, 'south'], [110, 'south'], [130, 'south'], [150, 'south'], [170, 'south'], [190, 'south'], [210, 'south'], [230, 'south'], [250, 'south'], [270, 'south'], [290, 'south'], [310, 'south'], [330, 'south'], [350, 'south'], [370, 'south'], [390, 'south'], [410, 'south'], [430, 'south'], [450, 'south'], [470, 'south'], [490, 'south'], [510, 'south'], [530, 'south'], [550, 'south'], [570, 'south'], [590, 'south'], [610, 'south'], [630, 'south'], [650, 'south'], [670, 'south'], [690, 'south'], [710, 'south'], [730, 'south'], [750, 'south'], [770, 'south'], [790, 'south'], [810, 'south'], [830, 'south'], [850, 'south'], [870, 'south'], [890, 'south'], [910, 'south'], [930, 'south'], [950, 'south'], [970, 'south'], [990, 'south'], [1010, 'south'], [1030, 'south'], [1050, 'south'], [1070, 'south'], [1090, 'south'], [1110, 'south'], [1130, 'south'], [1150, 'south'], [1170, 'south'], [1190, 'south'], [1210, 'south'], [1230, 'south'], [1250, 'south'], [1270, 'south'], [1290, 'south'], [1310, 'south'], [1330, 'south'], [1350, 'south'], [1370, 'south'], [1390, 'south'], [1410, 'south'], [1430, 'south'], [1450, 'south'], [1470, 'south'], [1490, 'south'], [1510, 'south'], [1530, 'south'], [1550, 'south'], [1570, 'south'], [1590, 'south'], [1610, 'south'], [1630, 'south'], [1650, 'south'], [1670, 'south'], [1690, 'south'], [1710, 'south'], [1730, 'south'], [1750, 'south'], [1770, 'south'], [1790, 'south'], [1810, 'south'], [1830, 'south'], [1850, 'south'], [1870, 'south'], [1890, 'south'], [1910, 'south'], [1930, 'south'], [1950, 'south'], [1970, 'south'], [1990, 'south'], [2010, 'south'], [2030, 'south'], [2050, 'south'], [2070, 'south'], [2090, 'south'], [2110, 'south'], [2130, 'south'], [2150, 'south'], [2170, 'south'], [2190, 'south'], [2210, 'south'], [2230, 'south'], [2250, 'south'], [2270, 'south'], [2290, 'south'], [2310, 'south'], [2330, 'south'], [2350, 'south'], [2370, 'south'], [2390, 'south'], [2410, 'south'], [2430, 'south'], [2450, 'south'], [2470, 'south'], [2490, 'south'], [2510, 'south'], [2530, 'south'], [2550, 'south'], [2570, 'south'], [2590, 'south'], [2610, 'south'], [2630, 'south'], [2650, 'south'], [2670, 'south'], [2690, 'south'], [2710, 'south'], [2730, 'south'], [2750, 'south'], [2770, 'south'], [2790, 'south'], [2810, 'south'], [2830, 'south'], [2850, 'south'], [2870, 'south'], [2890, 'south'], [2910, 'south'], [2930, 'south'], [2950, 'south'], [2970, 'south'], [2990, 'south'], [3010, 'south'], [3030, 'south'], [3050, 'south'], [3070, 'south'], [3090, 'south'], [3110, 'south'], [3130, 'south'], [3150, 'south'], [3170, 'south'], [3190, 'south'], [3210, 'south'], [3230, 'south'], [3250, 'south'], [3270, 'south'], [3290, 'south'], [3310, 'south'], [3330, 'south'], [3350, 'south'], [3370, 'south'], [3390, 'south'], [3410, 'south'], [3430, 'south'], [3450, 'south'], [3470, 'south'], [3490, 'south'], [3510, 'south'], [3530, 'south'], [3550, 'south'], [3570, 'south'], [3590, 'south'], [3610, 'south'], [3630, 'south'], [3650, 'south'], [3670, 'south'], [3690, 'south'], [3710, 'south'], [3730, 'south'], [3750, 'south'], [3770, 'south'], [3790, 'south'], [3810, 'south'], [3830, 'south'], [3850, 'south'], [3870, 'south'], [3890, 'south'], [3910, 'south'], [3930, 'south'], [3950, 'south'], [3970, 'south'], [3990, 'south'], [4010, 'south'], [4030, 'south'], [4050, 'south'], [4070, 'south'], [4090, 'south'], [4110, 'south'], [4130, 'south'], [4150, 'south'], [4170, 'south'], [4190, 'south'], [4210, 'south'], [4230, 'south'], [4250, 'south'], [4270, 'south'], [4290, 'south'], [4310, 'south'], [4330, 'south'], [4350, 'south'], [4370, 'south'], [4390, 'south'], [4410, 'south'], [4430, 'south'], [4450, 'south'], [4470, 'south'], [4490, 'south'], [4510, 'south'], [4530, 'south'], [4550, 'south'], [4570, 'south'], [4590, 'south'], [4610, 'south'], [4630, 'south'], [4650, 'south'], [4670, 'south'], [4690, 'south'], [4710, 'south'], [4730, 'south'], [4750, 'south'], [4770, 'south'], [4790, 'south'], [4810, 'south'], [4830, 'south'], [4850, 'south'], [4870, 'south'], [4890, 'south'], [4910, 'south'], [4930, 'south'], [4950, 'south'], [4970, 'south'], [4990, 'south'], [5010, 'south'], [5030, 'south'], [5050, 'south'], [5070, 'south'], [5090, 'south'], [5110, 'south'], [5130, 'south'], [5150, 'south'], [5170, 'south'], [5190, 'south'], [5210, 'south'], [5230, 'south'], [5250, 'south'], [5270, 'south'], [5290, 'south'], [5310, 'south'], [5330, 'south'], [5350, 'south'], [5370, 'south'], [5390, 'south'], [5410, 'south'], [5430, 'south'], [5450, 'south'], [5470, 'south'], [5490, 'south'], [5510, 'south'], [5530, 'south'], [5550, 'south'], [5570, 'south'], [5590, 'south'], [5610, 'south'], [5630, 'south'], [5650, 'south'], [5670, 'south'], [5690, 'south'], [5710, 'south'], [5730, 'south'], [5750, 'south'], [5770, 'south'], [5790, 'south'], [5810, 'south'], [5830, 'south'], [5850, 'south'], [5870, 'south'], [5890, 'south'], [5910, 'south'], [5930, 'south'], [5950, 'south']],
+    pad: [[56, 'left'], [68, 'left'], [80, 'left'], [96, 'south'], [115, 'left'], [131, 'south'], [172, 'left'], [184, 'left'], [196, 'down'], [212, 'south'], [259, 'south'], [318, 'south'], [421, 'up'], [437, 'south'], [456, 'right'], [468, 'right'], [480, 'right'], [492, 'right'], [504, 'right'], [520, 'south'], [709, 'right'], [721, 'right'], [733, 'right'], [745, 'right'], [757, 'up'], [773, 'south'], [810, 'up'], [822, 'up'], [838, 'south'], [857, 'right'], [869, 'right'], [885, 'south'], [1194, 'right'], [1206, 'right'], [1218, 'right'], [1230, 'right'], [1242, 'right'], [1254, 'up'], [1270, 'south'], [1315, 'south'], [1352, 'up'], [1368, 'south'], [1387, 'right'], [1399, 'right'], [1411, 'right'], [1427, 'south'], [1556, 'south'], [1625, 'south'], [1666, 'up'], [1678, 'up'], [1694, 'south'], [1717, 'south'], [1754, 'up'], [1770, 'south'], [1793, 'south'], [1834, 'right'], [1846, 'right'], [1858, 'right'], [1870, 'up'], [1882, 'right'], [1898, 'south'], [1991, 'south'], [2054, 'south'], [2187, 'right'], [2199, 'right'], [2211, 'right'], [2223, 'right'], [2235, 'right'], [2247, 'up'], [2263, 'south'], [2310, 'right'], [2322, 'right'], [2338, 'south'], [2369, 'south'], [2396, 'right'], [2412, 'south'], [2439, 'up'], [2451, 'right'], [2467, 'south'], [2486, 'left'], [2502, 'south'], [2529, 'up'], [2545, 'south'], [2638, 'south'], [2701, 'south'], [2738, 'south'], [2775, 'south'], [2846, 'right'], [2858, 'right'], [2870, 'right'], [2882, 'right'], [2894, 'up'], [2910, 'south'], [2947, 'up'], [2959, 'up'], [2975, 'south'], [2994, 'right'], [3006, 'right'], [3022, 'south'], [3137, 'south'], [3288, 'south'], [3329, 'up'], [3341, 'left'], [3353, 'up'], [3369, 'south'], [3388, 'right'], [3404, 'south'], [3451, 'right'], [3467, 'south'], [3616, 'south'], [3647, 'south'], [3684, 'south'], [3755, 'right'], [3771, 'south'], [3820, 'right'], [3832, 'right'], [3844, 'right'], [3856, 'up'], [3872, 'south'], [3899, 'right'], [3911, 'right'], [3923, 'right'], [3935, 'up'], [3947, 'right'], [3963, 'south'], [3982, 'left'], [3998, 'south'], [4025, 'right'], [4041, 'south'], [4068, 'right'], [4084, 'south'], [4143, 'south'], [4174, 'south'], [4211, 'south'], [4244, 'left'], [4260, 'south'], [4407, 'left'], [4419, 'left'], [4431, 'up'], [4443, 'left'], [4455, 'up'], [4471, 'south'], [4490, 'right'], [4502, 'right'], [4518, 'south'], [4565, 'south'], [4824, 'south'], [4855, 'south'], [4934, 'south'], [4971, 'right'], [4987, 'south'], [5034, 'up'], [5046, 'up'], [5062, 'south'], [5085, 'south'], [5130, 'south'], [5189, 'south'], [5220, 'south'], [5257, 'south'], [5294, 'south']],
     expect: [
       { frame: 2000, state: { [P + 'round']: (r) => r >= 3 }, why: 'the rounds go on' },
-      { frame: 8000, state: { [P + 'over']: 1, [P + 'winner']: (w) => w >= 0 }, why: 'the game is over, the final scores show' },
+      { frame: 8000, state: { [P + 'over']: 1, [P + 'winner']: 0, [P + 'round']: 11, [P + 'score']: (p) => p[0] > p[1] && p[0] - p[1] <= 10 }, why: 'the game is over after round 11, the person ahead by a few points' },
     ],
-    shots: Array.from({ length: 24 }, (_, i) => 1000 + i * 300),
+    shots: shotsAt('ending', 8000, [['round 2', 1], ['round 4', 1], ['round 6', 1], ['round 8', 1], ['round 10', 1], ['round 11', 1], ['last choice', 1],
+      ['over', -1], ['over', 0.5], ['over', 4], ['over', 10]]),
     async build(play) {
       let round = 0;
+      const rounds = async () => { const s = await play.state(); if (s[P + 'round'] !== round) { round = s[P + 'round']; await play.mark(`round ${round}`); } };
       await step(play, 'to the end', async () => {
-        for (;;) {
-          const s = await play.state(), f = s['cw.frame'];
-          if (s[P + 'round'] !== round) { round = s[P + 'round']; await play.mark(`round ${round}`); }
-          if (s[P + 'over']) break;
-          if (f > 7700) throw new Error('the game did not end');
-          await play.tapAt(f + 8, 'south', { settle: 9 });
+        await play.waitFor((s) => s[P + 'help'] === 0, { every: 2, limit: 600, what: 'the table' });
+        for (let i = 0; i < PLAN.length; i++) {
+          await play.waitFor((x) => x[P + 'round'] >= PLAN[i][7], { every: 2, limit: 4000, what: `round ${PLAN[i][7]}` });
+          await rounds();
+          if (i === PLAN.length - 1) await play.mark('last choice');
+          await planWait(play, i);
+          await planDo(play, i);
         }
+        await play.waitFor((x) => x[P + 'over'], { every: 4, limit: 3000, what: 'the end' });
+        await rounds();
         await play.mark('over');
       });
       await play.until(8000);
@@ -262,54 +331,54 @@ export const scenes = [
     { text: 'Welcome! Let\'s learn how to play.' },
     { text: 'Lead a village at the dawn of time. Hunt, gather, grow and build, round after round.' },
   ] },
-  { id: 'goal', clip: { capture: 'main', from: 2 }, lines: [
+  { id: 'goal', clip: { capture: 'main', from: fromMark('main', 'scene goal', 2) }, lines: [
     { text: 'Your goal is the most points when the game ends. Buildings, lore cards and goods left over all score.', ring: 'helpCard' },
     { text: 'This card opens as the game begins, and again from the pause menu whenever you need it.', ring: 'helpCard' },
   ] },
-  { id: 'table', clip: { capture: 'main', from: 765 }, lines: [
+  { id: 'table', clip: { capture: 'main', from: fromMark('main', 'scene table', 765) }, lines: [
     { text: 'Here is the board. Across the top are places to gather: the forest for wood, the clay bank, the quarry for stone, and the river for gold.', ring: 'gather' },
     { text: 'Below them are the hunting grounds for food, the hearth, the garden and the tool bench.', ring: 'village' },
     { text: 'Along the front are four cards of lore, each priced in goods, and the buildings beside them.', ring: [{ target: 'cards', for: 3.4 }, { target: 'buildings', at: 3.6 }] },
     { text: 'The panels at the top count each village\'s kin, food, field and tools. Your goods sit on your mat.', ring: [{ target: 'myPanel', for: 3.6 }, { target: 'myMat', at: 3.8 }] },
   ] },
-  { id: 'send', clip: { capture: 'main', from: 2359 }, lines: [
+  { id: 'send', clip: { capture: 'main', from: fromMark('main', 'scene send', 2359) }, lines: [
     { text: 'Each round has three parts. First, send your kin out. Take turns sending one or more kin to one place.', ring: 'board' },
     { text: 'The line in the middle says what the place under the cursor gives.', ring: 'infoLine' },
     { text: 'At a gathering place, you also choose how many kin to send. More kin roll more dice.', ring: 'forest' },
     { text: 'Here, two of your kin go to the forest.', ring: 'forest' },
   ] },
-  { id: 'cpu', clip: { capture: 'main', from: 3532 }, lines: [
+  { id: 'cpu', clip: { capture: 'main', from: fromMark('main', 'scene cpu', 3532) }, lines: [
     { text: 'Then the computer sends some of its kin, and it\'s your turn again.', ring: 'cpuPanel' },
   ] },
-  { id: 'village', clip: { capture: 'main', from: 3812 }, lines: [
+  { id: 'village', clip: { capture: 'main', from: fromMark('main', 'scene village', 3812) }, lines: [
     { text: 'The hearth takes exactly two kin, and a new kin joins your village.', ring: 'hearth' },
     { text: 'The garden gives one more food every round. The tool bench gives a tool, which adds to a roll once a round.', ring: [{ target: 'garden', for: 2.6 }, { target: 'toolBench', at: 2.8 }] },
     { text: 'With two villages, each place takes only one of them, except the hunting grounds, which have room for everyone.', ring: 'board' },
     { text: 'And only two of the hearth, the garden and the tool bench can be used in a round.', ring: ['hearth', 'garden', 'toolBench'] },
   ] },
-  { id: 'card', clip: { capture: 'main', from: 5221 }, lines: [
+  { id: 'card', clip: { capture: 'main', from: fromMark('main', 'scene card', 5221) }, lines: [
     { text: 'A card or a building takes one kin. You pay for it when your kin come home.', ring: ['cards', 'buildings'] },
     { text: 'The last kin goes to the cheapest lore card.', ring: 'cards' },
   ] },
-  { id: 'home', clip: { capture: 'main', from: 5650, to: 5860, speed: 0.5 }, lines: [
+  { id: 'home', clip: { capture: 'main', from: fromMark('main', 'card', 5650, 6), to: fromMark('main', 'bought', 5860), speed: 0.5 }, lines: [
     { text: 'Second, bring your kin home. At each gathering place, roll a die for every kin there.', ring: 'rollLine' },
     { text: 'Every three pips at the forest make one wood. Clay needs four, stone five, gold six, and food needs only two, at the hunting grounds.', ring: 'gather' },
     { text: 'Then pay for each card or building your kin visited, or let it go.', ring: 'options' },
   ] },
-  { id: 'feed', clip: { capture: 'main', from: 5866, to: 6300, speed: 0.5 }, lines: [
+  { id: 'feed', clip: { capture: 'main', from: fromMark('main', 'bought', 5866), to: fromMark('main', 'round 2', 6300, 388), speed: 0.5 }, lines: [
     { text: 'Third, feed your village. Your field gives its food first, then each kin eats one.', ring: 'myPanel' },
     { text: 'If you are short, pay with goods, or go hungry and lose ten points.' },
     { text: 'Then the cheapest card goes to the fire, new cards come in, and the next village starts the round.', ring: 'cards' },
   ] },
-  { id: 'lore', clip: { capture: 'ending', from: 4540 }, lines: [
+  { id: 'lore', clip: { capture: 'ending', from: fromMark('ending', 'round 8', 4540) }, lines: [
     { text: 'Lore cards often give something right away. At the end, each set of different marks on them scores its size times itself.', ring: 'cards' },
     { text: 'Other cards show workers, who score for your field, your tools, your buildings or your kin.', ring: 'panels' },
   ] },
-  { id: 'ending', clip: { capture: 'ending', from: 5940 }, lines: [
-    { text: 'The game ends after a round in which a building pile runs out, when the cards can\'t be refilled, or after round fourteen, as here.' },
+  { id: 'ending', clip: { capture: 'ending', from: fromMark('ending', 'over', 5940, -fr(4)) }, lines: [
+    { text: 'The game ends after a round in which a building pile runs out or the cards can\'t be refilled, as here. At the latest, it ends after round fourteen.' },
     { text: 'Then each good left scores a point, the cards add their scores, and the most points wins.', ring: 'result' },
   ] },
-  { id: 'tips', clip: { capture: 'ending', from: 1200 }, lines: [
+  { id: 'tips', clip: { capture: 'ending', from: fromMark('ending', 'round 3', 1200) }, lines: [
     { text: 'A couple of tips. Grow your village early: more kin means more choices every round.', ring: 'hearth' },
     { text: 'And keep food coming in, from the hunt or the garden, so you never go hungry.', ring: ['hunt', 'garden'] },
   ] },
