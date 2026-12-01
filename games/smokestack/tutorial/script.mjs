@@ -17,9 +17,9 @@ const LOG = ['rl.round', 'rl.phase', 'rl.turn', 'rl.help', 'rl.decisions', 'rl.p
 const PH = { BID: 0, ACTION: 1, FREIGHT: 2, BUILD: 3, EXIT: 4, TOWN: 5, COLOR: 6, HAUL: 7, ROUTE: 8, PAYOUT: 9, PRODUCE: 10, OVER: 11 };
 
 // Where the board's places stand on the screen (the camera never moves): the table plane (hex axial q, r with a hex
-// of size 1) to the 1280x720 canvas the cursor reports in rl.target_px, fitted to the ten settlements of the
-// two-player valley (Lower Vale).
-const H = [62.768418, -24.552379, 364.49084, -0.40691487, 39.42637, 187.04872, -0.00061414935, -0.02578228];
+// of size 1) to the 1280x720 canvas the cursor reports in rl.target_px, fitted to the centres of eight settlements
+// of the two-player valley (Lower Vale) on a frame of the current build (the camera frames the map closer than it did).
+const H = [55.901254, -20.966069, 426.13601, -0.44075899, 35.545142, 220.94001, -0.0011282197, -0.021550208];
 const S3 = Math.sqrt(3);
 const plane = (q, r) => [S3 * (q + r / 2), 1.5 * r];
 const screen = ([x, y]) => { const w = H[6] * x + H[7] * y + 1; return [(H[0] * x + H[1] * y + H[2]) / w / 1.5, (H[3] * x + H[4] * y + H[5]) / w / 1.5]; };
@@ -35,8 +35,8 @@ const exitRivals = (tile, next) => around(tile).filter((n) => !same(n, next)).ma
 const startRivals = (tile, set) => around(set).filter((n) => !same(n, tile)).map((n) => startSite(n, set));
 const goodSite = (city, slot) => { const [x, y] = plane(...city); return screen([x + 2 * (-0.255 + 0.17 * slot), y + 0.58]); };
 const citySite = (city) => screen(plane(...city));
-const PLAQUE_Y = 577;
-const plaque = (i, n) => [441 + (i - (n - 1) / 2 + 0.5) * 162.5, PLAQUE_Y];
+const PLAQUE_Y = 547;
+const plaque = (i, n) => [466.5 + (i - (n - 1) / 2 + 0.5) * 141.5, PLAQUE_Y];
 const TAMWELL = [-1, 2], WICKGATE = [-1, 5];
 const ROUTE = [[0, 2], [0, 3], [-1, 4]]; // the person's first link: Tamwell, two hill tiles, a plain tile, Wickgate
 
@@ -79,7 +79,7 @@ export const captures = {
     commandsAt: TILE_AT.map((f, i) => [f, watchCmd(i + 1)]),
     frames: 10040,
     // the pad schedule scenario.mjs build wrote from build() below (frames are game frames from the load)
-    pad: [[688,"south"], [2525,"right"], [2651,"south"], [3094,"up"], [3111,"up"], [3128,"up"], [3145,"up"], [3162,"up"], [3208,"down"], [3340,"down"], [3472,"down"], [3586,"down"], [3694,"down"], [3832,"south"], [3975,"left"], [3996,"left"], [4017,"left"], [4038,"left"], [4059,"left"], [4080,"left"], [4101,"left"], [4122,"left"], [4143,"left"], [4164,"left"], [4185,"up"], [4206,"up"], [4227,"left"], [4248,"left"], [4269,"down"], [4491,"south"], [4575,"down"], [4653,"south"], [4851,"down"], [4872,"left"], [4893,"left"], [4971,"south"], [5819,"down"], [5840,"right"], [5861,"right"], [5975,"south"], [6245,"up"], [6266,"down"], [6341,"south"], [6425,"south"], [7315,"south"], [7381,"south"], [8161,"south"], [8485,"left"], [8575,"south"], [8635,"south"], [8737,"right"], [8797,"south"]],
+    pad: [[688, 'south'], [2525, 'right'], [2651, 'south'], [3094, 'up'], [3111, 'up'], [3128, 'up'], [3145, 'up'], [3162, 'up'], [3208, 'down'], [3340, 'down'], [3472, 'down'], [3586, 'down'], [3694, 'down'], [3832, 'south'], [3975, 'left'], [3996, 'left'], [4017, 'left'], [4038, 'left'], [4059, 'left'], [4080, 'left'], [4101, 'left'], [4122, 'left'], [4143, 'left'], [4164, 'left'], [4185, 'up'], [4206, 'up'], [4227, 'left'], [4248, 'left'], [4269, 'down'], [4491, 'south'], [4575, 'down'], [4653, 'south'], [4851, 'down'], [4872, 'left'], [4893, 'left'], [4971, 'south'], [5819, 'down'], [5840, 'right'], [5861, 'right'], [5975, 'south'], [6245, 'up'], [6266, 'down'], [6341, 'south'], [6425, 'south'], [7315, 'south'], [7381, 'south'], [8161, 'south'], [8485, 'left'], [8575, 'south'], [8635, 'south'], [8737, 'right'], [8797, 'south']],
     expect: [
       { frame: 2700, state: { 'rl.phase': PH.ACTION, 'rl.turn': 0 }, why: 'the person won the auction for $1 and picks a job first' },
       { frame: 4000, state: { 'rl.phase': PH.BUILD, 'rl.turn': 0 }, why: 'the person builds first' },
@@ -215,6 +215,7 @@ export const captures = {
     commands: [watchCmd(0)],
     frames: 1700,
     pad: [],
+    controlEnv: { SMOKESTACK_SEED: '8' }, // another seed deals another game, which must miss the expect entries
     expect: [
       { frame: 700, state: { 'rl.round': 8, 'rl.games_done': 0 }, why: 'the last round is under way' },
       { frame: 1700, state: { 'rl.games_done': 1, 'rl.phase': PH.OVER, 'rl.winner': 0, 'rl.score': (v) => v[0] === 55 && v[1] === 48 }, why: 'the game ends, Ember 55 to 48' },
@@ -231,42 +232,42 @@ export const targets = {
   wickgate: watched('wickgate', { box: [324, 496, 182, 160] }),   // a red city, where it ends
   pellmoor: watched('pellmoor', { box: [911, 320, 123, 143] }),
   holgate: watched('holgate', { box: [1307, 496, 171, 160] }),
-  fenby: { box: [165, 428, 171, 128] },         // the four towns (where the engine boxed them: they never move)
+  fenby: { box: [275, 440, 140, 118] },         // the four towns (they never move; centred where the board's fit puts them)
   rookholm: { box: [572, 428, 144, 127] },
   wickford: { box: [1103, 429, 136, 127] },
   ellmoor: { box: [1030, 197, 115, 104] },
   goodT1: watched('goodT1', { pad: 8 }), goodT2: watched('goodT2', { pad: 8 }),
   goodW1: watched('goodW1', { pad: 8 }), goodW2: watched('goodW2', { pad: 8 }),
-  goodsTamwell: { union: ['goodT1', 'goodT2'], box: [240, 328, 75, 48] },
-  goodsWickgate: { union: ['goodW1', 'goodW2'], box: [348, 600, 82, 50] },
+  goodsTamwell: { union: ['goodT1', 'goodT2'], box: [340, 352, 86, 50] },
+  goodsWickgate: { union: ['goodW1', 'goodW2'], box: [446, 592, 86, 50] },
   tile1: watched('tile1'), tile2: watched('tile2'), tile3: watched('tile3'), tile4: watched('tile4'), tile5: watched('tile5'),
   loco: watched('loco', { pad: 10 }), wagon: watched('wagon', { pad: 10 }),
   train: { union: ['loco', 'wagon'] },  // the train on its run: the locomotive and its wagon with the good
   marker: watched('marker', { pad: 22 }),       // the cursor's ring on the board
-  panelEmber: { box: [24, 16, 364, 146] },
-  emberMoney: { box: [50, 66, 104, 56] },
-  emberPoints: { box: [216, 66, 114, 56] },
-  emberIncome: { box: [50, 116, 132, 32] },
-  emberCash: { box: [42, 62, 152, 92] },        // money and what it earns each round
-  emberShares: { box: [296, 28, 86, 30] },
-  tideEngine: { box: [616, 115, 148, 34] },
-  roundInfo: { box: [1628, 14, 277, 104] },
-  bidRow: { box: [280, 818, 985, 88] },
-  dropOut: { box: [283, 822, 260, 80] },
-  raise1: { box: [548, 828, 225, 74] },
-  jobColumn: { box: [1385, 132, 452, 760] },
-  trackGang: { box: [1395, 135, 200, 92] },
-  charter: { box: [1408, 228, 210, 92] },
-  newEngine: { box: [1428, 328, 245, 112] },
-  freight: { box: [1462, 442, 255, 122] },
-  leadBuilder: { box: [1498, 563, 270, 128] },
-  leadShipper: { box: [1538, 708, 295, 145] },
+  panelEmber: { box: [30, 20, 740, 135] },
+  emberMoney: { box: [60, 72, 150, 84] },
+  emberPoints: { box: [232, 72, 166, 84] },
+  emberIncome: { box: [576, 28, 186, 46] },
+  emberCash: { box: [56, 66, 160, 92] },        // money and what it earns each round
+  emberShares: { box: [400, 28, 126, 46] },
+  tideEngine: { box: [1312, 82, 210, 66] },
+  roundInfo: { box: [1618, 16, 292, 130] },
+  bidRow: { box: [380, 790, 848, 70] },
+  dropOut: { box: [380, 790, 216, 70] },
+  raise1: { box: [644, 788, 166, 66] },
+  jobColumn: { box: [1397, 180, 398, 664] },
+  trackGang: { box: [1406, 178, 218, 80] },
+  charter: { box: [1410, 260, 228, 84] },
+  newEngine: { box: [1438, 350, 240, 90] },
+  freight: { box: [1459, 450, 250, 96] },
+  leadBuilder: { box: [1491, 569, 250, 98] },
+  leadShipper: { box: [1523, 691, 260, 154] },
   emberLink: { union: ['tile1', 'tile2', 'tile3'], box: [330, 288, 180, 262] }, // the person's link as its tiles land
   tideLinks: { union: ['tile4', 'tile5'], box: [1160, 330, 235, 230] },
-  issueShare: { box: [658, 820, 244, 84] },
-  asIncome: { box: [533, 820, 249, 84] },
-  asPoints: { box: [798, 832, 214, 72] },
-  winner: { box: [790, 262, 345, 80] },         // the final count's table
+  issueShare: { box: [714, 790, 188, 62] },
+  asIncome: { box: [646, 788, 164, 62] },
+  asPoints: { box: [824, 792, 184, 58] },
+  winner: { box: [779, 250, 373, 110] },         // the final count's table
   linksCol: { box: [905, 352, 112, 180] },
   moneyCol: { box: [1022, 352, 108, 180] },
   sharesCol: { box: [1133, 352, 98, 180] },

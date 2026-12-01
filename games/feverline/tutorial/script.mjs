@@ -203,6 +203,7 @@ export const captures = {
     log: ['feverline.mode', 'feverline.targets', 'feverline.matches'],
     frames: 524,
     pad: [],
+    controlEnv: { FEVERLINE_SETUP: '1' }, // straight into the match, no setup card: must miss the expect entry
     expect: [{ frame: 524, state: { 'feverline.mode': 0, 'feverline.targets': 16 }, why: 'the setup card' }],
     shots: [300],
     async build(play) {
@@ -278,10 +279,9 @@ export const targets = {
   handAnalyst: { box: [20, 918, 930, 64] },
   handEngineer: { box: [972, 916, 930, 104] },
   discardPlates: { box: [1474, 278, 440, 416] }, // the ending capture's discard lists (nine cards in two columns, then eight in one)
-  actionsAnalyst: { box: [114, 874, 330, 30] },
+  actionsAnalyst: { box: [140, 902, 380, 38] },
   emberCount: { box: [450, 868, 144, 38] },
-  powerLine: { box: [596, 668, 728, 34] },
-  infoLine: { box: [610, 736, 700, 44] },
+  infoLine: { box: [340, 796, 720, 36] },
   buildPlate: { box: [1578, 422, 244, 52] },
   curePlate: { box: [1566, 376, 246, 52] },
   sharePlate: { box: [1590, 476, 222, 50] },
@@ -314,7 +314,7 @@ export const scenes = [
       ring: [{ target: 'topOutbreaks', at: 0.9, for: 1.3 }, { target: 'topSpread', at: 2.1, for: 1.2 }, { target: 'topFevers', at: 3.2, for: 1.4 }, { target: 'topDeck', at: 4.5 }] },
     { text: 'Your agents sit along the bottom, with the city cards in their hands. Their pawns stand on the map.',
       ring: [{ target: 'panels', for: 3.4 }, { target: 'pawnAnalyst', at: 3.6 }, { target: 'pawnEngineer', at: 3.6 }], caption: 'top' },
-    { text: 'Each agent has a power. The Analyst cures with one card fewer, and the Engineer builds clinics for free.', ring: { target: 'powerLine', at: 1.6 }, caption: 'top' },
+    { text: 'Each agent has a power. The Analyst cures with one card fewer, and the Engineer builds clinics for free.', ring: { target: 'panels', at: 1.6 }, caption: 'top' },
   ] },
   { id: 'turn', clip: { capture: 'main', from: 3032 }, lines: [
     { text: 'On your turn, your agent takes four actions.', ring: 'actionsAnalyst', caption: 'top' },

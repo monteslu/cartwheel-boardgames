@@ -209,26 +209,27 @@ export const captures = {
 
 // Boxes [x, y, w, h] in the 1920x1080 frame: the camera never moves, so the table's parts stay put
 export const targets = {
-  boardIlse: { box: [8, 492, 568, 304] },
-  boardTomas: { box: [1348, 492, 566, 304] },
+  boardIlse: { box: [8, 342, 578, 630] },
+  boardTomas: { box: [1356, 345, 560, 628] },
   plotsIlse: { box: [40, 596, 250, 186] },
   townIlse: { box: [296, 596, 256, 186] },
   goodsIlse: { box: [214, 524, 284, 68] },
   coinsIlse: { box: [430, 548, 50, 48] },
-  buildings: { box: [588, 512, 732, 408] },
+  buildings: { box: [588, 452, 736, 470] },
   dyeWorks: { box: [866, 514, 90, 78] },
-  harbor: { box: [190, 140, 1530, 140] },
+  harbor: { box: [172, 128, 1530, 165] },
   ferry: { box: [196, 150, 220, 92] },
   boats: { box: [660, 128, 600, 150] },
-  market: { box: [1500, 166, 150, 56] },
+  market: { box: [1500, 214, 204, 80] },
   jobs: { box: [602, 368, 716, 64] },
   jobSurveyor: { box: [602, 368, 100, 64] },
   jobArtisan: { box: [912, 368, 98, 64] },
   jobSkipper: { box: [1116, 368, 98, 64] },
   plotRow: { box: [644, 456, 504, 62] },
   prompt: { box: [180, 1012, 1560, 58] },
-  infoLow: { box: [512, 806, 896, 194] },
-  infoHigh: { box: [512, 74, 896, 194] },
+  // the look-closer card the game shows beside the cursor (it stands still while the cursor rests on one place)
+  tipSurveyor: { box: [1338, 66, 512, 358] },   // the Surveyor's job card, top right
+  tipDyeWorks: { box: [866, 30, 556, 450] },    // the dye works' card over the harbor
   status: { box: [672, 8, 576, 44] },
   results: { box: [426, 232, 1070, 620] },
   resLanterns: { box: [880, 344, 100, 180] },
@@ -271,7 +272,7 @@ export const scenes = [
   ] },
   { id: 'turn', clip: { capture: 'main', from: 1212 }, lines: [
     { text: 'Each round, players take turns picking one job from this row. With two players, you each pick three.', ring: 'jobs', caption: 'top' },
-    { text: 'Everyone then does that job, but whoever picked it goes first and gets a small bonus.', ring: 'infoLow', caption: 'top' },
+    { text: 'Everyone then does that job, but whoever picked it goes first and gets a small bonus.', ring: 'tipSurveyor', caption: 'top' },
     { text: 'The card at the bottom always says what a choice does. We pick the Surveyor.', ring: 'surveyorCard', caption: 'top' },
   ] },
   { id: 'surveyor', clip: { capture: 'main', from: 2234 }, lines: [
@@ -286,7 +287,7 @@ export const scenes = [
   { id: 'mason', clip: { capture: 'main', from: 3716 }, lines: [
     { text: 'Our turn again. We pick the Mason. Everyone may raise one building, and ours costs one coin less.', ring: 'masonCard', caption: 'top' },
     { text: 'Indigo needs a dye works before it becomes goods. This one costs us two of our three coins.', ring: ['dyeWorks', { target: 'ourCoins', at: 3.0 }] },
-    { text: 'Every building is also worth lanterns at the end of the game.', ring: [{ target: 'infoHigh', for: 2.7 }, { target: 'dyeWorksTile', at: 3.0, until: 'scene' }], caption: 'bottom' },
+    { text: 'Every building is also worth lanterns at the end of the game.', ring: [{ target: 'tipDyeWorks', for: 2.7 }, { target: 'dyeWorksTile', at: 3.0, until: 'scene' }], caption: 'bottom' },
   ] },
   { id: 'round2', clip: { capture: 'main', from: 5179 }, lines: [
     { text: 'In round two, the computer picks first.', ring: 'artisanCard', caption: 'top' },
@@ -316,7 +317,7 @@ export const scenes = [
     { text: 'In round four, we pick the Artisan again for more indigo.', ring: 'artisanCard', caption: 'top' },
     { text: 'Then we pick the Merchant. Everyone may sell one good at the market stall.', ring: [{ target: 'merchantCard', for: 2.2 }, { target: 'market', at: 2.0 }] },
     { text: 'Better goods pay more, and the picker earns one coin extra. Our indigo brings two coins.',
-      ring: [{ target: 'infoHigh', for: 4.4 }, { target: 'soldIndigo', at: 4.9, until: 'scene' }], caption: 'bottom' },
+      ring: [{ target: 'soldIndigo', at: 4.9, until: 'scene' }], caption: 'bottom' },
   ] },
   { id: 'ending', clip: { capture: 'ending', from: 2021 }, lines: [
     { text: 'The game ends after the round in which the ferry runs out of townsfolk, the lanterns run out, or a town fills all twelve of its lots.', ring: 'status' },

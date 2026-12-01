@@ -52,8 +52,6 @@ export const captures = {
     frames: 10330,
     // from scenario.mjs build (out/tutorial/kilowattcountry/main-built.json)
     pad: [[171, 'up'], [207, 'up'], [279, 'down'], [315, 'down'], [761, 'south'], [1504, 'south'], [4517, 'left'], [4577, 'right'], [4649, 'south'], [5627, 'south'], [5789, 'south'], [6686, 'south'], [6818, 'south'], [7066, 'south'], [8268, 'south'], [9345, 'south'], [9506, 'south'], [9667, 'south'], [9993, 'south'], [10154, 'south'], [10315, 'south']],
-      [4649, 'south'], [5627, 'south'], [5789, 'south'], [6686, 'south'], [6818, 'south'], [7066, 'south'], [8268, 'south'],
-      [9345, 'south'], [9506, 'south'], [9667, 'south'], [9993, 'south'], [10154, 'south'], [10315, 'south']],
     expect: [
       { frame: 4760, state: { 'kc.auc_plant': 6, 'kc.auc_bid': 11 }, why: 'the computer raised plant 6 to $11' },
       { frame: 5810, state: { 'kc.nplants': [1, 1, 0, 0], 'kc.money': [43, 39, 0, 0] }, why: 'Amber bought plant 7 for $7, Cobalt plant 6 for $11' },
@@ -123,18 +121,33 @@ export const captures = {
       await scene('end');
     },
   },
-  // Later in a game: the self-playing cart (four Normal computers with short beats, the cpu-game gate's seed) on the
-  // first map, through step 2 and step 3 to the result
+  // Later in a game: four Normal computers with short beats on the first map (the game's own test seats, so its seed
+  // switch holds: the self-playing cart starts its match before a start command can set one), through step 2 and
+  // step 3 to the result
   ending: {
-    app: 'kilowattcountry_auto',
+    app: 'kilowattcountry',
     seed: 1,
-    env: { KILOWATTCOUNTRY_SEED: '5', KILOWATTCOUNTRY_MAP: 'usa' },
+    env: { KILOWATTCOUNTRY_SEATS: 'c1,c1,c1,c1', KILOWATTCOUNTRY_SEED: '5', KILOWATTCOUNTRY_MAP: 'usa', KILOWATTCOUNTRY_FAST: '1' },
     controlEnv: { KILOWATTCOUNTRY_SEED: '6' }, // another seed deals another game, which must miss the expect entries
     log: ['kc.round', 'kc.step', 'kc.phase', 'kc.over', 'kc.winner', 'kc.cities', 'kc.powered', 'kc.money', 'kc.games_done'],
-    frames: 4500,
+    frames: 4992,
     pad: [],
-    expect: [{ frame: 2200, state: { 'kc.step': 2 } }, { frame: 3760, state: { 'kc.step': 3 } }, { frame: 4500, state: { 'kc.games_done': 1, 'kc.winner': 2, 'kc.cities': [6, 6, 10, 6], 'kc.money': [79, 15, 112, 74] }, why: 'Rose wins with ten cities' }],
-    shots: [2200, 3700, 3760, 3800, 4200, 4280, 4330, 4400, 4490],
+    expect: [
+      { frame: 1880, state: { 'kc.step': 2, 'kc.round': 5 }, why: 'step 2 in round 5' },
+      { frame: 3390, state: { 'kc.step': 3, 'kc.round': 7 }, why: 'step 3 in round 7' },
+      { frame: 4992, state: { 'kc.games_done': 1, 'kc.winner': 2, 'kc.cities': [5, 2, 10, 9], 'kc.money': [57, 22, 118, 85] }, why: 'the third company wins with ten cities' },
+    ],
+    shots: [3300, 3400, 3500, 4612, 4700, 4800, 4900],
+    async build(play) {
+      await play.waitFor((s) => s['kc.step'] >= 2, { every: 10, limit: 9000, what: 'step 2' });
+      await play.mark('step 2');
+      await play.waitFor((s) => s['kc.step'] >= 3, { every: 2, limit: 9000, what: 'step 3' });
+      await play.mark('step 3');
+      await play.waitFor((s) => s['kc.over'], { every: 2, limit: 9000, what: 'the end' });
+      await play.mark('over');
+      await play.wait(300);
+      await play.mark('end');
+    },
   },
 };
 
@@ -256,11 +269,11 @@ export const scenes = [
     { text: 'Then the fuel market refills a little, and a new round begins.', ring: 'fuel', zoom: hold('zFuel') },
     { text: 'The company with the most cities goes first in the auction, but buys fuel and builds last.', ring: 'panels', zoom: hold('zPanels') },
   ] },
-  { id: 'steps', clip: { capture: 'ending', from: 3660 }, lines: [
+  { id: 'steps', clip: { capture: 'ending', from: 3300 }, lines: [
     { text: 'As the map fills up, the game moves to step two, then step three, and bigger plants come up for sale.',
       ring: { target: 'stepBanner', at: 1.2 }, zoom: hold('zSteps', 0.4), caption: 'top' },
   ] },
-  { id: 'gameover', clip: { capture: 'ending', from: 4200 }, lines: [
+  { id: 'gameover', clip: { capture: 'ending', from: 4612 }, lines: [
     { text: 'When a company reaches the city goal, the game ends after that round. The most cities lit wins, and a tie goes to the most money.',
       ring: { target: 'resultPanel', at: 2.4 }, zoom: hold('resultPanel', 1.6) },
   ] },

@@ -53,7 +53,7 @@ export const captures = {
     log: LOG,
     frames: 11019,
     // the person's presses (scenario.mjs build larchmere, from build() below)
-    pad: [[3118,"north"], [3238,"north"], [3543,"right"], [3627,"left"], [3859,"south"], [3909,"down"], [3928,"right"], [4148,"south"], [4543,"south"], [4617,"left"], [4636,"left"], [4723,"south"], [5001,"down"], [5109,"up"], [5239,"south"], [6318,"south"], [6329,"down"], [6438,"south"], [6522,"south"], [6533,"left"], [6552,"left"], [6594,"south"], [6759,"south"], [7524,"south"], [7535,"down"], [7554,"down"], [7573,"left"], [7592,"left"], [7656,"south"], [8056,"south"], [8107,"right"], [8290,"south"], [8301,"left"], [8320,"left"], [8339,"left"], [8362,"south"], [8434,"south"], [8473,"down"], [8542,"south"], [8699,"south"], [8710,"left"], [8807,"south"], [9324,"south"], [9380,"right"], [9744,"left"], [9900,"down"], [10068,"up"], [10245,"south"], [10323,"south"], [10334,"down"], [10353,"left"], [10372,"down"], [10569,"south"]],
+    pad: [[3118, 'north'], [3238, 'north'], [3543, 'right'], [3627, 'left'], [3859, 'south'], [3909, 'down'], [3928, 'right'], [4148, 'south'], [4543, 'south'], [4617, 'left'], [4636, 'left'], [4723, 'south'], [5001, 'down'], [5109, 'up'], [5239, 'south'], [6318, 'south'], [6329, 'down'], [6438, 'south'], [6522, 'south'], [6533, 'left'], [6552, 'left'], [6594, 'south'], [6759, 'south'], [7524, 'south'], [7535, 'down'], [7554, 'down'], [7573, 'left'], [7592, 'left'], [7656, 'south'], [8056, 'south'], [8107, 'right'], [8290, 'south'], [8301, 'left'], [8320, 'left'], [8339, 'left'], [8362, 'south'], [8434, 'south'], [8473, 'down'], [8542, 'south'], [8699, 'south'], [8710, 'left'], [8807, 'south'], [9324, 'south'], [9380, 'right'], [9744, 'left'], [9900, 'down'], [10068, 'up'], [10245, 'south'], [10323, 'south'], [10334, 'down'], [10353, 'left'], [10372, 'down'], [10569, 'south']],
     expect: [
       { frame: 4167, state: { 'game.store': [8, -1, -1], 'game.moves': 1 }, why: 'the 4 took the Moot Hall from stall 4' },
       { frame: 5665, state: { 'game.round': 1, 'game.dice': [3, 6, 0], 'game.moves': 7 }, why: 'the Moot Hall built, the computer played, turn 2 rolled 3 and 6' },
@@ -246,20 +246,22 @@ export const targets = {
   flock: { track: 'w2Flock' },
   quarry: { track: 'w2Quarry' },
   workshop: { track: 'w2Workshop' },
-  estate: { box: [165, 345, 548, 300] },        // Aldith's estate
+  estate: { box: [80, 318, 626, 356] },          // Aldith's estate
   stalls: { box: [740, 195, 442, 492] },        // the six numbered stalls
   market: { box: [745, 700, 432, 128] },
-  panel: { box: [415, 296, 300, 56] },          // Aldith's points, farmhands and silver
-  store: { box: [160, 652, 222, 80] },
-  cellar: { box: [388, 652, 306, 80] },
+  panel: { box: [398, 264, 300, 54] },            // Aldith's points, farmhands and silver
+  store: { box: [68, 678, 174, 94] },
+  cellar: { box: [328, 682, 364, 88] },
   helpCard: { box: [290, 72, 1342, 940] },
   spaces: { box: [362, 448, 210, 140] },        // the spaces the Moot Hall can go
   // the game's panel about the choice under the cursor: in the corner across from the cursor (src/view.c draw_info)
-  panelTL: { box: [30, 105, 960, 210] },
-  panelTR: { box: [930, 105, 960, 210] },
-  panelBL: { box: [30, 777, 960, 210] },
-  panelBR: { box: [930, 777, 960, 210] },
-  farmhands: { box: [550, 290, 74, 66] },
+  // the look-closer card the game shows beside the cursor, where each line's tile is explained (it stands still while
+  // the cursor rests on one place)
+  tipMootRight: { box: [456, 522, 544, 462] },  // the Moot Hall's card while the cursor is on the space to the right
+  tipMootLeft: { box: [218, 562, 534, 430] },   // and on the space to the left
+  tipCattle: { box: [970, 12, 534, 428] },      // the cattle in stall 1
+  tipQuarry: { box: [900, 12, 558, 398] },      // the quarry in stall 1
+  farmhands: { box: [528, 268, 72, 50] },
   seasonLine: { box: [676, 28, 568, 44] },      // the season, the round, and what filling a region adds now
   results: { box: [362, 220, 1198, 642] },
 };
@@ -288,7 +290,7 @@ export const scenes = [
     { caption: 'bottom-right', text: 'So we take this workshop. It goes into our store, which holds three tiles. Take a fourth, and the oldest one goes back.',
       ring: [{ target: 'mootHall', at: 0.1, for: 3.8 }, { target: 'store', at: 3.6 }] },
     { caption: 'top-left', text: 'Next, the two. A tile is built on an empty space of its color that shows the die\'s number, touching your estate.', ring: { target: 'spaces', at: 4.0 } },
-    { caption: 'top-left', text: 'The highlighted spaces show where it can go, and the panel tells you what a tile does before you choose.', ring: [{ target: 'spaces', for: 2.6 }, { target: 'panelTR', at: 1.6, for: 1.5 }, { target: 'panelBR', at: 3.7 }] },
+    { caption: 'top-left', text: 'The highlighted spaces show where it can go, and the panel tells you what a tile does before you choose.', ring: [{ target: 'spaces', for: 2.6 }, { target: 'tipMootRight', at: 1.6, for: 1.5 }, { target: 'tipMootLeft', at: 3.7 }] },
   ] },
   { id: 'cpu', minDur: 8.5, clip: { capture: 'main', from: frameOf('cpu') }, lines: [
     { text: 'Now the computer takes its turns. In the second round, it goes first.' },
@@ -307,12 +309,12 @@ export const scenes = [
     { text: 'Each round, a new crate of goods lands on a quay, so keep an eye on them for your next barge.', ring: 'stalls' },
   ] },
   { id: 'tiles', clip: { capture: 'main', from: frameOf('tiles') }, lines: [
-    { caption: 'bottom-left', text: 'Every tile does something when you build it. A flock scores its animals, plus the same animals already in that pasture.', ring: [{ target: 'flock', at: 1.4 }, { target: 'panelBR', at: 1.4 }] },
-    { caption: 'bottom-left', text: 'A quarry pays a silver each season. Each workshop has its own power, and scrolls score extra at the end of the game.', ring: [{ target: 'quarry', at: 0.3, for: 2.6 }, { target: 'workshop', at: 3.0 }, { target: 'panelBR', at: 0.3 }] },
+    { caption: 'bottom-left', text: 'Every tile does something when you build it. A flock scores its animals, plus the same animals already in that pasture.', ring: [{ target: 'flock', at: 1.4 }, { target: 'tipCattle', at: 1.4 }] },
+    { caption: 'bottom-left', text: 'A quarry pays a silver each season. Each workshop has its own power, and scrolls score extra at the end of the game.', ring: [{ target: 'quarry', at: 0.3, for: 2.6 }, { target: 'workshop', at: 3.0 }, { target: 'tipQuarry', at: 0.3 }] },
   ] },
-  { id: 'scoring', clip: { capture: 'ending', from: 2560 }, lines: [
+  { id: 'scoring', clip: { capture: 'ending', from: 2700 }, lines: [
     { text: 'Besides regions, the first player to fill every space of one color scores six more, and the second scores three.' },
-    { text: 'At the end, each silver is worth a point, and so is every two farmhands and every two unsold crates. The most points wins.', ring: { target: 'results', at: 0.6 } },
+    { text: 'At the end, each silver is worth a point, and so is every two farmhands and every two unsold crates. The most points wins.', ring: { target: 'results', at: 2.6 } },
   ] },
   { id: 'tips', clip: { capture: 'main', from: frameOf('tips') }, lines: [
     { caption: 'top-left', text: 'A few tips. Keeps are strong, because a free die is a whole extra action.', ring: { target: 'keepBuilt', at: 1.0 } },
