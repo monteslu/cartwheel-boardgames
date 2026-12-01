@@ -60,6 +60,13 @@ static void card_face_fn(int th, cw_rect r, void *user);
 static cw_rect stage(float x, float y, float w, float h);
 static cw_rect room_rect(int r);
 
+/* the rules check's control: this card's rule words left out */
+static bool card_dropped(int c) {
+  char item[16];
+  snprintf(item, sizeof item, "card%d", c);
+  return c >= 0 && bk_tip_rule_dropped(item);
+}
+
 static void card_words(int c, bk_tip_text *t) {
   hg_target fake = { .kind = TG_RES, .value = c };
   char title[64], sub[96], body[220];
@@ -67,7 +74,7 @@ static void card_words(int c, bk_tip_text *t) {
   t->kind = "card";
   bk_tip_title(t, "%s", title);
   if (sub[0]) bk_tip_line(t, "%s", sub);
-  lines_of(t, body);
+  if (!card_dropped(c)) lines_of(t, body);
   t->face = card_face_fn, t->face_aspect = LY_ROW_W / LY_ROW_H;
 }
 
@@ -143,7 +150,7 @@ static bool target_words(int i, bk_tip_text *t) {
     t->kind = "card";
     bk_tip_title(t, "%s", title);
     if (sub[0]) bk_tip_line(t, "%s", sub);
-    lines_of(t, body);
+    if (!card_dropped(c)) lines_of(t, body);
     if (tg->kind == TG_RES) {
       if (c == C_RAT) bk_tip_line(t, "Reserve: always here to fight");
       else bk_tip_line(t, "Reserve: always here, %d left", s->stock[c - C_SELLSWORD]);
@@ -280,6 +287,40 @@ static bool thing_words(thing x, bk_tip_text *t) {
   }
 }
 
+/* the rules check (BK_TIP_RULES=1): every card says its rule, every number from HW_CARD */
+static void rules_check(void) {
+  bk_tip_rules_reset();
+  char item[16], need[64];
+  for (int c = 0; c < HW_NCARDS; c++) {
+    const hw_card *d = &HW_CARD[c];
+    bk_tip_text t;
+    memset(&t, 0, sizeof t);
+    card_words(c, &t);
+    snprintf(item, sizeof item, "card%d", c);
+#define EXPECT(...) (snprintf(need, sizeof need, __VA_ARGS__), bk_tip_rule_expect(&t, item, need))
+    if (d->kind == K_MONSTER) EXPECT("needs %d swords", d->cost);
+    else if (d->kind != K_START) EXPECT("costs %d skill", d->cost);
+    if (d->skill) EXPECT("%d skill", d->skill);
+    if (d->sword) EXPECT("%d sword", d->sword);
+    if (d->boot) EXPECT("%d boot", d->boot);
+    if (d->gold) EXPECT("%d gold", d->gold);
+    if (d->rune) EXPECT("%d rune step", d->rune);
+    if (d->draw) EXPECT("draw %d card", d->draw);
+    if (d->heal) EXPECT("heal %d wound", d->heal);
+    if (d->trash) EXPECT("remove %d card", d->trash);
+    if (d->noise > 0) EXPECT("makes %d noise", d->noise);
+    if (d->noise < 0) EXPECT("hushes %d noise", -d->noise);
+    if (d->pts) EXPECT("worth %d point", d->pts);
+    if (d->acq_noise) EXPECT("buying makes %d noise", d->acq_noise);
+    if (d->danger) EXPECT("danger %d more cube", d->danger);
+    if (d->mark) EXPECT("wakes the dragon");
+    if (d->fx == FX_RINGLEADER) EXPECT("each other hero");
+    if (d->fx == FX_GONG) EXPECT("every rival makes %d noise", HW_GONG_NOISE);
+    if (d->kind == K_DEVICE) EXPECT("used at once then gone");
+#undef EXPECT
+  }
+}
+
 static bool describe(int th, bk_tip_text *t, void *user) {
   (void)user;
   if (!T.g || !T.g->match) return false;
@@ -319,6 +360,7 @@ void hw_tips_init(void) {
 void hw_tips_draw(const hg_game *g, float dt) {
   T.g = g;
   T.nregions = 0;
+  if (bk_tip_rules_on() && g->match) rules_check();
   if (!g->match || g->mode == UI_SETUP || g->help || g->over) { bk_tip_hide(T.tip, dt); return; } /* a card or the end over the table */
   const hw_state *s = &g->shown;
   /* the board: every room and the gate */

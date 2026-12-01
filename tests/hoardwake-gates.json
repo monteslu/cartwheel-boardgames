@@ -90,5 +90,30 @@
       "bk.tip_zoom_missing": 0
     },
     "note": "every card tooltip shows the card face big. Control: the cards close-up removed must fail"
+  },
+  {
+    "name": "hoardwake-tip-rules",
+    "app": "hoardwake_auto",
+    "frames": 200,
+    "env": {
+      "BK_TIP_RULES": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "card19"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_rules",
+      "bk.tip_rules_missing",
+      "bk.tip_rules_ok"
+    ],
+    "expect": {
+      "bk.tip_rules_ok": 1
+    },
+    "note": "the rules in words: every card says its cost and everything it gives (skill, swords, boots, gold, rune steps, draws, heals, removals, noise made or hushed), its points, the noise buying it makes, its danger and the dragon mark, built from the same card data the rules read (hw_card_words). Control: the Gilded Idol left without its rule words must fail"
   }
 ]

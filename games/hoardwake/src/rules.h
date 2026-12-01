@@ -107,6 +107,10 @@ enum {
 };
 #define HW_FIRST_DUNGEON C_TORCH
 extern const hw_card HW_CARD[HW_NCARDS];
+#define HW_GONG_NOISE 2 /* the Alarm Gong: the noise each rival still inside makes */
+/* a card's rule in words, every number from its data (HW_CARD): what playing it gives (a monster: defeating it), its
+ * points, the noise buying it makes, its danger and the dragon's mark */
+void hw_card_words(int card, char *out, size_t cap);
 
 /* secret caches: token kinds */
 enum { S_PURSE, S_SALVE, S_SPARK, S_QUICK, S_COFFER, S_CHALICE, S_BALM, HW_NSECRETS };

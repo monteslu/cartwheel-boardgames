@@ -128,8 +128,8 @@ static const char *kind_word(int t) {
   case K_RESERVE: return "reserve card";
   case K_HERO: return "hero";
   case K_ITEM: return "item";
-  case K_DEVICE: return "device: used at once, then gone";
-  default: return "monster: fight it with swords";
+  case K_DEVICE: return "device";
+  default: return "monster";
   }
 }
 
@@ -786,8 +786,7 @@ int view_focus_words(const hg_game *g, const hg_target *t, char title[64], char 
     if (d->kind == K_MONSTER) snprintf(sub, 96, "%s; needs %d swords", kind_word(c), d->cost);
     else if (d->kind == K_START) snprintf(sub, 96, "starting card");
     else snprintf(sub, 96, "%s; costs %d skill", kind_word(c), d->cost);
-    snprintf(body, 220, "%s.%s%s", d->text, d->danger ? " Danger: one more cube each time the dragon wakes." : "",
-             d->mark ? " Coming into the row it wakes the dragon." : "");
+    hw_card_words(c, body, 220);
     ic = d->kind == K_MONSTER ? ART_SKULL : d->kind == K_DEVICE ? ART_GEAR : ART_DRAW;
   } else if (t->kind == TG_ROOM) {
     int r = t->value, k = bk_move_field(t->move, 0), e = bk_move_field(t->move, 1);
@@ -815,7 +814,9 @@ int view_focus_words(const hg_game *g, const hg_target *t, char title[64], char 
     }
   } else if (t->kind == TG_TRASH) {
     snprintf(title, 64, "Remove %s", HW_CARD[t->value].name);
-    snprintf(body, 220, "Gone from your deck for good, so your better cards come round more often. It gives: %s.", HW_CARD[t->value].text);
+    char w[200];
+    hw_card_words(t->value, w, sizeof w);
+    snprintf(body, 220, "Gone from your deck for good. %s", w);
     ic = ART_REMOVE;
   }
   return ic;

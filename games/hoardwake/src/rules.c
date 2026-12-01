@@ -508,7 +508,7 @@ static void reward(hw_state *s, int p, const hw_card *c, bool device) {
   if (device) s->rune = (int16_t)(s->rune + c->rune);
   if (c->fx == FX_GONG)
     for (int q = 0; q < s->players; q++)
-      if (q != p) noise(s, q, 2, false);
+      if (q != p) noise(s, q, HW_GONG_NOISE, false);
   if (c->draw) {
     s->draw_left = 0;
     start_draw(s, p, c->draw, AFTER_PLAY);

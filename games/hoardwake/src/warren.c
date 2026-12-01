@@ -1,6 +1,10 @@
 /* Hoardwake: the warren (rooms and tunnels), the cards and the cache tokens. Our own map, names and numbers. */
 #include "rules.h"
 
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
 /* the grid runs 0..12 across and 0..8 down the board; the deep line lies between rows 3.2 and 4.8 */
 const hw_room HW_ROOM[HW_ROOMS] = {
   /* the upper halls */
@@ -148,3 +152,41 @@ const hw_secret HW_SECRET[HW_NSECRETS] = {
 };
 
 const char *const HW_GOOD_NAME[HW_NGOODS] = { "Key", "Satchel", "Crown" };
+
+/* ── a card's rule in words (the tooltips and the focus panel), every number from HW_CARD ── */
+static void add(char *out, size_t cap, bool *first, const char *fmt, ...) {
+  size_t l = strlen(out);
+  if (l + 2 >= cap) return;
+  if (!*first) snprintf(out + l, cap - l, ", "), l += 2;
+  *first = false;
+  va_list ap;
+  va_start(ap, fmt);
+  vsnprintf(out + l, cap - l, fmt, ap);
+  va_end(ap);
+}
+static const char *s_(int n) { return n == 1 ? "" : "s"; }
+void hw_card_words(int card, char *out, size_t cap) {
+  const hw_card *c = &HW_CARD[card];
+  out[0] = 0;
+  bool first = true;
+  char gives[200] = "";
+  if (c->skill) add(gives, sizeof gives, &first, "%d skill", c->skill);
+  if (c->fx == FX_RINGLEADER) add(gives, sizeof gives, &first, "1 more skill for each other hero played this turn");
+  if (c->sword) add(gives, sizeof gives, &first, "%d sword%s", c->sword, s_(c->sword));
+  if (c->boot) add(gives, sizeof gives, &first, "%d boot%s", c->boot, s_(c->boot));
+  if (c->gold) add(gives, sizeof gives, &first, "%d gold", c->gold);
+  if (c->rune) add(gives, sizeof gives, &first, "%d rune step%s", c->rune, s_(c->rune));
+  if (c->draw) add(gives, sizeof gives, &first, "draw %d card%s", c->draw, s_(c->draw));
+  if (c->heal) add(gives, sizeof gives, &first, "heal %d wound%s", c->heal, s_(c->heal));
+  if (c->trash) add(gives, sizeof gives, &first, "remove %d card%s from your deck for good", c->trash, s_(c->trash));
+  if (c->noise > 0) add(gives, sizeof gives, &first, "makes %d noise", c->noise);
+  if (c->noise < 0) add(gives, sizeof gives, &first, "hushes %d noise", -c->noise);
+  if (c->fx == FX_GONG) add(gives, sizeof gives, &first, "every rival still inside makes %d noise", HW_GONG_NOISE);
+  const char *lead = c->kind == K_MONSTER ? "Defeat it: " : c->kind == K_DEVICE ? "Used at once, then gone: " : "Played: ";
+  if (gives[0]) snprintf(out, cap, "%s%s.", lead, gives);
+  size_t l = strlen(out);
+  if (c->pts) snprintf(out + l, cap - l, "%sWorth %d point%s at the end.", l ? " " : "", c->pts, s_(c->pts)), l = strlen(out);
+  if (c->acq_noise) snprintf(out + l, cap - l, "%sBuying it makes %d noise.", l ? " " : "", c->acq_noise), l = strlen(out);
+  if (c->danger) snprintf(out + l, cap - l, "%sDanger: %d more cube each time the dragon wakes while it is in the row.", l ? " " : "", c->danger), l = strlen(out);
+  if (c->mark) snprintf(out + l, cap - l, "%sComing into the row it wakes the dragon.", l ? " " : "");
+}
