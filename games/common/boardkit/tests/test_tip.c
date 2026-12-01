@@ -111,6 +111,22 @@ int main(void) {
   bk_tip_audit_reset(tip);
   mode = 0;
   CHECK(bk_tip_audit(tip, NULL, -1), "back to whole: ok again");
+  /* the rules in words */
+  bk_tip_text w;
+  memset(&w, 0, sizeof w);
+  bk_tip_title(&w, "Crate rack");
+  bk_tip_line(&w, "Stores 4 crates of bottled soda");
+  bk_tip_line(&w, "Draws 14 power");
+  CHECK(bk_tip_says(&w, "4 crate") && bk_tip_says(&w, "STORES crates") && bk_tip_says(&w, "rack"), "a line holding every token says it");
+  CONTROL(!bk_tip_says(&w, "4 power"), "a number matches only as a whole number (4 is not 14)");
+  CONTROL(!bk_tip_says(&w, "4 crate power"), "the tokens must share one line");
+  bk_tip_rules_reset();
+  bk_tip_rule_expect(&w, "rack", "4 crate");
+  bk_tip_rule_expect(&w, "rack", "14 power");
+  CHECK(bk_tip_rules_missing() == 0, "both rules said: none missing");
+  bk_tip_rule_expect(&w, "rack", "2 crew");
+  CONTROL(bk_tip_rules_missing() == 1, "a rule the words leave out is counted missing");
+  bk_tip_rules_reset();
   bk_tip_free(tip);
   return DONE("tip");
 }

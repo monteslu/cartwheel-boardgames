@@ -166,6 +166,11 @@ pointer's second button, or a finger held still) enlarges it in the middle of th
   frame, checks the pointer can rest on each, and publishes `bk.tip_ok` (1: no thing without words, no face kind
   without its close-up, every kind of the inventory seen). Controls: `BK_TIP_DROP=<kind>` removes a kind's words
   and `BK_TIP_DROP_ZOOM=<kind>` a face kind's close-up; each must fail. `tests/kitdemo-gates.json` is the pattern.
+- The rules in words: a card, tile, plaque or piece whose face is iconography for a rule says that rule in words in
+  its tooltip and close look, built from the data the rules read. Each game checks it: with `BK_TIP_RULES=1` it builds
+  every such item's words and calls `bk_tip_rule_expect(&t, item, "4 crate")` for each rule (a line must hold every
+  token, a number as a whole number), published as `bk.tip_rules`, `bk.tip_rules_missing` and `bk.tip_rules_ok`;
+  the control `BK_TIP_DROP_RULE=<item>` leaves that item's rule words out (`bk_tip_rule_dropped`) and must fail.
 - Pictures: `node tests/tips-shots.mjs <app> <frames> <dir> --pointer x,y --look <GAME>_SEATS=p:c1` (through the GPU
   pool) takes the pad's tooltip, a mouse resting at each point (`BK_TIP_POINTER`) and the close look
   (`BK_TIP_LOOK`) on GL and WebGPU.

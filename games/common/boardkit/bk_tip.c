@@ -473,3 +473,69 @@ void bk_tip_audit_reset(bk_tip *t) {
   memset(t->kind_seen, 0, sizeof t->kind_seen);
   t->ok = t->things = t->missing = t->zoom_missing = t->hover_missing = t->kinds_seen = 0;
 }
+
+/* ── the rules in words (a game's check) ── */
+static int32_t rules_n, rules_missing, rules_ok;
+static bool rules_published;
+static void rules_publish(void) {
+  if (rules_published) return;
+  rules_published = true;
+  cw_debug_i32("bk.tip_rules", &rules_n);
+  cw_debug_i32("bk.tip_rules_missing", &rules_missing);
+  cw_debug_i32("bk.tip_rules_ok", &rules_ok);
+}
+static int lower(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
+static bool is_digit(int c) { return c >= '0' && c <= '9'; }
+/* does s hold the token (case-insensitive; a number token only as a whole number) */
+static bool holds(const char *s, const char *tok, size_t n) {
+  bool num = n > 0;
+  for (size_t i = 0; i < n; i++) num &= is_digit(tok[i]) != 0;
+  for (const char *p = s; *p; p++) {
+    size_t i = 0;
+    while (i < n && p[i] && lower((unsigned char)p[i]) == lower((unsigned char)tok[i])) i++;
+    if (i < n) continue;
+    if (num && ((p > s && is_digit(p[-1])) || is_digit(p[n]))) continue;
+    return true;
+  }
+  return false;
+}
+static bool line_says(const char *line, const char *needle) {
+  const char *p = needle;
+  while (*p) {
+    while (*p == ' ') p++;
+    const char *e = p;
+    while (*e && *e != ' ') e++;
+    if (e > p && !holds(line, p, (size_t)(e - p))) return false;
+    p = e;
+  }
+  return true;
+}
+bool bk_tip_says(const bk_tip_text *t, const char *needle) {
+  if (!needle || !needle[0]) return true;
+  if (line_says(t->title, needle)) return true;
+  for (int i = 0; i < t->nlines; i++)
+    if (line_says(t->lines[i], needle)) return true;
+  return false;
+}
+void bk_tip_rule_expect(const bk_tip_text *t, const char *item, const char *needle) {
+  rules_publish();
+  rules_n++;
+  if (!bk_tip_says(t, needle)) {
+    if (rules_missing < 12) cw_info("bk_tip rules: %s does not say \"%s\"", item, needle);
+    rules_missing++;
+  }
+  rules_ok = rules_n > 0 && rules_missing == 0;
+}
+bool bk_tip_rule_dropped(const char *item) {
+  const char *d = cw_test_env("BK_TIP_DROP_RULE");
+  return d && item && !strcmp(d, item);
+}
+bool bk_tip_rules_on(void) {
+  const char *r = cw_test_env("BK_TIP_RULES");
+  return r && strcmp(r, "0");
+}
+void bk_tip_rules_reset(void) {
+  rules_publish();
+  rules_n = rules_missing = rules_ok = 0;
+}
+int bk_tip_rules_missing(void) { return rules_missing; }

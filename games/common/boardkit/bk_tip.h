@@ -118,6 +118,22 @@ void bk_tip_card(bk_tip_text *t, int face);            /* the close-up is this b
 /* Draw a bk_card face big in r with the game's card painter (crisp at any size, not the small texture). */
 void bk_tip_draw_card_face(int face, cw_rect r);
 
+/* ── the rules in words (a game's check) ──
+ * A card, tile, plaque or piece whose face is iconography for a rule says that rule in words, from the data the rules
+ * read. A game's check builds each such item's tooltip words and names what they must say:
+ *   bk_tip_rule_expect(&t, "tile 3", "4 crate")   one rule: some line (or the title) must hold every space-separated
+ *                                                  token, case-insensitive; a number token matches a whole number only
+ * Counts as debug fields: bk.tip_rules (rules checked), bk.tip_rules_missing, bk.tip_rules_ok (1: some checked, none
+ * missing); bk_tip_rules_reset clears them. The control: BK_TIP_DROP_RULE=<item> makes bk_tip_rule_dropped(item)
+ * true, and the game leaves that item's rule words out, so its check must fail. BK_TIP_RULES=1 (bk_tip_rules_on) asks a
+ * game to run its check. */
+bool bk_tip_says(const bk_tip_text *t, const char *needle);
+void bk_tip_rule_expect(const bk_tip_text *t, const char *item, const char *needle);
+bool bk_tip_rule_dropped(const char *item);
+bool bk_tip_rules_on(void);
+void bk_tip_rules_reset(void);
+int bk_tip_rules_missing(void);
+
 /* ── pure parts (tests) ── */
 /* Where a w x h box goes beside `thing` on a canvas, with `gap` px between: right, left, above or below (the first
  * that fits on the canvas and covers no keep-out; else the side that fits with the least keep-out covered; else the
