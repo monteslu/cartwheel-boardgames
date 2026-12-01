@@ -60,8 +60,13 @@ async function run(gpu) {
   let cities = 0, minEdge = Infinity, minPlaza = Infinity;
   for (let k = 0; k < 16; k++) {
     if (!(rp[k * 8] >= 0)) continue;
-    const [plaza, inner, ring, outer] = [0, 1, 2, 3].map((i) => px(rp[k * 8 + 2 * i], rp[k * 8 + 2 * i + 1]));
-    const e = Math.min(ratio(ring, inner), ratio(ring, outer)), p = ratio(ring, plaza);
+    const pt = (i) => [rp[k * 8 + 2 * i], rp[k * 8 + 2 * i + 1]];
+    const [plaza, , ring] = [0, 1, 2, 3].map((i) => px(...pt(i)));
+    // each edge line is a few pixels wide: the pixel along the way from the ring's middle out to the plaza point (and to
+    // the outer point) that stands out most from the ring is the line's own colour
+    const across = (a, b) => { let best = null, br = 0; const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])); for (let t = 1; t <= n; t++) { const c = px(a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n), r = ratio(ring, c); if (r > br) br = r, best = c; } return [best, br]; };
+    const [inner, ri] = across(pt(2), pt(0)), [outer, ro] = across(pt(2), pt(3));
+    const e = Math.min(ri, ro), p = ratio(ring, plaza);
     console.log(`  city ${k}: ring ${ring} inner ${inner} outer ${outer} plaza ${plaza}: edges ${e.toFixed(2)}:1, plaza ${p.toFixed(2)}:1`);
     cities++, minEdge = Math.min(minEdge, e), minPlaza = Math.min(minPlaza, p);
   }
@@ -80,7 +85,7 @@ async function run(gpu) {
   check(m.town_tris <= TOWN_TRIS_MAX, `${gpu}: a city ${m.town_tris} triangles <= ${TOWN_TRIS_MAX}`);
 }
 
-for (const gpu of gpusArg(argv)) {
+for (const gpu of gpusArg(process.argv)) {
   try { await run(gpu); } catch (e) { check(false, `${gpu}: ${e.message}`); }
 }
 console.log(failed ? `smokestack-models: ${failed} FAILED` : 'smokestack-models: all ok');

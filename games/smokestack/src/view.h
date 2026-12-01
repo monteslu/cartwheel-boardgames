@@ -11,7 +11,7 @@ typedef struct rl_view_stats {
    * box in px2 at the table camera on a 1920x1080 view) and the locomotive's triangles */
   int32_t town_tris, town_cm2, town_mm, town_px, loco_tris;
   /* per settlement that is a city (else -1s): screen points (1920x1080) of its plaza, the ring's inner edge line, the
-   * ring and its outer edge line, along the ring's near left corner (tests/smokestack-models.mjs reads the colours there) */
+   * ring and its outer edge line, along the ring's far left corner (tests/smokestack-models.mjs reads the colours there) */
   int32_t ring_px[16 * 8];
 } rl_view_stats;
 

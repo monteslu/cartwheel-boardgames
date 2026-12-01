@@ -32,10 +32,11 @@ static uint32_t hash32(uint32_t x) {
 static float rnd(uint32_t seed) { return (float)(hash32(seed) & 0xffff) / 65535.0f; }
 
 /* the edge lines round a settlement's colour ring: dark round a light colour, light round a dark one (WCAG relative
- * luminance above 0.3 counts as light) */
+ * luminance above 0.05 counts as light: lit on the table every goods colour but the black one reads 5:1 or more against
+ * the dark line, and the black one 6:1 against the light line) */
 static uint32_t rl_ring_edge(uint32_t rgb) {
   t3_color l = rl_lin(rgb);
-  return 0.2126f * l.r + 0.7152f * l.g + 0.0722f * l.b > 0.3f ? 0x2a2018 : 0xf0e6cc;
+  return 0.2126f * l.r + 0.7152f * l.g + 0.0722f * l.b > 0.05f ? 0x140e0a : 0xf0e6cc;
 }
 
 /* ── track geometry ── */
@@ -869,7 +870,7 @@ static void ring_points(void) {
   const rl_map_def *m = rl_map(s->map);
   static const float R[4] = { 0.72f, 0.78f, 0.865f, 0.95f };
   cw_rect vp = { 0, 0, 1920, 1080 };
-  float a = 150.0f * (float)M_PI / 180.0f;
+  float a = 210.0f * (float)M_PI / 180.0f; /* the far left corner: no goods cube or building between it and the camera */
   for (int k = 0; k < 16; k++)
     for (int i = 0; i < 4; i++) {
       int32_t *o = &RV.stats.ring_px[k * 8 + i * 2];

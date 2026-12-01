@@ -38,8 +38,8 @@ convert "$OUT/key-0.png" -crop 920x1380+${COVER_X:-1440}+${COVER_Y:-250} +repage
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -20x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -30x-5 -fill "rgba(0,0,0,0.55)" -draw "rectangle 0,390 1920,690" \
   \( "$ART/logo.png" -resize 1500x \) -gravity center -composite -quality 92 "$ART/title.jpg"
-# the icon: a close square of a city with its track
-convert "$OUT/key-0.png" -crop 560x560+${ICON_X:-2190}+${ICON_Y:-800} +repage -resize 512x512! "$ART/icon.png"
+# the icon: a close square of a city (a blue one) with its track
+convert "$OUT/key-0.png" -crop 560x560+${ICON_X:-1860}+${ICON_Y:-400} +repage -resize 512x512! "$ART/icon.png"
 # the README screenshot: a mid-game frame with its HUD
 mkdir -p "$ROOT/docs/screenshots"
 convert "$OUT/play-1.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/smokestack.jpg"
