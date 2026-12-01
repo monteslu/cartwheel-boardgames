@@ -39,13 +39,13 @@
     "name": "cinderrun-idle-seat",
     "app": "cinderrun",
     "frames": 20000,
-    "env": { "CINDERRUN_SEATS": "c1,p", "CINDERRUN_SEED": "2", "CINDERRUN_FAST": "1", "CINDERRUN_IDLE": "1" },
-    "controlEnv": { "CINDERRUN_SEATS": "c1,p", "CINDERRUN_SEED": "2", "CINDERRUN_FAST": "1", "CINDERRUN_IDLE": "0" },
+    "env": { "CINDERRUN_SEATS": "c1,p", "CINDERRUN_SEED": "2", "CINDERRUN_FAST": "1", "CINDERRUN_IDLE": "1", "CW_RUN_TIMEOUT_MS": "600000" },
+    "controlEnv": { "CINDERRUN_SEATS": "c1,p", "CINDERRUN_SEED": "2", "CINDERRUN_FAST": "1", "CINDERRUN_IDLE": "0", "CW_RUN_TIMEOUT_MS": "600000" },
     "fields": ["cr.games_done", "cr.standin_turns", "cr.cpu_moves", "cr.pad_moves", "cr.hash"],
     "expect": { "cr.games_done": 1 },
     "hosts": ["native", "romdev"],
     "webgpu": true,
-    "note": "A person joins against a Normal CPU and never touches the pad (the how-to card stays open). After the idle time (one second here, 45 in play) the computer stands in for each of the person's turns, so the CPU is never stuck and the race ends. The control never stands in (CINDERRUN_IDLE=0): the race cannot end."
+    "note": "A person joins against a Normal CPU and never touches the pad (the how-to card stays open). After the idle time (one second here, 45 in play) the computer stands in for each of the person's turns, so the CPU is never stuck and the race ends. The control never stands in (CINDERRUN_IDLE=0): the race cannot end. Its 20000 native frames with the modelled cars take over the runner's default two minutes, so each run gets ten (CW_RUN_TIMEOUT_MS)."
   },
   { "name": "cinderrun-play", "script": "tests/cinderrun-play.mjs",
     "note": "romdev, GL and WebGPU: every kind of move through the pad and the pointer with the rules state checked after each, an undo, the match replayed from its recording; and a newcomer's whole race on the pad from what the screen offers, every kind of move used. Control: holding fire left off the table is never played." },
