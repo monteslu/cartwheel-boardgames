@@ -28,7 +28,9 @@ export function measureText(img, e) {
   if (x1 - x0 < 3 || y1 - y0 < 3) return { ...row, skip: 'off screen' };
   if (e.c[3] < FADED) return { ...row, skip: 'fading' };
   if (e.covered) return { ...row, skip: 'covered' }; // a panel drawn over it in the same pass (a banner)
-  const outlined = e.o[3] >= 0.6 && e.ow >= OUTLINE_MIN;
+  // a fading text fades with its outline: both are judged at full strength
+  const oA = e.c[3] < 0.9 && e.c[3] > 0 ? Math.min(1, e.o[3] / e.c[3]) : e.o[3];
+  const outlined = oA >= 0.6 && e.ow >= OUTLINE_MIN;
   const area = (x1 - x0) * (y1 - y0);
   let bins, n;
   // a text close to its ground in colour (the very thing the rule catches) leaves too little after the letters go:
@@ -50,7 +52,7 @@ export function measureText(img, e) {
   let best = null;
   for (const b of bins.values()) if (!best || b[3] > best[3]) best = b;
   const bg = [best[0] / best[3] / 255, best[1] / best[3] / 255, best[2] / best[3] / 255, 1];
-  const ground = outlined ? over(e.o, bg) : bg;
+  const ground = outlined ? over([e.o[0], e.o[1], e.o[2], oA], bg) : bg;
   // the letters must show: pixels of the text's colour over its ground
   const ink = over(e.c, ground);
   let lit = 0;

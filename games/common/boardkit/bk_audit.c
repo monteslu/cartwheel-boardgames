@@ -400,7 +400,7 @@ cw_text_metrics bk__audit_text(const char *file, int line, cw_font f, const char
   /* the rule, kept for every text (bk_contrast.h): its colour made readable on its own outline, or on what this pass
    * painted under it (and the table the HUD declared under see-through panels); a colour that reads is unchanged */
   cw_text_style fixed;
-  if (st && s && *s && st->color.a > 0) {
+  if (st && s && *s && st->color.a > 0 && !bk__audit_transient) { /* (a kit popup inks itself) */
     fixed = *st;
     float alpha = fixed.color.a; /* a fade keeps its alpha: only the colour changes (a dimmed text is the game's to fix) */
     cw_color o = fixed.outline_color;
