@@ -106,6 +106,12 @@ target), before the first tick. The cursor is not part of the rules' state, but 
 where the last match ended makes the next match, or a replay of a recording, press differently from the first run,
 and the replay diverges.
 
+The d-pad hops as the engine's cursors do (the target most nearly the way pressed, within about 60 degrees either
+side), with one addition in `bk_select_tick`: a straight press (one d-pad arm) that finds nothing there hops to the
+nearest target within about 80 degrees (`bk_select_hop_select`, `BK_SELECT_WIDE_CONE`), so a target lying more across
+the press than along it is still reached with the d-pad alone, and a press that used to do nothing does something.
+Diagonals and presses that find a target in the engine's cone hop exactly as before.
+
 A first tap on a target moves the cursor there (show a ghost of the move); a tap on the target already chosen
 confirms it. `bk_select_new` switches the engine's pointer channel on, so make it in init, before the match's
 recording begins: the channel records each tick's pointer (where a press landed) with the actions, and

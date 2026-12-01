@@ -8,12 +8,15 @@
 #include "cartwheel/platform.h"
 #include "cartwheel/render2d.h"
 
+typedef struct bk_way { int8_t hx, hy; int hold; } bk_way; /* a way held, as the engine's cursor keeps it */
+
 struct bk_select {
   bk_select_desc d;
   cw_cursors *cur;
   bool enabled[BK_SELECT_MAX_TARGETS];
   int pick_seat, pick_target; /* this tick's tap, for bk_select_tick */
   int hover;
+  bk_way way[CW_CURSOR_MAX_PLAYERS]; /* the engine's hold timing, mirrored (the wide hop) */
   float glow[CW_CURSOR_MAX_PLAYERS][64]; /* glows of the first 64 targets (drawing only) */
 };
 
@@ -101,6 +104,30 @@ void bk_select_feed(bk_select *s, int seat) {
   if (target >= 0) s->pick_seat = seat, s->pick_target = target;
 }
 
+/* the engine's defaults for the desc's zero fields (cartwheel/cursor.h) */
+static float dz_of(const cw_cursor_desc *d) { return d->deadzone > 0 ? d->deadzone : 0.5f; }
+static int delay_of(const cw_cursor_desc *d) { return d->repeat_delay == 0 ? 18 : d->repeat_delay; }
+static int every_of(const cw_cursor_desc *d) { return d->repeat_every > 0 ? d->repeat_every : 9; }
+/* a stick snapped to eight ways as the engine snaps it (each axis counts at tan 22.5 degrees of the other) */
+static void ways_of(float dz, cw_vec2 v, int *dx, int *dy) {
+  *dx = *dy = 0;
+  float l = sqrtf(v.x * v.x + v.y * v.y);
+  if (!(l >= dz) || !(l > 0)) return;
+  const float t = 0.41421356f;
+  float ax = fabsf(v.x), ay = fabsf(v.y);
+  if (ax >= ay * t) *dx = v.x > 0 ? 1 : -1;
+  if (ay >= ax * t) *dy = v.y > 0 ? 1 : -1;
+}
+
+int bk_select_hop_select(const cw_vec2 *pts, int n, int from, int dx, int dy, const cw_cursor_desc *d, cw_cursor_allow_fn allow,
+                         int player, void *user) {
+  int to = cw_cursor_hop_select(pts, n, from, cw_v2((float)dx, (float)dy), d, allow, player, user);
+  if (to >= 0 || (dx != 0) == (dy != 0)) return to;
+  cw_cursor_desc wide = d ? *d : (cw_cursor_desc){ 0 };
+  wide.cone = BK_SELECT_WIDE_CONE;
+  return cw_cursor_hop_select(pts, n, from, cw_v2((float)dx, (float)dy), &wide, allow, player, user);
+}
+
 bk_sel_event bk_select_tick(bk_select *s, int player) {
   bk_sel_event e = { BK_SEL_NONE, cw_cursors_target(s->cur, player), false };
   if (s->pick_seat == player) { /* this tick's tap (bk_select_feed) */
@@ -118,6 +145,27 @@ bk_sel_event bk_select_tick(bk_select *s, int player) {
   }
   cw_vec2 stick = cw_input_vector(player, s->d.left, s->d.right, s->d.up, s->d.down, CW_DEADZONE_RADIAL, 0.2f);
   int to = cw_cursors_step(s->cur, player, stick);
+  /* a straight press (a d-pad arm) with nothing in the engine's cone hops to the nearest target in a wider one: a
+   * target that lies more across than along is still reachable with the d-pad alone, and the cursor does not shuttle
+   * between the two targets it can reach */
+  if (player >= 0 && player < CW_CURSOR_MAX_PLAYERS) {
+    int dx, dy;
+    ways_of(dz_of(&s->d.cursor), stick, &dx, &dy);
+    bk_way *w = &s->way[player];
+    if (dx != w->hx || dy != w->hy) w->hold = 0;
+    else if (w->hold < 1 << 30) w->hold++;
+    w->hx = (int8_t)dx, w->hy = (int8_t)dy;
+    int delay = delay_of(&s->d.cursor), every = every_of(&s->d.cursor);
+    bool due = (dx || dy) && (w->hold == 0 || (delay > 0 && w->hold >= delay && (w->hold - delay) % every == 0));
+    int from = cw_cursors_target(s->cur, player), n = cw_cursors_count(s->cur);
+    if (to < 0 && due && (dx != 0) != (dy != 0) && from >= 0 && from < n) {
+      cw_vec2 stack[64], *pts = n <= 64 ? stack : malloc(sizeof *pts * (size_t)n);
+      for (int i = 0; i < n; i++) pts[i] = cw_cursors_screen(s->cur, player, i);
+      int k = bk_select_hop_select(pts, n, from, dx, dy, &s->d.cursor, allow, player, s);
+      if (pts != stack) free(pts);
+      if (k >= 0) cw_cursors_place(s->cur, player, k), to = k;
+    }
+  }
   if (to >= 0) e.kind = BK_SEL_MOVED, e.target = to;
   if (cw_action_just_pressed(player, s->d.confirm) && e.target >= 0 && s->enabled[e.target]) e.kind = BK_SEL_CONFIRM;
   else if (s->d.back >= 0 && cw_action_just_pressed(player, s->d.back)) e.kind = BK_SEL_BACK;
