@@ -5,12 +5,16 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/debug.h"
+#include "cartwheel/platform.h"
 #include "cartwheel/render3d.h"
+#include "cartwheel/water.h"
+#include "cartwheel/waterline.h"
 #include "geom.h"
 #include "shore.h"
 #include "sound.h"
@@ -21,10 +25,10 @@ th_view_state TV;
 /* told apart under the three common colour blindnesses (smallest CIELAB difference 27 between any two, simulated) */
 const uint32_t TH_SEAT_RGB[TH_MAX_PLAYERS] = { 0xc43a2c, 0x3a74d0, 0x74c97a, 0xeab53a };
 const uint32_t TH_RES_RGB[TH_RES] = { 0x3f7a3c, 0xb8633a, 0x2f8f86, 0xe9e4d6, 0x4a4d57 };
-/* land colours by terrain (sea, pinewood, clay pits, kelp shallows, salt flats, basalt cliffs, dunes) */
-static const uint32_t LAND_RGB[7] = { 0x2b6f8f, 0x55803f, 0xbd7448, 0x3e9e8e, 0xf6f1e4, 0x575b66, 0xdcc08a };
+/* land colours by terrain (sea, pinewood, clay pits, kelp shallows, salt flats, basalt cliffs, dunes, off the board) */
+static const uint32_t LAND_RGB[8] = { 0x2b6f8f, 0x55803f, 0xbd7448, 0x3e9e8e, 0xf6f1e4, 0x575b66, 0xdcc08a, 0x2b6f8f };
 /* salt flats are near white: their tiles are drawn lighter than the rest */
-static const float LAND_TOP[7] = { 0, 0.15f, 0.13f, 0.06f, 0.09f, 0.21f, 0.11f };
+static const float LAND_TOP[8] = { 0, 0.15f, 0.13f, 0.06f, 0.09f, 0.21f, 0.11f, 0 };
 
 static uint32_t hash32(uint32_t x) {
   x ^= x >> 16, x *= 0x7feb352d, x ^= x >> 15, x *= 0x846ca68b, x ^= x >> 16;
@@ -200,6 +204,60 @@ static t3_geometry *ship_geometry(void) {
   return g;
 }
 
+/* ── the ships: Blender models (assets/models/ships.glb, source games/tideholm/models/tideholm-ships.blend), meshes
+ * named "<piece>__<part>" (hull, sail, trim) ── */
+static t3_gltf *SHIPS_GLTF;
+static t3_geometry *model_part(t3_object *o, const char *want) {
+  if (o->type == T3_MESH && o->name && !strcmp(o->name, want)) return ((t3_mesh *)o)->geometry;
+  for (int i = 0; i < o->child_count; i++) {
+    t3_geometry *g = model_part(o->children[i], want);
+    if (g) return g;
+  }
+  return NULL;
+}
+static void load_ships(void) {
+  size_t len = 0;
+  void *data = cw_asset_load("models/ships.glb", &len);
+  if (!data) CW_FATAL("tideholm: models/ships.glb missing");
+  SHIPS_GLTF = t3_gltf_parse(data, len, NULL, NULL);
+  free(data);
+  if (!SHIPS_GLTF) CW_FATAL("tideholm: models/ships.glb does not parse");
+  static const char *const PART[3] = { "hull", "sail", "trim" };
+  for (int i = 0; i < 3; i++) {
+    char n[32];
+    snprintf(n, sizeof n, "ship__%s", PART[i]);
+    if (!(TV.sloop_geo[i] = model_part(SHIPS_GLTF->scene, n))) CW_FATAL("tideholm: ships.glb has no %s", n);
+    snprintf(n, sizeof n, "pirate__%s", PART[i]);
+    if (!(TV.pirate_geo[i] = model_part(SHIPS_GLTF->scene, n))) CW_FATAL("tideholm: ships.glb has no %s", n);
+  }
+}
+/* a ship's node: hull, sails and rigging, each with its own material (a waterline is per material). seat < 0: the
+ * pirate (its sails keep their own black and red); else the sails take the seat's colour (matte cloth) */
+static cw_node ship_node(cw_node parent, int seat, bool shadow) {
+  cw_node root = cw_node_new("Node3D", seat < 0 ? "Pirate" : "Ship");
+  cw_node_add_child(parent, root);
+  t3_geometry **g = seat < 0 ? TV.pirate_geo : TV.sloop_geo;
+  t3_material *hull = th_vc_material(0.82f), *trim = th_vc_material(0.8f), *sail;
+  if (seat < 0) sail = th_vc_material(0.95f);
+  else {
+    sail = th_flat_material(th_mix(TH_SEAT_RGB[seat], 0xffffff, 0.12f), 0.95f, 0);
+    sail->vertex_colors = true;
+    sail->emissive = th_lin(TH_SEAT_RGB[seat]), sail->emissive_intensity = 0.16f; /* the seat reads on the water from the couch */
+  }
+  th_mesh_node(root, "Hull", g[0], &hull, 1, shadow);
+  th_mesh_node(root, "Sail", g[1], &sail, 1, shadow);
+  th_mesh_node(root, "Trim", g[2], &trim, 1, shadow);
+  t3_release(hull), t3_release(sail), t3_release(trim);
+  return root;
+}
+static struct cw_waterline *ship_waterline(cw_node n) {
+  struct cw_waterline *wl = cw_waterline_new(NULL);
+  cw_waterline_apply_tree(wl, cw_node3d_object(n), &(cw_waterline_look){ .porosity = 0.3f, .shine = 0.35f });
+  return wl;
+}
+#define SHIP_SCALE 1.6f
+#define PIRATE_SCALE 1.45f
+
 static cw_node building_node(cw_node parent, t3_geometry *geo, int seat) {
   t3_material *mats[3] = { TV.wall[seat], TV.roof[seat], TV.trim };
   return th_mesh_node(parent, "Building", geo, mats, 3, true);
@@ -232,6 +290,18 @@ static void build_static(void) {
   TV.town_geo = town_geometry();
   TV.path_geo = path_geometry();
   TV.ship_geo = ship_geometry();
+  load_ships();
+  TV.pirate = ship_node(TV.world, -1, true);
+  TV.pirate_wl = ship_waterline(TV.pirate);
+  set_vis(TV.pirate, false);
+  TV.ghost_pirate = ship_node(TV.world, -1, false);
+  bk_ghost_set(TV.ghost_pirate, 0.5f);
+  set_vis(TV.ghost_pirate, false);
+  for (int p = 0; p < TH_MAX_PLAYERS; p++) {
+    TV.ghost_sloop[p] = ship_node(TV.world, p, false);
+    bk_ghost_set(TV.ghost_sloop[p], 0.55f);
+    set_vis(TV.ghost_sloop[p], false);
+  }
   for (int p = 0; p < TH_MAX_PLAYERS; p++) {
     /* the roof in the seat's own colour, bright (whose house it is, at a glance on any land); walls a light tint of it.
      * TIDEHOLM_DARK_ROOFS=1 brings back the old dark roofs (the roof check's control) */
@@ -280,8 +350,9 @@ static void build_static(void) {
     TV.dot_mat[0]->vertex_colors = true;
     TV.dot_mat[0]->emissive = th_lin(0xffe9a0);
     TV.dot_mat[0]->emissive_intensity = 0.55f;
-    for (int v = 0; v < 96; v++) TV.vdot[v] = th_mesh_node(TV.world, "Lit", dg, &TV.dot_mat[0], 1, false), set_vis(TV.vdot[v], false);
-    for (int e = 0; e < 132; e++) TV.edot[e] = th_mesh_node(TV.world, "Lit", dg, &TV.dot_mat[0], 1, false), set_vis(TV.edot[e], false);
+    for (int v = 0; v < TH_MAXV; v++) TV.vdot[v] = th_mesh_node(TV.world, "Lit", dg, &TV.dot_mat[0], 1, false), set_vis(TV.vdot[v], false);
+    for (int e = 0; e < TH_MAXE; e++) TV.edot[e] = th_mesh_node(TV.world, "Lit", dg, &TV.dot_mat[0], 1, false), set_vis(TV.edot[e], false);
+    for (int e = 0; e < TH_MAXE; e++) TV.sdot[e] = th_mesh_node(TV.world, "Lit", dg, &TV.dot_mat[0], 1, false), set_vis(TV.sdot[e], false);
   }
   cw_node_set(TV.pointer, "layers", cw_val_int(2));
   for (int i = 0; i < 2; i++) {
@@ -324,9 +395,16 @@ static void build_island(const th_state *s) {
     TV.hex[c] = TV.token[c] = TV.ring[c] = (cw_node){ 0 };
     TV.glow[c] = 10;
     int t = s->terrain[c];
-    if (!t) continue;
     float x, z;
     th_cell_xz(c, &x, &z);
+    if (th_sea(s, c) && th_sea_map(s)) { /* a sea cell: a ring on the water when the pirate may sail there */
+      TV.ring[c] = th_mesh_node(TV.island, "Legal", TV.ring_geo, &TV.ring_mat, 1, false);
+      cw_node_set(TV.ring[c], "layers", cw_val_int(2));
+      cw_node3d_set_position(TV.ring[c], (t3_vec3){ x, 0.035f, z });
+      set_vis(TV.ring[c], false);
+      continue;
+    }
+    if (!th_land(s, c)) continue;
     TV.hex[c] = th_mesh_node(TV.island, "Land", TV.hex_geo[t], &TV.land_mat[t], 1, false);
     cw_node3d_set_position(TV.hex[c], (t3_vec3){ x, 0, z });
     cw_node dn = th_mesh_node(TV.island, "Decor", TV.decor_geo[t][hash32((uint32_t)c * 7u + (uint32_t)s->number[c]) % 3], &dm, 1, true);
@@ -370,11 +448,15 @@ void th_view_start(void) {
     TV.roof[p]->emissive_intensity = dark ? 0 : 0.22f;
   }
   build_island(s);
-  for (int i = 0; i < 132; i++) {
+  th_tips_map(th_sea_map(s));
+  for (int i = 0; i < TH_MAXE; i++) {
     if (cw_node_valid(TV.path[i])) cw_node_free(TV.path[i]);
     TV.path[i] = (cw_node){ 0 }, TV.shown_path[i] = -1;
+    if (TV.ship_wl[i]) cw_waterline_free(TV.ship_wl[i]), TV.ship_wl[i] = NULL;
+    if (cw_node_valid(TV.shipn[i])) cw_node_free(TV.shipn[i]);
+    TV.shipn[i] = (cw_node){ 0 }, TV.shown_ship[i] = -1, TV.ship_gliding[i] = false;
   }
-  for (int i = 0; i < 96; i++) {
+  for (int i = 0; i < TH_MAXV; i++) {
     if (cw_node_valid(TV.bld[i])) cw_node_free(TV.bld[i]);
     TV.bld[i] = (cw_node){ 0 }, TV.shown_bld[i] = 0;
   }
@@ -392,6 +474,23 @@ void th_view_start(void) {
   th_cell_xz(s->corsair, &x, &z);
   TV.corsair_at = (t3_vec3){ x + 0.42f, cell_top(s, s->corsair), z - 0.05f };
   TV.corsair_t = 10;
+  /* the pirate (a sea map) on its cell */
+  set_vis(TV.pirate, s->pirate >= 0);
+  TV.pirate_cell = s->pirate;
+  if (s->pirate >= 0) {
+    th_cell_xz(s->pirate, &x, &z);
+    TV.pirate_at = (t3_vec3){ x, 0, z };
+  }
+  TV.pirate_t = 10;
+  /* the camera: the sea board in the middle, the plaques on the right, the players' hands on the left (the HUD); a
+   * sea map's seven rows of islands from further back */
+  {
+    bool sea = th_sea_map(s);
+    float d = sea ? 22.0f : 15.9f;
+    t3_vec3 tgt = sea ? (t3_vec3){ 0.85f, 0, -0.45f } : (t3_vec3){ 0.35f, 0, 0.95f };
+    cw_node3d_set_position(TV.cam, (t3_vec3){ tgt.x, tgt.y + d * 0.88f, tgt.z + d * 0.47f });
+    cw_node3d_look_at(TV.cam, tgt, (t3_vec3){ 0, 1, 0 });
+  }
   TV.log_seen = bk_match_log_next(TV.g->match);
   TV.dice_log = -1;
   TV.throw_t = 10;
@@ -452,6 +551,81 @@ static void sync_pieces(float dt) {
     cw_node3d_set_scale(TV.bld[v], (t3_vec3){ sc / sqrtf(squash), sc * squash, sc / sqrtf(squash) });
     cw_node3d_set_rotation(TV.bld[v], (t3_vec3){ 0, 0.3f * (float)((v % 3) - 1), 0 });
   }
+  /* ships: a new one is launched (it settles onto the water with a splash); one that sailed glides from its old place */
+  cw_node water = cw_node_get(TV.world, "Water");
+  double wt = cw_water_time(water);
+  for (int e = 0; e < G->ne; e++) {
+    int o = s->eowner[e] >= 0 && s->ship[e] ? s->eowner[e] : -1;
+    if (o == TV.shown_ship[e]) continue;
+    if (TV.ship_wl[e]) cw_waterline_free(TV.ship_wl[e]), TV.ship_wl[e] = NULL;
+    if (cw_node_valid(TV.shipn[e])) cw_node_free(TV.shipn[e]), TV.shipn[e] = (cw_node){ 0 };
+    TV.shown_ship[e] = o;
+    TV.ship_gliding[e] = false;
+    if (o < 0) continue;
+    TV.shipn[e] = ship_node(TV.world, o, true);
+    TV.ship_wl[e] = ship_waterline(TV.shipn[e]);
+    TV.ship_t[e] = 0;
+    for (int f = 0; f < G->ne; f++) /* a ship of the same seat gone this frame: this one sailed from there */
+      if (f != e && TV.shown_ship[f] == o && !(s->eowner[f] == o && s->ship[f])) {
+        float fx, fz, fy;
+        th_ship_xz(s, f, &fx, &fz, &fy);
+        TV.ship_from[e] = (t3_vec3){ fx, 0, fz }, TV.ship_gliding[e] = true;
+        if (TV.ship_wl[f]) cw_waterline_free(TV.ship_wl[f]), TV.ship_wl[f] = NULL;
+        if (cw_node_valid(TV.shipn[f])) cw_node_free(TV.shipn[f]), TV.shipn[f] = (cw_node){ 0 };
+        TV.shown_ship[f] = -1;
+        break;
+      }
+  }
+  for (int e = 0; e < G->ne; e++) {
+    if (!cw_node_valid(TV.shipn[e])) continue;
+    float x, z, yaw;
+    th_ship_xz(s, e, &x, &z, &yaw);
+    if (hash32((uint32_t)e * 2654435761u) & 1) yaw += (float)M_PI; /* bows either way along the line */
+    float t0 = TV.ship_t[e];
+    TV.ship_t[e] += dt;
+    float dur = TV.ship_gliding[e] ? 1.1f : 0.55f, u = clamp01(TV.ship_t[e] / dur), ee = u * u * (3 - 2 * u);
+    t3_vec3 at = { x, 0, z };
+    float lift = 0;
+    if (TV.ship_gliding[e]) at = (t3_vec3){ TV.ship_from[e].x + (x - TV.ship_from[e].x) * ee, 0, TV.ship_from[e].z + (z - TV.ship_from[e].z) * ee };
+    else lift = 0.6f * (1 - ease_out_back(u));
+    cw_water_sample ws;
+    cw_water_sample_at(water, at.x, at.z, wt, &ws);
+    at.y = ws.height + lift; /* the hull's waterline (the model's z = 0) on the surface */
+    if (t0 < dur && TV.ship_t[e] >= dur) {
+      cw_water_splash(water, at.x, at.z, 0.22f, 0.006f, 0.35f);
+      th_sound_play(TH_SND_LAND, at.x / 9.0f, 0.8f);
+      if (!TV.ship_gliding[e]) TV.stats.buildings_landed++;
+    }
+    if (TV.ship_gliding[e] && u < 1) cw_water_wake(water, at.x, at.z, (x - TV.ship_from[e].x) / dur, (z - TV.ship_from[e].z) / dur, 0.12f, 0.003f, 0.25f);
+    /* ride the waves: pitch and roll with the surface's normal, a slow sway of its own */
+    float rx = atan2f(ws.normal.z, ws.normal.y) * 0.8f, rz = -atan2f(ws.normal.x, ws.normal.y) * 0.8f;
+    cw_node3d_set_position(TV.shipn[e], at);
+    cw_node3d_set_rotation(TV.shipn[e], (t3_vec3){ rx + 0.015f * sinf((float)cw_time() * 1.1f + (float)e), yaw, rz });
+    cw_node3d_set_scale(TV.shipn[e], (t3_vec3){ SHIP_SCALE, SHIP_SCALE, SHIP_SCALE });
+    cw_waterline_update(TV.ship_wl[e], water, at, 0.3f, dt);
+  }
+  /* the pirate sails to its new sea cell */
+  if (s->pirate >= 0) {
+    if (s->pirate != TV.pirate_cell) {
+      TV.pirate_cell = s->pirate, TV.pirate_t = 0;
+      th_sound_play(TH_SND_HORN, 0, 0.8f);
+    }
+    float px, pz;
+    th_cell_xz(s->pirate, &px, &pz);
+    TV.pirate_t += dt;
+    float u = clamp01(TV.pirate_t / 1.4f), ee = u * u * (3 - 2 * u);
+    t3_vec3 p = { TV.pirate_at.x + (px - TV.pirate_at.x) * ee, 0, TV.pirate_at.z + (pz - TV.pirate_at.z) * ee };
+    if (u >= 1) TV.pirate_at = (t3_vec3){ px, 0, pz };
+    else cw_water_wake(water, p.x, p.z, (px - TV.pirate_at.x) / 1.4f, (pz - TV.pirate_at.z) / 1.4f, 0.18f, 0.004f, 0.3f);
+    cw_water_sample ws;
+    cw_water_sample_at(water, p.x, p.z, wt, &ws);
+    p.y = ws.height;
+    float heading = u < 1 ? atan2f(-(pz - TV.pirate_at.z), px - TV.pirate_at.x) : 0.6f;
+    cw_node3d_set_position(TV.pirate, p);
+    cw_node3d_set_rotation(TV.pirate, (t3_vec3){ atan2f(ws.normal.z, ws.normal.y) * 0.8f, heading, -atan2f(ws.normal.x, ws.normal.y) * 0.8f });
+    cw_node3d_set_scale(TV.pirate, (t3_vec3){ PIRATE_SCALE, PIRATE_SCALE, PIRATE_SCALE });
+    cw_waterline_update(TV.pirate_wl, water, p, 0.4f, dt);
+  }
   /* the corsair sails to its new land in an arc */
   if (s->corsair != TV.corsair_cell) {
     TV.corsair_cell = s->corsair, TV.corsair_t = 0;
@@ -497,13 +671,22 @@ static void sync_cursor(void) {
   int turn = bk_match_turn(TV.g->match);
   bool over = bk_match_over(TV.g->match);
   /* the lit corners and sides: a bead each (smaller on sides) */
-  for (int v = 0; v < 96; v++) {
+  for (int v = 0; v < TH_MAXV; v++) {
     int t = TH_T_VERT0 + v;
     bool on = !over && turn >= 0 && TV.g->tmove[t] != BK_MOVE_NONE && TV.g->ton[t];
     set_vis(TV.vdot[v], on);
     if (on) cw_node3d_set_position(TV.vdot[v], (t3_vec3){ TV.g->tpos[t].x, vert_top(s, v) + 0.005f, TV.g->tpos[t].z });
   }
-  for (int e = 0; e < 132; e++) {
+  for (int e = 0; e < TH_MAXE; e++) { /* a ship's place: a bead floating on the water */
+    int t = TH_T_SHIP0 + e;
+    bool on = !over && turn >= 0 && TV.g->tmove[t] != BK_MOVE_NONE && TV.g->ton[t] && th_mv_kind(TV.g->tmove[t]) != TH_UI_SAIL;
+    set_vis(TV.sdot[e], on);
+    if (on) {
+      cw_node3d_set_position(TV.sdot[e], (t3_vec3){ TV.g->tpos[t].x, 0.03f, TV.g->tpos[t].z });
+      cw_node3d_set_scale(TV.sdot[e], (t3_vec3){ 0.9f, 1, 0.9f });
+    }
+  }
+  for (int e = 0; e < TH_MAXE; e++) {
     int t = TH_T_EDGE0 + e;
     bool on = !over && turn >= 0 && TV.g->tmove[t] != BK_MOVE_NONE && TV.g->ton[t];
     set_vis(TV.edot[e], on);
@@ -531,8 +714,8 @@ static void sync_cursor(void) {
     float bob = 0.04f * sinf((float)cw_time() * 2.2f);
     set_col(TV.marker, TH_SEAT_RGB[turn], 0.6f);
     set_col(TV.pointer, TH_SEAT_RGB[turn], 0.7f);
-    float base = tg >= TH_T_VERT0 && tg < TH_T_EDGE0 ? vert_top(s, tg - TH_T_VERT0) : tg >= TH_T_EDGE0 && tg < TH_T_OPT0 ? edge_top(s, tg - TH_T_EDGE0)
-                                                                                     : tg < TH_T_VERT0 ? cell_top(s, tg) : at.y;
+    float base = tg >= TH_T_VERT0 && tg < TH_T_EDGE0 ? vert_top(s, tg - TH_T_VERT0) : tg >= TH_T_EDGE0 && tg < TH_T_SHIP0 ? edge_top(s, tg - TH_T_EDGE0)
+                 : tg >= TH_T_SHIP0 && tg < TH_T_OPT0 ? 0.03f : tg < TH_T_VERT0 ? cell_top(s, tg) + (th_sea(s, tg) ? 0.03f : 0) : at.y;
     cw_node3d_set_position(TV.marker, (t3_vec3){ at.x, base + 0.008f, at.z });
     /* over a place on the island the bead floats above it; for a plaque it waits at the plaque's left, clear of its words */
     if (tg < TH_T_OPT0) cw_node3d_set_position(TV.pointer, (t3_vec3){ at.x, base + 0.75f + bob, at.z });
@@ -557,6 +740,19 @@ static void sync_cursor(void) {
       th_edge_xz(a, &x, &z, &yaw);
       cw_node3d_set_position(TV.ghost_path[turn], (t3_vec3){ x, edge_top(s, a), z });
       cw_node3d_set_rotation(TV.ghost_path[turn], (t3_vec3){ 0, yaw, 0 });
+    } else if (k == TH_MV_SHIP || k == TH_MV_SAIL) {
+      ghost = 5;
+      float x, z, yaw;
+      th_ship_xz(s, k == TH_MV_SAIL ? th_mv_b(m) : a, &x, &z, &yaw);
+      cw_node3d_set_position(TV.ghost_sloop[turn], (t3_vec3){ x, 0.0f, z });
+      cw_node3d_set_rotation(TV.ghost_sloop[turn], (t3_vec3){ 0, yaw, 0 });
+      cw_node3d_set_scale(TV.ghost_sloop[turn], (t3_vec3){ SHIP_SCALE, SHIP_SCALE, SHIP_SCALE });
+    } else if (k == TH_MV_PIRATE) {
+      ghost = 6;
+      float x, z;
+      th_cell_xz(a, &x, &z);
+      cw_node3d_set_position(TV.ghost_pirate, (t3_vec3){ x, 0.0f, z });
+      cw_node3d_set_rotation(TV.ghost_pirate, (t3_vec3){ 0, 0.6f, 0 });
     } else if (k == TH_MV_CORSAIR) {
       ghost = 4;
       float x, z;
@@ -570,8 +766,10 @@ static void sync_cursor(void) {
     set_vis(TV.ghost_hamlet[p], ghost == 1 && p == turn);
     set_vis(TV.ghost_town[p], ghost == 2 && p == turn);
     set_vis(TV.ghost_path[p], ghost == 3 && p == turn);
+    set_vis(TV.ghost_sloop[p], ghost == 5 && p == turn);
   }
   set_vis(TV.ghost_ship, ghost == 4);
+  set_vis(TV.ghost_pirate, ghost == 6);
   if (ghost) TV.stats.ghost_shown++;
 }
 
@@ -771,6 +969,34 @@ void th_view_piece_check(float nudge, int32_t out[7]) {
   }
   out[0] = np, out[1] = nb, out[2] = (int32_t)lroundf(wpos * 1000), out[3] = (int32_t)lroundf(wyaw * 100), out[4] = (int32_t)lroundf(wtilt * 100);
   out[5] = nb ? (int32_t)lroundf(tgap * 1000) : 0, out[6] = nb ? (int32_t)lroundf(pgap * 1000) : 0;
+}
+
+/* the ships on the water: every ship's node at its place (worst miss from th_ship_xz, mm) with its hull's waterline (the
+ * model's z = 0) on the water's surface there now (worst gap, mm), and the pirate's likewise. nudge > 0 lifts the first
+ * ship by that many metres first (the check's control). out: ships, place_mm, float_mm, pirate_float_mm (-1 no pirate) */
+void th_view_ship_check(float nudge, int32_t out[4]) {
+  const th_state *s = th_game_state(TV.g);
+  const th_geo *G = th_geometry();
+  cw_node water = cw_node_get(TV.world, "Water");
+  double wt = cw_water_time(water);
+  float wplace = 0, wfloat = 0;
+  int n = 0;
+  for (int e = 0; e < G->ne; e++) {
+    if (!cw_node_valid(TV.shipn[e])) continue;
+    t3_vec3 p = cw_node3d_position(TV.shipn[e]);
+    if (nudge > 0 && n == 0) p.y += nudge, cw_node3d_set_position(TV.shipn[e], p);
+    float x, z, yaw;
+    th_ship_xz(s, e, &x, &z, &yaw);
+    float place = sqrtf((p.x - x) * (p.x - x) + (p.z - z) * (p.z - z)), fl = fabsf(p.y - cw_water_height_at(water, p.x, p.z, wt));
+    if (place > wplace) wplace = place;
+    if (fl > wfloat) wfloat = fl;
+    n++;
+  }
+  out[0] = n, out[1] = (int32_t)lroundf(wplace * 1000), out[2] = (int32_t)lroundf(wfloat * 1000), out[3] = -1;
+  if (s->pirate >= 0) {
+    t3_vec3 p = cw_node3d_position(TV.pirate);
+    out[3] = (int32_t)lroundf(fabsf(p.y - cw_water_height_at(water, p.x, p.z, wt)) * 1000);
+  }
 }
 
 /* where each building's roof is on the canvas, and its seat: x, y, seat for up to 16 (the roof colour check) */

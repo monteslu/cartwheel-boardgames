@@ -33,7 +33,7 @@ typedef struct wl_obj { cw_waterline *wl; t3_vec3 at; float radius; } wl_obj;
 static struct {
   cw_node world, water;
   const th_state *s;            /* the island being built (only during th_shore_build) */
-  float land_x[TH_LAND], land_z[TH_LAND];
+  float land_x[TH_LAND_MAX], land_z[TH_LAND_MAX];
   int nland;
   float *dist;                  /* signed distance to the land, on the physics grid */
   cw_heightfield3d field;
@@ -41,6 +41,7 @@ static struct {
   wl_obj dock, pier[TH_HARBOURS];
   int ticks;
   bool built;
+  float steep; /* the shore's distance scale: 1 a home map's wide shelf; a sea map's channels between islands fall off faster */
 } SH;
 
 static uint32_t hash32(uint32_t x) {
@@ -71,6 +72,7 @@ static float land_dist(float x, float z) {
  * falling smoothly to the sea floor; one smooth curve, so the water's floor map has no steps */
 static float profile(float d) {
   if (d <= 0) return 0.05f;
+  d *= SH.steep > 0 ? SH.steep : 1;
   return 0.05f - 0.55f * smooth01(d / 2.4f) - 0.03f * smooth01(d / 0.6f) - 2.0f * smooth01((d - 2.0f) / 3.4f); /* a wide sandy shelf, then off it into deep water */
 }
 float th_shore_height(float x, float z) {
@@ -350,6 +352,7 @@ void th_shore_init(cw_node world, cw_node water) {
 
 void th_shore_build(const th_state *s, cw_node parent) {
   SH.s = s;
+  SH.steep = th_sea_map(s) ? 2.1f : 1.0f;
   SH.nland = 0;
   for (int c = 0; c < TH_CELLS; c++)
     if (th_land(s, c)) th_cell_xz(c, &SH.land_x[SH.nland], &SH.land_z[SH.nland]), SH.nland++;

@@ -59,7 +59,7 @@ extern "C" {
 
 #define BK_TIP_LINES 6
 #define BK_TIP_REGION 1024  /* things from here up are HUD regions: BK_TIP_REGION + the id given bk_tip_region */
-#define BK_TIP_REGIONS_MAX 256
+#define BK_TIP_REGIONS_MAX 512
 #define BK_TIP_KEEPOUTS_MAX 16
 #define BK_TIP_KINDS_MAX 48
 
@@ -152,6 +152,9 @@ cw_color bk_tip_ink_soft(void);
  * frame's regions (given before it), add to the bk.tip_* counts; returns bk.tip_ok. */
 bool bk_tip_audit(bk_tip *t, bk_select *sel, int seat);
 void bk_tip_audit_reset(bk_tip *t); /* the counts back to zero (tests) */
+/* another inventory from now on (a game whose things differ by mode or map, such as a board with or without a sea):
+ * the audit starts over, since "every kind seen" is about the new list. The list must outlive the tip */
+void bk_tip_set_kinds(bk_tip *t, const char *const *kinds);
 
 #ifdef __cplusplus
 }

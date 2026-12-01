@@ -6,7 +6,7 @@
  *
  * Test switches (cw_test_env): TIDEHOLM_SEATS=p,c1,c1 (bk_lobby_test_start: p a pad, h a hot seat, c0..c2 a CPU; fewer
  * than three seats are filled with Normal CPUs), TIDEHOLM_SEED=<n>, TIDEHOLM_FAST=1 (CPUs without pauses),
- * TIDEHOLM_MAP=classic|wild (the island; skips the setup card where people choose it), TIDEHOLM_NEWCOMER=1 (the cursor starts on a kind of move the seat has not made yet), BK_NO_HUD=1 (no HUD: the
+ * TIDEHOLM_MAP=classic|wild|outer|cross|saltwaste|scattered (the island or sea map; skips the setup card where people choose it), TIDEHOLM_NEWCOMER=1 (the cursor starts on a kind of move the seat has not made yet), BK_NO_HUD=1 (no HUD: the
  * launcher art). Debug command `replay`: replay the match so far from its own input recording and compare the state
  * (th.replay_match) and the input hash (th.replay_hash_match). */
 #include <math.h>
@@ -43,7 +43,7 @@ static struct {
   int32_t target_code[TH_TARGETS], tpx[TH_TARGETS * 2];
   int32_t kinds_missing, first_over, buildings_landed, ghost_shown, dice_thrown, cards_flown, cost_shown, offer_shown, turns;
   uint32_t hash;
-  int32_t pieces[7], roofs, roof_px[48];
+  int32_t pieces[7], roofs, roof_px[48], ships[4];
   int32_t replaying, replay_done, replay_match, replay_hash_match;
   uint32_t want_hash, want_input;
   uint8_t *recording;
@@ -75,7 +75,7 @@ static void start(int players, void *user) {
     V.start_map = -1;
     for (int m = 0; m < TH_MAPS; m++)
       if (!strcmp(mp, TH_MAP_DEFS[m].key)) V.start_map = m;
-    if (V.start_map < 0) CW_FATAL("tideholm: TIDEHOLM_MAP=%s is no map (classic, wild)", mp);
+    if (V.start_map < 0) CW_FATAL("tideholm: TIDEHOLM_MAP=%s is no map (classic, wild, outer, cross, saltwaste, scattered)", mp);
   }
 #ifdef TIDEHOLM_AUTO
   V.start_setup = false;
@@ -101,11 +101,11 @@ static const char *const CREDIT_LINES[] = {
   "A game of settling and trading for three or four players, people or computer players, every hand face up.",
   "Code, rules, the island, the pieces and all art: this repository (MIT). The island is dealt anew each game by "
   "games/tideholm/src/rules.c; the land, pieces, tokens and plaques are drawn by code in games/tideholm/src, and the sounds "
-  "are made by games/tideholm/src/sound.c.",
+  "are made by games/tideholm/src/sound.c. The ships are our own Blender models (games/tideholm/models/tideholm-ships.blend).",
   "Font: Fira Sans (the engine's built-in sans), SIL Open Font License 1.1.",
   NULL,
 };
-static const bk_credits CREDITS = { .title = "Tideholm", .inspired_by = "Inspired by Catan", .lines = CREDIT_LINES };
+static const bk_credits CREDITS = { .title = "Tideholm", .inspired_by = "Inspired by Catan and its Seafarers expansion", .lines = CREDIT_LINES };
 
 static void how_to_play(cw_vec2 canvas, void *user) {
   (void)user;
@@ -156,6 +156,13 @@ static void cmd_replay(int argc, const char **argv, cw_reply *r) {
   V.replaying = 1;
   V.replay_done = V.replay_match = V.replay_hash_match = 0;
   cw_reply_printf(r, "{\"bytes\":%zu,\"state\":%u,\"input\":%u}", len, V.want_hash, V.want_input);
+}
+
+/* `shipcheck [lift]`: the ships and the pirate on the water (th_view_ship_check) into th.ships */
+static void cmd_shipcheck(int argc, const char **argv, cw_reply *r) {
+  float nudge = argc > 1 ? (float)atof(argv[1]) : 0;
+  th_view_ship_check(nudge, V.ships);
+  cw_reply_printf(r, "{\"ships\":%d,\"place_mm\":%d,\"float_mm\":%d,\"pirate_float_mm\":%d}", V.ships[0], V.ships[1], V.ships[2], V.ships[3]);
 }
 
 /* `piececheck [nudge]`: the pieces against the rules' geometry (th_view_piece_check) into th.pieces */
@@ -230,6 +237,8 @@ static void init(void *user) {
   cw_debug_i32("th.roofs", &V.roofs);
   cw_debug_field("th.roof_px", V.roof_px, CW_DBG_I32, 48);
   cw_debug_command("piececheck", "piececheck [nudge]: paths on their sides, buildings clear of tokens and paths (th.pieces; nudge moves the first path, the control)", cmd_piececheck);
+  cw_debug_field("th.ships", V.ships, CW_DBG_I32, 4);
+  cw_debug_command("shipcheck", "shipcheck [lift]: ships at their places riding the water, the pirate too (th.ships; lift raises the first ship, the control)", cmd_shipcheck);
   cw_debug_command("replay", "replay: replay the match from its start out of its own recording, then compare (th.replay_match)", cmd_replay);
 }
 
@@ -270,7 +279,7 @@ static void fixed_update(void *user, double dt) {
   memcpy(V.pad_kinds, V.g.pad_kinds, sizeof V.pad_kinds);
   memcpy(V.pointer_kinds, V.g.pointer_kinds, sizeof V.pointer_kinds);
   V.kinds_missing = 0; /* kinds of move no person has made since the cart started, on the pad or with the pointer */
-  for (int k = 1; k < TH_MV_KINDS; k++) V.kinds_missing += V.g.kinds_ever[k] == 0;
+  for (int k = 1; k < TH_MV_KINDS; k++) V.kinds_missing += V.g.kinds_ever[k] == 0 && th_kind_in_play(s, k); /* ships, sails and the pirate only count on a sea map */
   if (!V.first_over && V.g.games_done) V.first_over = (int32_t)cw_frame_index(); /* the frame the first game ended (gate budgets) */
   V.winner = s->winner;
   V.help = V.g.help_open;

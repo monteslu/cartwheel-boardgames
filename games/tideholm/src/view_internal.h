@@ -12,7 +12,7 @@ enum {
   TH_FACE_NUM0 = 0,                      /* + the number 2..12 */
   TH_FACE_HARBOUR0 = TH_FACE_NUM0 + 13,  /* + the harbour kind 1..6 */
   TH_FACE_ROLL = TH_FACE_HARBOUR0 + 7,
-  TH_FACE_END, TH_FACE_BUY, TH_FACE_TRADE, TH_FACE_BANK, TH_FACE_CLEAR, TH_FACE_CLOSE, TH_FACE_ACCEPT, TH_FACE_DECLINE,
+  TH_FACE_END, TH_FACE_BUY, TH_FACE_TRADE, TH_FACE_BANK, TH_FACE_CLEAR, TH_FACE_CLOSE, TH_FACE_ACCEPT, TH_FACE_DECLINE, TH_FACE_UNSAIL,
   TH_FACE_PLAY0,                          /* + chart kind */
   TH_FACE_GIVE0 = TH_FACE_PLAY0 + TH_CHARTS,
   TH_FACE_GET0 = TH_FACE_GIVE0 + TH_RES,
@@ -43,10 +43,24 @@ typedef struct th_view_state {
   t3_material *land_mat[7], *ring_mat;
   t3_geometry *hex_geo[7], *decor_geo[7][3], *ring_geo;
   /* pieces */
-  cw_node path[132], bld[96];
-  int shown_path[132], shown_bld[96];
-  float path_t[132], bld_t[96];
+  cw_node path[TH_MAXE], bld[TH_MAXV];
+  int shown_path[TH_MAXE], shown_bld[TH_MAXV];
+  float path_t[TH_MAXE], bld_t[TH_MAXV];
   t3_geometry *hamlet_geo, *town_geo, *path_geo, *ship_geo;
+  /* ships (assets/models/ships.glb): a sloop per seat's ship, the pirate's two-master; each its own materials (its waterline) */
+  t3_geometry *sloop_geo[3], *pirate_geo[3];   /* hull, sail, trim */
+  cw_node shipn[TH_MAXE];
+  int shown_ship[TH_MAXE];
+  float ship_t[TH_MAXE];
+  t3_vec3 ship_from[TH_MAXE];               /* where a sailing ship set out from (its glide) */
+  bool ship_gliding[TH_MAXE];
+  struct cw_waterline *ship_wl[TH_MAXE];
+  cw_node pirate, ghost_pirate, ghost_sloop[TH_MAX_PLAYERS];
+  struct cw_waterline *pirate_wl;
+  t3_vec3 pirate_at;
+  float pirate_t;
+  int pirate_cell;
+  cw_node sdot[TH_MAXE];                    /* a lit ship place on the water */
   t3_material *wall[TH_MAX_PLAYERS], *roof[TH_MAX_PLAYERS], *trim;
   cw_node corsair;
   t3_vec3 corsair_at;
@@ -54,7 +68,7 @@ typedef struct th_view_state {
   int corsair_cell;
   /* previews and the cursor */
   cw_node ghost_hamlet[TH_MAX_PLAYERS], ghost_town[TH_MAX_PLAYERS], ghost_path[TH_MAX_PLAYERS], ghost_ship, marker, pointer;
-  cw_node vdot[96], edot[132];               /* every lit corner and side: a bright bead (legal moves, highlighted) */
+  cw_node vdot[TH_MAXV], edot[TH_MAXE];               /* every lit corner and side: a bright bead (legal moves, highlighted) */
   t3_material *dot_mat[TH_MAX_PLAYERS];
   /* dice */
   cw_node die[2];
@@ -87,6 +101,7 @@ void th_icon_res(int r, float cx, float cy, float rad);   /* hud.c: a resource's
  * that chart's words: the control of the rules-in-words check) */
 void th_shown_chart_rule(int chart, char *buf, size_t cap);
 void th_tips_init(void);                                  /* tips.c: the tooltips (after the game's actions) */
+void th_tips_map(bool sea);                               /* tips.c: the inventory for a sea map or a home map */
 void th_tips_draw(float dt, bool covered);                /* tips.c: in the HUD pass, last */
 
 #endif

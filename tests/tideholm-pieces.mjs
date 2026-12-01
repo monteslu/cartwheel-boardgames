@@ -7,7 +7,10 @@
 //     distance) of the seat colour, for nine roofs in ten at least;
 //   - the four seat colours are told apart under the three common colour blindnesses (simulated, CIELAB difference 20
 //     at the least between any two).
-// CONTROLS that must fail: a path nudged 8 cm off its side (`piececheck 0.08`); the old dark roofs (TIDEHOLM_DARK_ROOFS=1);
+//   - on a sea map (Crosswater, the same cart, seed 5, frame 2400): every ship at its place (within 2 mm of where the
+//     rules put it) riding the water (its hull's waterline within 15 mm of the surface there, measured against the
+//     water's own height function, `shipcheck`), and the pirate likewise;
+// CONTROLS that must fail: a ship lifted 10 cm off the water (`shipcheck 0.1`); a path nudged 8 cm off its side (`piececheck 0.08`); the old dark roofs (TIDEHOLM_DARK_ROOFS=1);
 // the old seat colours under deuteranopia. Pictures (whole frames, and close crops of a cluster of paths) in out/tideholm.
 //   node tests/tideholm-pieces.mjs [--gpu gl,webgpu]
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -105,6 +108,25 @@ async function run(gpu, { dark = false } = {}) {
   }
 }
 
+async function sea(gpu) {
+  const h = await openCart('tideholm_auto', { gpu, seed: 1, tag: `ships-${gpu}` });
+  try {
+    await h.command('env TIDEHOLM_SEATS=c1,c2,c0,c1 TIDEHOLM_SEED=5 TIDEHOLM_MAP=cross');
+    await h.step(2400 - h.frame);
+    await h.shot(join(OUT, `${gpu}-ships.png`));
+    const asObj = (r) => (typeof r === 'string' ? JSON.parse(r) : r);
+    const p = asObj(await h.command('shipcheck'));
+    check(p.ships >= 4 && p.place_mm <= 2 && p.float_mm <= 15, `${gpu}: ${p.ships} ships at their places (worst ${p.place_mm} mm off) riding the water (worst ${p.float_mm} mm off the surface)`);
+    check(p.pirate_float_mm >= 0 && p.pirate_float_mm <= 15, `${gpu}: the pirate rides the water (${p.pirate_float_mm} mm off the surface)`);
+    if (gpu === gpus[0]) {
+      const c = asObj(await h.command('shipcheck 0.1'));
+      check(c.float_mm > 15, `${gpu} CONTROL: a ship lifted 10 cm off the water is caught (${c.float_mm} mm): caught`);
+    }
+  } finally {
+    await h.close();
+  }
+}
+
 /* the seat colours under colour blindness (Machado et al. 2009 matrices, severity 1), CIELAB differences */
 function minDE(cols) {
   const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
@@ -132,6 +154,7 @@ check(old.worst < 20, `CONTROL: the old seat colours are too close (${old.worst.
 
 const gpus = gpusArg(process.argv);
 for (const gpu of gpus) await run(gpu);
+for (const gpu of gpus) await sea(gpu);
 await run(gpus[0], { dark: true });
 console.log(failed ? `${failed} failed` : 'tideholm pieces: all passed');
 process.exit(failed ? 1 : 0);

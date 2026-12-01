@@ -20,7 +20,8 @@ void th_view_update(float dt);            /* per frame, after the ticks */
 void th_view_hud(float dt, bool help);    /* inside a cw_r2d pass */
 void th_view_help_page(cw_vec2 canvas);   /* the how-to-play card as the title page, in a cw_r2d pass */
 const th_view_stats *th_view_stats_get(void);
-void th_view_piece_check(float nudge, int32_t out[7]); /* paths on their sides, buildings clear of tokens and paths */
+void th_view_piece_check(float nudge, int32_t out[7]);
+void th_view_ship_check(float nudge, int32_t out[4]);  /* ships at their places, riding the water (out: ships, place, float, pirate float) */ /* paths on their sides, buildings clear of tokens and paths */
 int th_view_roof_points(int32_t *out, int cap);          /* roofs on the canvas: x, y, seat */
 
 #endif

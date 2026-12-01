@@ -1,11 +1,13 @@
 Tideholm: credits and licences
 
-Inspired by Catan. Our own rules text, island, resource and chart names, art and layout; no component, art or text
+Inspired by Catan and its Seafarers expansion. Our own rules text, sea maps, ship models, island, resource and chart names, art and layout; no component, art or text
 of the original is used.
 
 Code, rules and art: this repository (MIT, see LICENSE). The island is dealt anew each game by games/tideholm/src/rules.c;
 the land, number tokens, harbours, pieces, the corsair's ship, plaques and icons are drawn by code in games/tideholm/src,
-and every sound is synthesised at load by games/tideholm/src/sound.c (no audio files).
+and every sound is synthesised at load by games/tideholm/src/sound.c (no audio files). The players' ships and the
+pirate's ship are our own Blender models: source games/tideholm/models/tideholm-ships.blend, exported to
+games/tideholm/assets/models/ships.glb.
 The launcher art is made from the game's own frames by games/tideholm/tools/make-art.sh. No third-party art or audio
 is shipped.
 

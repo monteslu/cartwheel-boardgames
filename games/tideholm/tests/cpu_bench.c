@@ -13,7 +13,7 @@
 #include "boardkit/bk_match.h"
 #include "rules.h"
 
-static int MAP = TH_MAP_WILD; /* TH_MAP=classic for the classic island */
+static int MAP = TH_MAP_WILD; /* TH_MAP=<key> (classic, outer, cross, saltwaste, scattered) for another map */
 static void tune(int level, cw_search_options *o) {
   const char *lv = getenv("TH_TUNE_LEVEL");
   if (!lv || atoi(lv) != level) return;
@@ -68,11 +68,11 @@ static int newcomer_sim(int games, int players, uint64_t seed0) {
     int missing = 0;
     for (int k = 1; k < TH_MV_KINDS; k++) {
       ever[k] |= done[k];
-      if (!done[k]) printf(" %d", k), missing++;
+      if (!done[k] && th_kind_in_play(st, k)) printf(" %d", k), missing++;
     }
     printf(" (%d); since the first game missing:", missing);
     for (int k = 1; k < TH_MV_KINDS; k++)
-      if (!ever[k]) printf(" %d", k);
+      if (!ever[k] && th_kind_in_play(st, k)) printf(" %d", k);
     printf("\n");
     bk_match_free(m);
   }
@@ -81,14 +81,16 @@ static int newcomer_sim(int games, int players, uint64_t seed0) {
 
 int main(int argc, char **argv) {
   const char *mv = getenv("TH_MAP");
-  if (mv && !strcmp(mv, "classic")) MAP = TH_MAP_CLASSIC;
+  for (int m = 0; mv && m < TH_MAPS; m++)
+    if (!strcmp(mv, TH_MAP_DEFS[m].key)) MAP = m;
   if (argc > 1 && !strcmp(argv[1], "newcomer"))
     return newcomer_sim(argc > 2 ? atoi(argv[2]) : 6, argc > 3 ? atoi(argv[3]) : 3, argc > 4 ? strtoull(argv[4], NULL, 10) : 24);
   int games = argc > 1 ? atoi(argv[1]) : 12, players = argc > 2 ? atoi(argv[2]) : 3;
   uint64_t seed0 = argc > 3 ? strtoull(argv[3], NULL, 10) : 9000;
   static const int LV[4] = { 0, 1, 2, 1 };
   int wins[3] = { 0 }, seats[3] = { 0 };
-  double pts[3] = { 0 }, turns = 0, offers = 0, accepted = 0;
+  double pts[3] = { 0 }, turns = 0, offers = 0, accepted = 0, ships = 0, sails = 0, pirates = 0, bonus = 0;
+  int tmin = 1 << 30, tmax = 0;
   clock_t t0 = clock();
   int64_t decisions = 0;
   for (int gi = 0; gi < games; gi++) {
@@ -113,6 +115,7 @@ int main(int argc, char **argv) {
       cw_search_free(se);
       if (th_mv_kind(mv) == TH_MV_OFFER) offers++;
       if (th_mv_kind(mv) == TH_MV_ACCEPT) accepted++;
+      ships += th_mv_kind(mv) == TH_MV_SHIP, sails += th_mv_kind(mv) == TH_MV_SAIL, pirates += th_mv_kind(mv) == TH_MV_PIRATE;
       decisions++;
       if (!bk_match_play(m, mv)) CW_FATAL("bench: refused");
     }
@@ -120,16 +123,21 @@ int main(int argc, char **argv) {
     int w = st->winner;
     wins[lv[w]]++;
     turns += st->turns;
+    if (st->turns < tmin) tmin = st->turns;
+    if (st->turns > tmax) tmax = st->turns;
+    for (int i = 0; i < players; i++) bonus += st->p[i].bonus;
+    if (st->phase != TH_PH_OVER || th_points(st, w) < th_win(st)) CW_FATAL("bench: game %d ended without a legal winner", gi);
     for (int i = 0; i < players; i++) seats[lv[i]]++, pts[lv[i]] += th_points(st, i);
     fprintf(stderr, "game %d: winner seat %d (level %d) after %d turns\n", gi, w, lv[w], st->turns);
     bk_match_free(m);
   }
   double secs = (double)(clock() - t0) / CLOCKS_PER_SEC;
   static const char *const NAME[3] = { "Easy", "Normal", "Hard" };
-  printf("%d games, %d players: ", games, players);
+  printf("%s, %d games, %d players: ", TH_MAP_DEFS[MAP].name, games, players);
   for (int l = 0; l < 3; l++)
     printf("%s %d wins of %d seats (%.1f pts)%s", NAME[l], wins[l], seats[l], seats[l] ? pts[l] / seats[l] : 0, l < 2 ? ", " : "");
-  printf("; %.1f turns a game, %.1f offers and %.1f accepted a game, %.2f ms a decision\n", turns / games, offers / games, accepted / games,
+  printf("; %.1f turns a game (%d to %d; a turn is one seat's), %.1f offers and %.1f accepted a game, %.1f ships built, %.1f sails, %.1f pirate moves and %.1f island bonus points a game, %.2f ms a decision\n",
+         turns / games, tmin, tmax, offers / games, accepted / games, ships / games, sails / games, pirates / games, bonus / games,
          1000.0 * secs / (double)(decisions ? decisions : 1));
   return 0;
 }

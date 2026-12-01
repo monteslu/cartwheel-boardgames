@@ -121,19 +121,31 @@ void bk_tip_card(bk_tip_text *t, int face) { t->use_card = true, t->card_face = 
 void bk_tip_draw_card_face(int face, cw_rect r) { bk_card_paint_big(face, r); }
 
 /* ── life ── */
+static void take_kinds(bk_tip *t, const char *const *kinds) {
+  t->d.kinds = kinds;
+  t->nkinds = 0;
+  while (t->d.kinds[t->nkinds]) t->nkinds++;
+  if (t->nkinds > BK_TIP_KINDS_MAX) CW_FATAL("bk_tip: %d kinds (at most %d)", t->nkinds, BK_TIP_KINDS_MAX);
+  if (t->d.face_kinds)
+    for (int i = 0; t->d.face_kinds[i]; i++) {
+      bool known = false;
+      for (int k = 0; k < t->nkinds; k++) known |= !strcmp(t->d.face_kinds[i], t->d.kinds[k]);
+      if (!known) CW_FATAL("bk_tip: face kind \"%s\" is not in kinds", t->d.face_kinds[i]);
+    }
+  t->kinds = t->nkinds;
+}
+void bk_tip_set_kinds(bk_tip *t, const char *const *kinds) {
+  if (!kinds) CW_FATAL("bk_tip_set_kinds: kinds are required");
+  if (kinds == t->d.kinds) return;
+  take_kinds(t, kinds);
+  bk_tip_audit_reset(t);
+}
 bk_tip *bk_tip_new(const bk_tip_desc *d) {
   if (!d || !d->describe || !d->kinds) CW_FATAL("bk_tip_new: describe and kinds are required");
   bk_tip *t = calloc(1, sizeof *t);
   t->d = *d;
   if (t->d.radius <= 0) t->d.radius = 48;
-  while (t->d.kinds[t->nkinds]) t->nkinds++;
-  if (t->nkinds > BK_TIP_KINDS_MAX) CW_FATAL("bk_tip_new: %d kinds (at most %d)", t->nkinds, BK_TIP_KINDS_MAX);
-  if (t->d.face_kinds)
-    for (int i = 0; t->d.face_kinds[i]; i++) {
-      bool known = false;
-      for (int k = 0; k < t->nkinds; k++) known |= !strcmp(t->d.face_kinds[i], t->d.kinds[k]);
-      if (!known) CW_FATAL("bk_tip_new: face kind \"%s\" is not in kinds", t->d.face_kinds[i]);
-    }
+  take_kinds(t, d->kinds);
   if (t->d.no_look) t->look = -1;
   else {
     t->look = cw_action_add("look", 0.5f);

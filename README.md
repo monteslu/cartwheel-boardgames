@@ -440,9 +440,16 @@ land showing the number yields its card to the hamlets and towns on its corners.
 bank or offer a trade to another player, and keep the corsair off your lands. Every hand is face up. The first to ten
 points wins.
 
+Four sea maps add open water between islands: Outer Isles (a home island and three small isles, 13 points),
+Crosswater (four islands round a cross of water, start on any, 12 points), Saltwaste (a big island cut by a belt of
+dunes, 12 points) and Scattered Sea (islands scattered at random, 12 points). Build ships (timber and kelp) along the
+sea from a coastal hamlet, sail the open end of a line once a turn, settle a new island for a bonus point, and keep
+the pirate, who blocks ships and robs their owners, off your shipping lines. Longest Path counts paths and ships
+together.
+
 - **Players:** 3-4, any mix of people and computer opponents; one or two people get Normal computer opponents to make three
 - **Folder:** `games/tideholm`
-- **Credits:** inspired by Catan
+- **Credits:** inspired by Catan and its Seafarers expansion
 
 ## For developers
 

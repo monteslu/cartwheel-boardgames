@@ -111,6 +111,12 @@ int main(void) {
   bk_tip_audit_reset(tip);
   mode = 0;
   CHECK(bk_tip_audit(tip, NULL, -1), "back to whole: ok again");
+  /* another inventory: a kind nothing on the table describes is never seen; a list without it is whole again */
+  static const char *const MORE[] = { "score", "space", "card", "harbour", NULL };
+  bk_tip_set_kinds(tip, MORE);
+  CONTROL(!bk_tip_audit(tip, NULL, -1), "a new inventory with a kind nothing shows is not ok");
+  bk_tip_set_kinds(tip, KINDS);
+  CHECK(bk_tip_audit(tip, NULL, -1), "back to the first inventory: ok");
   /* the rules in words */
   bk_tip_text w;
   memset(&w, 0, sizeof w);

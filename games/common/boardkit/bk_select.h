@@ -32,7 +32,7 @@
 extern "C" {
 #endif
 
-#define BK_SELECT_MAX_TARGETS 511
+#define BK_SELECT_MAX_TARGETS 1023
 
 typedef struct bk_select_desc {
   cw_cursor_desc cursor;   /* the cursors' settings (zero fields: the engine's defaults) */

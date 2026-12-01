@@ -129,6 +129,17 @@ static void icon_ship(float cx, float cy, float r) {
   cw_vec2 jib[3] = { { cx - r * 0.08f, cy - r * 0.8f }, { cx - r * 0.08f, cy + r * 0.12f }, { cx - r * 0.7f, cy + r * 0.12f } };
   cw_r2d_polygon(jib, 3, cw_hex(0x8a2626ff));
 }
+/* a player's ship: a light hull, one mast, a sail in the seat's colour */
+static void icon_sail(float cx, float cy, float r, cw_color sail) {
+  cw_vec2 hull[4] = { { cx - r, cy + r * 0.3f }, { cx + r, cy + r * 0.3f }, { cx + r * 0.6f, cy + r * 0.75f }, { cx - r * 0.7f, cy + r * 0.75f } };
+  cw_r2d_polygon(hull, 4, cw_hex(0x6b4a2cff));
+  cw_r2d_rect(cw_rect_make(cx - r * 0.05f, cy - r * 0.9f, r * 0.1f, r * 1.2f), cw_hex(0x3a2818ff));
+  cw_vec2 sl[3] = { { cx + r * 0.1f, cy - r * 0.85f }, { cx + r * 0.1f, cy + r * 0.2f }, { cx + r * 0.8f, cy + r * 0.2f } };
+  cw_r2d_polygon(sl, 3, sail);
+  cw_vec2 jb[3] = { { cx - r * 0.1f, cy - r * 0.7f }, { cx - r * 0.1f, cy + r * 0.2f }, { cx - r * 0.65f, cy + r * 0.2f } };
+  cw_r2d_polygon(jb, 3, sail);
+}
+void th_icon_sail(float cx, float cy, float r, cw_color sail) { icon_sail(cx, cy, r, sail); }
 static void icon_bridge(float cx, float cy, float r) {
   cw_color st = cw_hex(0xb08a5aff), dk = cw_hex(0x4a3420ff);
   cw_r2d_rect(cw_rect_make(cx - r, cy - r * 0.35f, r * 2, r * 0.3f), dk);
@@ -309,6 +320,26 @@ void th_paint_face(int face, cw_vec2 px) {
   if (face >= TH_FACE_MAP0 && face < TH_FACE_MAP0 + TH_MAPS) { /* a small island of its shape, its name */
     int m = face - TH_FACE_MAP0;
     plaque_begin(w, h, 0x3a9fb4);
+    if (TH_MAP_DEFS[m].sea) { /* the seven rows in little hexes: water, land by island, the dune belt */
+      static const uint32_t ISLE[4] = { 0x55803f, 0xbd7448, 0xe6dfcb, 0x3e9e8e };
+      float r = h * 0.052f;
+      cw_r2d_round_rect(cw_rect_make(ix - r * 7.4f, iy - r * 5.6f, r * 14.8f, r * 11.2f), r, 6, cw_hex(0x24607aff));
+      for (int row = -3; row <= 3; row++)
+        for (int x = -6; x <= 6; x++) {
+          if (((x - row) % 2 + 2) % 2) continue;
+          char ch = TH_MAP_DEFS[m].rows[row + 3][x + 6];
+          bool scattered = TH_MAP_DEFS[m].land != NULL;
+          uint32_t col = ch == 'D' ? 0xdcc08a : ch >= '0' && ch <= '7' ? ISLE[(ch - '0') % 4] : 0;
+          if (scattered && ((x * 7 + row * 13 + 40) % 5 < 2)) col = ISLE[(x + 6 + row + 3) % 4]; /* a sketch of scattered isles */
+          if (!col) continue;
+          float cx = ix + (float)x * r * 0.866f * 1.04f, cy = iy + (float)row * r * 1.5f * 1.04f;
+          cw_vec2 hx[6];
+          for (int k = 0; k < 6; k++) hx[k] = cw_v2(cx + r * cosf((float)M_PI / 6 + (float)k * (float)M_PI / 3), cy + r * sinf((float)M_PI / 6 + (float)k * (float)M_PI / 3));
+          cw_r2d_polygon(hx, 6, cw_hex((col << 8) | 0xff));
+        }
+      plaque_small(w, h, "sea map", TH_MAP_DEFS[m].name);
+      return;
+    }
     for (int i = 0; i < 7; i++) {
       static const float CL[7][2] = { { 0, 0 }, { 1, 0 }, { -1, 0 }, { 0.5f, 0.86f }, { -0.5f, 0.86f }, { 0.5f, -0.86f }, { -0.5f, -0.86f } };
       static const float WL[7][2] = { { 0, 0 }, { 1, 0 }, { -0.5f, 0.86f }, { 0.5f, -0.86f }, { 1.5f, -0.86f }, { -1, 1.72f }, { 2, 0 } };
@@ -332,6 +363,7 @@ void th_paint_face(int face, cw_vec2 px) {
   case TH_FACE_CLOSE: icon_star(ix, iy, ir * 0.8f, cw_hex(0x9a8a70ff)); plaque_label(w, h, "Close"); break;
   case TH_FACE_ACCEPT: icon_trade(ix, iy, ir); plaque_label(w, h, "Accept"); break;
   case TH_FACE_DECLINE: icon_star(ix, iy, ir * 0.8f, cw_hex(0x9a8a70ff)); plaque_label(w, h, "Decline"); break;
+  case TH_FACE_UNSAIL: icon_sail(ix, iy, ir, cw_hex(0xe9e1cfff)); plaque_small(w, h, "leave the", "Ship"); break;
   default:
     snprintf(line, sizeof line, "?");
     plaque_label(w, h, line);
@@ -360,6 +392,7 @@ int th_option_face(const th_state *s, bk_move m) {
   case TH_UI_CLEAR: return TH_FACE_CLEAR;
   case TH_UI_CLOSE: return TH_FACE_CLOSE;
   case TH_UI_MAP: return TH_FACE_MAP0 + a;
+  case TH_UI_UNSAIL: return TH_FACE_UNSAIL;
   default: return TH_FACE_END;
   }
 }
@@ -474,7 +507,7 @@ void th_lands_words(const th_state *s, int v, char *buf, size_t cap) {
   buf[0] = 0;
   for (int i = 0; i < 3; i++) {
     int c = G->v_cell[v][i];
-    if (c < 0 || !s->terrain[c] || n >= cap) continue;
+    if (c < 0 || !th_land(s, c) || n >= cap) continue;
     if (s->terrain[c] == TH_T_DUNES) n += (size_t)snprintf(buf + n, cap - n, "%sdunes", n ? ", " : "");
     else n += (size_t)snprintf(buf + n, cap - n, "%s%s on %d", n ? ", " : "", TH_RES_NAMES[s->terrain[c] - 1], s->number[c]);
   }
@@ -500,7 +533,10 @@ void th_choice_words(const th_state *s, int seat, bk_move m, char *l1, char *l2,
   switch (k) {
   case TH_MV_HAMLET:
     if (s->phase == TH_PH_SETUP_HAMLET) snprintf(l1, cap, s->setup_step >= s->players ? "Place your second hamlet here: it takes a card from each land around it" : "Place your first hamlet here");
-    else { cost_words(TH_COST_HAMLET, c, sizeof c); snprintf(l1, cap, "Build a hamlet here (1 point): %s", c); }
+    else if (th_bonus_at(s, seat, a)) {
+      cost_words(TH_COST_HAMLET, c, sizeof c);
+      snprintf(l1, cap, "Build a hamlet here: 1 point and %d island bonus (a new island for you): %s", th_bonus_at(s, seat, a), c);
+    } else { cost_words(TH_COST_HAMLET, c, sizeof c); snprintf(l1, cap, "Build a hamlet here (1 point): %s", c); }
     th_lands_words(s, a, c, sizeof c);
     snprintf(l2, cap, "Lands: %s", c);
     TV.stats.cost_shown++;
@@ -516,9 +552,36 @@ void th_choice_words(const th_state *s, int seat, bk_move m, char *l1, char *l2,
     if (s->phase == TH_PH_SETUP_PATH) snprintf(l1, cap, "Lay a path from your new hamlet along this side");
     else if (s->phase == TH_PH_FREE_PATH) snprintf(l1, cap, "Lay a free path here (%d left from the Causeway)", s->free_paths);
     else { cost_words(TH_COST_PATH, c, sizeof c); snprintf(l1, cap, "Lay a path here: %s", c); }
-    snprintf(l2, cap, "Your longest run of paths: %d. Five or more, the longest, holds Longest Path (2 points)", s->p[seat].path_len);
+    if (th_sea_map(s)) snprintf(l2, cap, "Your longest run of paths and ships: %d. Five or more, the longest, holds Longest Path (2 points)", s->p[seat].path_len);
+    else snprintf(l2, cap, "Your longest run of paths: %d. Five or more, the longest, holds Longest Path (2 points)", s->p[seat].path_len);
     break;
-  case TH_MV_ROLL: snprintf(l1, cap, "Roll the dice: every land with that number yields to the buildings on its corners"); snprintf(l2, cap, "A 7 sends the corsair"); break;
+  case TH_MV_SHIP:
+    if (s->phase == TH_PH_SETUP_PATH) snprintf(l1, cap, "Put out a ship from your new hamlet on this side (instead of a path)");
+    else if (s->phase == TH_PH_FREE_PATH) snprintf(l1, cap, "Lay a free ship here (%d left from the Causeway)", s->free_paths);
+    else { cost_words(TH_COST_SHIP, c, sizeof c); snprintf(l1, cap, "Build a ship here: %s (%d ships left)", c, s->p[seat].ships_left); }
+    snprintf(l2, cap, "Ships join your hamlet, town or ship; a path and a ship join only at your own hamlet or town. Run of paths and ships: %d", s->p[seat].path_len);
+    break;
+  case TH_UI_SAIL:
+    snprintf(l1, cap, "Sail this ship: it is at the open end of its line; then choose where it goes (once a turn)");
+    snprintf(l2, cap, "It may go wherever a new ship could be built now; never beside the pirate");
+    break;
+  case TH_MV_SAIL:
+    snprintf(l1, cap, "Sail the ship here, for nothing (one sail a turn)");
+    snprintf(l2, cap, "Your run of paths and ships is %d now", s->p[seat].path_len);
+    break;
+  case TH_UI_UNSAIL: snprintf(l1, cap, "Leave the ship where it is and choose something else"); break;
+  case TH_MV_PIRATE: {
+    int8_t v[TH_MAX_PLAYERS];
+    int n = th_victims(s, s->turn, a, v);
+    snprintf(l1, cap, "Sail the pirate here: no ship may be built on, or sail to or from, this sea's sides while it stays");
+    size_t o = (size_t)snprintf(l2, cap, n ? "Then take a card from a ship's owner here:" : "No ships here to take a card from");
+    for (int i = 0; i < n && o < cap; i++) o += (size_t)snprintf(l2 + o, cap - o, " %s (%d)", TH_SEAT_NAMES[v[i]], th_cards(s, v[i]));
+    break;
+  }
+  case TH_MV_ROLL:
+    snprintf(l1, cap, "Roll the dice: every land with that number yields to the buildings on its corners");
+    snprintf(l2, cap, th_sea_map(s) ? "A 7 sends the corsair or the pirate" : "A 7 sends the corsair");
+    break;
   case TH_MV_END: snprintf(l1, cap, "End your turn"); break;
   case TH_MV_BUY: {
     cost_words(TH_COST_CHART, c, sizeof c);
@@ -585,7 +648,12 @@ void th_choice_words(const th_state *s, int seat, bk_move m, char *l1, char *l2,
   case TH_UI_CLOSE: snprintf(l1, cap, "Close the trade table"); break;
   case TH_UI_MAP:
     snprintf(l1, cap, "Play on the %s island: %s", TH_MAP_DEFS[a].name, TH_MAP_DEFS[a].blurb);
-    snprintf(l2, cap, "The lands, numbers and harbours are dealt anew each game; 6 and 8 never touch. The rules are the same on both");
+    if (TH_MAP_DEFS[a].sea) {
+      char b2[160];
+      th_bonus_rule(a, b2, sizeof b2);
+      snprintf(l2, cap, "Ships, the pirate and %d points to win. %s", TH_MAP_DEFS[a].win, b2);
+    } else
+      snprintf(l2, cap, "The lands, numbers and harbours are dealt anew each game; 6 and 8 never touch. The two home islands play the same rules");
     break;
   default: break;
   }
@@ -595,15 +663,20 @@ static const char *prompt_for(const th_state *s, int target, bool trade) {
   if (trade) return "{left|right|up|down} choose    {ok} add or send    {back} close the trade table";
   switch (s->phase) {
   case TH_PH_SETUP_HAMLET: return "{left|right|up|down} choose a lit corner    {ok} place a hamlet    {how_to_play} how to play";
-  case TH_PH_SETUP_PATH: return "{left|right|up|down} choose a side    {ok} lay the path    {back} take the hamlet back";
+  case TH_PH_SETUP_PATH:
+    return th_sea_map(s) ? "{left|right|up|down} choose a path or a ship    {ok} lay it    {back} take the hamlet back"
+                         : "{left|right|up|down} choose a side    {ok} lay the path    {back} take the hamlet back";
   case TH_PH_ROLL: return "{up|down} choose    {ok} confirm    {how_to_play} how to play";
   case TH_PH_DISCARD: return "{up|down} choose a card    {ok} give it back";
-  case TH_PH_CORSAIR: return "{left|right|up|down} choose a land    {ok} sail the corsair there";
+  case TH_PH_CORSAIR:
+    return th_sea_map(s) ? "{left|right|up|down} choose a land or a sea    {ok} sail the corsair or the pirate there"
+                         : "{left|right|up|down} choose a land    {ok} sail the corsair there";
   case TH_PH_STEAL: return "{up|down} choose a player    {ok} take a card";
   case TH_PH_REPLY: return "{up|down} choose    {ok} answer the offer";
   case TH_PH_PICK: return "{up|down} choose    {ok} take it";
-  case TH_PH_FREE_PATH: return "{left|right|up|down} choose a side    {ok} lay a free path";
+  case TH_PH_FREE_PATH: return th_sea_map(s) ? "{left|right|up|down} choose a side    {ok} lay a free path or ship" : "{left|right|up|down} choose a side    {ok} lay a free path";
   default:
+    if (TV.g->sail_from >= 0) return "{left|right|up|down} choose where it sails    {ok} sail it there    {back} leave it";
     return target >= TH_T_OPT0 ? "{left|right|up|down} choose    {ok} confirm    {back} take back    {how_to_play} how to play"
                                : "{left|right|up|down} choose    {ok} build here    {back} take back    {how_to_play} how to play";
   }
@@ -615,10 +688,10 @@ static const char *phase_words(const th_state *s) {
   case TH_PH_SETUP_PATH: return "settling the island";
   case TH_PH_ROLL: return "to roll";
   case TH_PH_DISCARD: return "a 7: big hands give back half";
-  case TH_PH_CORSAIR: return "moving the corsair";
-  case TH_PH_STEAL: return "the corsair takes a card";
+  case TH_PH_CORSAIR: return th_sea_map(s) ? "moving the corsair or the pirate" : "moving the corsair";
+  case TH_PH_STEAL: return s->by_pirate ? "the pirate takes a card" : "the corsair takes a card";
   case TH_PH_REPLY: return "waiting for an answer";
-  case TH_PH_FREE_PATH: return "laying free paths";
+  case TH_PH_FREE_PATH: return th_sea_map(s) ? "laying free paths or ships" : "laying free paths";
   case TH_PH_PICK: return "taking cards";
   default: return "building and trading";
   }
@@ -685,13 +758,35 @@ static void draw_help(cw_vec2 sz, bool prompt) {
     "resource from everyone), Landmark (a point). One chart a turn, never the one just drawn.",
     "Points: hamlet 1, town 2, Landmark 1, Longest Path 2 (a run of 5 or more), Largest Fleet 2 (3 or more Privateers).",
   };
-  float y = r.y + sz.y * 0.095f;
-  for (int i = 0; i < 6; i++) {
-    y += wrap(r.x + sz.x * 0.03f, y, r.w - sz.x * 0.06f, sz.y * 0.027f, ink, LINES[i]) + sz.y * 0.012f;
+  /* a sea map: its own lines (ships, sailing, the pirate, islands, its target) */
+  const th_state *st = TV.g && TV.g->match ? th_game_state(TV.g) : NULL;
+  bool sea = st && th_sea_map(st) && prompt;
+  char sea_lines[7][320];
+  const char *lines[7];
+  int nl = 6;
+  for (int i = 0; i < 6; i++) lines[i] = LINES[i];
+  if (sea) {
+    const th_map *m = &TH_MAP_DEFS[st->map];
+    char bonus[160];
+    th_bonus_rule(st->map, bonus, sizeof bonus);
+    snprintf(sea_lines[0], sizeof sea_lines[0], "%s: settle the islands first to %d points. Place two hamlets%s, each with a path or a ship; the second takes a card from each land around it.",
+             m->name, m->win, m->home_only ? " on the home island" : " on any island (their islands are your home)");
+    snprintf(sea_lines[1], sizeof sea_lines[1], "Ships (timber and kelp) lie on sides with sea, joined to your hamlet, town or ship; a path and a ship join only at your own hamlet or town. "
+             "Once a turn sail the ship at the open end of a line (not one built this turn) to any place a new ship could go.");
+    snprintf(sea_lines[2], sizeof sea_lines[2], "A 7 yields nothing: anyone holding more than 7 cards gives back half, then the roller sails the corsair to a land or the pirate to a sea "
+             "and takes a random card from a player there. No ship is built, or sails, beside the pirate.");
+    snprintf(sea_lines[3], sizeof sea_lines[3], "Points: hamlet 1, town 2, Landmark 1, Longest Path 2 (paths and ships, a run of 5 or more), Largest Fleet 2. %s.", bonus);
+    lines[0] = sea_lines[0], lines[1] = LINES[1], lines[2] = sea_lines[2], lines[3] = sea_lines[1], lines[4] = LINES[3], lines[5] = LINES[4], lines[6] = sea_lines[3];
+    nl = 7;
+  }
+  float y = r.y + sz.y * 0.095f, ts = sea ? sz.y * 0.024f : sz.y * 0.027f;
+  for (int i = 0; i < nl; i++) {
+    y += wrap(r.x + sz.x * 0.03f, y, r.w - sz.x * 0.06f, ts, ink, lines[i]) + sz.y * (sea ? 0.008f : 0.012f);
   }
   /* the costs, as icons */
-  static const char *const WHAT[4] = { "Path", "Hamlet", "Town", "Chart" };
-  const int8_t *COST[4] = { TH_COST_PATH, TH_COST_HAMLET, TH_COST_TOWN, TH_COST_CHART };
+  static const char *const WHAT[5] = { "Path", "Hamlet", "Town", "Chart", "Ship" };
+  const int8_t *COST[5] = { TH_COST_PATH, TH_COST_HAMLET, TH_COST_TOWN, TH_COST_CHART, TH_COST_SHIP };
+  int nc = sea ? 5 : 4;
   float cy = r.y + r.h - sz.y * (prompt ? 0.2f : 0.15f);
   /* the five resources by name, then what each thing costs */
   for (int k = 0; k < TH_RES; k++) {
@@ -699,8 +794,8 @@ static void draw_help(cw_vec2 sz, bool prompt) {
     th_icon_res(k, lx + sz.y * 0.018f, cy - sz.y * 0.075f, sz.y * 0.018f);
     text(lx + sz.y * 0.045f, cy - sz.y * 0.093f, sz.y * 0.026f, ink, TH_RES_NAMES[k], 0, 0);
   }
-  for (int i = 0; i < 4; i++) {
-    float cx = r.x + sz.x * 0.03f + (float)i * r.w * 0.245f;
+  for (int i = 0; i < nc; i++) {
+    float cx = r.x + sz.x * 0.03f + (float)i * r.w * (sea ? 0.195f : 0.245f);
     text(cx, cy - sz.y * 0.035f, sz.y * 0.028f, ink, WHAT[i], 0, 0);
     icon_row(cx, cy + sz.y * 0.025f, sz.y * 0.016f, COST[i], ink);
   }
@@ -717,8 +812,12 @@ static void draw_results(void) {
   char line[96];
   snprintf(line, sizeof line, "%s settles Tideholm", TH_SEAT_NAMES[s->winner]);
   text(r.x + r.w * 0.5f, r.y + sz.y * 0.025f, sz.y * 0.055f, seat_ink(s->winner), line, 1, 0);
-  static const char *const HEAD[6] = { "hamlets", "towns", "landmarks", "path", "fleet", "total" };
-  for (int i = 0; i < 6; i++) text(r.x + r.w * (0.33f + 0.115f * (float)i), r.y + sz.y * 0.11f, sz.y * 0.022f, cw_hex(0xd8c8a8ff), HEAD[i], 1, 0);
+  bool sea = th_sea_map(s);
+  int ncol = sea ? 7 : 6;
+  float colw = sea ? 0.098f : 0.115f;
+  static const char *const HEAD[7] = { "hamlets", "towns", "landmarks", "path", "fleet", "islands", "total" };
+  for (int i = 0; i < ncol; i++)
+    text(r.x + r.w * (0.33f + colw * (float)i), r.y + sz.y * 0.11f, sz.y * 0.022f, cw_hex(0xd8c8a8ff), HEAD[i == ncol - 1 ? 6 : i], 1, 0);
   int order[TH_MAX_PLAYERS];
   for (int i = 0; i < s->players; i++) order[i] = i;
   for (int i = 0; i < s->players; i++)
@@ -733,10 +832,11 @@ static void draw_results(void) {
     float y = r.y + sz.y * (0.155f + 0.075f * (float)k);
     fit_text(r.x + r.w * 0.04f, y, sz.y * 0.034f, r.w * 0.22f, seat_ink(p), TH_SEAT_NAMES[p], 0, 0);
     int ham = TH_HAMLETS - pl->hamlets_left, town = TH_TOWNS - pl->towns_left;
-    int v[6] = { ham, 2 * town, pl->charts[TH_C_LANDMARK], s->longest == p ? 2 : 0, s->fleet == p ? 2 : 0, th_points(s, p) };
-    for (int i = 0; i < 6; i++) {
-      snprintf(line, sizeof line, i < 5 ? "+%d" : "%d", v[i]);
-      text(r.x + r.w * (0.33f + 0.115f * (float)i), y, sz.y * 0.034f, i == 5 ? cw_hex(0xf2d27aff) : CW_WHITE, line, 1, 0);
+    int v[7] = { ham, 2 * town, pl->charts[TH_C_LANDMARK], s->longest == p ? 2 : 0, s->fleet == p ? 2 : 0, pl->bonus, th_points(s, p) };
+    if (!sea) v[5] = v[6];
+    for (int i = 0; i < ncol; i++) {
+      snprintf(line, sizeof line, i < ncol - 1 ? "+%d" : "%d", v[i]);
+      text(r.x + r.w * (0.33f + colw * (float)i), y, sz.y * 0.034f, i == ncol - 1 ? cw_hex(0xf2d27aff) : CW_WHITE, line, 1, 0);
     }
   }
 }

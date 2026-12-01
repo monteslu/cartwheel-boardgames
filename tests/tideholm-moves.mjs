@@ -2,7 +2,10 @@
 // pointer, and each checked against the rules (the match's state hash moved, and the game's count of people's moves of
 // that kind, by that input, went up by one).
 //
-//   node tests/tideholm-moves.mjs [--gpu gl|webgpu] [--out out/tideholm] [--seeds 11,12,13,14]
+//   node tests/tideholm-moves.mjs [--gpu gl|webgpu] [--out out/tideholm] [--seeds 11,12,13,14] [--map wild|outer|cross|...]
+//
+// On a sea map (--map outer, cross, saltwaste or scattered) the kinds add a ship, a sail and the pirate; a sail goes
+// through its two steps with the one input (the ship to sail, then where it goes, which the cursor starts on).
 //
 // Seats: a person on pad 1 and two Easy computers, short waits, the newcomer switch on (the cursor starts on a kind of
 // move the person has not made yet). The test plays seat 1: when the cursor's choice is a kind that still lacks an input
@@ -29,14 +32,16 @@ const OUT = resolve(ROOT, arg('--out', 'out/tideholm'));
 mkdirSync(OUT, { recursive: true });
 const GPU = arg('--gpu', 'webgpu');
 const SEEDS = arg('--seeds', '11,12,13,14,15,16,17,18').split(',').map(Number);
+const MAP = arg('--map', 'wild');
+const SEA = ['outer', 'cross', 'saltwaste', 'scattered'].includes(MAP);
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; };
 
-// rules.h TH_MV_*: kind 1..15
+// rules.h TH_MV_*: kind 1..18 (16..18 only on a sea map)
 const KIND = [null, 'hamlet', 'path', 'town', 'roll', 'end turn', 'draw a chart', 'play a chart', 'bank trade', 'offer',
-  'accept', 'decline', 'give back', 'corsair', 'take from', 'pick'];
-const TRADE = 100, END = 5;
-const KINDS = KIND.map((_, k) => k).filter((k) => k > 0);
+  'accept', 'decline', 'give back', 'corsair', 'take from', 'pick', 'ship', 'sail', 'pirate'];
+const TRADE = 100, END = 5, SAIL = 17, UI_SAIL = 106;
+const KINDS = KIND.map((_, k) => k).filter((k) => k > 0 && (SEA || k < 16));
 const done = { pad: new Set(), pointer: new Set() };
 const need = (k) => !done.pad.has(k) ? 'pad' : !done.pointer.has(k) ? 'pointer' : null;
 const allDone = () => KINDS.every((k) => !need(k));
@@ -85,7 +90,7 @@ async function match(seed) {
     return after.hash !== before.hash && after[counts][t.kind] === before[counts][t.kind] + 1;
   };
   try {
-    await h.command(`env TIDEHOLM_SEATS=p,c0,c0 TIDEHOLM_SEED=${seed} TIDEHOLM_FAST=1 TIDEHOLM_NEWCOMER=1 TIDEHOLM_MAP=wild`);
+    await h.command(`env TIDEHOLM_SEATS=p,c0,c0 TIDEHOLM_SEED=${seed} TIDEHOLM_FAST=1 TIDEHOLM_NEWCOMER=1 TIDEHOLM_MAP=${MAP}`);
     let s = await st();
     for (let n = 0; !s.help && n < 600 && s.turn !== 0; n += 20) { await h.step(20); s = await st(); }
     if (s.help) { await press('south', 12); s = await st(); }
@@ -137,6 +142,27 @@ async function match(seed) {
             done[how].add(kd);
             if (!need(kd)) await h.shot(join(OUT, `${GPU}-move-${String(kd).padStart(2, '0')}-${KIND[kd].replace(/ /g, '-')}.png`));
           }
+        s = await settle(await st());
+        continue;
+      }
+      /* a sail: the ship (a step of the UI, the rules state unchanged), then where it goes, both with one input */
+      const sailHow = need(SAIL);
+      const inSail = t.some((x) => x.kind === SAIL) && !t.some((x) => x.kind !== SAIL && x.kind < 100);
+      if (sailHow && (inSail || t.some((x) => x.kind === UI_SAIL)) && !(cur && cur.kind < 100 && cur.kind !== SAIL && need(cur.kind))) {
+        const before = s;
+        if (!inSail) {
+          const ship = t.find((x) => x.kind === UI_SAIL);
+          if (sailHow === 'pad') { await padTo(ship.i); await press('south', 12); }
+          else { if (s.target !== ship.i) await point(s.tpx[2 * ship.i], s.tpx[2 * ship.i + 1]); await point(s.tpx[2 * ship.i], s.tpx[2 * ship.i + 1], 12); }
+          s = await st();
+          check(s.hash === before.hash && s.ui_presses === before.ui_presses + 1, `${GPU} seed ${seed}: picking a ship to sail with the ${sailHow} is a step of the UI (the rules state unchanged)`);
+        }
+        const dest = lit(s).find((x) => x.i === s.target && x.kind === SAIL) ?? lit(s).find((x) => x.kind === SAIL);
+        if (!dest) { check(false, `${GPU} seed ${seed}: a picked ship shows where it may sail`); await press('east', 10); s = await settle(await st()); continue; }
+        const ok = await choose(dest, sailHow);
+        check(ok, `${GPU} seed ${seed}: sail with the ${sailHow} changed the rules state and counted once`);
+        if (ok) done[sailHow].add(SAIL);
+        if (ok && !need(SAIL)) await h.shot(join(OUT, `${GPU}-move-17-sail.png`));
         s = await settle(await st());
         continue;
       }

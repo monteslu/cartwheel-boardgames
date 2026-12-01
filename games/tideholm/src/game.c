@@ -106,8 +106,26 @@ static bk_move pick_suggestion(const th_game *g, const th_state *s, int seat) {
   return offer != BK_MOVE_NONE ? offer : bank;
 }
 
+/* the best sail from ship e now (its value, and the newcomer's nudge) */
+static float best_sail(const th_game *g, const th_state *s, int seat, int e, bk_move *out) {
+  bk_move mv[BK_MAX_MOVES];
+  int n = bk_match_moves(g->match, mv, BK_MAX_MOVES);
+  float bv = -1e30f;
+  for (int i = 0; i < n; i++) {
+    if (th_mv_kind(mv[i]) != TH_MV_SAIL || th_mv_a(mv[i]) != e) continue;
+    float v = th_move_value(s, mv[i]) + (g->newcomer && seat >= 0 ? th_newcomer_bonus(s, seat, mv[i], g->kinds_done[seat]) : 0);
+    if (v > bv) bv = v, *out = mv[i];
+  }
+  return bv;
+}
+
 static float start_value(const th_game *g, const th_state *s, int seat, bk_move m) {
   int k = th_mv_kind(m);
+  if (k == TH_UI_SAIL) {
+    bk_move b = BK_MOVE_NONE;
+    float v = best_sail(g, s, seat, th_mv_a(m), &b);
+    return g->newcomer ? v : (v > 0.5f ? v - 0.5f : -0.6f); /* a person sails on purpose: below ending the turn unless clearly good */
+  }
   if (k == TH_UI_TRADE) {
     if (g->newcomer && seat >= 0) {
       bk_move sg = pick_suggestion(g, s, seat);
@@ -154,6 +172,16 @@ static void layout_targets(th_game *g) {
     for (int r = 0; r < TH_RES; r++) any |= g->give[r] || g->get[r];
     OPT(th_mv(TH_UI_CLEAR, 0, 0), any);
     OPT(th_mv(TH_UI_CLOSE, 0, 0), true);
+  } else if (!over && g->sail_from >= 0) { /* a ship picked: where it may sail, and leaving it be */
+    bk_move mv[BK_MAX_MOVES];
+    int n = bk_match_moves(g->match, mv, BK_MAX_MOVES);
+    for (int i = 0; i < n; i++) {
+      if (th_mv_kind(mv[i]) != TH_MV_SAIL || th_mv_a(mv[i]) != g->sail_from) continue;
+      float x, z, yaw;
+      th_ship_xz(s, th_mv_b(mv[i]), &x, &z, &yaw);
+      put(g, TH_T_SHIP0 + th_mv_b(mv[i]), mv[i], true, (t3_vec3){ x, 0.06f, z });
+    }
+    OPT(th_mv(TH_UI_UNSAIL, 0, 0), true);
   } else if (!over) {
     bk_move mv[BK_MAX_MOVES];
     int n = bk_match_moves(g->match, mv, BK_MAX_MOVES);
@@ -163,10 +191,18 @@ static void layout_targets(th_game *g) {
       if (k == TH_MV_OFFER || k == TH_MV_BANK) { trade = true; continue; }
       if (k == TH_MV_END) continue;
       if (is_plaque(mv[i])) { OPT(mv[i], true); continue; }
-      float x, z;
+      float x, z, yaw;
+      if (k == TH_MV_SAIL) { /* the ship itself is the choice: pick it, then where it goes */
+        if (g->tmove[TH_T_SHIP0 + a] != BK_MOVE_NONE) continue;
+        th_ship_xz(s, a, &x, &z, &yaw);
+        put(g, TH_T_SHIP0 + a, th_mv(TH_UI_SAIL, a, 0), true, (t3_vec3){ x, 0.06f, z });
+        continue;
+      }
+      if (k == TH_MV_SHIP) { th_ship_xz(s, a, &x, &z, &yaw); put(g, TH_T_SHIP0 + a, mv[i], true, (t3_vec3){ x, 0.06f, z }); continue; }
+      if (k == TH_MV_PIRATE) { th_cell_xz(a, &x, &z); put(g, TH_T_CELL0 + a, mv[i], true, (t3_vec3){ x, 0.08f, z }); continue; }
       if (k == TH_MV_CORSAIR) { th_cell_xz(a, &x, &z); put(g, TH_T_CELL0 + a, mv[i], true, (t3_vec3){ x, 0.2f, z }); }
       else if (k == TH_MV_HAMLET || k == TH_MV_TOWN) { th_vert_xz(a, &x, &z); put(g, TH_T_VERT0 + a, mv[i], true, (t3_vec3){ x, 0.16f, z }); }
-      else if (k == TH_MV_PATH) { float yaw; th_edge_xz(a, &x, &z, &yaw); put(g, TH_T_EDGE0 + a, mv[i], true, (t3_vec3){ x, 0.14f, z }); }
+      else if (k == TH_MV_PATH) { th_edge_xz(a, &x, &z, &yaw); put(g, TH_T_EDGE0 + a, mv[i], true, (t3_vec3){ x, 0.14f, z }); }
       else CW_FATAL("tideholm: no target for move kind %d", k);
     }
     if (s->phase == TH_PH_MAIN) {
@@ -214,6 +250,12 @@ static void close_trade(th_game *g) {
   g->ui_ver++;
 }
 
+static void close_sail(th_game *g) {
+  if (g->sail_from < 0) return;
+  g->sail_from = -1;
+  g->ui_ver++;
+}
+
 /* the CPU's next press: the plaque or place its move stands on; a trade goes through the composer step by step */
 static bool allow(int player, int target, void *user) { (void)player; return bk_select_enabled(user, target); }
 static bool enter_move(const void *state, bk_move move, int seat, bk_press *out, void *user) {
@@ -221,7 +263,10 @@ static bool enter_move(const void *state, bk_move move, int seat, bk_press *out,
   th_game *g = user;
   int k = th_mv_kind(move);
   bk_move want;
-  if (k == TH_MV_OFFER || k == TH_MV_BANK) want = g->trade_open ? next_step(g, s, move) : th_mv(TH_UI_TRADE, 0, 0);
+  if (g->sail_from >= 0) /* a ship picked: sail it, or leave it be first */
+    want = k == TH_MV_SAIL && th_mv_a(move) == g->sail_from ? move : th_mv(TH_UI_UNSAIL, 0, 0);
+  else if (k == TH_MV_SAIL) want = g->trade_open ? th_mv(TH_UI_CLOSE, 0, 0) : th_mv(TH_UI_SAIL, th_mv_a(move), 0);
+  else if (k == TH_MV_OFFER || k == TH_MV_BANK) want = g->trade_open ? next_step(g, s, move) : th_mv(TH_UI_TRADE, 0, 0);
   else want = g->trade_open ? th_mv(TH_UI_CLOSE, 0, 0) : move;
   int target = th_game_target_of(g, want);
   /* a replay plays the recording's presses, not the CPU's: once a control run drops some of them the table goes its own
@@ -261,7 +306,8 @@ void th_game_init(th_game *g, cw_node parent) {
   }
   cw_cursors_set_nodes(bk_select_cursors(g->sel), g->target, TH_TARGETS);
   const th_geo *geo = th_geometry();
-  if (geo->nv != 96 || geo->ne != 132) CW_FATAL("tideholm: the target table expects 96 corners and 132 sides (%d, %d)", geo->nv, geo->ne);
+  if (geo->nv != TH_MAXV || geo->ne != TH_MAXE) CW_FATAL("tideholm: the target table expects %d corners and %d sides (%d, %d)", TH_MAXV, TH_MAXE, geo->nv, geo->ne);
+  g->sail_from = -1;
 }
 
 /* the match on g->map, with its CPUs */
@@ -301,6 +347,7 @@ void th_game_start(th_game *g, uint64_t seed, bool fast, int map, bool setup) {
   for (int t = 0; t < TH_TARGETS; t++) g->tmove[t] = BK_MOVE_NONE, g->ton[t] = false;
   for (int p = 0; p < TH_MAX_PLAYERS; p++) bk_select_place(g->sel, p, -1);
   g->trade_open = false;
+  g->sail_from = -1;
   memset(g->give, 0, sizeof g->give);
   memset(g->get, 0, sizeof g->get);
   g->suggest = BK_MOVE_NONE;
@@ -323,7 +370,7 @@ static int first_person(const th_game *g) {
 }
 static void layout_setup(th_game *g) {
   for (int t = 0; t < TH_TARGETS; t++) g->tmove[t] = BK_MOVE_NONE, g->ton[t] = false;
-  static const int ORDER[TH_MAPS] = { TH_MAP_CLASSIC, TH_MAP_WILD };
+  static const int ORDER[TH_MAPS] = { TH_MAP_CLASSIC, TH_MAP_WILD, TH_MAP_OUTER, TH_MAP_CROSS, TH_MAP_SALTWASTE, TH_MAP_SCATTERED };
   g->opt_cols = 1;
   g->nopts = TH_MAPS;
   for (int i = 0; i < TH_MAPS; i++) put(g, TH_T_OPT0 + i, th_mv(TH_UI_MAP, ORDER[i], 0), true, th_opt_at(i, TH_MAPS, 1));
@@ -372,6 +419,8 @@ static void ui_press(th_game *g, const th_state *s, int turn, bk_move code) {
     memset(g->get, 0, sizeof g->get);
     break;
   case TH_UI_CLOSE: close_trade(g); break;
+  case TH_UI_SAIL: g->sail_from = a; break;
+  case TH_UI_UNSAIL: g->sail_from = -1; break;
   default: CW_FATAL("tideholm: plaque code %d", k);
   }
   g->ui_presses++;
@@ -392,6 +441,7 @@ void th_game_tick(th_game *g) {
   int turn = bk_match_turn(g->match);
   cw_shell_set_turn(turn); /* hot seats: the free pads drive the seat whose turn it is */
   if (g->trade_open && (s->phase != TH_PH_MAIN || turn != s->turn)) close_trade(g);
+  if (g->sail_from >= 0 && (s->phase != TH_PH_MAIN || turn != s->turn || s->sailed || !th_ship_movable(s, s->turn, g->sail_from))) close_sail(g);
   if (g->targets_for != bk_match_log_next(g->match) || g->ui_for != g->ui_ver) layout_targets(g);
   /* CPUs press first (the whole seat each tick), then the rules read every seat alike */
   for (int p = 0; p < g->players; p++)
@@ -421,6 +471,7 @@ void th_game_tick(th_game *g) {
       g->decisions++;
       g->kinds_done[turn][k] = true;
       if (k == TH_MV_OFFER || k == TH_MV_BANK) close_trade(g);
+      close_sail(g);
       if (g->cpu[turn]) {
         g->cpu_moves++;
         if (k == TH_MV_OFFER) g->offers_cpu++, g->offers_cpu_to_people += !g->cpu[th_mv_a(m)];
@@ -429,6 +480,7 @@ void th_game_tick(th_game *g) {
     }
   } else if (e.kind == BK_SEL_BACK && !g->cpu[turn]) {
     if (g->trade_open) close_trade(g);
+    else if (g->sail_from >= 0) close_sail(g);
     else if (bk_match_can_undo(g->match) && bk_match_undo(g->match)) g->undos++;
   }
   if (g->targets_for != bk_match_log_next(g->match) || g->ui_for != g->ui_ver) layout_targets(g);

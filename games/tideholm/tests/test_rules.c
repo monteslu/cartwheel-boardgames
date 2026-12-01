@@ -72,7 +72,7 @@ static const char *invariant_error(const th_state *s) {
       if (tot > DECK[k]) return "too many of a chart";
     } else if (tot != DECK[k]) return "privateers or landmarks made or lost";
   }
-  int ham[TH_MAX_PLAYERS] = { 0 }, town[TH_MAX_PLAYERS] = { 0 }, path[TH_MAX_PLAYERS] = { 0 };
+  int ham[TH_MAX_PLAYERS] = { 0 }, town[TH_MAX_PLAYERS] = { 0 }, path[TH_MAX_PLAYERS] = { 0 }, ship[TH_MAX_PLAYERS] = { 0 };
   for (int v = 0; v < G->nv; v++) {
     if (!s->vbuild[v]) {
       if (s->vowner[v] != -1) return "an owner on an empty corner";
@@ -85,23 +85,45 @@ static const char *invariant_error(const th_state *s) {
     if (s->vbuild[v] == TH_B_HAMLET) ham[s->vowner[v]]++;
     else town[s->vowner[v]]++;
   }
-  for (int e = 0; e < G->ne; e++)
-    if (s->eowner[e] >= 0) {
+  for (int e = 0; e < G->ne; e++) {
+    if (s->eowner[e] < 0) {
+      if (s->ship[e]) return "a ship mark on an empty side";
+      continue;
+    }
+    if (s->ship[e]) {
+      if (!th_edge_sea(s, e)) return "a ship on dry land";
+      if (s->ship[e] == 2 && s->eowner[e] != s->turn) return "another seat's ship still new";
+      ship[s->eowner[e]]++;
+    } else {
       if (!th_edge_land(s, e)) return "a path out at sea";
       path[s->eowner[e]]++;
     }
+  }
   for (int p = 0; p < n; p++) {
     if (ham[p] + town[p] != TH_HAMLETS - s->p[p].hamlets_left + (TH_TOWNS - s->p[p].towns_left)) return "hamlet supply does not match the board";
     if (town[p] != TH_TOWNS - s->p[p].towns_left) return "town supply does not match the board";
     if (path[p] != TH_PATHS - s->p[p].paths_left) return "path supply does not match the board";
+    if (ship[p] != (th_sea_map(s) ? TH_SHIPS : 0) - s->p[p].ships_left) return "ship supply does not match the board";
+    /* the island bonus matches the foreign islands settled */
+    int nis = 0, want = 0;
+    for (int i = 0; i < TH_ISLES; i++) nis += (s->p[p].isles >> i) & 1;
+    if (s->p[p].isles & s->p[p].home) return "an island both home and foreign";
+    if (TH_MAP_DEFS[s->map].bonus == TH_BONUS_ONCE) want = nis ? 1 : 0;
+    else if (TH_MAP_DEFS[s->map].bonus == TH_BONUS_GROW) want = nis ? 1 + 2 * (nis - 1) : 0;
+    if (s->p[p].bonus != want) return "an island bonus that does not match the islands settled";
+    uint8_t built = 0; /* every island marked (home or foreign) holds a building of the seat's, and every building's island is marked */
+    for (int v = 0; v < G->nv; v++)
+      if (s->vowner[v] == p && th_vertex_isle(s, v) >= 0) built = (uint8_t)(built | 1u << th_vertex_isle(s, v));
+    if (built != (s->p[p].isles | s->p[p].home)) return "islands marked that do not match the seat's buildings";
     if (s->p[p].path_len != th_longest_path(s, p)) return "a stale path length";
   }
   if (s->longest >= 0 && s->p[s->longest].path_len < 5) return "Longest Path held under five";
   if (s->fleet >= 0 && s->p[s->fleet].played_privateers < 3) return "Largest Fleet held under three";
   if (s->corsair < 0 || !th_land(s, s->corsair)) return "the corsair off the land";
+  if (th_sea_map(s) ? !th_sea(s, s->pirate) : s->pirate != -1) return "the pirate off the sea";
   if (s->phase == TH_PH_OVER) {
     if (s->winner < 0 || s->winner >= n) return "over without a winner";
-    if (s->turns < TH_TURN_CAP && th_points(s, s->winner) < TH_WIN) return "a winner under ten points";
+    if (s->turns < TH_TURN_CAP && th_points(s, s->winner) < th_win(s)) return "a winner under the target";
   }
   return NULL;
 }
@@ -119,34 +141,87 @@ static int adjacent_hot(const th_state *s) {
   }
   return bad;
 }
+static int letter_kind(char ch) { return ch == 't' ? 1 : ch == 'c' ? 2 : ch == 'k' ? 3 : ch == 's' ? 4 : ch == 'b' ? 5 : ch == 'd' ? 6 : -1; }
 static const char *island_error(const th_state *s) {
-  int kinds[7] = { 0 }, numbers = 0, coast = 0;
+  const th_map *m = &TH_MAP_DEFS[s->map];
+  int kinds[8] = { 0 }, want[8] = { 0 }, numbers = 0, want_numbers = 0, coast = 0;
+  for (int p = 0; p < TH_POOLS; p++) {
+    if (!m->pool[p]) continue;
+    for (const char *c = m->pool[p]; *c; c++) want[letter_kind(*c)]++;
+    for (const char *t = m->tokens[p]; *t; t++) want_numbers += (*t != ' ' && (t[1] == ' ' || !t[1]));
+  }
+  for (int r = 0; r < 7 && m->rows[0]; r++)
+    for (const char *c = m->rows[r]; *c; c++) want[6] += *c == 'D';
   for (int c = 0; c < TH_CELLS; c++) {
     kinds[s->terrain[c]]++;
     if (s->number[c]) numbers++;
-    if (s->number[c] && (s->terrain[c] == TH_T_SEA || s->terrain[c] == TH_T_DUNES)) return "a number on sea or dunes";
+    if (s->number[c] && (!th_land(s, c) || s->terrain[c] == TH_T_DUNES)) return "a number on sea or dunes";
   }
-  if (kinds[1] != 4 || kinds[2] != 3 || kinds[3] != 4 || kinds[4] != 4 || kinds[5] != 3 || kinds[6] != 1) return "the wrong mix of lands";
-  if (numbers != 18) return "not 18 number tokens";
+  for (int k = 1; k <= 6; k++)
+    if (kinds[k] != want[k]) return "the wrong mix of lands";
+  if (numbers != want_numbers) return "not the map's number tokens";
   if (adjacent_hot(s)) return "a 6 or 8 beside another";
   if (s->terrain[s->corsair] != TH_T_DUNES) return "the corsair not on the dunes at the start";
-  /* the land is one piece */
-  int seen[TH_CELLS] = { 0 }, stack[TH_CELLS], sp = 0, reached = 0;
-  for (int c = 0; c < TH_CELLS && !sp; c++)
-    if (th_land(s, c)) stack[sp++] = c, seen[c] = 1;
-  while (sp) {
-    int c = stack[--sp];
-    reached++;
-    for (int e = 0; e < 6; e++) {
-      int edge = G->cell_e[c][e];
-      int o = G->e_cell[edge][0] == c ? G->e_cell[edge][1] : G->e_cell[edge][0];
-      if (o >= 0 && th_land(s, o) && !seen[o]) seen[o] = 1, stack[sp++] = o;
+  if (!m->sea) {
+    /* the land is one piece */
+    int seen[TH_CELLS] = { 0 }, stack[TH_CELLS], sp = 0, reached = 0;
+    for (int c = 0; c < TH_CELLS && !sp; c++)
+      if (th_land(s, c)) stack[sp++] = c, seen[c] = 1;
+    while (sp) {
+      int c = stack[--sp];
+      reached++;
+      for (int e = 0; e < 6; e++) {
+        int edge = G->cell_e[c][e];
+        int o = G->e_cell[edge][0] == c ? G->e_cell[edge][1] : G->e_cell[edge][0];
+        if (o >= 0 && th_land(s, o) && !seen[o]) seen[o] = 1, stack[sp++] = o;
+      }
     }
+    if (reached != TH_LAND) return "the island is in pieces";
+  } else {
+    int size[TH_ISLES] = { 0 };
+    for (int c = 0; c < TH_CELLS; c++) {
+      if (!th_land(s, c)) continue;
+      if (s->isle[c] < 0) {
+        if (s->terrain[c] != TH_T_DUNES) return "a land of no island";
+        continue;
+      }
+      size[s->isle[c]]++;
+      for (int e = 0; e < 6; e++) {
+        int edge = G->cell_e[c][e];
+        int o = G->e_cell[edge][0] == c ? G->e_cell[edge][1] : G->e_cell[edge][0];
+        if (o >= 0 && th_land(s, o) && s->isle[o] >= 0 && s->isle[o] != s->isle[c]) return "two islands touch";
+      }
+    }
+    if (m->land == NULL) { /* a laid-out map: the cells are its rows, every game */
+      for (int r = -3; r <= 3; r++)
+        for (int x = -6; x <= 6; x++) {
+          if (((x - r) % 2 + 2) % 2) continue;
+          int c = th_cell_at((x - r) / 2, r);
+          char ch = m->rows[r + 3][x + 6];
+          bool land = ch >= '0' && ch <= '7';
+          if (land != (th_land(s, c) && s->isle[c] >= 0)) return "a cell not as the map's rows lay it";
+          if ((ch == 'D') != (th_land(s, c) && s->isle[c] < 0)) return "dunes of no island not as the map's rows lay them";
+          if (land && s->isle[c] != ch - '0') return "a land on the wrong island";
+          if ((ch == '~' || ch == 'P') != th_sea(s, c)) return "a sea cell not as the map's rows lay it";
+        }
+    } else { /* scattered: four islands of 7, 6, 5 and 5 */
+      if (s->isles != 4 || size[0] != 7 || size[1] != 6 || size[2] != 5 || size[3] != 5) return "not four islands of 7, 6, 5 and 5";
+    }
+    int board = 0;
+    for (int c = 0; c < TH_CELLS; c++) board += s->terrain[c] != TH_T_OFF;
+    if (board != 45) return "not the 45-cell board";
+    if (!th_sea(s, s->pirate)) return "the pirate not on the sea";
   }
-  if (reached != TH_LAND) return "the island is in pieces";
   for (int h = 0; h < TH_HARBOURS; h++) {
     int e = s->harbour_edge[h];
     if (th_land(s, G->e_cell[e][0]) == th_land(s, G->e_cell[e][1])) return "a harbour off the coast";
+    if (m->sea && !th_sea(s, G->e_cell[e][0]) && !th_sea(s, G->e_cell[e][1])) return "a harbour facing no sea a ship can reach";
+    if (m->sea)
+      for (int g = 0; g < h; g++) {
+        int e2 = s->harbour_edge[g];
+        int c1 = th_sea(s, G->e_cell[e][0]) ? G->e_cell[e][0] : G->e_cell[e][1], c2 = th_sea(s, G->e_cell[e2][0]) ? G->e_cell[e2][0] : G->e_cell[e2][1];
+        if (c1 == c2) return "two harbours' landings in one sea cell";
+      }
     if (s->harbour[G->e_v[e][0]] != s->harbour_kind[h]) return "a harbour's corner without its kind";
     coast++;
   }
@@ -168,7 +243,7 @@ static const char *island_error(const th_state *s) {
 }
 
 static void test_geometry(void) {
-  CHECK(G->nv == 96 && G->ne == 132, "corners %d (96), sides %d (132)", G->nv, G->ne);
+  CHECK(G->nv == 150 && G->ne == 210, "corners %d (150), sides %d (210)", G->nv, G->ne);
   int bad = 0;
   for (int c = 0; c < TH_CELLS; c++)
     for (int i = 0; i < 6; i++)
@@ -206,6 +281,24 @@ done:
   for (int x = 0; x < TH_CELLS; x++)
     if (c.terrain[x] == 1) { c.terrain[x] = 2; break; }
   CONTROL(island_error(&c) != NULL, "a pinewood turned to clay is refused (%s)", island_error(&c));
+  if (TH_MAP_DEFS[MAP].sea) { /* a second harbour moved to face the first one's sea cell */
+    c = a;
+    int moved = -1, other = -1;
+    for (int h0 = 0; h0 < TH_HARBOURS && moved < 0; h0++) {
+      int e0 = c.harbour_edge[h0], sea0 = th_sea(&c, G->e_cell[e0][0]) ? G->e_cell[e0][0] : G->e_cell[e0][1];
+      for (int i = 0; i < 6 && moved < 0; i++) {
+        int e = G->cell_e[sea0][i], o = G->e_cell[e][0] == sea0 ? G->e_cell[e][1] : G->e_cell[e][0];
+        if (e != e0 && o >= 0 && th_land(&c, o)) moved = e, other = (h0 + 1) % TH_HARBOURS;
+      }
+    }
+    if (moved >= 0) {
+      int e1 = c.harbour_edge[other];
+      c.harbour[G->e_v[e1][0]] = c.harbour[G->e_v[e1][1]] = 0;
+      c.harbour_edge[other] = (uint8_t)moved;
+      c.harbour[G->e_v[moved][0]] = c.harbour[G->e_v[moved][1]] = c.harbour_kind[other];
+    }
+    CONTROL(moved >= 0 && island_error(&c) != NULL, "two harbours' landings in one sea cell are refused (%s)", island_error(&c));
+  }
   if (MAP == TH_MAP_CLASSIC) { /* a land cell moved off the hexagon: not the classic island */
     c = a;
     int in = -1, out = -1;
@@ -514,6 +607,223 @@ static void test_longest(void) {
   printf("ok   Longest Path goes to a run of five\n");
 }
 
+/* ── the sea maps: ships, sailing, the pirate, the island bonus, Longest Path with ships ── */
+static int sea_side_at(const th_state *s, int v, int not_e) {
+  for (int i = 0; i < 3; i++) {
+    int e = G->v_edge[v][i];
+    if (e >= 0 && e != not_e && s->eowner[e] < 0 && th_edge_sea(s, e) && (s->pirate < 0 || (G->e_cell[e][0] != s->pirate && G->e_cell[e][1] != s->pirate))) return e;
+  }
+  return -1;
+}
+static bool free_spot(const th_state *s, int v) { /* the distance rule only */
+  if (s->vbuild[v] || !th_vertex_land(s, v)) return false;
+  for (int i = 0; i < 3; i++)
+    if (G->v_nbr[v][i] >= 0 && s->vbuild[G->v_nbr[v][i]]) return false;
+  return true;
+}
+static int other_end(int e, int v) { return G->e_v[e][0] == v ? G->e_v[e][1] : G->e_v[e][0]; }
+static void put_hamlet(th_state *s, int seat, int v) {
+  s->vbuild[v] = TH_B_HAMLET, s->vowner[v] = (int8_t)seat, s->p[seat].hamlets_left--;
+  int i = th_vertex_isle(s, v);
+  if (i >= 0) s->p[seat].home = (uint8_t)(s->p[seat].home | 1u << i);
+}
+/* a corner on island isle (or any island when isle < 0) where a hamlet may stand (distance rule) with a free sea side, away from piece */
+static int coastal_corner(const th_state *s, int isle) {
+  for (int v = 0; v < G->nv; v++)
+    if (th_vertex_land(s, v) && free_spot(s, v) && (isle < 0 || th_vertex_isle(s, v) == isle) && sea_side_at(s, v, -1) >= 0) {
+      int e = sea_side_at(s, v, -1), w = other_end(e, v);
+      if (sea_side_at(s, w, e) >= 0 && sea_side_at(s, v, e) >= 0) return v; /* room for a line of two, and a second way out to sail to */
+    }
+  return -1;
+}
+
+static void test_sea(void) {
+  th_state s0;
+  th_setup(&s0, 3, 91, MAP);
+  /* the setup: on a map that keeps it home, no setup hamlet off island 0; a ship may go out beside a coastal one */
+  if (TH_MAP_DEFS[MAP].home_only) {
+    int off = -1;
+    for (int v = 0; v < G->nv && off < 0; v++)
+      if (th_vertex_land(&s0, v) && th_vertex_isle(&s0, v) > 0) off = v;
+    CONTROL(off >= 0 && !listed(&s0, th_mv(TH_MV_HAMLET, off, 0)), "a setup hamlet on an outer island is refused (corner %d)", off);
+  }
+  {
+    th_state t = s0;
+    int v = coastal_corner(&t, TH_MAP_DEFS[MAP].home_only ? 0 : -1);
+    CHECK(v >= 0 && listed(&t, th_mv(TH_MV_HAMLET, v, 0)), "a coastal setup hamlet is offered");
+    play(&t, th_mv(TH_MV_HAMLET, v, 0));
+    int e = sea_side_at(&t, v, -1);
+    CHECK(listed(&t, th_mv(TH_MV_SHIP, e, 0)), "the setup offers a ship beside a coastal hamlet");
+    play(&t, th_mv(TH_MV_SHIP, e, 0));
+    CHECK(t.eowner[e] == 0 && t.ship[e] == 1 && t.p[0].ships_left == TH_SHIPS - 1 && t.p[0].paths_left == TH_PATHS, "a setup ship is laid, not a path");
+  }
+  printf("ok   setup: home island only where the map says, a ship may stand in for the first path\n");
+
+  /* ships: cost, sea sides only, joined to the seat's building or ship, never to a bare path */
+  th_state s = s0;
+  s.phase = TH_PH_MAIN, s.turn = 0;
+  int v = coastal_corner(&s, TH_MAP_DEFS[MAP].home_only ? 0 : -1);
+  put_hamlet(&s, 0, v);
+  int e1 = sea_side_at(&s, v, -1);
+  put_res(&s, 0, 1, 0, 1, 0, 0);
+  CHECK(listed(&s, th_mv(TH_MV_SHIP, e1, 0)), "a ship is offered beside the hamlet with timber and kelp");
+  int land_side = -1;
+  for (int i = 0; i < 3; i++) {
+    int e = G->v_edge[v][i];
+    if (e >= 0 && !th_edge_sea(&s, e)) land_side = e;
+  }
+  if (land_side >= 0) CONTROL(!th_ship_ok(&s, 0, land_side, -1), "a ship on a side with land on both hands is refused");
+  play(&s, th_mv(TH_MV_SHIP, e1, 0));
+  CHECK(th_cards(&s, 0) == 0 && s.ship[e1] == 2 && s.p[0].ships_left == TH_SHIPS - 1, "a ship costs timber and kelp and is new this turn");
+  CONTROL(!listed(&s, th_mv(TH_MV_SHIP, sea_side_at(&s, other_end(e1, v), e1), 0)), "a ship with no cards is refused");
+  int w = other_end(e1, v), e2 = sea_side_at(&s, w, e1);
+  CHECK(th_ship_ok(&s, 0, e2, -1), "a ship joins the end of the seat's ship line");
+  CONTROL(!th_ship_ok(&s, 1, e2, -1), "another seat cannot join that line");
+  bool path_off = true;
+  for (int i = 0; i < 3; i++) {
+    int e = G->v_edge[w][i];
+    if (e >= 0 && e != e1 && th_edge_land(&s, e) && th_path_ok(&s, 0, e)) path_off = false;
+  }
+  CONTROL(path_off, "a path does not join a ship at a corner without the seat's building");
+  printf("ok   ships cost timber and kelp, lie only on sea sides, join the seat's building or ship, never a bare path\n");
+
+  /* sailing: not the turn it was built; once a turn; the open end only; never beside the pirate */
+  CONTROL(!th_ship_movable(&s, 0, e1), "a ship built this turn does not sail");
+  s.ship[e1] = 1;
+  CHECK(th_ship_movable(&s, 0, e1), "a ship at the open end of its line may sail");
+  int to = -1;
+  for (int e = 0; e < G->ne && to < 0; e++)
+    if (e != e1 && th_ship_ok(&s, 0, e, e1)) to = e;
+  CHECK(to >= 0 && listed(&s, th_mv(TH_MV_SAIL, e1, to)), "a sail to another place a ship could go is offered");
+  th_state sl = s;
+  play(&sl, th_mv(TH_MV_SAIL, e1, to));
+  CHECK(sl.eowner[e1] < 0 && sl.eowner[to] == 0 && sl.ship[to] && sl.sailed && th_cards(&sl, 0) == 0, "the ship sails for nothing");
+  int back = -1;
+  for (int e = 0; e < G->ne && back < 0; e++)
+    if (th_ship_movable(&sl, 0, e))
+      for (int e3 = 0; e3 < G->ne && back < 0; e3++)
+        if (th_ship_ok(&sl, 0, e3, e)) back = e3;
+  CONTROL(back < 0 || !listed(&sl, th_mv(TH_MV_SAIL, to, back)), "a second sail in one turn is refused");
+  /* a line between two of the seat's buildings has no open end */
+  th_state cl = s;
+  cl.eowner[e2] = 0, cl.ship[e2] = 1, cl.p[0].ships_left--;
+  int far = other_end(e2, w);
+  CHECK(th_ship_movable(&cl, 0, e2) && !th_ship_movable(&cl, 0, e1), "on a line of two the far ship sails, the one at the hamlet does not");
+  cl.vbuild[far] = TH_B_HAMLET, cl.vowner[far] = 0, cl.p[0].hamlets_left--;
+  CONTROL(!th_ship_movable(&cl, 0, e1) && !th_ship_movable(&cl, 0, e2), "a line joining two of the seat's buildings never sails");
+  /* the pirate on a cell beside the ship: it may neither sail nor be joined there */
+  th_state pr = s;
+  int pc = th_sea(&pr, G->e_cell[e1][0]) ? G->e_cell[e1][0] : G->e_cell[e1][1];
+  pr.pirate = (int8_t)pc;
+  CONTROL(!th_ship_movable(&pr, 0, e1), "a ship beside the pirate does not sail");
+  bool blocked = true;
+  for (int i = 0; i < 6; i++) blocked &= !th_ship_ok(&pr, 0, G->cell_e[pc][i], -1);
+  CONTROL(blocked, "no ship is built on a side of the pirate's cell");
+  printf("ok   sailing: once a turn, the open end only, never new, never a closed line, never beside the pirate\n");
+
+  /* the pirate on a 7: it takes from a player with a ship on its cell's sides */
+  th_state ps = s;
+  ps.turn = 1, ps.phase = TH_PH_DICE;
+  put_res(&ps, 0, 2, 2, 0, 0, 0);
+  for (int q = 1; q < ps.players; q++) put_res(&ps, q, 0, 0, 0, 0, 0);
+  play(&ps, th_mv(TH_MV_DICE, 7, 0));
+  CHECK(ps.phase == TH_PH_CORSAIR && listed(&ps, th_mv(TH_MV_PIRATE, pc, 0)), "a 7 offers the pirate's sea cells beside the corsair's lands");
+  CONTROL(!listed(&ps, th_mv(TH_MV_PIRATE, ps.pirate, 0)), "the pirate cannot stay where it is");
+  th_state pt = ps;
+  play(&pt, th_mv(TH_MV_PIRATE, pc, 0));
+  CHECK(pt.pirate == pc && pt.phase == TH_PH_TAKE && pt.steal_from == 0, "the pirate's sailor takes from the ship's owner (phase %d, from %d)", pt.phase, pt.steal_from);
+  play(&pt, th_mv(TH_MV_TAKEN, TH_R_CLAY, 0));
+  CHECK(th_cards(&pt, 0) == 3 && pt.p[1].res[TH_R_CLAY] == 1, "the pirate takes one card");
+  int lonely = -1;
+  for (int c = 0; c < TH_CELLS && lonely < 0; c++) {
+    if (!th_sea(&ps, c) || c == ps.pirate) continue;
+    bool ship = false;
+    for (int i = 0; i < 6; i++) ship |= ps.eowner[G->cell_e[c][i]] >= 0 && ps.ship[G->cell_e[c][i]];
+    if (!ship) lonely = c;
+  }
+  th_state pn = ps;
+  play(&pn, th_mv(TH_MV_PIRATE, lonely, 0));
+  CONTROL(pn.phase == TH_PH_MAIN && th_cards(&pn, 0) == 4, "the pirate on a cell with no ships takes nothing");
+  printf("ok   the pirate: a 7 sails it to a new sea cell, its sailor takes from a ship's owner there\n");
+
+  /* the island bonus: the first hamlet on a foreign island */
+  th_state ib = s;
+  int foreign = -1, isle0 = th_vertex_isle(&ib, v);
+  for (int x = 0; x < G->nv && foreign < 0; x++)
+    if (th_vertex_land(&ib, x) && th_vertex_isle(&ib, x) >= 0 && th_vertex_isle(&ib, x) != isle0 && free_spot(&ib, x) && sea_side_at(&ib, x, -1) >= 0) foreign = x;
+  CHECK(foreign >= 0, "a corner on a foreign island");
+  int fe = sea_side_at(&ib, foreign, -1);
+  ib.eowner[fe] = 0, ib.ship[fe] = 1, ib.p[0].ships_left--; /* a ship line has reached it */
+  put_res(&ib, 0, 1, 1, 1, 1, 0);
+  int pts = th_points(&ib, 0);
+  CHECK(th_bonus_at(&ib, 0, foreign) == 1 && listed(&ib, th_mv(TH_MV_HAMLET, foreign, 0)), "a hamlet on a foreign island is offered with its bonus");
+  play(&ib, th_mv(TH_MV_HAMLET, foreign, 0));
+  CHECK(th_points(&ib, 0) == pts + 2 && ib.p[0].bonus == 1, "the first foreign island scores the hamlet and a bonus point (%d to %d)", pts, th_points(&ib, 0));
+  int home2 = -1;
+  for (int x = 0; x < G->nv && home2 < 0; x++)
+    if (th_vertex_land(&ib, x) && th_vertex_isle(&ib, x) == isle0 && free_spot(&ib, x)) home2 = x;
+  CONTROL(home2 >= 0 && th_bonus_at(&ib, 0, home2) == 0, "a hamlet on the home island scores no bonus");
+  int same = -1, second = -1, fi = th_vertex_isle(&ib, foreign);
+  for (int x = 0; x < G->nv; x++) {
+    if (!th_vertex_land(&ib, x) || !free_spot(&ib, x)) continue;
+    int i = th_vertex_isle(&ib, x);
+    if (i == fi && same < 0) same = x;
+    if (i >= 0 && i != fi && i != isle0 && second < 0) second = x;
+  }
+  CONTROL(same < 0 || th_bonus_at(&ib, 0, same) == 0, "a second hamlet on the same foreign island scores no bonus");
+  if (second >= 0) {
+    int want = TH_MAP_DEFS[MAP].bonus == TH_BONUS_GROW ? 2 : 0;
+    CHECK(th_bonus_at(&ib, 0, second) == want, "a second foreign island scores %d (map rule), got %d", want, th_bonus_at(&ib, 0, second));
+  }
+  char rule[160];
+  th_bonus_rule(MAP, rule, sizeof rule);
+  printf("ok   the island bonus: %s\n", rule);
+
+  /* Longest Path with ships: one run where a path and a ship meet only at the seat's own building */
+  th_state lp = s0;
+  int X = -1, A[3], B[3];
+  for (int x = 0; x < G->nv && X < 0; x++) {
+    if (G->v_nbr[x][2] < 0) continue;
+    int used[TH_MAXV] = { 0 };
+    used[x] = 1;
+    bool ok = true;
+    for (int arm = 0; arm < 2 && ok; arm++) {
+      int at = x;
+      int *chain = arm ? B : A;
+      for (int k = 0; k < 3 && ok; k++) {
+        int nx = -1, ne = -1;
+        for (int i = 0; i < 3; i++) {
+          int n = G->v_nbr[at][i];
+          if (n >= 0 && !used[n]) { nx = n, ne = G->v_edge[at][i]; break; }
+        }
+        if (nx < 0) ok = false;
+        else used[nx] = 1, chain[k] = ne, at = nx;
+      }
+    }
+    if (ok) X = x;
+  }
+  CHECK(X >= 0, "two arms of three sides from one corner");
+  for (int k = 0; k < 3; k++) lp.eowner[A[k]] = 0, lp.ship[A[k]] = 0, lp.eowner[B[k]] = 0, lp.ship[B[k]] = 1;
+  CHECK(th_longest_path(&lp, 0) == 3, "paths and ships meeting at an empty corner are two runs of 3 (got %d)", th_longest_path(&lp, 0));
+  lp.vowner[X] = 0, lp.vbuild[X] = TH_B_HAMLET;
+  CHECK(th_longest_path(&lp, 0) == 6, "joined at the seat's hamlet they are one run of 6 (got %d)", th_longest_path(&lp, 0));
+  lp.vowner[X] = 1;
+  CONTROL(th_longest_path(&lp, 0) == 3, "a rival's hamlet there cuts it to 3");
+  lp.vowner[X] = -1, lp.vbuild[X] = 0;
+  for (int k = 0; k < 3; k++) lp.ship[B[k]] = 0;
+  CONTROL(th_longest_path(&lp, 0) == 6, "six paths in a row are one run of 6 without a hamlet");
+  printf("ok   Longest Path counts paths and ships together, joined only at the seat's own building\n");
+
+  /* a Causeway on a sea map lays ships too */
+  th_state cw = s;
+  cw.ship[e1] = 1, cw.chart_played = 0, cw.p[0].charts[TH_C_CAUSEWAY] = 1, cw.deck[TH_C_CAUSEWAY]--;
+  play(&cw, th_mv(TH_MV_PLAY, TH_C_CAUSEWAY, 0));
+  CHECK(cw.phase == TH_PH_FREE_PATH && listed(&cw, th_mv(TH_MV_SHIP, e2, 0)), "a Causeway offers free ships on a sea map");
+  play(&cw, th_mv(TH_MV_SHIP, e2, 0));
+  CHECK(cw.eowner[e2] == 0 && th_cards(&cw, 0) == 0, "a free ship costs nothing");
+  printf("ok   a Causeway lays paths or ships free\n");
+}
+
 typedef bk_move (*policy_fn)(const th_state *s, const bk_move *mv, int n, cw_rng *rng, void *ctx);
 static bk_move pol_mixed(const th_state *s, const bk_move *mv, int n, cw_rng *rng, void *ctx) {
   (void)ctx;
@@ -567,7 +877,7 @@ static result run_game(int players, uint64_t seed, policy_fn pol, void *ctx, boo
   const th_state *s = bk_match_state(m);
   r.winner = s->winner, r.moves = s->moves, r.turns = s->turns, r.hash = bk_match_hash(m);
   for (int k = 1; k < TH_MV_KINDS; k++) r.kinds += kinds[k];
-  if (r.ok && (s->phase != TH_PH_OVER || s->winner < 0 || th_points(s, s->winner) < TH_WIN)) {
+  if (r.ok && (s->phase != TH_PH_OVER || s->winner < 0 || th_points(s, s->winner) < th_win(s))) {
     fprintf(stderr, "seed %llu: no legal winner (turns %d, points %d)\n", (unsigned long long)seed, s->turns, s->winner >= 0 ? th_points(s, s->winner) : -1);
     r.ok = false;
   }
@@ -587,6 +897,7 @@ int main(int argc, char **argv) {
   test_charts();
   test_trades();
   test_longest();
+  if (TH_MAP_DEFS[MAP].sea) test_sea();
   /* invariants: a mutated state must be caught */
   {
     th_state s = set_up(3, 61);

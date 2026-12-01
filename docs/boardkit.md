@@ -155,9 +155,11 @@ pointer's second button, or a finger held still) enlarges it in the middle of th
   (`bk_tip_title`, `bk_tip_line`), its kind, and its face (`bk_tip_card(text, face)` for a `bk_card` face, which
   the kit draws big with the game's own painter, crisp at any size; or `text->face`, a function that draws it
   into a rectangle). Plain words for players: no internal names, no coordinates.
+  A game whose things differ by mode or map (a board with a sea and one without) swaps the list with
+  `bk_tip_set_kinds(tip, kinds)` when the mode changes; the sweep's "every kind seen" starts over for the new list.
 - Things are the select targets (thing = target index, every target, legal now or not; `absent` for one not on
   the table now) and HUD regions the game names each frame with `bk_tip_region(tip, id, rect)` (thing =
-  `BK_TIP_REGION + id`), which only the pointer reaches.
+  `BK_TIP_REGION + id`, up to `BK_TIP_REGIONS_MAX` (512) a frame), which only the pointer reaches.
 - Each frame, in the HUD's 2D pass, last: the regions, `bk_tip_keepout` for the person's own key information (their
   seat panel or hand), then `bk_tip_draw(tip, sel, seat, dt)` with the person's seat (-1 on a CPU's turn: the
   pointer alone). The pad cursor or the pointer, whichever moved last, picks the thing; the box shows at once and

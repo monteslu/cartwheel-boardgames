@@ -1,5 +1,6 @@
 /* Tideholm match: seats, the match sequencer, CPU seats and the input that turns presses into moves. Every choice is a
- * cursor target: a land hex (the corsair), a corner (a hamlet or a town), a side (a path), or a plaque on the right of
+ * cursor target: a land hex (the corsair) or a sea cell (the pirate), a corner (a hamlet or a town), a side (a path), a
+ * ship's place on a side (a ship to build, a ship to sail and where it sails to), or a plaque on the right of
  * the table (roll, draw a chart, play a chart, trade, end the turn, answer an offer, give back or pick a card). The
  * trade plaques build an offer card by card (what you give, what you want) before it goes to a player or the bank;
  * that composing is the table's own state, driven by presses only, so a recording replays it. Everything here runs in
@@ -17,13 +18,15 @@
 enum {
   TH_T_CELL0 = 0,
   TH_T_VERT0 = TH_T_CELL0 + TH_CELLS,
-  TH_T_EDGE0 = TH_T_VERT0 + 96,
-  TH_T_OPT0 = TH_T_EDGE0 + 132,
+  TH_T_EDGE0 = TH_T_VERT0 + TH_MAXV,
+  TH_T_SHIP0 = TH_T_EDGE0 + TH_MAXE, /* a ship's place on a side: on a coast it lies out on the water, apart from the path's */
+  TH_T_OPT0 = TH_T_SHIP0 + TH_MAXE,
   TH_TARGETS = TH_T_OPT0 + TH_OPTS,
 };
 
 /* the plaques' own codes (not rules moves): the trade composer's steps */
-enum { TH_UI_TRADE = 100, TH_UI_GIVE, TH_UI_GET, TH_UI_CLEAR, TH_UI_CLOSE, TH_UI_MAP /* a: the map, on the setup card */ };
+enum { TH_UI_TRADE = 100, TH_UI_GIVE, TH_UI_GET, TH_UI_CLEAR, TH_UI_CLOSE, TH_UI_MAP /* a: the map, on the setup card */,
+       TH_UI_SAIL /* a: the ship picked to sail (its side) */, TH_UI_UNSAIL /* leave it where it is */ };
 
 typedef struct th_game {
   bk_match *match;
@@ -40,6 +43,7 @@ typedef struct th_game {
   int ui_ver, ui_for;          /* the composer's change count, and the one the targets show */
   /* the trade composer (the seat to move's, in its main phase) */
   bool trade_open;
+  int sail_from;               /* the ship picked to sail (its side), -1 none: its places to go are lit */
   /* the setup card: the island's map is chosen before the match (a new match is dealt on the map chosen) */
   int map;
   bool setup_open;

@@ -1,6 +1,7 @@
 // Tideholm played through romdev on GL and on WebGPU, with pictures to look at.
 //
-//   node tests/tideholm-play.mjs [--gpu gl|webgpu|gl,webgpu] [--out out/tideholm]
+//   node tests/tideholm-play.mjs [--gpu gl|webgpu|gl,webgpu] [--out out/tideholm] [--map wild|outer|cross|saltwaste|scattered]
+//   (--map: the map the pointer picks on the setup card, Wild coast by default; a sea map plays the same checks there)
 //
 // One run per GPU (seats: a person on pad 1 and two Normal CPUs, seed 7):
 //   - the title (a load of its own, no switch): "How to play" and "Credits" open their pages (the shell's screen 6)
@@ -32,6 +33,10 @@ mkdirSync(OUT, { recursive: true });
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; };
 const PH = { SETUP_HAMLET: 0, SETUP_PATH: 1, ROLL: 2, MAIN: 8, OVER: 13 };
+const MAPS = ['wild', 'classic', 'outer', 'cross', 'saltwaste', 'scattered']; /* rules.h TH_MAP_* */
+const mapIdx = argv.indexOf('--map');
+const MAP = MAPS.indexOf(mapIdx >= 0 ? argv[mapIdx + 1] : 'wild');
+if (MAP < 0) { console.error(`--map: one of ${MAPS.join(', ')}`); process.exit(2); }
 
 const tapB = (frame, button, len = 3) => ({ frame, buttons: [button], until: frame + len });
 
@@ -83,7 +88,7 @@ async function play(gpu, { control = '' } = {}) {
     await shot('0-setup');
     {
       const kk = (h.loaded.fbWidth || 1280) / 1280;
-      const wild = s.target_code.findIndex((c) => c === 105000);
+      const wild = s.target_code.findIndex((c) => c === 105000 + MAP);
       const wx = s.tpx[2 * wild], wy = s.tpx[2 * wild + 1];
       const tapw = async () => {
         await call('input', { op: 'pointer', x: Math.round(wx * kk), y: Math.round(wy * kk), left: true }, h.session);
@@ -95,7 +100,7 @@ async function play(gpu, { control = '' } = {}) {
       await tapw();
       await h.step(20);
       s = await st();
-      check(wild >= 0 && s.setup === 0 && s.map === 0 && s.map_picks === 1, `${gpu}: two taps on Wild coast deal the wild island (setup ${s.setup}, map ${s.map}, picks ${s.map_picks})`);
+      check(wild >= 0 && s.setup === 0 && s.map === MAP && s.map_picks === 1, `${gpu}: two taps on the ${MAPS[MAP]} plaque deal that map (setup ${s.setup}, map ${s.map}, picks ${s.map_picks})`);
     }
     check(s.help === 1 && s.phase === PH.SETUP_HAMLET && s.turn === 0, `${gpu}: the how-to-play card is up, seat 1 to place a hamlet (help ${s.help}, phase ${s.phase}, turn ${s.turn})`);
     await shot('1-help');
@@ -139,7 +144,7 @@ async function play(gpu, { control = '' } = {}) {
       s = await st();
       if (s.phase === PH.OVER || (s.pad_moves >= 25 && undone && ghostShot)) break;
       if (s.turn !== 0) { await h.step(60); continue; }
-      if (!ghostShot && s.phase >= PH.ROLL && s.ghost_shown > 0 && s.turns >= 2 && s.target < 265 && s.target_code[s.target] >= 1000) { await h.step(4); await shot('3-ghost'); ghostShot = true; }
+      if (!ghostShot && s.phase >= PH.ROLL && s.ghost_shown > 0 && s.turns >= 2 && s.target_code[s.target] >= 1000 && s.target_code[s.target] < 100000) { await h.step(4); await shot('3-ghost'); ghostShot = true; }
       if (s.phase === PH.SETUP_PATH && !undone && s.decisions >= 2) {
         await press('east');
         const t = await st();

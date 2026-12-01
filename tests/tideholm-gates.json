@@ -244,5 +244,253 @@
       "th.tip_rules_missing": 0
     },
     "note": "the rules in words: every chart (in a hand, and its play plaque) and every harbour says in its tooltip and close look exactly what it does, in the words the rules make from their own chart and harbour data (every number from it), not just its name and face. Control: the Levy chart's words emptied, which must fail"
+  },
+  {
+    "name": "tideholm-cpu-game-outer",
+    "app": "tideholm_auto",
+    "frames": 6000,
+    "env": {
+      "TIDEHOLM_SEATS": "c1,c2,c0",
+      "TIDEHOLM_MAP": "outer"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "th.games_done",
+      "th.decisions",
+      "th.cpu_moves",
+      "th.pad_moves",
+      "th.winner",
+      "th.vp",
+      "th.hash",
+      "th.first_over"
+    ],
+    "expect": {
+      "th.games_done": 1,
+      "th.pad_moves": 0
+    },
+    "note": "the self-playing cart on the Outer Isles (a home island of 19 and three small outer isles, 13 points to win, one island bonus point at most): 3 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target; a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
+  },
+  {
+    "name": "tideholm-cpu-game-cross",
+    "app": "tideholm_auto",
+    "frames": 6000,
+    "env": {
+      "TIDEHOLM_SEATS": "c1,c2,c0,c1",
+      "TIDEHOLM_MAP": "cross"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "th.games_done",
+      "th.decisions",
+      "th.cpu_moves",
+      "th.pad_moves",
+      "th.winner",
+      "th.vp",
+      "th.hash",
+      "th.first_over"
+    ],
+    "expect": {
+      "th.games_done": 1,
+      "th.pad_moves": 0
+    },
+    "note": "the self-playing cart on the Crosswater (four islands round a cross of water, the setup on any one or two of them, 12 points, one bonus point for the first foreign island and two for each after): 4 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target; a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
+  },
+  {
+    "name": "tideholm-cpu-game-saltwaste",
+    "app": "tideholm_auto",
+    "frames": 6000,
+    "env": {
+      "TIDEHOLM_SEATS": "c1,c2,c0",
+      "TIDEHOLM_MAP": "saltwaste"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "th.games_done",
+      "th.decisions",
+      "th.cpu_moves",
+      "th.pad_moves",
+      "th.winner",
+      "th.vp",
+      "th.hash",
+      "th.first_over"
+    ],
+    "expect": {
+      "th.games_done": 1,
+      "th.pad_moves": 0
+    },
+    "note": "the self-playing cart on the Saltwaste (a big island cut by a belt of dunes, a far coast past it and two islets, 12 points, one bonus point at most): 3 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target; a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
+  },
+  {
+    "name": "tideholm-cpu-game-scattered",
+    "app": "tideholm_auto",
+    "frames": 6000,
+    "env": {
+      "TIDEHOLM_SEATS": "c1,c2,c0,c1",
+      "TIDEHOLM_MAP": "scattered"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "th.games_done",
+      "th.decisions",
+      "th.cpu_moves",
+      "th.pad_moves",
+      "th.winner",
+      "th.vp",
+      "th.hash",
+      "th.first_over"
+    ],
+    "expect": {
+      "th.games_done": 1,
+      "th.pad_moves": 0
+    },
+    "note": "the self-playing cart on the Scattered Sea (four islands scattered at random each game, 12 points, one bonus point at most): 4 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target; a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
+  },
+  {
+    "name": "tideholm-newcomer-sea",
+    "app": "tideholm",
+    "frames": 14000,
+    "env": {
+      "TIDEHOLM_SEATS": "p,c0,c0",
+      "TIDEHOLM_SEED": "24",
+      "TIDEHOLM_FAST": "1",
+      "TIDEHOLM_NEWCOMER": "1",
+      "TIDEHOLM_MAP": "cross"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "input": "tideholm-newcomer-sea.json",
+    "controlInput": "tideholm-newcomer-sea-control.json",
+    "fields": [
+      "th.games_done",
+      "th.decisions",
+      "th.pad_moves",
+      "th.cpu_moves",
+      "th.kinds_missing",
+      "th.pad_kinds",
+      "th.hash",
+      "th.first_over"
+    ],
+    "expect": {
+      "th.games_done": 1,
+      "th.kinds_missing": 0
+    },
+    "note": "a newcomer on one pad against two Easy CPUs on the Crosswater sea map, using only what the screen offers: the confirm every 20 frames, which closes the how-to-play card and then takes whatever the cursor starts on (the newcomer switch starts it on a kind of move not made yet; a trade walks the cursor through the trade table, a sail through the ship and then where it goes). The game ends with a legal winner and by then the newcomer has made every kind of move, the sea's too: ships, a sail and the pirate, besides hamlets, paths, a town, rolls, charts, trades, offers and answers, giving back, the corsair, whom to rob and picks (th.kinds_missing 0). Control: the same presses on the back action, so no game is played"
+  },
+  {
+    "name": "tideholm-idle-seat-sea",
+    "app": "tideholm",
+    "frames": 600,
+    "env": {
+      "TIDEHOLM_SEATS": "c1,p",
+      "TIDEHOLM_SEED": "7",
+      "TIDEHOLM_MAP": "outer"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "controlEnv": {
+      "TIDEHOLM_SEATS": "p,c1",
+      "TIDEHOLM_SEED": "7",
+      "TIDEHOLM_MAP": "outer"
+    },
+    "fields": [
+      "th.decisions",
+      "th.cpu_moves",
+      "th.turn",
+      "th.help"
+    ],
+    "expect": {
+      "th.decisions": 2,
+      "th.cpu_moves": 2,
+      "th.turn": 1,
+      "th.help": 1
+    },
+    "note": "on the Outer Isles sea map, a CPU (Normal) first and a person who never touches the pad: the CPU places its hamlet and its path or ship under the how-to-play card and the game waits for the person. Control: the person sits first instead, and nothing is played"
+  },
+  {
+    "name": "tideholm-tips-sea",
+    "app": "tideholm_auto",
+    "frames": 3000,
+    "env": {
+      "TIDEHOLM_SEATS": "c1,c2,c0,c1",
+      "TIDEHOLM_SEED": "5",
+      "TIDEHOLM_MAP": "cross",
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "TIDEHOLM_SEATS": "c1,c2,c0,c1",
+      "TIDEHOLM_SEED": "5",
+      "TIDEHOLM_MAP": "cross",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "ship"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "tooltips on the Crosswater sea map through a four-seat CPU game: besides everything the island has, every sea cell, every ship (whose, its line, whether it may sail and why not), every place offered for a ship and the pirate have words every frame, the pointer can rest on each, and every kind of the sea inventory is seen. Control: the ships lose their words, which must fail"
+  },
+  {
+    "name": "tideholm-tips-rules-sea",
+    "app": "tideholm_auto",
+    "frames": 600,
+    "env": {
+      "TIDEHOLM_SEATS": "c1,c2,c0,c1",
+      "TIDEHOLM_SEED": "5",
+      "TIDEHOLM_MAP": "cross",
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "TIDEHOLM_SEATS": "c1,c2,c0,c1",
+      "TIDEHOLM_SEED": "5",
+      "TIDEHOLM_MAP": "cross",
+      "BK_TIP_SWEEP": "1",
+      "TIDEHOLM_TIP_RULES_DROP": "bonus"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "th.tip_rules_checked",
+      "th.tip_rules_missing"
+    ],
+    "expect": {
+      "th.tip_rules_checked": 42,
+      "th.tip_rules_missing": 0
+    },
+    "note": "the rules in words on a sea map: every chart (the sea wording: the pirate and free ships) and harbour, and every land on an island, whose tooltip says the map's island bonus in the words the rules make from the map's own data. Control: the bonus words emptied, which must fail"
   }
 ]
