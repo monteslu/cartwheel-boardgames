@@ -4,15 +4,16 @@
 //   node tools/tutorial/scenario.mjs build <game> [--capture main]
 //        plays the capture's build(play) (games/<game>/tutorial/script.mjs) against the cart, the person's presses
 //        chosen from what the game shows; writes out/tutorial/<game>/<capture>-built.json: the pad schedule (paste it
-//        into the script's capture as `pad`), the frames each step began and the game's state there
-//   node tools/tutorial/scenario.mjs check <game> [--capture main] [--every 30] [--shots f,f,...]
+//        into the script's capture as `pad`), the frames each step began and the game's state there; when build(play)
+//        throws: <capture>-build-failed.json (the marks and presses so far, the state) and <capture>-build-failed.png
+//   node tools/tutorial/scenario.mjs check <game> [--capture main] [--every 30] [--shots f,f,...] [--pad built.json]
 //        replays the capture's fixed pad schedule from load to `frames`, in ranges of --every frames, logging the
 //        state fields the capture names (`log`) whenever they change, checking every `expect` entry, and saving a
 //        screenshot at each frame of `shots` (and --shots). Writes out/tutorial/<game>/<capture>-check.json.
 //        CONTROL (--control): the same run with the schedule's presses all one action off (confirm becomes back), or
 //        with the capture's controlEnv switches (a capture with no presses), whose expect entries must fail.
 // Exit 0 when every expect entry holds (and with --control, when the control fails); 1 otherwise.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openCart } from '../../tests/lib/romdev.mjs';
 import { loadScript, parseArgs, workDir } from './lib/common.mjs';
@@ -82,6 +83,13 @@ if (mode === 'build') {
     writeFileSync(join(OUT, `${capName}-built.json`), JSON.stringify(out, null, 1));
     console.log(`built: ${pad.length} presses to frame ${out.endFrame}, ${late.length} late; ${join(OUT, `${capName}-built.json`)}`);
     console.log(`pad: ${JSON.stringify(pad)}`);
+  } catch (e) {
+    // where it stopped: the marks and presses so far, the state and a screenshot there, then the failure
+    let st = {};
+    try { st = await h.state(); await h.shot(join(OUT, `${capName}-build-failed.png`)); } catch {}
+    writeFileSync(join(OUT, `${capName}-build-failed.json`), JSON.stringify({ capture: capName, error: String(e && e.message || e), frame: st['cw.frame'], state: pick(st, cap.log || []), pad, marks, late }, null, 1));
+    console.log(`build failed at frame ${st['cw.frame']}: ${e && e.message}; ${join(OUT, `${capName}-build-failed.json`)}, ${capName}-build-failed.png`);
+    throw e;
   } finally { await h.close(); }
   process.exit(0);
 }
@@ -89,7 +97,9 @@ if (mode === 'build') {
 // check: the fixed schedule, replayed in ranges
 async function replay({ control = false, shots = [] } = {}) {
   const swap = { south: 'east' };
-  const pad = control && !cap.controlEnv ? cap.pad.map(([f, b, l]) => [f, swap[b] || b, l]) : cap.pad;
+  // --pad FILE: a built schedule (<capture>-built.json) instead of the script's, so a run can check what it just built
+  const fixed = args.pad ? JSON.parse(readFileSync(args.pad, 'utf8')).pad : cap.pad;
+  const pad = control && !cap.controlEnv ? fixed.map(([f, b, l]) => [f, swap[b] || b, l]) : fixed;
   const tl = timelineOf(pad);
   const h = await open(control && cap.controlEnv ? { ...cap.env, ...cap.controlEnv } : cap.env);
   const every = +(args.every || 30);
