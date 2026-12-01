@@ -121,11 +121,13 @@ if (args.control) {
   const { file } = await loadScript(g);
   const src = readFileSync(file, 'utf8');
   const long = Array.from({ length: 700 }, () => 'word').join(' ');
+  // a caption's quoted text, escaped quotes included (the first line is often "Let\'s ...")
+  const TEXT = /text: '((?:[^'\\]|\\.)*)'/;
   const plant = [
-    ['a dash', (s) => s.replace(/text: '([^']*)'/, (m, t) => `text: '${t} — more'`), /dash/],
-    ['a button name', (s) => s.replace(/text: '([^']*)'/, (m, t) => `text: 'Press A. ${t}'`), /names a button/],
-    ['a missing target', (s) => s.replace(/text: '([^']*)'/, (m, t) => `text: '${t}', ring: 'noSuchTarget'`), /not a target|not in targets/],
-    ['an over-long scene', (s) => s.replace(/text: '([^']*)'/, (m, t) => `text: '${t} ${long}'`), /over 4:00/],
+    ['a dash', (s) => s.replace(TEXT, (m, t) => `text: '${t} — more'`), /dash/],
+    ['a button name', (s) => s.replace(TEXT, (m, t) => `text: 'Press A. ${t}'`), /names a button/],
+    ['a missing target', (s) => s.replace(TEXT, (m, t) => `text: '${t}', ring: 'noSuchTarget'`), /not a target|not in targets/],
+    ['an over-long scene', (s) => s.replace(TEXT, (m, t) => `text: '${t} ${long}'`), /over 4:00/],
   ];
   for (const [k, [what, edit, want]] of plant.entries()) {
     const f = join(dir, `script${k}.mjs`);
