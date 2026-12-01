@@ -36,3 +36,13 @@ standard+map+instbig+shadow+l1011
 standard+map+instbig+l1011
 standard+map+instbig+l1011+xplain
 standard+map+instbig+shadow+l1011+s100+xplain
+# surveyed (tools/programs.mjs): 4 state(s) the runs drew
+standard+map+nearest+instbig+emap+shadow+l1011
+standard+map+nearest+emap+shadow+l1011
+standard+map+nearest+instbig+emap+shadow+l1011+s100+xplain
+standard+map+nearest+emap+shadow+l1011+s100+xplain
+# closure (tools/programs.mjs): 4 state(s), the surveyed materials in the environments surveyed for their class
+standard+map+nearest+emap+l1011
+standard+map+nearest+emap+l1011+xplain
+standard+map+nearest+instbig+emap+l1011
+standard+map+nearest+instbig+emap+l1011+xplain

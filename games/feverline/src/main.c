@@ -38,7 +38,8 @@ static struct {
   tg_game g;
   bool started, counted;
   int32_t done_once, ticks, games_done, turn, phase, agent, decisions, cpu_moves, over, result, cures, outbreaks, cubes, deck, matches, moving;
-  int32_t mode, targets, target_px[TG_MAX_TARGETS * 2], help, cursor;
+  int32_t mode, targets, target_px[TG_MAX_TARGETS * 2], help, cursor, busy, ncity;
+  int32_t city_cubes[FV_NCITY * FV_NCOL], canvas_w;
   uint32_t hash;
   uint64_t frame_seed;
   /* the start, kept for a replay */
@@ -185,6 +186,10 @@ static void init(void *user) {
   cw_debug_u32("feverline.hash", &M.hash);
   cw_debug_i32("feverline.matches", &M.matches);
   cw_debug_i32("feverline.moving", &M.moving);
+  cw_debug_i32("feverline.busy", &M.busy);
+  cw_debug_i32("feverline.ncity", &M.ncity);
+  cw_debug_field("feverline.city_cubes", M.city_cubes, CW_DBG_I32, FV_NCITY * FV_NCOL);
+  cw_debug_i32("feverline.canvas_w", &M.canvas_w);
   cw_debug_i32("feverline.mode", &M.mode);
   cw_debug_i32("feverline.targets", &M.targets);
   cw_debug_field("feverline.target_px", M.target_px, CW_DBG_I32, TG_MAX_TARGETS * 2);
@@ -262,6 +267,11 @@ static void update(void *user, double dt) {
   if (M.g.sel) bk_select_update(M.g.sel, (float)dt);
   view_update(&M.g, (float)dt);
   M.moving = view_moving();
+  M.busy = M.g.match ? tg_busy(&M.g) : 0;
+  M.ncity = FV_N;
+  if (M.g.match) /* the rules' cubes, for the count test */
+    for (int i = 0; i < FV_NCITY * FV_NCOL; i++) M.city_cubes[i] = tg_state(&M.g)->cubes[i / FV_NCOL][i % FV_NCOL];
+  M.canvas_w = (int32_t)cw_r2d_canvas_size().x;
   for (int i = 0; i < TG_MAX_TARGETS; i++) {
     cw_vec2 p = i < M.g.ntargets ? view_to_screen(M.g.target[i].at) : cw_v2(-1, -1);
     M.target_px[i * 2] = (int32_t)p.x, M.target_px[i * 2 + 1] = (int32_t)p.y;

@@ -9,6 +9,7 @@
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/audio.h"
+#include "cartwheel/debug.h"
 #include "cartwheel/pick3d.h"
 #include "cartwheel/platform.h"
 #include "cartwheel/prompt.h"
@@ -76,6 +77,13 @@ static struct {
   cw_node marker;
   float marker_bob;
   t3_material *cube_mat[FV_NCOL], *role_mat[FV_NROLES];
+  /* the test control FEVERLINE_TEST_PLAIN_CUBES: plain touching cubes and no count badges, as before */
+  t3_geometry *cube_geo, *plain_geo;
+  t3_material *plain_mat[FV_NCOL];
+  int cube_plain; /* the meshes the cubes carry now: 0 bevelled, 1 plain */
+  /* per city and fever (feverline.stacks, for the count test): count, the stack's foot and top on screen, the badge's
+   * box (x, y, w, h; 0 when none is drawn), in canvas units (feverline.canvas_w across): 9 floats a stack */
+  float stack_px[FV_NCITY * FV_NCOL * 9];
   /* 2D */
   cw_texture art;
   int roles;
@@ -136,6 +144,69 @@ static cw_node group(cw_node parent, const char *name) {
   cw_node_add_child(parent, n);
   return n;
 }
+/* a fever cube: an edge s, every edge and corner cut by a bevel b (drawn dark: the texel uv 0.75), standing on a dark
+ * spacer gap tall and foot * s across (its contact shadow on the cube or board below); the faces sample the light
+ * texel (uv 0.25). The same 4 x 4 picture is the colour and the glow map, so the bevels stay dark in the glow. */
+static void tri(float *P, float *N, float *U, int *n, t3_vec3 a, t3_vec3 b, t3_vec3 c, t3_vec3 nrm, float uv) {
+  t3_vec3 e1 = v3(b.x - a.x, b.y - a.y, b.z - a.z), e2 = v3(c.x - a.x, c.y - a.y, c.z - a.z);
+  t3_vec3 x = v3(e1.y * e2.z - e1.z * e2.y, e1.z * e2.x - e1.x * e2.z, e1.x * e2.y - e1.y * e2.x);
+  if (x.x * nrm.x + x.y * nrm.y + x.z * nrm.z < 0) { t3_vec3 t = b; b = c; c = t; } /* wind it to face out */
+  t3_vec3 v[3] = { a, b, c };
+  for (int i = 0; i < 3; i++) {
+    P[*n * 3] = v[i].x, P[*n * 3 + 1] = v[i].y, P[*n * 3 + 2] = v[i].z;
+    N[*n * 3] = nrm.x, N[*n * 3 + 1] = nrm.y, N[*n * 3 + 2] = nrm.z;
+    U[*n * 2] = uv, U[*n * 2 + 1] = 0.5f;
+    (*n)++;
+  }
+}
+static void quad(float *P, float *N, float *U, int *n, t3_vec3 a, t3_vec3 b, t3_vec3 c, t3_vec3 d, t3_vec3 nrm, float uv) {
+  tri(P, N, U, n, a, b, c, nrm, uv), tri(P, N, U, n, a, c, d, nrm, uv);
+}
+static t3_geometry *bevel_cube(float s, float b, float gap, float foot) {
+  enum { MAXV = (6 * 2 + 12 * 2 + 8 + 5 * 2) * 3 };
+  static float P[MAXV * 3], N[MAXV * 3], U[MAXV * 2];
+  int n = 0;
+  float h = s * 0.5f, k = h - b;
+  /* an axis as a vector: 0 x, 1 y, 2 z, times a sign */
+  #define AX(a, m) v3((a) == 0 ? (m) : 0, (a) == 1 ? (m) : 0, (a) == 2 ? (m) : 0)
+  #define ADD3(p, q, r) v3((p).x + (q).x + (r).x, (p).y + (q).y + (r).y, (p).z + (q).z + (r).z)
+  for (int a = 0; a < 3; a++)
+    for (int sg = -1; sg <= 1; sg += 2) { /* the six faces, inset by the bevel */
+      int t1 = (a + 1) % 3, t2 = (a + 2) % 3;
+      t3_vec3 c = AX(a, sg * h);
+      quad(P, N, U, &n, ADD3(c, AX(t1, -k), AX(t2, -k)), ADD3(c, AX(t1, k), AX(t2, -k)), ADD3(c, AX(t1, k), AX(t2, k)), ADD3(c, AX(t1, -k), AX(t2, k)),
+           AX(a, (float)sg), 0.25f);
+    }
+  for (int a = 0; a < 3; a++) /* the twelve edges: along axis a, between faces t1 and t2 */
+    for (int s1 = -1; s1 <= 1; s1 += 2)
+      for (int s2 = -1; s2 <= 1; s2 += 2) {
+        int t1 = (a + 1) % 3, t2 = (a + 2) % 3;
+        t3_vec3 p = ADD3(AX(t1, s1 * h), AX(t2, s2 * k), v3(0, 0, 0)), q = ADD3(AX(t1, s1 * k), AX(t2, s2 * h), v3(0, 0, 0));
+        t3_vec3 nrm = ADD3(AX(t1, s1 * 0.7071f), AX(t2, s2 * 0.7071f), v3(0, 0, 0));
+        quad(P, N, U, &n, ADD3(p, AX(a, -k), v3(0, 0, 0)), ADD3(p, AX(a, k), v3(0, 0, 0)), ADD3(q, AX(a, k), v3(0, 0, 0)), ADD3(q, AX(a, -k), v3(0, 0, 0)), nrm, 0.75f);
+      }
+  for (int c = 0; c < 8; c++) { /* the eight corners */
+    float sx = c & 1 ? 1 : -1, sy = c & 2 ? 1 : -1, sz = c & 4 ? 1 : -1;
+    tri(P, N, U, &n, v3(sx * h, sy * k, sz * k), v3(sx * k, sy * h, sz * k), v3(sx * k, sy * k, sz * h), v3(sx * 0.577f, sy * 0.577f, sz * 0.577f), 0.75f);
+  }
+  /* the spacer under the cube: four sides and its top hidden under the cube; its foot on whatever is below */
+  float f = s * foot * 0.5f, y0 = -h - gap, y1 = -h;
+  for (int a = 0; a < 4; a++) {
+    float dx = a == 0 ? 1 : a == 1 ? -1 : 0, dz = a == 2 ? 1 : a == 3 ? -1 : 0;
+    t3_vec3 nrm = v3(dx, 0, dz), side = v3(dz, 0, dx);
+    t3_vec3 c0 = v3(dx * f - side.x * f, y0, dz * f - side.z * f), c1 = v3(dx * f + side.x * f, y0, dz * f + side.z * f);
+    quad(P, N, U, &n, c0, c1, v3(c1.x, y1, c1.z), v3(c0.x, y1, c0.z), nrm, 0.75f);
+  }
+  #undef AX
+  #undef ADD3
+  if (n > MAXV) CW_FATAL("feverline: the cube mesh outgrew its buffer (%d of %d)", n, MAXV);
+  t3_geometry *g = t3_geometry_new();
+  t3_geometry_set_attribute(g, T3_ATTR_POSITION, t3_attribute_new(T3_FLOAT32, P, n, 3));
+  t3_geometry_set_attribute(g, T3_ATTR_NORMAL, t3_attribute_new(T3_FLOAT32, N, n, 3));
+  t3_geometry_set_attribute(g, T3_ATTR_UV, t3_attribute_new(T3_FLOAT32, U, n, 2));
+  return g;
+}
+
 static t3_material *matte(uint32_t rgb, float rough) {
   t3_material *m = t3_mesh_physical_material_new(rgb);
   m->roughness = rough;
@@ -431,11 +502,24 @@ void view_init(cw_tree *t) {
   hm->opacity = 0;
   hm->depth_write = false;
   hm->blending = 2;
+  /* the cubes' map: light faces (left half), dark bevels and spacer (right half); colour and glow alike */
+  uint8_t px[4 * 4 * 4];
+  for (int i = 0; i < 16; i++) {
+    uint8_t v = (i % 4) < 2 ? 255 : 26;
+    px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v, px[i * 4 + 3] = 255;
+  }
+  t3_texture *edges = t3_data_texture_new(4, 4, px);
+  edges->color_space = T3_SRGB_COLOR_SPACE;
   for (int c = 0; c < FV_NCOL; c++) {
     cm[c] = V.city_mat[c] = glow(FEVER_HEX[c], 0.3f, 0.45f);
-    V.cube_mat[c] = glow(FEVER_HEX[c], 0.75f, 0.75f);
+    V.cube_mat[c] = glow(FEVER_HEX[c], 0.8f, 0.5f); /* a softer glow than before: the colour stays rich under the tone map */
+    t3_material_set_map(V.cube_mat[c], edges);
+    t3_material_set_texture(V.cube_mat[c], T3_EMISSIVE_MAP, edges);
+    V.plain_mat[c] = glow(FEVER_HEX[c], 0.75f, 0.75f);
   }
-  t3_geometry *cube = t3_box_geometry_new(LY_CUBE, LY_CUBE, LY_CUBE, 1, 1, 1);
+  t3_release(edges);
+  t3_geometry *cube = V.cube_geo = bevel_cube(LY_CUBE, LY_CUBE * 0.09f, LY_CUBE_GAP, 0.8f);
+  V.plain_geo = t3_box_geometry_new(LY_CUBE_PLAIN, LY_CUBE_PLAIN, LY_CUBE_PLAIN, 1, 1, 1);
   V.stone_geo = stone;
   V.map_shown = -1;
   for (int i = 0; i < FV_NCITY; i++) {
@@ -454,7 +538,7 @@ void view_init(cw_tree *t) {
     show(V.clinic[i], false);
   }
   (void)cm;
-  t3_release(hm), t3_release(halo), t3_release(cube);
+  t3_release(hm), t3_release(halo); /* the cube meshes are kept: the test control swaps them */
   /* outbreak ripples: rings that swell and fade */
   t3_geometry *rg = t3_ring_geometry_new(0.82f, 1.0f, 56, 1);
   for (int i = 0; i < RIPPLES; i++) {
@@ -474,6 +558,7 @@ void view_init(cw_tree *t) {
   cw_node3d_set_rotation(V.marker, v3(1.5708f, 0, 0));
   show(V.marker, false);
   t3_release(tor), t3_release(mk);
+  cw_debug_field("feverline.stacks", V.stack_px, CW_DBG_F32, FV_NCITY * FV_NCOL * 9);
   V.snd_tick = synth(0);
   V.snd_drop = synth(1);
   V.snd_chime = synth(2);
@@ -643,7 +728,25 @@ static void on_beat(const tg_game *g) {
   (void)a;
 }
 
+/* the test control: plain touching cubes (FEVERLINE_TEST_PLAIN_CUBES=1), swapped in when the switch is first seen */
+static void cube_meshes(int plain) {
+  if (V.cube_plain == plain) return;
+  V.cube_plain = plain;
+  for (int i = 0; i < FV_NCITY; i++)
+    for (int c = 0; c < FV_NCOL; c++)
+      for (int k = 0; k < 3; k++) {
+        t3_mesh *m = t3_mesh_new(plain ? V.plain_geo : V.cube_geo, plain ? V.plain_mat[c] : V.cube_mat[c]);
+        m->base.cast_shadow = m->base.receive_shadow = true;
+        if (!cw_mesh3d_set_procedural(V.cube[i][c][k], m)) CW_FATAL("feverline: could not swap a cube's mesh");
+        t3_release(m);
+      }
+}
+
+/* each cube up a stack turns a little, so its edges stand out against the one below */
+static const float CUBE_YAW[3] = { 0.0f, 0.17f, -0.12f };
+
 static void update_cubes(const fv_state *s, float dt) {
+  cube_meshes(cw_test_env("FEVERLINE_TEST_PLAIN_CUBES") != NULL);
   for (int i = 0; i < FV_N; i++)
     for (int c = 0; c < FV_NCOL; c++)
       for (int k = 0; k < 3; k++) {
@@ -663,10 +766,11 @@ static void update_cubes(const fv_state *s, float dt) {
             V.moving++;
           }
           float u = clampf(*t, 0, 1), e = u * u;
-          t3_vec3 p = ly_cube(i, c, k);
+          t3_vec3 p = ly_cube_at(i, c, k, V.cube_plain);
           p.y += (1 - e) * 1.6f + (u > 0.75f ? sinf((u - 0.75f) / 0.25f * 3.14159f) * 0.05f : 0);
           show(n, *t > 0);
           cw_node3d_set_position(n, p);
+          cw_node3d_set_rotation(n, v3(0, V.cube_plain ? 0 : CUBE_YAW[k], 0));
           cw_node3d_set_scale(n, v3(1, 1, 1));
         } else if (*t > 0) {
           *t -= dt * 3.5f; /* a treated cube shrinks away */
@@ -919,6 +1023,31 @@ static void hud_top(const tg_game *g, float u) {
   text(line, dx + 12 * u, y + 27 * u, 15 * u, rgba(0xb8c4d2ff), CW_ALIGN_LEFT);
 }
 
+/* a count badge over each stack of cubes: the number in the fever's colour on a dark plate (over 4.5:1 for every
+ * fever), so a stack's size reads at a glance from the couch; feverline.stacks says where each one is drawn */
+static void hud_counts(const fv_state *s, float u) {
+  memset(V.stack_px, 0, sizeof V.stack_px);
+  for (int i = 0; i < FV_N; i++)
+    for (int c = 0; c < FV_NCOL; c++) {
+      int n = s->cubes[i][c];
+      if (!n) continue;
+      float *o = &V.stack_px[(i * FV_NCOL + c) * 9];
+      t3_vec3 foot = ly_cube_at(i, c, 0, V.cube_plain), top = ly_cube_at(i, c, n - 1, V.cube_plain);
+      foot.y = LY_BOARD_Y, top.y += (V.cube_plain ? LY_CUBE_PLAIN : LY_CUBE) * 0.5f;
+      cw_vec2 a = view_to_screen(foot), b = view_to_screen(top);
+      o[0] = (float)n, o[1] = a.x, o[2] = a.y, o[3] = b.x, o[4] = b.y;
+      if (V.cube_plain) continue;
+      char num[4];
+      snprintf(num, sizeof num, "%d", n);
+      float size = 17 * u, w = 15 * u, h = 20 * u;
+      float x = 2 * roundf((b.x - w * 0.5f) * 0.5f), y = 2 * roundf((b.y - h - 2 * u) * 0.5f);
+      cw_r2d_round_rect((cw_rect){ x, y, w, h }, 4 * u, 4, cw_rgba(0.015f, 0.02f, 0.04f, 0.94f));
+      cw_r2d_round_rect_lines((cw_rect){ x, y, w, h }, 4 * u, 1.5f * u, 4, with_a(rgba(FEVER_RGBA[c]), 0.7f));
+      text(num, x + w * 0.5f, y + h * 0.5f - size * 0.62f, size, rgba(FEVER_RGBA[c]), CW_ALIGN_CENTER);
+      o[5] = x, o[6] = y, o[7] = w, o[8] = h;
+    }
+}
+
 static void hud_labels(const tg_game *g, float u) {
   const fv_state *s = &g->shown;
   int t = tg_cursor(g);
@@ -931,6 +1060,7 @@ static void hud_labels(const tg_game *g, float u) {
     cw_color col = most == 3 ? rgba(0xffb8a0ff) : cw_rgba(0.92f, 0.94f, 0.98f, 0.78f);
     text(FV_CITIES[i].name, p.x, p.y + 2 * u, (big ? 19 : 15) * u, big ? rgba(0xfff0c0ff) : col, CW_ALIGN_CENTER);
   }
+  hud_counts(s, u);
   /* the tracks' and decks' names on the left wing */
   cw_vec2 a = view_to_screen(v3(LY_OB_X, 0.1f, LY_TRACK_Z0 - 0.55f)), b = view_to_screen(v3(LY_RATE_X, 0.1f, LY_TRACK_Z0 - 0.55f));
   text("outbreaks", a.x - 14 * u, a.y - 10 * u, 15 * u, rgba(0xffb090ff), CW_ALIGN_CENTER);

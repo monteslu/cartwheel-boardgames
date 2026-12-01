@@ -11,7 +11,9 @@
 #define LY_BOARD_W 22.0f
 #define LY_BOARD_D 12.4f
 #define LY_BOARD_Y 0.16f /* the board's top */
-#define LY_CUBE 0.2f     /* a fever cube's edge */
+#define LY_CUBE 0.25f    /* a fever cube's edge */
+#define LY_CUBE_GAP 0.05f /* the dark spacer under each cube: a stack reads as separate cubes */
+#define LY_CUBE_PLAIN 0.2f /* the test control's plain cubes (FEVERLINE_TEST_PLAIN_CUBES): the old size, touching */
 
 /* the left wing: the outbreak track and the spread-rate track side by side at the far end, the two decks (and
  * their discards) nearer the players */
@@ -28,13 +30,18 @@
 
 static inline t3_vec3 ly_city(int c) { return (t3_vec3){ FV_CITIES[c].x, LY_BOARD_Y, FV_CITIES[c].z }; }
 
-/* a tower of one fever's cubes beside a city: its own fever due north, the others round the north side */
-static inline t3_vec3 ly_cube(int city, int colour, int k) {
-  int slot = (colour - fv_colour(city) + 4) % 4;
+/* a tower of one fever's cubes beside a city: its own fever due north, the others round the north side. Each cube
+ * stands on a dark spacer LY_CUBE_GAP tall (part of its mesh), so the cubes of a stack never merge into one block;
+ * plain: the test control's cubes, touching, as before */
+static inline int ly_cube_slot(int city, int colour) { return (colour - fv_colour(city) + 4) % 4; }
+static inline t3_vec3 ly_cube_at(int city, int colour, int k, int plain) {
+  int slot = ly_cube_slot(city, colour);
   static const float DX[4] = { 0.0f, 0.4f, -0.4f, 0.52f }, DZ[4] = { -0.46f, -0.3f, -0.3f, 0.08f };
   t3_vec3 p = ly_city(city);
-  return (t3_vec3){ p.x + DX[slot], p.y + LY_CUBE * 0.5f + (float)k * (LY_CUBE + 0.012f), p.z + DZ[slot] };
+  float y = plain ? LY_CUBE_PLAIN * 0.5f + (float)k * (LY_CUBE_PLAIN + 0.012f) : LY_CUBE_GAP + LY_CUBE * 0.5f + (float)k * (LY_CUBE + LY_CUBE_GAP);
+  return (t3_vec3){ p.x + DX[slot], p.y + y, p.z + DZ[slot] };
 }
+static inline t3_vec3 ly_cube(int city, int colour, int k) { return ly_cube_at(city, colour, k, 0); }
 /* where an agent's pawn stands in a city (four places on the south side) */
 static inline t3_vec3 ly_pawn(int city, int role_index) {
   t3_vec3 p = ly_city(city);

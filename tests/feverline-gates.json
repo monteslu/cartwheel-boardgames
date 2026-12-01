@@ -85,5 +85,15 @@
     },
     "note": "a newcomer alone on one pad, using only what the screen offers: the confirm press the setup card, the how-to-play card and every prompt name, every 20 frames. It begins on the setup card's highlighted choice (Intro, two agents), closes the how-to card, then takes the highlighted city or action each time (the cursor starts on the planner's suggestion) and the highlighted card when a hand is over the limit; a full game ends inside the budget (every move legal by construction: only legal targets are offered). Control: the same presses on the back action, which no prompt offers on the setup card, so the game never begins. Frames within 1.2% of pixels: the glowing cubes, halos and bloom differ a little between GL and WebGPU",
     "maxGt16": 0.012
+  },
+  {
+    "name": "feverline-counts",
+    "script": "tests/feverline-counts.mjs",
+    "note": "how many cubes each stack holds reads from the picture alone: a seeded mid-game (three Normal CPUs played, the table still on a person's turn, Normal setup, seed 5) captured at 1920 x 1080 on romdev, GL and WebGPU; every stack's badge digit (matched against the engine's sans) and its cubes (the dark lines between them, counted along the stack) must equal the rules' count, and each badge digit stands 4.5:1 or more against its plate. Control: plain touching cubes with no badge (FEVERLINE_TEST_PLAIN_CUBES=1) must misread"
+  },
+  {
+    "name": "feverline-flash",
+    "script": "tests/feverline-flash.mjs",
+    "note": "romdev, GL and WebGPU: twenty seconds of mid-game (the cubes' glow, the danger halos, ripples, the badges) checked frame by frame against the photosensitive flash rules (the engine flash-check) held to 2 flashes a second, whose 8 Hz strobe control must fail"
   }
 ]
