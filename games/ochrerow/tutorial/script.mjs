@@ -2,9 +2,9 @@
 // The tools in tools/tutorial read this file (tools/tutorial/README.md).
 import { readFileSync } from 'node:fs';
 
-// The build's marks (name and cart frame) from the pool job of 2026-12-01, so the script stands alone without out/; a
+// The build's marks (name and cart frame) from the pool job of 2026-12-01 (seed 2), so the script stands alone without out/; a
 // newer out/tutorial/ochrerow/<capture>-built.json (a rebuild) takes their place.
-const BUILT = {"ending":[{"name":"scene claim","frame":1095},{"name":"claimed","frame":1469},{"name":"scene tips","frame":2378},{"name":"scene results","frame":3673},{"name":"end","frame":4564}],"main":[{"name":"scene goal","frame":2},{"name":"scene table","frame":1308},{"name":"scene gather","frame":2878},{"name":"scene free","frame":3307},{"name":"scene paid","frame":3735},{"name":"pay","frame":4168},{"name":"scene swap","frame":4406},{"name":"MISSED swap: build: no swap card she can pay for (lit 5:4,6:4,7:4,8:4,9:4,11:2,13:1,39:6)","frame":4406},{"name":"scene refine","frame":4612},{"name":"MISSED refine: build: the refine card is not lit","frame":4612},{"name":"scene rest","frame":4671},{"name":"MISSED rest: build: target 39 is not lit (5,6,7,8,9,10,11,12,14,15,17,18,19,20,21)","frame":4767},{"name":"end","frame":4974}]};
+const BUILT = {"ending":[{"name":"scene claim","frame":1095},{"name":"claimed","frame":1469},{"name":"scene tips","frame":2378},{"name":"scene results","frame":3673},{"name":"end","frame":4570}],"main":[{"name":"scene goal","frame":2},{"name":"scene table","frame":1308},{"name":"scene gather","frame":2878},{"name":"scene free","frame":3299},{"name":"scene paid","frame":3735},{"name":"pay","frame":4168},{"name":"scene refine","frame":4402},{"name":"refine steps","frame":4708},{"name":"scene swap","frame":5132},{"name":"swap plaques","frame":5598},{"name":"scene rest","frame":6062},{"name":"end","frame":6481}]};
 function builtText(capture) {
   try { return readFileSync(new URL(`../../../out/tutorial/ochrerow/${capture}-built.json`, import.meta.url), 'utf8'); } catch (e) {
     if (BUILT[capture]) return JSON.stringify({ marks: BUILT[capture] });
@@ -34,7 +34,7 @@ const T = {
   gather: { dur: 10.96, at: [0.60, 5.64] },
   free: { dur: 11.76, at: [0.60, 4.28, 8.44] },
   paid: { dur: 13.32, at: [0.60, 5.43, 9.53] },
-  swap: { dur: 13.96, at: [0.60, 6.18, 9.66] },
+  swap: { dur: 17.03, at: [0.60, 6.18, 11.32] },
   refine: { dur: 13.82, at: [0.60, 5.51, 9.59] },
   rest: { dur: 9.24, at: [0.60, 4.30] },
   claim: { dur: 21.39, at: [0.60, 5.65, 8.84, 16.29] },
@@ -134,25 +134,28 @@ async function settleTurn(play) {
 const waitTurn = (play, what) => play.waitFor(myTurn, { every: 4, limit: 3000, what });
 
 export const captures = {
-  // A person (Amber) on one pad against a Normal computer trader (Indigo), seed 21, the computer quick (OCHREROW_FAST).
+  // A person (Amber) on one pad against a Normal computer trader (Indigo), seed 2, the computer quick (OCHREROW_FAST).
   // The how-to-play card, the table, then Amber's first six turns, one move kind a turn, each at the moment the
-  // narration names it: play the gather card (the cursor starts on it), take the free first trade card, take the
-  // second card leaving a cube on the first, play the refine card (ochre to cinnabar, then that cube on to malachite),
-  // and rest. (Her swap comes in the ending capture: in this seed the cards she takes leave her no swap she can pay for.)
+  // narration names it: play the gather card (the cursor starts on it), take the free first trade card (in this seed a
+  // swap: three ochre for a cinnabar and a malachite), take the second card leaving a cube on the first, play the
+  // starting refine card (ochre to cinnabar, then that cube on to malachite), play the swap once, and rest. Seed 2 was
+  // picked with a headless run of the rules and the computer (every computer level and search seed tried): the free
+  // card is that swap in each, and she can pay for it on her fifth turn.
   main: {
     app: 'ochrerow',
     seed: 1,
-    env: { OCHREROW_SEATS: 'p,c1', OCHREROW_SEED: '21', OCHREROW_FAST: '1', OCHREROW_ONE_MATCH: '1' },
+    env: { OCHREROW_SEATS: 'p,c1', OCHREROW_SEED: '2', OCHREROW_FAST: '1', OCHREROW_ONE_MATCH: '1' },
     log: LOG,
     frames: 8400,
-    pad: [[1272, 'south'], [3288, 'south'], [3473, 'up'], [3720, 'south'], [4071, 'up'], [4090, 'right'], [4157, 'south'], [4283, 'south'], [4391, 'south'], [4410, 'south'], [4427, 'south'], [4444, 'east'], [4459, 'south'], [4476, 'south'], [4493, 'south'], [4510, 'south'], [4527, 'south'], [4544, 'south'], [4561, 'south'], [4578, 'south'], [4595, 'south'], [4616, 'south'], [4633, 'south'], [4650, 'south'], [4771, 'south'], [4788, 'south'], [4805, 'east'], [4820, 'south'], [4837, 'south'], [4854, 'south'], [4871, 'south']],
+    pad: [[1272, 'south'], [3288, 'south'], [3465, 'up'], [3712, 'south'], [4071, 'up'], [4090, 'right'], [4157, 'south'], [4283, 'south'], [4391, 'south'], [4508, 'down'], [4527, 'left'], [4697, 'south'], [4865, 'south'], [4886, 'right'], [5013, 'south'], [5121, 'south'], [5238, 'down'], [5257, 'left'], [5587, 'south'], [6051, 'south'], [6168, 'right'], [6187, 'right'], [6206, 'right'], [6225, 'down'], [6380, 'south']],
     expect: [
       { frame: 8400, state: { 'or.pad_kinds': (v) => v[MV.gather] >= 1 && v[MV.take] >= 2 && v[MV.rest] >= 1 }, why: 'gather, two takes and a rest played from the pad' },
       { frame: 8400, state: { 'or.pad_kinds': (v) => v[MV.refine] >= 1 }, why: 'the refine played from the pad' },
+      { frame: 8400, state: { 'or.pad_kinds': (v) => v[MV.swap] >= 1 }, why: 'the swap played from the pad' },
       { frame: 8400, state: { 'or.flow': 1, 'or.decisions': (v) => v >= 10 }, why: 'the match goes on, ten moves or more made' },
     ],
     shots: shotsAt('main', 8400, [['scene goal', 3], ['scene table', 2], ['scene table', 16], ['scene gather', 3], ['scene gather', 9],
-      ['scene free', 1.5], ['scene free', 7.5], ['scene paid', 6.5], ['pay', 1.5], ['scene paid', 12], ['scene refine', 4], ['refine steps', 1], ['scene refine', 9.2], ['scene refine', 13.5], ['scene rest', 3], ['scene rest', 8.5]]),
+      ['scene free', 1.5], ['scene free', 7.5], ['scene paid', 6.5], ['pay', 1.5], ['scene paid', 12], ['scene refine', 4], ['refine steps', 1], ['scene refine', 9.2], ['scene refine', 13.5], ['scene swap', 4], ['swap plaques', 1], ['scene swap', 11.5], ['scene rest', 3], ['scene rest', 8.5]]),
     async build(play) {
       const marks = {};
       const sc = async (id) => { marks[id] = await play.now(); await play.mark(`scene ${id}`); return marks[id]; };
@@ -218,8 +221,21 @@ export const captures = {
         if (s['or.ui_mode'] === UI.REFINE) await chooseAt(play, TG.OK, A + fr(T.refine.at[2] + 2.4));
         await play.waitFor((x) => x['or.pad_kinds'][MV.refine] >= 1, { every: 2, limit: 120, what: 'the refine' });
       });
-      await step(play, 'rest', async () => {
+      // the free card is a swap: three ochre for a cinnabar and a malachite, played once
+      await step(play, 'swap', async () => {
         await waitTurn(play, "Amber's fifth turn");
+        const A = await sc('swap');
+        const s = await play.state(), c = handOf(s, MV.swap);
+        if (c === undefined) throw new Error(`build: no swap card she can pay for (lit ${lit(s).map((x) => `${x.t}:${x.kind}`)})`);
+        await play.until(A + fr(T.swap.at[0] + 1.0));
+        await chooseAt(play, c, A + fr(T.swap.at[1] + 1.4));
+        const x = await play.waitFor((y) => y['or.ui_mode'] === UI.SWAP || y['or.pad_kinds'][MV.swap] >= 1, { every: 2, limit: 60, what: 'the swap plaques' });
+        await play.mark('swap plaques');
+        if (x['or.ui_mode'] === UI.SWAP) await chooseAt(play, TG.OK, A + fr(T.swap.at[2] + 4.0));
+        await play.waitFor((y) => y['or.pad_kinds'][MV.swap] >= 1, { every: 2, limit: 120, what: 'the swap' });
+      });
+      await step(play, 'rest', async () => {
+        await waitTurn(play, "Amber's sixth turn");
         const A = await sc('rest');
         await play.until(A + fr(T.rest.at[0] + 1.0));
         await chooseAt(play, TG.REST, A + fr(T.rest.at[1] + 1.0));
@@ -231,7 +247,7 @@ export const captures = {
   },
   // The match played on to its end at a brisk pace, seed 11 against an Easy trader: the person confirms what the
   // cursor offers every dozen frames (as the newcomer gate does), but walks to a commission and claims it whenever one
-  // is lit; the first swap she can pay for and the first claim are slowed down for the narration. The results card stays up (OCHREROW_ONE_MATCH).
+  // is lit; the first claim is slowed down for the narration. The results card stays up (OCHREROW_ONE_MATCH).
   ending: {
     app: 'ochrerow',
     seed: 1,
@@ -241,12 +257,13 @@ export const captures = {
     pad: [[8, 'south'], [27, 'south'], [42, 'south'], [57, 'south'], [72, 'south'], [87, 'south'], [108, 'south'], [123, 'south'], [138, 'south'], [153, 'south'], [168, 'south'], [195, 'south'], [210, 'south'], [225, 'south'], [240, 'south'], [261, 'south'], [276, 'south'], [291, 'south'], [306, 'south'], [339, 'south'], [354, 'south'], [375, 'south'], [390, 'south'], [405, 'south'], [420, 'south'], [435, 'south'], [450, 'south'], [465, 'south'], [480, 'south'], [507, 'south'], [522, 'south'], [537, 'south'], [552, 'south'], [567, 'south'], [582, 'south'], [597, 'south'], [612, 'south'], [627, 'south'], [660, 'south'], [675, 'south'], [690, 'south'], [705, 'south'], [720, 'south'], [747, 'south'], [762, 'south'], [777, 'south'], [804, 'south'], [819, 'south'], [834, 'south'], [849, 'south'], [864, 'south'], [879, 'south'], [894, 'south'], [909, 'south'], [930, 'south'], [945, 'south'], [960, 'south'], [975, 'south'], [996, 'south'], [1011, 'south'], [1026, 'south'], [1041, 'south'], [1056, 'south'], [1071, 'south'], [1086, 'south'], [1237, 'up'], [1256, 'up'], [1275, 'left'], [1458, 'south'], [2382, 'up'], [2395, 'up'], [2408, 'south'], [2429, 'south'], [2444, 'south'], [2463, 'south'], [2478, 'south'], [2505, 'south'], [2526, 'south'], [2547, 'south'], [2562, 'south'], [2583, 'south'], [2598, 'south'], [2613, 'south'], [2628, 'south'], [2649, 'south'], [2664, 'south'], [2691, 'south'], [2706, 'south'], [2721, 'south'], [2736, 'south'], [2751, 'south'], [2766, 'south'], [2781, 'south'], [2802, 'south'], [2817, 'south'], [2832, 'south'], [2853, 'south'], [2874, 'south'], [2889, 'south'], [2904, 'south'], [2919, 'south'], [2934, 'south'], [2949, 'south'], [2964, 'south'], [2997, 'south'], [3012, 'south'], [3027, 'south'], [3042, 'south'], [3063, 'south'], [3078, 'south'], [3093, 'south'], [3108, 'south'], [3123, 'south'], [3138, 'south'], [3153, 'south'], [3166, 'left'], [3179, 'up'], [3192, 'left'], [3205, 'left'], [3218, 'left'], [3231, 'up'], [3244, 'left'], [3257, 'south'], [3278, 'south'], [3293, 'south'], [3308, 'south'], [3323, 'south'], [3342, 'up'], [3355, 'up'], [3368, 'south'], [3395, 'south'], [3416, 'south'], [3437, 'south'], [3452, 'south'], [3473, 'south'], [3488, 'south'], [3503, 'south'], [3518, 'south'], [3539, 'south'], [3554, 'south'], [3569, 'south'], [3584, 'south'], [3599, 'south'], [3612, 'up'], [3625, 'right'], [3638, 'right'], [3651, 'up'], [3664, 'south']],
     expect: [
       { frame: 7800, state: { 'or.flow': 2, 'or.finished': 1 }, why: 'the match ended; the results card is up' },
-      { frame: 7800, state: { 'or.pad_kinds': (v) => v[MV.claim] >= 1 && v[MV.swap] >= 1 }, why: 'Amber swapped and claimed a commission from the pad' },
+      { frame: 7800, state: { 'or.pad_kinds': (v) => v[MV.claim] >= 1 }, why: 'Amber claimed a commission from the pad' },
+      { frame: 7800, state: { 'or.score': (v) => v[0] > v[1] }, why: 'Amber ends ahead of the Easy trader' },
     ],
-    shots: shotsAt('ending', 7800, [['scene swap', 4], ['swap plaques', 1], ['scene swap', 11.5], ['scene claim', 2], ['scene claim', 5.5], ['claimed', 1], ['claimed', 6], ['scene tips', 3], ['scene tips', 12],
+    shots: shotsAt('ending', 7800, [['scene claim', 2], ['scene claim', 5.5], ['claimed', 1], ['claimed', 6], ['scene tips', 3], ['scene tips', 12],
       ['scene results', 2], ['scene results', 10]]),
     async build(play) {
-      let claimed = false, swapped = false;
+      let claimed = false;
       await step(play, 'ending', async () => {
         await play.waitFor((s) => s['or.flow'] === 0, { every: 2, what: 'the how-to-play card' });
         await play.tap('south', { after: 6, settle: 10 });
@@ -257,19 +274,6 @@ export const captures = {
           const mine = s['or.flow'] === 1 && s['or.seat'] === 0 && !s['or.cpu_seat'] && s['or.active_n'] > 0;
           if (!mine) { await play.wait(6); continue; }
           const comm = s['or.phase'] === 0 && s['or.ui_mode'] === UI.BROWSE && lit(s).find((x) => x.kind === MV.claim);
-          const swap = !swapped && s['or.phase'] === 0 && s['or.ui_mode'] === UI.BROWSE && handOf(s, MV.swap);
-          if (swap !== undefined && swap !== false && !swapped) {
-            swapped = true;
-            const A = await play.now();
-            await play.mark('scene swap');
-            await play.until(A + fr(T.swap.at[0] + 1.0));
-            await chooseAt(play, swap, A + fr(T.swap.at[1] + 1.2));
-            const x = await play.waitFor((y) => y['or.ui_mode'] === UI.SWAP || y['or.pad_kinds'][MV.swap] >= 1, { every: 2, limit: 60, what: 'the swap plaques' });
-            await play.mark('swap plaques');
-            if (x['or.ui_mode'] === UI.SWAP) await chooseAt(play, TG.OK, A + fr(T.swap.at[2] + 1.0));
-            await play.until(A + fr(T.swap.dur));
-            continue;
-          }
           if (comm && !claimed) {
             claimed = true;
             const A = await play.now();
@@ -344,7 +348,7 @@ export const scenes = [
     { text: 'Everyone starts with two cards. A gather card simply adds the cubes it shows.', ring: 'hand', caption: 'top' },
     { text: 'The cursor starts on it, so Amber plays it, and two ochre drop into her chest.', ring: [{ target: 'hand', for: 2.6 }, { target: 'amberChest', at: 3.0 }], caption: 'top' },
   ] },
-  { id: 'free', clip: { capture: 'main', from: fromMark('main', 'scene free', 3307) }, lines: [
+  { id: 'free', clip: { capture: 'main', from: fromMark('main', 'scene free', 3299) }, lines: [
     { text: 'Then the computer takes its turn, and it comes back to Amber.', ring: 'indigoMat' },
     { text: 'The first card in the trade row is free. She takes it into her hand.', ring: 'rowFirst' },
     { text: 'Any cubes lying on a card you take come with it.', ring: 'tradeRow' },
@@ -354,31 +358,31 @@ export const scenes = [
     { text: 'Amber wants the second card, so she leaves an ochre on the first one.', ring: [{ target: 'rowSecond', for: 2.6 }, { target: 'rowFirst', at: 2.8 }] },
     { text: 'That cube waits there for whoever takes the first card later.', ring: 'rowFirst' },
   ] },
-  { id: 'refine', clip: { capture: 'main', from: fromMark('main', 'scene refine', 4406) }, lines: [
+  { id: 'refine', clip: { capture: 'main', from: fromMark('main', 'scene refine', 4402) }, lines: [
     { text: 'A refine card raises your cubes. Each step moves one cube up one grade.', ring: 'hand', caption: 'top' },
     { text: 'This one has two steps. Amber raises an ochre to cinnabar.', ring: 'amberChest' },
     { text: 'Then the same cube again, to malachite, and the card is done.', ring: 'amberChest' },
   ] },
-  { id: 'rest', clip: { capture: 'main', from: fromMark('main', 'scene rest', 4900) }, lines: [
+  { id: 'swap', clip: { capture: 'main', from: fromMark('main', 'scene swap', 5132) }, lines: [
+    { text: 'Swap cards trade cubes. Pay the ones on top of the card, and get the ones below the arrow.', ring: 'hand', caption: 'top' },
+    { text: 'The free card Amber took is a swap: three ochre for a cinnabar and a malachite.', ring: 'hand', caption: 'top' },
+    { text: 'You can swap once, or again and again, as long as you can pay. Amber swaps once.', ring: [{ target: 'plaque', for: 4.0 }, { target: 'amberChest', at: 4.2 }] },
+  ] },
+  { id: 'rest', clip: { capture: 'main', from: fromMark('main', 'scene rest', 6062) }, lines: [
     { text: 'Played cards stay on the right. To use them again, rest.', ring: 'played', caption: 'top' },
     { text: 'Resting brings every played card back to your hand, and takes your whole turn.', ring: ['played', 'hand'], caption: 'top' },
   ] },
-  { id: 'swap', clip: { capture: 'ending', from: fromMark('ending', 'scene swap', 1100) }, lines: [
-    { text: 'Swap cards trade cubes. Pay the ones on top of the card, and get the ones below the arrow.', ring: 'hand', caption: 'top' },
-    { text: 'Later in the game, Amber plays a swap card she took.', ring: 'hand', caption: 'top' },
-    { text: 'You can swap once, or again and again, as long as you can pay.', ring: 'plaque' },
-  ] },
-  { id: 'claim', clip: { capture: 'ending', from: fromMark('ending', 'scene claim', 1600) }, lines: [
+  { id: 'claim', clip: { capture: 'ending', from: fromMark('ending', 'scene claim', 1095) }, lines: [
     { text: 'When your cubes match a commission, claim it. Pay its cubes, and the painting is yours.', ring: 'commissions' },
     { text: 'Amber has the cubes for this one, so she claims it.', ring: 'amberChest' },
     { text: 'The first commission in the row also earns a gold coin, worth three points, and the second a silver coin, worth one.', ring: ['firstComm', 'coins'] },
     { text: 'One more rule: you can keep ten cubes at most. Past ten, you put some back.', ring: 'amberChest' },
   ] },
-  { id: 'results', clip: { capture: 'ending', from: fromMark('ending', 'scene results', 4300) }, lines: [
+  { id: 'results', clip: { capture: 'ending', from: fromMark('ending', 'scene results', 3673) }, lines: [
     { text: 'When a trader claims their sixth commission, the round is played out, so everyone has the same number of turns.', ring: 'amberScore' },
     { text: 'Then add up your commissions, your coins, and one point for each cube that is not ochre. The most points wins!', ring: 'results' },
   ] },
-  { id: 'tips', clip: { capture: 'ending', from: fromMark('ending', 'scene tips', 2900) }, lines: [
+  { id: 'tips', clip: { capture: 'ending', from: fromMark('ending', 'scene tips', 2378) }, lines: [
     { text: 'A few tips. Take cards that work together, like a gather that feeds a swap.', ring: 'tradeRow' },
     { text: 'Watch the commissions, and grab the ones with coins before your rival does.', ring: ['commissions', 'coins'] },
     { text: 'And near the end, raise your leftover ochre. Only the red, green and blue ones are worth points.', ring: 'amberChest' },
