@@ -59,7 +59,7 @@
   {
     "name": "tideholm-cpu-game-classic",
     "app": "tideholm_auto",
-    "frames": 9999,
+    "frames": 2100,
     "hosts": [
       "native",
       "romdev"
@@ -79,7 +79,7 @@
       "th.games_done": 1,
       "th.pad_moves": 0
     },
-    "note": "FILL",
+    "note": "the self-playing cart on the Classic island (the large hexagon in rows of 3, 4, 5, 4 and 3, nine harbours evenly round its coast): three CPUs settle it, roll, build, trade and play charts until one reaches ten points (frame 1815); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs",
     "env": {
       "TIDEHOLM_MAP": "classic"
     }
