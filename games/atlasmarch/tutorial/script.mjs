@@ -1,5 +1,6 @@
 // Atlas March's tutorial video: the narration, what the screen shows on each line, and the gameplay it plays.
 // The tools in tools/tutorial read this file (tools/tutorial/README.md).
+import { readFileSync } from 'node:fs';
 
 export const meta = {
   game: 'atlasmarch',
@@ -27,6 +28,8 @@ const T = {
   stop: { dur: 3.56, at: [0.60] },
   fortify: { dur: 11.51, at: [0.60, 3.55] },
   rival: { dur: 3.52, at: [0.60] },
+  cards: { dur: 19.76, at: [0.60, 4.16, 12.39] },
+  win: { dur: 6.20, at: [0.60] },
   tips: { dur: 10.65, at: [0.60, 5.82] },
 };
 const fr = (s) => Math.round(s * 60);
@@ -36,8 +39,21 @@ const fr = (s) => Math.round(s * 60);
 // regions before her first turn; the video cuts from the setup to her turn.)
 const M = { 'scene goal': 14, 'scene table': 753, 'scene setup': 1053, 'setup done': 2873, 'scene troops': 3029, 'scene attack': 3771, 'scene dice': 4618, 'scene occupy': 5585, 'scene stop': 5938, 'scene fortify': 6081, 'scene rival': 6649, 'scene tips': 6793, end: 9400 };
 
+// The ending capture's marks (the pool job of 2026-12-01): a newer out/tutorial/atlasmarch/ending-built.json (a rebuild)
+// takes their place.
+const E_BUILT = { trade: 3906, over: 6016, end: 6316 };
+function endingMark(name) {
+  try {
+    const m = JSON.parse(readFileSync(new URL('../../../out/tutorial/atlasmarch/ending-built.json', import.meta.url), 'utf8')).marks.find((x) => x.name === name);
+    if (m) return m.frame;
+  } catch { /* not built here */ }
+  return E_BUILT[name];
+}
+const E = { trade: endingMark('trade'), over: endingMark('over'), end: endingMark('end') };
+const KIND_TRADE = 4; // rules.h AM_MV_TRADE: am.pad_kinds counts a person's moves by kind
+
 // the table's targets (tests/atlasmarch-moves.mjs): a step target's am.tkind is 20 + its part; a plaque's am.targ its job
-const PH = { setup: 2, trade: 4, place: 5, attack: 6, occupy: 8, fortify: 10 };
+const PH = { setup: 2, trade: 4, place: 5, attack: 6, occupy: 8, fortify: 10, over: 11 };
 const STEP = { from: 22, to: 23 };
 const BR = { stop: 5, end: 6, roll1: 13, roll2: 14, roll3: 15, blitz: 16 };
 const BTN0 = 54;
@@ -232,6 +248,74 @@ export const captures = {
       await play.mark('end');
     },
   },
+  // The war to its end, with an Easy computer player (Cobalt) and no pauses (ATLASMARCH_FAST). Crimson plays the
+  // table's suggestion at every choice, except that she attacks only from an army two or more troops bigger than the
+  // one it attacks, and rolls till it falls; else she stops. A headless run of the cart's own match (the deal and dice
+  // seed, Cobalt's search as the cart makes it) with that player finds seed 26: Crimson trades a set of cards on her
+  // fifth turn and wins the war on her sixth. Her trade is paced to the cards scene's lines. Marks: the trade, the end.
+  ending: {
+    app: 'atlasmarch',
+    seed: 1,
+    env: { ATLASMARCH_SEATS: 'p,c0', ATLASMARCH_SEED: '26', ATLASMARCH_FAST: '1', ATLASMARCH_ONCE: '1' },
+    log: LOG,
+    frames: Math.min(20000, E.end + 60),
+    pad: [[6, 'south'], [19, 'south'], [32, 'south'], [45, 'south'], [58, 'south'], [71, 'south'], [84, 'south'], [97, 'south'], [110, 'south'], [123, 'south'], [136, 'south'], [149, 'south'], [162, 'south'], [175, 'south'], [188, 'south'], [201, 'south'], [214, 'south'], [227, 'south'], [240, 'south'], [253, 'south'], [266, 'south'], [279, 'south'], [292, 'south'], [305, 'south'], [318, 'south'], [331, 'south'], [344, 'south'], [357, 'south'], [370, 'south'], [383, 'south'], [396, 'south'], [409, 'south'], [422, 'south'], [435, 'south'], [448, 'south'], [461, 'south'], [474, 'south'], [487, 'south'], [500, 'south'], [513, 'south'], [526, 'south'], [539, 'south'], [552, 'south'], [565, 'right'], [575, 'right'], [585, 'right'], [595, 'south'], [608, 'south'], [621, 'south'], [634, 'south'], [647, 'right'], [657, 'right'], [667, 'right'], [677, 'south'], [690, 'south'], [703, 'south'], [716, 'south'], [729, 'right'], [739, 'right'], [749, 'right'], [759, 'south'], [772, 'south'], [785, 'south'], [798, 'south'], [811, 'right'], [821, 'right'], [831, 'right'], [841, 'south'], [854, 'south'], [867, 'south'], [880, 'east'], [893, 'down'], [903, 'south'], [916, 'south'], [929, 'south'], [942, 'south'], [1174, 'south'], [1187, 'south'], [1200, 'south'], [1213, 'south'], [1226, 'right'], [1236, 'right'], [1246, 'right'], [1256, 'south'], [1269, 'south'], [1282, 'south'], [1295, 'south'], [1308, 'right'], [1318, 'right'], [1328, 'right'], [1338, 'south'], [1351, 'south'], [1364, 'south'], [1377, 'south'], [1390, 'right'], [1400, 'right'], [1410, 'right'], [1420, 'south'], [1433, 'south'], [1446, 'south'], [1459, 'south'], [1472, 'right'], [1482, 'right'], [1492, 'right'], [1502, 'south'], [1515, 'south'], [1528, 'south'], [1541, 'south'], [1554, 'right'], [1564, 'right'], [1574, 'right'], [1584, 'south'], [1597, 'south'], [1610, 'south'], [1623, 'south'], [1636, 'right'], [1646, 'right'], [1656, 'right'], [1666, 'south'], [1679, 'south'], [1692, 'south'], [1705, 'south'], [1718, 'right'], [1728, 'right'], [1738, 'right'], [1748, 'south'], [1761, 'south'], [1774, 'south'], [1787, 'south'], [1800, 'right'], [1810, 'right'], [1820, 'right'], [1830, 'south'], [1843, 'south'], [1856, 'south'], [1869, 'south'], [1882, 'right'], [1892, 'right'], [1902, 'right'], [1912, 'south'], [1925, 'south'], [1938, 'south'], [1951, 'south'], [1964, 'right'], [1974, 'right'], [1984, 'right'], [1994, 'south'], [2007, 'south'], [2020, 'south'], [2033, 'south'], [2046, 'right'], [2056, 'right'], [2066, 'right'], [2076, 'south'], [2089, 'south'], [2102, 'south'], [2115, 'east'], [2128, 'down'], [2138, 'down'], [2148, 'south'], [2161, 'south'], [2174, 'south'], [2187, 'south'], [2326, 'south'], [2339, 'south'], [2352, 'south'], [2365, 'south'], [2378, 'right'], [2388, 'right'], [2398, 'right'], [2408, 'south'], [2421, 'south'], [2434, 'south'], [2447, 'south'], [2460, 'right'], [2470, 'right'], [2480, 'right'], [2490, 'south'], [2503, 'south'], [2516, 'south'], [2529, 'south'], [2542, 'right'], [2552, 'right'], [2562, 'right'], [2572, 'south'], [2585, 'south'], [2598, 'south'], [2611, 'south'], [2624, 'right'], [2634, 'right'], [2644, 'right'], [2654, 'south'], [2667, 'south'], [2680, 'south'], [2693, 'south'], [2706, 'right'], [2716, 'right'], [2726, 'right'], [2736, 'south'], [2749, 'south'], [2762, 'south'], [2775, 'south'], [2788, 'right'], [2798, 'right'], [2808, 'right'], [2818, 'south'], [2831, 'south'], [2844, 'south'], [2857, 'south'], [2870, 'right'], [2880, 'right'], [2890, 'right'], [2900, 'south'], [2913, 'south'], [2926, 'south'], [2939, 'east'], [2952, 'down'], [2962, 'south'], [2975, 'south'], [2988, 'south'], [3001, 'south'], [3038, 'south'], [3051, 'south'], [3064, 'south'], [3077, 'south'], [3090, 'right'], [3100, 'right'], [3110, 'right'], [3120, 'south'], [3133, 'south'], [3146, 'south'], [3159, 'south'], [3172, 'right'], [3182, 'right'], [3192, 'right'], [3202, 'south'], [3215, 'south'], [3228, 'south'], [3241, 'south'], [3254, 'right'], [3264, 'right'], [3274, 'right'], [3284, 'south'], [3297, 'south'], [3310, 'south'], [3323, 'south'], [3336, 'right'], [3346, 'right'], [3356, 'right'], [3366, 'south'], [3379, 'south'], [3392, 'south'], [3405, 'south'], [3418, 'right'], [3428, 'right'], [3438, 'right'], [3448, 'south'], [3461, 'south'], [3474, 'south'], [3487, 'south'], [3500, 'right'], [3510, 'right'], [3520, 'right'], [3530, 'south'], [3543, 'south'], [3556, 'south'], [3569, 'south'], [3582, 'right'], [3592, 'right'], [3602, 'right'], [3612, 'south'], [3625, 'south'], [3638, 'south'], [3651, 'south'], [3664, 'right'], [3674, 'right'], [3684, 'right'], [3694, 'south'], [3707, 'south'], [3720, 'south'], [3733, 'south'], [3746, 'right'], [3756, 'right'], [3766, 'right'], [3776, 'south'], [3789, 'south'], [3802, 'south'], [3815, 'south'], [3828, 'south'], [3841, 'south'], [4228, 'south'], [4300, 'south'], [4372, 'south'], [4468, 'south'], [4793, 'south'], [4812, 'south'], [4825, 'south'], [4838, 'south'], [4851, 'south'], [4864, 'right'], [4874, 'right'], [4884, 'right'], [4894, 'south'], [4907, 'south'], [4920, 'south'], [4933, 'south'], [4946, 'right'], [4956, 'right'], [4966, 'right'], [4976, 'south'], [4989, 'south'], [5002, 'south'], [5015, 'south'], [5028, 'right'], [5038, 'right'], [5048, 'right'], [5058, 'south'], [5071, 'south'], [5084, 'south'], [5097, 'south'], [5110, 'right'], [5120, 'right'], [5130, 'right'], [5140, 'south'], [5153, 'south'], [5166, 'south'], [5179, 'south'], [5192, 'right'], [5202, 'right'], [5212, 'right'], [5222, 'south'], [5235, 'south'], [5248, 'south'], [5261, 'south'], [5274, 'south'], [5287, 'south'], [5336, 'south'], [5349, 'south'], [5362, 'south'], [5375, 'south'], [5388, 'right'], [5398, 'right'], [5408, 'right'], [5418, 'south'], [5431, 'south'], [5444, 'south'], [5457, 'south'], [5470, 'right'], [5480, 'right'], [5490, 'right'], [5500, 'south'], [5513, 'south'], [5526, 'south'], [5539, 'south'], [5552, 'right'], [5562, 'right'], [5572, 'right'], [5582, 'south'], [5595, 'south'], [5608, 'south'], [5621, 'south'], [5634, 'right'], [5644, 'right'], [5654, 'right'], [5664, 'south'], [5677, 'south'], [5690, 'south'], [5703, 'south'], [5716, 'right'], [5726, 'right'], [5736, 'right'], [5746, 'south'], [5759, 'south'], [5772, 'south'], [5785, 'south'], [5798, 'right'], [5808, 'right'], [5818, 'right'], [5828, 'south'], [5841, 'south'], [5854, 'south'], [5867, 'south'], [5880, 'right'], [5890, 'right'], [5900, 'right'], [5910, 'south'], [5923, 'south'], [5936, 'south'], [5949, 'south'], [5962, 'right'], [5972, 'right'], [5982, 'right'], [5992, 'south'], [6005, 'south']],
+    expect: [
+      { frame: E.trade + fr(T.cards.at[2] + 4), state: { 'am.pad_kinds': (v) => v[KIND_TRADE] >= 1 }, why: 'Crimson traded a set of cards from the pad' },
+      { frame: E.over + 30, state: { 'am.phase': PH.over, 'am.winner': 0 }, why: 'Crimson won the war' },
+    ],
+    shots: [...new Set([E.trade + fr(1), E.trade + fr(T.cards.at[1] + 2.6), E.trade + fr(T.cards.at[1] + 6), E.trade + fr(T.cards.at[2] + 3.5),
+      E.over - fr(2.5), E.over - 30, E.over + 60, E.over + 240].filter((f) => f > 0 && f <= E.end + 60))].sort((a, b) => a - b),
+    async build(play) {
+      let attacks = 0, from = -1, traded = false, stop = false, last = '', same = 0;
+      // (every field reads 0 until the match is dealt: wait for the setup before reading the winner)
+      await play.waitFor((x) => mine(x) && x['am.phase'] === PH.setup, { every: 2, limit: 2000, what: 'the setup' });
+      await step(play, 'game', async () => {
+        for (;;) {
+          const s = await play.waitFor((x) => mine(x) || x['am.phase'] === PH.over, { every: 3, limit: 6000, what: 'a choice' });
+          if (s['am.phase'] === PH.over) return;
+          if (s['cw.frame'] > 19000) throw new Error('build: the war is still on at frame 19000');
+          const ph = s['am.phase'], st = s['am.stage'];
+          const key = `${s['am.decisions']}:${s['am.steps']}:${ph}:${st}`;
+          same = key === last ? same + 1 : 0;
+          last = key;
+          if (same > 4) throw new Error(`build: nothing moves at ${key}`);
+          if (ph !== PH.attack) stop = false;
+          if (ph === PH.place || ph === PH.trade) attacks = 0;
+          if (ph === PH.trade && !traded) {
+            // the set picked card by card on the cards scene's second line, the trade at its end, a bonus region after
+            traded = true;
+            const F = s['cw.frame'];
+            await play.mark('trade');
+            for (const t of [T.cards.at[1] + 1.2, T.cards.at[1] + 2.4, T.cards.at[1] + 3.6, T.cards.at[1] + 5.2, T.cards.at[2] + 2.4]) {
+              const x = await play.state();
+              if (!(mine(x) && x['am.phase'] === PH.trade)) break;
+              await confirm(play, F + fr(t));
+              await play.wait(6);
+            }
+            continue;
+          }
+          if (ph === PH.attack && st === 0) {
+            const c = s['am.cursor'];
+            if (!stop && attacks < 20 && c >= 0 && s['am.tkind'][c] === STEP.from) { from = s['am.targ'][c]; await confirm(play); }
+            else await choose(play, plaque(s, BR.stop));
+          } else if (ph === PH.attack && st === 1) {
+            const c = s['am.cursor'], to = c >= 0 ? s['am.targ'][c] : -1;
+            if (c >= 0 && s['am.tkind'][c] === STEP.to && s['am.tr'][from] - s['am.tr'][to] >= 2) await confirm(play);
+            else { stop = true; await play.tap('east', { after: 2, len: 3, settle: 8 }); }
+          } else if (ph === PH.attack && st === 2) {
+            attacks++;
+            await choose(play, plaque(s, BR.blitz));
+          } else await confirm(play);
+        }
+      });
+      const s = await play.state();
+      if (s['am.phase'] === PH.over && s['am.winner'] === 0) await play.mark('over');
+      else await play.mark(`MISSED over: winner ${s['am.winner']}`);
+      await play.until((await play.now()) + 300);
+      await play.mark('end');
+    },
+  },
 };
 
 // Boxes [x, y, w, h] in the 1920x1080 frame: the camera stays on the whole map, and the HUD sits on fixed parts of the
@@ -305,14 +389,13 @@ export const scenes = [
   { id: 'rival', clip: { capture: 'main', from: from('scene rival') }, lines: [
     { text: 'Then your rival takes a turn the same way.', ring: 'cobaltPanel' },
   ] },
-  { id: 'cards', clip: { capture: 'main', from: from('scene rival', -240), to: M['scene rival'] + 420 }, lines: [
+  { id: 'cards', clip: { capture: 'ending', from: Math.max(1, E.trade - 20) }, lines: [
     { text: 'Cards show one of three pictures, and two of them are wild.', ring: 'crimsonCards' },
     { text: 'Trade a set of three, all one picture, one of each, or two and a wild, for more troops: four, then six, eight, ten, and climbing.', ring: 'crimsonCards' },
     { text: 'Hold five cards, and you must trade. A traded card showing a region you hold puts two extra troops there.' },
-    { text: 'Put a player out of the game, and you take all their cards.' },
   ] },
-  { id: 'win', clip: { capture: 'main', from: from('scene tips') , to: M['scene tips'] + 120 }, lines: [
-    { text: 'The last army standing wins. And a war still on after one hundred rounds goes to the player with the most regions.', ring: { target: 'round', at: 2.4 } },
+  { id: 'win', clip: { capture: 'ending', from: Math.max(1, E.over - fr(2.5)) }, lines: [
+    { text: 'Take your rival\'s last region, and you win. The last army standing wins the war.', ring: 'map' },
   ] },
   { id: 'tips', clip: { capture: 'main', from: from('scene tips', -120) }, lines: [
     { text: 'A few tips. Hold whole continents for their bonus, and guard the borders they share.', ring: 'continents' },
