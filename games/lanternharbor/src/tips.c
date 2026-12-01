@@ -445,9 +445,9 @@ void tips_frame(const mg_game *g, float dt) {
   for (int k = 0; k < s->nships; k++) {
     ly_point c = ly_ship(s->nships, k);
     float x = view_boat_x(k);
-    if (fabsf(x) < 6) region(R_BOAT + k, c, (ly_point){ c.x + x, c.z }, 2.4f, 0.9f, 0.4f);
+    if (fabsf(x) < 6) region(R_BOAT + k, c, (ly_point){ c.x + x, c.z }, 3.9f, 1.0f, 0.4f); /* the hull: 8 long, 2.1 in the beam */
   }
-  region_at(R_FERRY, ly_ferry(), 2.6f, 0.9f, 0.4f);
+  region_at(R_FERRY, ly_ferry(), 3.0f, 1.0f, 0.4f); /* the barge: 6.2 by 2.1 */
   {
     ly_point a = ly_stall(0), b = ly_stall(HB_MARKET - 1);
     region_at(R_STALL, (ly_point){ (a.x + b.x) * 0.5f, a.z }, (b.x - a.x) * 0.5f + 0.6f, 0.6f, 0.1f);
