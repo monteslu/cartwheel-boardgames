@@ -306,12 +306,12 @@ static void build_side(void) {
   }
 }
 
-void sv_view_init(cw_tree *tree, cw_node world, cw_node cam, sv_game *g) {
-  memset(&SV, 0, sizeof SV);
-  SV.tree = tree, SV.world = world, SV.cam = cam, SV.g = g;
-  /* test switches: SEVENFOLDVALE_LINEUP=1 shows the lineup of building types instead of the match's buildings (2: the
-   * same hexes bare, the baseline a measurement diffs against; 3: the lineup without shadows, 4: bare without),
-   * SEVENFOLDVALE_TEST_ONE_MODEL=1 and SEVENFOLDVALE_TEST_LIFT=<m> (controls, see model_of) */
+/* the test switches (read when a match starts: a host's env request comes after init): SEVENFOLDVALE_LINEUP=1 shows
+ * the lineup of building types instead of the match's buildings (2: the same hexes bare, the baseline a measurement
+ * diffs against; 3: the lineup without shadows, 4: bare without), SEVENFOLDVALE_TEST_ONE_MODEL=1 and
+ * SEVENFOLDVALE_TEST_LIFT=<m> (controls, see model_of) */
+static void read_switches(void) {
+  SV.nlineup = 0;
   const char *e = cw_test_env("SEVENFOLDVALE_LINEUP");
   SV.lineup = e ? atoi(e) : 0;
   SV.no_shadow = SV.lineup >= 3;
@@ -333,6 +333,11 @@ void sv_view_init(cw_tree *tree, cw_node world, cw_node cam, sv_game *g) {
       if (k != SV_B_KINDS) CW_FATAL("sevenfoldvale: the lineup row %d has too few land hexes", ROW[r]);
     }
   }
+}
+
+void sv_view_init(cw_tree *tree, cw_node world, cw_node cam, sv_game *g) {
+  memset(&SV, 0, sizeof SV);
+  SV.tree = tree, SV.world = world, SV.cam = cam, SV.g = g;
   build_land();
   build_pieces();
   build_side();
@@ -348,6 +353,7 @@ void sv_view_init(cw_tree *tree, cw_node world, cw_node cam, sv_game *g) {
 
 void sv_view_start(void) {
   const sv_state *s = sv_game_state(SV.g);
+  read_switches();
   for (int h = 0; h < sv_map()->nhex; h++) {
     SV.shown_land[h] = -1;
     SV.land_t[h] = 10;
@@ -559,7 +565,7 @@ static void sync_cursor(void) {
     set_col(SV.marker, SV_SEAT_RGB[turn], 0.6f);
     set_col(SV.pointer, SV_SEAT_RGB[turn], 0.7f);
     cw_node3d_set_position(SV.marker, (t3_vec3){ at.x, at.y + 0.006f, at.z });
-    float up = tg >= SV_T_HEX0 ? 1.12f : 0.42f; /* over the hex: above the tallest building's finial */
+    float up = tg >= SV_T_HEX0 ? 1.2f : 0.42f; /* over the hex: above the tallest building's finial */
     cw_node3d_set_position(SV.pointer, (t3_vec3){ at.x, at.y + up + bob, at.z });
     bk_move m = SV.g->tmove[tg];
     int k = sv_mv_kind(m), a = sv_mv_a(m), b = sv_mv_b(m);

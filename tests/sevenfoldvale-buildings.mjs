@@ -14,7 +14,7 @@
 //     GROUND_UM micrometres; and so do the buildings of a four-player game near its end (frame LATE).
 //     CONTROL: SEVENFOLDVALE_TEST_LIFT=0.05 (every building 5 cm up) must fail it.
 //   - pictures: the lineup with shadows, a mid-game table and the crowded late-game valley.
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openCart, gpusArg, ROOT } from './lib/romdev.mjs';
@@ -60,7 +60,7 @@ function measure(withFile, bareFile, st, maskFile) {
     const d = Math.max(Math.abs(a.rgba[4 * i] - b.rgba[4 * i]), Math.abs(a.rgba[4 * i + 1] - b.rgba[4 * i + 1]), Math.abs(a.rgba[4 * i + 2] - b.rgba[4 * i + 2]));
     mask[i] = d > 24 ? 1 : 0;
   }
-  const out = [];
+  const out = [], maskOut = maskFile ? new Uint8Array(a.w * a.h) : null;
   for (let row = 0; row < 2; row++) {
     const idx = [...Array(n).keys()].filter((i) => (row === 0 ? i < n / 2 : i >= n / 2));
     // pixels per metre along the row: the first and last hex are (col difference x 0.866) metres apart
@@ -71,17 +71,40 @@ function measure(withFile, bareFile, st, maskFile) {
       const cx = px[2 * i] * sc, cy = px[2 * i + 1] * sc;
       const x0 = Math.max(0, Math.round(cx - 0.55 * ppm)), x1 = Math.min(a.w - 1, Math.round(cx + 0.55 * ppm));
       const y0 = Math.max(0, Math.round(cy - 1.5 * ppm)), y1 = Math.min(a.h - 1, Math.round(cy + 0.55 * ppm));
+      // the building is the window's largest 8-connected patch of changed pixels (a stray ripple on the water
+      // nearby is not); its area is its silhouette, each row filled between its patch's ends (dark windows that
+      // match the land behind them still count)
+      const W = x1 - x0 + 1, H = y1 - y0 + 1, comp = new Int32Array(W * H).fill(-1);
+      let best = -1, bestN = 0, id = 0;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        if (!mask[(y0 + y) * a.w + x0 + x] || comp[y * W + x] >= 0) continue;
+        let n = 0; const st = [y * W + x]; comp[y * W + x] = id;
+        while (st.length) {
+          const q = st.pop(), qx = q % W, qy = (q - qx) / W; n++;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const nx = qx + dx, ny = qy + dy;
+            if (nx < 0 || ny < 0 || nx >= W || ny >= H || comp[ny * W + nx] >= 0 || !mask[(y0 + ny) * a.w + x0 + nx]) continue;
+            comp[ny * W + nx] = id; st.push(ny * W + nx);
+          }
+        }
+        if (n > bestN) bestN = n, best = id;
+        id++;
+      }
       let area = 0, minx = 1e9, maxx = -1, miny = 1e9, maxy = -1;
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (mask[y * a.w + x]) {
-        area++;
-        if (x < minx) minx = x; if (x > maxx) maxx = x; if (y < miny) miny = y; if (y > maxy) maxy = y;
+      for (let y = 0; y < H; y++) {
+        let l = -1, r = -1;
+        for (let x = 0; x < W; x++) if (comp[y * W + x] === best) { if (l < 0) l = x; r = x; }
+        if (l < 0) continue;
+        area += r - l + 1;
+        if (x0 + l < minx) minx = x0 + l; if (x0 + r > maxx) maxx = x0 + r; if (y0 + y < miny) miny = y0 + y; if (y0 + y > maxy) maxy = y0 + y;
+        for (let x = l; x <= r; x++) if (maskOut) maskOut[(y0 + y) * a.w + x0 + x] = 1;
       }
       out.push({ row, kind: kind[i], hex: hex[i], area, w: maxx >= 0 ? maxx - minx + 1 : 0, h: maxy >= 0 ? maxy - miny + 1 : 0, ppm: Math.round(ppm) });
     }
   }
   if (maskFile) {
     const rgba = new Uint8Array(a.w * a.h * 4);
-    for (let i = 0; i < a.w * a.h; i++) { const v = mask[i] ? 255 : 0; rgba[4 * i] = rgba[4 * i + 1] = rgba[4 * i + 2] = v; rgba[4 * i + 3] = 255; }
+    for (let i = 0; i < a.w * a.h; i++) { const v = maskOut[i] ? 255 : mask[i] ? 90 : 0; rgba[4 * i] = rgba[4 * i + 1] = rgba[4 * i + 2] = v; rgba[4 * i + 3] = 255; }
     writePng(maskFile, a.w, a.h, rgba);
   }
   return out;
@@ -109,6 +132,8 @@ for (const gpu of gpusArg(argv)) {
   const bare = await frameOf(gpu, 'SEVENFOLDVALE_LINEUP=4', HOLD, f('lineup-bare'));
   const st = await frameOf(gpu, 'SEVENFOLDVALE_LINEUP=3', HOLD, f('lineup-noshadow'));
   check(st['sv.lineup_n'] === 10 && bare['sv.lineup_n'] === 10, `${gpu}: the lineup holds ten buildings (${st['sv.lineup_n']})`);
+  if (st['sv.lineup_n'] !== 10) continue; // (nothing to measure)
+  writeFileSync(join(OUT, `${gpu}-lineup-state.json`), JSON.stringify(st));
   const ms = measure(f('lineup-noshadow'), f('lineup-bare'), st, f('lineup-mask'));
   for (const row of [0, 1]) {
     const rm = ms.filter((x) => x.row === row);

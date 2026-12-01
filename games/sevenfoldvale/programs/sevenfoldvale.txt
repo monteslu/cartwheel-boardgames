@@ -33,3 +33,6 @@ standard+vcol+ds+l1001
 standard+vcol+ds+l1001+xplain
 standard+vcol+instbig+ds+l1001
 standard+vcol+instbig+ds+l1001+xplain
+# surveyed (tools/programs.mjs): 2 state(s) the runs drew
+standard+vcol+trans+shadow+ds+l1001
+standard+vcol+trans+shadow+ds+l1001+xplain
