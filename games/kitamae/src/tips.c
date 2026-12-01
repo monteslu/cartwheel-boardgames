@@ -271,8 +271,8 @@ static bool describe_obj(const obj *o, bk_tip_text *t) {
     bk_tip_title(t, "%s", w);
     bk_tip_line(t, "%s has %d", name_of(p), s->p[p].goods[g]);
     bk_tip_line(t, "The market buys and sells it for %d coins", KI_PRICE[g]);
-    bk_tip_line(t, "%d town%s make%s it; a house there costs %d coins for each house there, its own counted", towns, plural(towns), towns == 1 ? "s" : "", KI_BASE[g]);
-    bk_tip_line(t, "%s", g == KI_TIMBER ? "Every house takes a timber (a timber town's house takes rice too)" : "A house in one of its towns takes one, and a timber");
+    bk_tip_line(t, "%d town%s make%s it; a house in one costs %d coins times one more than the houses already there", towns, plural(towns), towns == 1 ? "s" : "", KI_BASE[g]);
+    bk_tip_line(t, "%s", g == KI_TIMBER ? "Every house takes a timber (a timber town's house takes rice too)" : "A house in one of its towns takes one of it and a timber");
     return true;
   }
   case O_SEAT: {
@@ -520,6 +520,8 @@ void ki_tips_frame(float dt, bool hide) {
   int turn = bk_match_turn(KV.g->match);
   bool person = turn >= 0 && !ki_game_is_cpu(KV.g, turn);
   if (person) bk_tip_keepout(TIP, ki_hud_panel_rect(turn));
+  cw_vec2 sz = cw_r2d_canvas_size();
+  bk_tip_keepout(TIP, cw_rect_make(0, sz.y * 0.87f, sz.x, sz.y * 0.13f)); /* the band at the foot: whose turn, the choice, the prompts */
   bk_tip_draw(TIP, KV.g->sel, person ? turn : -1, dt);
   if (bk_tip_focus(TIP) >= 0) KV.stats.focus_shown++;
 }
