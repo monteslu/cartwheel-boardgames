@@ -291,7 +291,10 @@ export const targets = {
   status: { box: [680, 182, 565, 58] },         // what the side to play chooses now
   lastMove: { box: [20, 935, 415, 52] },        // what just happened
   prompt: { box: [233, 1005, 1455, 60] },
-  towerThree: { box: [1036, 268, 146, 222] },   // the tower Ink raises to level 3 (cell 8), beside both builders
+  // the tower the computer raises to level 3 (DOMED, space 21) and the cupola on it: its corners projected with the cart's
+  // camera (main.c position and look-at, main.cwscene fov 40, the whole frame), which put the old space 8 box within 10 px
+  // of its measured one; padded about 8 px
+  towerThree: { box: [670, 500, 207, 325] },
   result: { box: [400, 128, 1130, 188] },       // the result banner
 };
 
