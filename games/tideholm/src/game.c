@@ -263,23 +263,24 @@ static bool enter_move(const void *state, bk_move move, int seat, bk_press *out,
   th_game *g = user;
   int k = th_mv_kind(move);
   bk_move want;
+  /* a replay plays the recording's presses, the CPUs' among them: a CPU presses nothing of its own then (a control run
+   * that left the CPUs' presses out of its recording goes its own way, and the CPU's plan would never land) */
+  if (cw_input_replay_active()) return false;
   if (g->sail_from >= 0) /* a ship picked: sail it, or leave it be first */
     want = k == TH_MV_SAIL && th_mv_a(move) == g->sail_from ? move : th_mv(TH_UI_UNSAIL, 0, 0);
   else if (k == TH_MV_SAIL) want = g->trade_open ? th_mv(TH_UI_CLOSE, 0, 0) : th_mv(TH_UI_SAIL, th_mv_a(move), 0);
   else if (k == TH_MV_OFFER || k == TH_MV_BANK) want = g->trade_open ? next_step(g, s, move) : th_mv(TH_UI_TRADE, 0, 0);
   else want = g->trade_open ? th_mv(TH_UI_CLOSE, 0, 0) : move;
   int target = th_game_target_of(g, want);
-  /* a replay plays the recording's presses, not the CPU's: once a control run drops some of them the table goes its own
-   * way and the CPU's plan may stand on nothing lit; it waits (in play this is a bug and stops the game) */
-  if ((target < 0 || !g->ton[target]) && cw_input_replay_active()) return false;
   if (target < 0 || !g->ton[target]) {
     char b[64];
     th_move_label(s, want, b, sizeof b);
     CW_FATAL("tideholm: the CPU's step (%s, kind %d) has no lit target", b, th_mv_kind(want));
   }
   if (!bk_cpu_press_toward_allow(bk_select_cursors(g->sel), NULL, allow, g->sel, seat, target, g->left, g->right, g->up, g->down,
-                                 g->ok, out))
+                                 g->ok, out)) {
     CW_FATAL("tideholm: the CPU's cursor cannot walk from target %d to %d", cw_cursors_target(bk_select_cursors(g->sel), seat), target);
+  }
   return true;
 }
 

@@ -18,7 +18,7 @@ if [ "${1:-}" = --shots-inner ]; then # (inside the GPU lock)
   s "$AUTO" ${F2:-700} "$OUT/play-2.png" $SEATS $SEED
   s "$AUTO" ${F3:-3100} "$OUT/play-3.png" $SEATS $SEED
   s "$AUTO" ${F4:-1000} "$OUT/play-4.png" TIDEHOLM_SEATS=c1:c2:c0:c1 TIDEHOLM_MAP=classic TIDEHOLM_SEED=11
-  s "$AUTO" ${F5:-2400} "$OUT/play-5.png" TIDEHOLM_SEATS=c1:c2:c0:c1 TIDEHOLM_MAP=cross $SEED
+  s "$AUTO" ${F5:-1800} "$OUT/play-5.png" TIDEHOLM_SEATS=c1:c2:c0:c1 TIDEHOLM_MAP=cross $SEED
   s "$AUTO" ${FK:-1300} "$OUT/key-0.png" --size 3840x2160 $SEATS $SEED BK_NO_HUD=1
   exit 0
 fi

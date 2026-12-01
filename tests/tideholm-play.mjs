@@ -162,7 +162,12 @@ async function play(gpu, { control = '' } = {}) {
     check(s['three.missing'] === 0, `${gpu}: every draw state has its program (missing ${s['three.missing']})`);
     const hash = s.hash, frame = h.frame;
     await h.command('replay');
-    for (let i = 0; i < 40 && !(await st()).replay_done; i++) await h.step(300);
+    try {
+      for (let i = 0; i < 40 && !(await st()).replay_done; i++) await h.step(300);
+    } catch (e) { /* the cart stopped: its last words, then the failure */
+      console.log(JSON.stringify(await h.events().catch(() => null)).slice(-3000));
+      throw e;
+    }
     s = await st();
     if (control) check(s.replay_done === 1 && !(s.replay_match && s.replay_hash_match), `${gpu} CONTROL: with ${control === 'set' ? 'set actions' : 'the pointer'} left out of the recording the replay differs (state ${s.replay_match}, input ${s.replay_hash_match}): caught`);
     else check(s.replay_done === 1 && s.replay_match === 1 && s.replay_hash_match === 1, `${gpu}: the replay reaches the same state and input hash (done ${s.replay_done}, state ${s.replay_match}, input ${s.replay_hash_match})`);
