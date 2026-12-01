@@ -22,8 +22,10 @@ Three new games, so the collection holds thirty, and a polish pass over every ga
   players each get a larger, easier to read area.
 - **Contrast, every game:** every text stands at least 4.5:1 against what is behind it, and each scene is bright
   enough with clear standouts; a check measures it on both renderers.
-- **Sharper card and tile faces:** faces seen at a slant use mipmapped, anisotropically filtered copies, so icons and
-  numbers no longer break up or blur.
+- **Sharper icons and boards:** Worsted, Ashlar and Vinewright draw their cards and tiles with bigger, outlined
+  symbols that stay sharp at the table camera; Kitamae, Saltmark and Atlas March icons stand out more from what is
+  behind them; maps and boards seen at a slant are filtered sharper in eight games; Bolt Haulers' and Worsted's tiles
+  no longer break up into steps. Worsted's final count shows market bonuses and debt as their own columns.
 - **Models:** new and more detailed pieces in Cinder Run, Smokestack, Cupola, Sevenfold Vale, Sunpeak Trail, Wealdmark,
   Ashlar, Hoardwake and Lantern Harbor (boat-shaped boats); Rose Window's dice are translucent with white pips;
   Tramontane's lead boat stands apart and its board is larger.
