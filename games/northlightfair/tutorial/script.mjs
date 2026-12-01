@@ -49,7 +49,7 @@ export const captures = {
     log: LOG,
     frames: 9536,
     commands: [`screen watch ${WATCH.join(' ')}`],
-    pad: [[751,"south"], [2498,"right"], [2630,"left"], [2658,"south"], [3047,"south"], [4077,"right"], [4161,"south"], [4906,"left"], [5002,"south"], [6396,"south"], [7209,"south"], [7684,"south"], [7787,"south"], [7880,"south"], [7973,"south"], [8056,"right"], [8133,"south"], [8226,"south"], [8319,"south"], [8412,"south"], [8510,"left"], [8587,"south"], [8680,"south"], [8783,"south"]],
+    pad: [[751, 'south'], [2498, 'right'], [2630, 'left'], [2658, 'south'], [3047, 'south'], [4077, 'right'], [4161, 'south'], [4906, 'left'], [5002, 'south'], [6396, 'south'], [7209, 'south'], [7684, 'south'], [7787, 'south'], [7880, 'south'], [7973, 'south'], [8056, 'right'], [8133, 'south'], [8226, 'south'], [8319, 'south'], [8412, 'south'], [8510, 'left'], [8587, 'south'], [8680, 'south'], [8783, 'south']],
     expect: [
       { frame: 3080, state: { 'nf.track_n': 4, 'nf.turn': 0, 'nf.worth_shown': (w) => w[0] === 5 && w[1] === 5 }, why: 'two draws each, the row worth five to both' },
       { frame: 4210, state: { 'nf.phase': 2, 'nf.high': 4, 'nf.high_seat': 1 }, why: 'Ylva rang the bell and Bjorn bid four' },
@@ -160,19 +160,19 @@ export const targets = {
   row: { box: [400, 430, 1125, 126] },
   bell: { box: [1515, 345, 260, 205] },
   sky: { box: [782, 312, 585, 116] },
-  matYlva: { box: [410, 628, 465, 342] },
-  chipYlva: { box: [694, 633, 104, 48] },
-  chipBjorn: { box: [1275, 633, 104, 48] },
+  matYlva: { box: [440, 622, 526, 350] },
+  chipYlva: { box: [758, 630, 120, 52] },
+  chipBjorn: { box: [1276, 630, 124, 52] },
   promptLong: { box: [452, 104, 1016, 62] },
   promptShort: { box: [628, 104, 664, 62] },
   bidSpots: { box: [585, 548, 790, 64] },
   lightsHud: { box: [303, 34, 184, 48] },
   seasonCard: { box: [640, 305, 640, 455] },
   // the season card's rows (it is drawn as HUD)
-  cardAmber: { box: [676, 462, 568, 46] },
-  cardBanners: { box: [676, 512, 568, 46] },
-  cardFields: { box: [676, 562, 568, 46] },
-  cardCrafts: { box: [676, 612, 568, 46] },
+  cardAmber: { box: [676, 465, 568, 40] },
+  cardBanners: { box: [676, 516, 568, 40] },
+  cardFields: { box: [676, 566, 568, 40] },
+  cardCrafts: { box: [676, 616, 568, 40] },
 };
 
 export const scenes = [

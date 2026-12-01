@@ -74,7 +74,7 @@ export const captures = {
     log: LOG,
     commands: [`screen watch ${WATCH.join(' ')}`],
     frames: 11320,
-    pad: [[529,'south'],[2244,'south'],[2523,'south'],[2732,'south'],[3261,'south'],[5475,'south'],[5611,'south'],[5936,'south'],[6201,'south'],[6483,'south'],[6781,'south'],[7570,'south'],[8249,'south'],[9666,'south'],[10070,'south'],[10181,'south'],[10363,'south'],[10461,'south'],[11038,'south'],[11112,'south'],[11206,'south']],
+    pad: [[529, 'south'], [2244, 'south'], [2523, 'south'], [2732, 'south'], [3261, 'south'], [5475, 'south'], [5611, 'south'], [5936, 'south'], [6201, 'south'], [6483, 'south'], [6781, 'south'], [7570, 'south'], [8249, 'south'], [9666, 'south'], [10070, 'south'], [10181, 'south'], [10363, 'south'], [10461, 'south'], [11038, 'south'], [11112, 'south'], [11206, 'south']],
     expect: [{frame: 5620,state: {'sv.round':1,'sv.phase':3,'sv.vp':[22,20,0,0],'sv.pad_kinds':[0,1,2,1,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0]},why: 'the cottage'},{frame: 8258,state: {'sv.round':2,'sv.phase':3,'sv.vp':[23,34,0,0],'sv.pad_kinds':[0,1,2,2,2,1,0,0,0,0,1,1,1,0,0,0,0,1,0]},why: 'take the power'},{frame: 10190,state: {'sv.round':2,'sv.phase':9,'sv.vp':[23,34,0,0],'sv.pad_kinds':[0,1,2,2,2,2,1,0,0,0,1,1,1,0,1,0,0,1,0]},why: 'the shrine'},{frame: 11320,state: {'sv.round':3,'sv.phase':3,'sv.vp':[23,33,0,0],'sv.pad_kinds':[0,1,2,3,3,2,1,0,0,1,1,2,1,1,1,0,0,1,0]},why: 'end'}],
     shots: [849, 2200, 2700, 3200, 3800, 5400, 5495, 5560, 5900, 6150, 6450, 6700, 7500, 7700, 8270, 8400, 9500, 10000, 10150, 10950, 11130],
     async build(play) {
@@ -141,7 +141,7 @@ export const captures = {
     log: LOG,
     commands: [`screen watch ${WATCH.join(' ')}`],
     frames: 5091,
-    pad: [[41,'south'],[90,'south'],[167,'south'],[274,'south'],[341,'south'],[398,'south'],[455,'south'],[532,'south'],[659,'south'],[716,'south'],[773,'south'],[860,'south'],[957,'south'],[1014,'south'],[1301,'south'],[1358,'south'],[1475,'south'],[1532,'south'],[1659,'south'],[1726,'south'],[1783,'south'],[1910,'south'],[1967,'south'],[2114,'south'],[2241,'south'],[2298,'south'],[2355,'south'],[2482,'south'],[2589,'south'],[2666,'south'],[2763,'south'],[2820,'south'],[2877,'south'],[3034,'south'],[3131,'south'],[3188,'south'],[3275,'south'],[3332,'south'],[3449,'south'],[3506,'south'],[3773,'south'],[3890,'south'],[3977,'south'],[4044,'south'],[4111,'south'],[4168,'south']],
+    pad: [[41, 'south'], [90, 'south'], [167, 'south'], [274, 'south'], [341, 'south'], [398, 'south'], [455, 'south'], [532, 'south'], [659, 'south'], [716, 'south'], [773, 'south'], [860, 'south'], [957, 'south'], [1014, 'south'], [1301, 'south'], [1358, 'south'], [1475, 'south'], [1532, 'south'], [1659, 'south'], [1726, 'south'], [1783, 'south'], [1910, 'south'], [1967, 'south'], [2114, 'south'], [2241, 'south'], [2298, 'south'], [2355, 'south'], [2482, 'south'], [2589, 'south'], [2666, 'south'], [2763, 'south'], [2820, 'south'], [2877, 'south'], [3034, 'south'], [3131, 'south'], [3188, 'south'], [3275, 'south'], [3332, 'south'], [3449, 'south'], [3506, 'south'], [3773, 'south'], [3890, 'south'], [3977, 'south'], [4044, 'south'], [4111, 'south'], [4168, 'south']],
     expect: [{frame: 3796,state: {'sv.round':6,'sv.phase':3,'sv.vp':[50,48,0,0],'sv.pad_kinds':[0,1,2,6,8,4,2,1,1,2,0,5,3,1,1,1,1,1,0],'sv.over':0,'sv.winner':-1},why: 'town taken'},{frame: 4191,state: {'sv.round':6,'sv.phase':10,'sv.vp':[80,94,0,0],'sv.pad_kinds':[0,1,2,6,9,5,4,1,1,2,0,6,3,1,1,1,1,1,0],'sv.over':1,'sv.winner':1},why: 'over'},{frame: 5091,state: {'sv.round':6,'sv.phase':10,'sv.vp':[80,94,0,0],'sv.pad_kinds':[0,1,2,6,9,5,4,1,1,2,0,6,3,1,1,1,1,1,0],'sv.over':1,'sv.winner':1},why: 'end'}],
     shots: [2700,3460,3530,3700,4300,4800],
     async build(play) {
@@ -170,15 +170,24 @@ export const captures = {
 export const targets = {
   ...Object.fromEntries(WATCH.map((n, k) => [n, { source: { field: 'screen.box', index: 8 * k } }])),
   ...Object.fromEntries(PLACED.map((n) => [n, { source: { command: `screen ${n}`, path: 'nodes.0', lag: 1 } }])),
-  board: { box: [265, 270, 1250, 595] },
-  panels: { box: [38, 10, 910, 172] },
-  panelAmber: { box: [38, 10, 448, 172] },
-  bowlsAmber: { box: [62, 136, 262, 44] },
-  bowlThree: { box: [250, 136, 74, 44] },
+  board: { box: [340, 262, 1180, 600] },
+  panels: { box: [38, 14, 1830, 158] },
+  panelAmber: { box: [38, 14, 904, 158] },
+  bowlsAmber: { box: [76, 104, 336, 54] },
+  bowlThree: { box: [320, 106, 88, 50] },
   roundTiles: { box: [8, 272, 210, 606] },
   roundTile1: { box: [8, 272, 210, 98] },
   results: { box: [480, 262, 960, 376] },
-  infoLine: { box: [300, 922, 1320, 92] },
+  infoLine: { box: [300, 922, 1320, 92] },          // the line under the table (empty while a look-closer card is up)
+  // the look-closer card beside the cursor, where each line's choice is explained (the camera stands still, so each sits
+  // in one place while its line plays)
+  tipFolk: { box: [16, 444, 500, 372] },
+  tipGrove: { box: [1290, 216, 546, 424] },
+  tipBuild: { box: [186, 558, 542, 344] },
+  tipBoonStep: { box: [174, 564, 552, 336] },
+  tipDune: { box: [1244, 176, 550, 394] },
+  tipPass: { box: [966, 526, 536, 378] },
+  tipCottage: { box: [1210, 190, 548, 254] },
   offerLine: { box: [560, 858, 800, 112] },
   howToPlay: { box: [1082, 1030, 240, 50] },
   paths: { union: ['Paths'] },
@@ -222,7 +231,7 @@ export const scenes = [
   ] },
   { id: 'folk', clip: { capture: 'main', from: 1630 }, lines: [
     { text: 'First, choose a folk. Each folk calls one kind of land home, and has its own skill.', ring: 'plaques', caption: 'top' },
-    { text: 'We pick the folk whose home is the meadow. Their cottages cost one coin less.', ring: [{ target: 'meadowFolk', for: 4.0 }, 'infoLine'], caption: 'top' },
+    { text: 'We pick the folk whose home is the meadow. Their cottages cost one coin less.', ring: [{ target: 'meadowFolk', for: 4.0 }, 'tipFolk'], caption: 'top' },
   ] },
   { id: 'setup', clip: { capture: 'main', from: 2305 }, lines: [
     { text: 'Next, each player places two cottages on their homeland.', say: 'Next, each player places two cottages on their home land.', ring: 'firstCottage', caption: 'top' },
@@ -238,18 +247,18 @@ export const scenes = [
   { id: 'settle', clip: { capture: 'main', from: 4402 }, lines: [
     { text: 'The main action is to settle: pick a hex next to your buildings, and reshape it into your homeland.', say: 'The main action is to settle: pick a hex next to your buildings, and reshape it into your home land.', ring: 'reshapeHex', caption: 'top' },
     { text: 'The seven lands sit on a circle: meadow, grove, fen, heath, crag, dune and redrock.', caption: 'top' },
-    { text: 'Each step around the circle costs workers. Grove is one step from meadow, so this costs three.', ring: [{ target: 'reshapeHex', for: 4.9 }, 'infoLine'], caption: 'top' },
-    { text: 'Then you may build a cottage there, for a worker and a coin.', ring: ['newCottage', 'infoLine'], caption: 'top' },
+    { text: 'Each step around the circle costs workers. Grove is one step from meadow, so this costs three.', ring: [{ target: 'reshapeHex', for: 4.9 }, 'tipGrove'], caption: 'top' },
+    { text: 'Then you may build a cottage there, for a worker and a coin.', ring: ['newCottage', 'tipBuild'], caption: 'top' },
   ] },
   { id: 'boon', clip: { capture: 'main', from: 5743 }, lines: [
-    { text: 'Our boon gives one free reshaping step each round.', say: 'Our boon gives one free re-shaping step each round.', ring: ['ourBoon', 'infoLine'], caption: 'top' },
-    { text: 'This dune is two steps from meadow, so we pay workers for the second step.', ring: [{ target: 'reshapeHex', for: 3.7 }, 'infoLine'], caption: 'top' },
-    { text: 'When you are done for the round, pass. The first to pass goes first next round.', ring: 'infoLine', caption: 'top' },
+    { text: 'Our boon gives one free reshaping step each round.', say: 'Our boon gives one free re-shaping step each round.', ring: ['ourBoon', 'tipBoonStep'], caption: 'top' },
+    { text: 'This dune is two steps from meadow, so we pay workers for the second step.', ring: [{ target: 'reshapeHex', for: 3.7 }, 'tipDune'], caption: 'top' },
+    { text: 'When you are done for the round, pass. The first to pass goes first next round.', ring: 'tipPass', caption: 'top' },
     { text: 'You also trade your boon for a new one. We take one that gives a sage each round.', ring: 'sageBoon' },
   ] },
   { id: 'round2', clip: { capture: 'main', from: 7050 }, lines: [
     { text: 'In round two, we upgrade a cottage to a market.', ring: 'market', caption: 'top' },
-    { text: 'Markets pay coins and power each round, and they cost less next to a rival\'s building.', ring: 'infoLine', caption: 'top', hold: 1.2 },
+    { text: 'Markets pay coins and power each round, and they cost less next to a rival\'s building.', ring: 'tipCottage', caption: 'top', hold: 1.2 },
     { text: 'Teal just built next to us. When a rival builds beside you, you may take power from it.', ring: ['tealMarket', 'offerLine'], caption: 'top' },
     { text: 'It costs points: one less than the power. We take three power for two points.', ring: 'offerLine', caption: 'top' },
     { text: 'Power moves through three bowls. New power goes from bowl one to bowl two, and then on to bowl three.', zoom: { target: 'bowlsAmber', scale: 2.2 }, ring: 'bowlsAmber' },
