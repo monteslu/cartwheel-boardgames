@@ -8,6 +8,7 @@
 
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_contrast.h"
+#include "boardkit/bk_view.h"
 #include "cartwheel/debug.h"
 #include "cartwheel/prompt.h"
 #include "cartwheel/ui.h"
@@ -177,21 +178,67 @@ int ki_hud_hits(const ki_hud_hit **out) {
   return NHITS;
 }
 
-/* the seats down the two sides of the table: 0 and 2 on the left, 1 and 3 on the right */
+/* The seats down the two sides of the table: four seats: 0 and 2 on the left, 1 and 3 on the right; three: 0 on the
+ * left (the log under it), 1 and 2 on the right; two: one a side. Each side is a column the board leaves no room to
+ * widen, so its seats share it with bk_seat_areas and the panel's content reflows to grow: the four-seat form (as it
+ * always was), a middle form (the storehouse on a line of its own, goods three across: a pair of seats in a column of
+ * their own at three seats) and a tall form (the name alone, then the points, coins, houses, travellers and the
+ * storehouse a line each: a seat alone in its column). Four seats keep the two panels' height they always had (the
+ * log fills the rest of the left column); at fewer seats a column's seats take its whole height. Published as
+ * bk.seat_scale (each seat's content scale) and bk.seat_share (each panel's share of the screen). */
 #define COL_X 0.006f
 #define COL_W 0.122f
 #define PANEL_H 0.236f
-/* how many seats share a seat's column: the space of a missing seat goes to the one that is there */
-static int column_seats(int seat) {
-  int players = ki_game_state(KV.g)->players;
-  return seat % 2 ? (players >= 4 ? 2 : 1) : (players >= 3 ? 2 : 1);
-}
-static float panel_scale(int seat) { return column_seats(seat) == 1 ? 1.15f : 1.0f; }
-static cw_rect panel_rect(int seat) {
+#define COL_BOTTOM 0.862f /* where the columns end (the prompt band starts) */
+enum { FORM_FOUR, FORM_MID, FORM_TALL };
+static float SEAT_SCALE[4], SEAT_SHARE[4];
+static int seat_side(int seat, int n) { return n == 3 ? seat != 0 : seat % 2; }
+static void seat_areas(int n, bk_seat_area out[4]) {
+  static bool published;
+  if (!published) {
+    published = true;
+    cw_debug_f32_array("bk.seat_scale", SEAT_SCALE, 4);
+    cw_debug_f32_array("bk.seat_share", SEAT_SHARE, 4);
+  }
   cw_vec2 sz = cw_r2d_canvas_size();
-  float x = (seat % 2) ? sz.x * (1 - COL_X - COL_W) : sz.x * COL_X;
-  if (column_seats(seat) == 1) return cw_rect_make(x, sz.y * 0.008f, sz.x * COL_W, sz.y * (2 * PANEL_H + 0.008f));
-  return cw_rect_make(x, sz.y * (0.008f + (PANEL_H + 0.008f) * (float)(seat / 2)), sz.x * COL_W, sz.y * PANEL_H);
+  float w = sz.x * COL_W, top = sz.y * 0.008f, gap = sz.y * 0.008f;
+  float room = n >= 4 ? 2 * sz.y * PANEL_H + gap : sz.y * COL_BOTTOM - top;
+  for (int side = 0; side < 2; side++) {
+    int at[4], k = 0;
+    for (int p = 0; p < n; p++)
+      if (seat_side(p, n) == side) at[k++] = p;
+    if (!k) continue;
+    bk_seat_layout L = { .space = { side ? sz.x * (1 - COL_X - COL_W) : sz.x * COL_X, top, w, room }, .w = w, .h = sz.y * PANEL_H, .gap = gap,
+                         .arrange = BK_SEATS_COLUMN, .nshapes = 2, .shape = { { w / 1.15f, sz.y * 0.30f }, { w / 1.3f, sz.y * 0.38f } } };
+    bk_seat_area a[4];
+    bk_seat_areas(&L, k, a);
+    for (int i = 0; i < k; i++) out[at[i]] = a[i];
+  }
+  memset(SEAT_SCALE, 0, sizeof SEAT_SCALE), memset(SEAT_SHARE, 0, sizeof SEAT_SHARE);
+  for (int p = 0; p < n; p++) SEAT_SCALE[p] = out[p].scale, SEAT_SHARE[p] = out[p].r.w * out[p].r.h / (sz.x * sz.y);
+}
+static bk_seat_area seat_area(int seat) {
+  bk_seat_area a[4];
+  memset(a, 0, sizeof a);
+  int n = ki_game_state(KV.g)->players;
+  n = n < 1 ? 1 : n > 4 ? 4 : n;
+  seat_areas(n, a);
+  return a[seat < n ? seat : 0];
+}
+static cw_rect panel_rect(int seat) {
+  bk_rect r = seat_area(seat).r;
+  return cw_rect_make(r.x, r.y, r.w, r.h);
+}
+/* where the left column's panels end (the log starts under them) */
+static float left_bottom(void) {
+  int n = ki_game_state(KV.g)->players;
+  float b = 0;
+  for (int p = 0; p < n && p < 4; p++)
+    if (seat_side(p, n) == 0) {
+      cw_rect r = panel_rect(p);
+      b = fmaxf(b, r.y + r.h);
+    }
+  return b;
 }
 cw_rect ki_hud_panel_rect(int seat) { return panel_rect(seat); }
 cw_vec2 ki_hud_panel_point(int seat) {
@@ -206,9 +253,11 @@ static void draw_panels(const char *const *names) {
   cw_vec2 sz = cw_r2d_canvas_size();
   int turn = bk_match_turn(KV.g->match);
   for (int p = 0; p < s->players; p++) {
-    const float small = sz.y * 0.0205f * panel_scale(p); /* no word smaller than 22 px at 1080p; larger when the seat has its column alone */
-    cw_rect r = panel_rect(p);
-    float u = sz.y * 0.1f * panel_scale(p); /* a unit: a tenth of the screen's height */
+    bk_seat_area A = seat_area(p);
+    const float small = sz.y * 0.0205f * A.scale; /* no word smaller than 22 px at 1080p; it grows with the panel */
+    cw_rect r = cw_rect_make(A.r.x, A.r.y, A.r.w, A.r.h);
+    float u = sz.y * 0.1f * A.scale; /* a unit: a tenth of the screen's height (four seats) */
+    bool tall = A.shape == FORM_TALL, alone = A.shape != FORM_FOUR; /* alone: the store on a line of its own, goods three across */
     bool over = bk_match_over(KV.g->match);
     bool now = !over && (p == turn || (turn < 0 && p == s->cur));
     cw_r2d_round_rect(r, u * 0.08f, 6, cw_rgba(0.08f, 0.07f, 0.06f, now ? 0.94f : 0.84f));
@@ -218,15 +267,20 @@ static void draw_panels(const char *const *names) {
     char line[96];
     const bk_seat *st = &KV.g->seat[p];
     float x0 = r.x + u * 0.12f, x1 = r.x + r.w - u * 0.08f, y = r.y + u * 0.06f;
-    /* the name and the level; the points big on the right */
+    /* the name and the level; the points big on the right (a tall panel: the name alone, the points under it with the
+     * level and the badges beside them) */
     text(x0, y, small * 1.2f, rgb(KI_SEAT_TEXT_RGB[p], 1), names[p], 0, u * 0.01f);
-    hit_add(cw_rect_make(r.x, r.y, r.w, y + small * 1.5f - r.y), KI_HIT_SEAT, p, 0);
+    hit_add(cw_rect_make(r.x, r.y, r.w, y + small * (tall ? 3.1f : 1.5f) - r.y), KI_HIT_SEAT, p, 0);
+    if (tall) y += small * 1.55f;
     snprintf(line, sizeof line, "%d", bk_counter_value(&KV.points[p]));
-    float pw = text(x1, y - small * 0.15f, small * 1.55f, cw_hex(0xf6e6b8ff), line, 2, 0);
-    ki_hud_icon(KI_ICON_POINTS, cw_v2(x1 - pw - small * 0.75f, y + small * 0.7f), small * 1.15f, cw_hex(0xf3d890ff));
-    y += small * 1.55f;
+    float pw = tall ? text(x0 + small * 1.5f, y - small * 0.15f, small * 1.55f, cw_hex(0xf6e6b8ff), line, 0, 0)
+                    : text(x1, y - small * 0.15f, small * 1.55f, cw_hex(0xf6e6b8ff), line, 2, 0);
+    ki_hud_icon(KI_ICON_POINTS, cw_v2(tall ? x0 + small * 0.6f : x1 - pw - small * 0.75f, y + small * 0.7f), small * 1.15f, cw_hex(0xf3d890ff));
     float xs = x0;
-    if (st->kind == BK_SEAT_CPU) xs += u * 0.08f + text(x0, y, small, cw_hex(0xb8ac94ff), st->level == 0 ? "Easy" : st->level == 1 ? "Normal" : "Hard", 0, 0);
+    if (tall) xs = x0 + small * 1.5f + pw + u * 0.12f;
+    else y += small * 1.55f;
+    if (st->kind == BK_SEAT_CPU) xs += u * 0.08f + text(xs, y + (tall ? small * 0.1f : 0), small, cw_hex(0xb8ac94ff), st->level == 0 ? "Easy" : st->level == 1 ? "Normal" : "Hard", 0, 0);
+    if (tall) y += small * 1.6f, xs = x0;
     if (s->chief == p && s->phase != KI_PH_SETUP) {
       ki_hud_icon(KI_ICON_CHIEF, cw_v2(xs + small * 0.6f, y + small * 0.6f), small * 1.2f, cw_hex(0xe0604cff));
       hit_add(cw_rect_make(xs, y, small * 1.3f, small * 1.3f), KI_HIT_CHIEF, p, 0);
@@ -235,15 +289,18 @@ static void draw_panels(const char *const *names) {
     if (s->bonus == p) {
       ki_hud_icon(KI_ICON_BONUS, cw_v2(xs + small * 0.6f, y + small * 0.6f), small * 1.2f, cw_hex(0xf3d890ff));
       hit_add(cw_rect_make(xs, y, small * 1.3f, small * 1.3f), KI_HIT_BONUS, p, 0);
+      xs += small * 1.5f;
     }
-    y += small * 1.45f;
-    /* coins and houses; travellers on the map; the storehouse */
-    float ic = small * 1.15f, x = x0;
+    if (!tall) y += small * 1.45f;
+    /* coins and houses; travellers on the map; the storehouse (a tall panel: the coins beside the badges, then the
+     * houses, the travellers and the storehouse each on a line) */
+    float ic = small * 1.15f, x = tall ? xs : x0;
     ki_hud_icon(KI_ICON_COIN, cw_v2(x + ic * 0.5f, y + small * 0.6f), ic, cw_hex(0xe8c050ff));
     snprintf(line, sizeof line, "%d", bk_counter_value(&KV.money[p]));
     float x_was = x;
     x += ic + u * 0.03f + text(x + ic + u * 0.03f, y, small, CW_WHITE, line, 0, 0) + u * 0.12f;
     hit_add(cw_rect_make(x_was, y, x - x_was - u * 0.06f, small * 1.3f), KI_HIT_COINS, p, 0);
+    if (tall) y += small * 1.4f, x = x0;
     ki_hud_icon(KI_ICON_HOUSE, cw_v2(x + ic * 0.5f, y + small * 0.6f), ic, rgb(KI_SEAT_RGB[p], 1));
     snprintf(line, sizeof line, "%d of 15", pl->houses);
     float hw = text(x + ic + u * 0.03f, y, small, CW_WHITE, line, 0, 0);
@@ -262,7 +319,6 @@ static void draw_panels(const char *const *names) {
     float bw = text(x + ic + u * 0.02f, y, small, CW_WHITE, line, 0, 0);
     hit_add(cw_rect_make(x, y, ic + u * 0.02f + bw, small * 1.3f), KI_HIT_BOATS, p, 0);
     snprintf(line, sizeof line, "store %d/12", ki_store_used(s, p));
-    bool alone = column_seats(p) == 1; /* a tall panel: the store on a row of its own */
     if (alone) y += small * 1.4f;
     float sw = text(alone ? x0 : x1, y, small, ki_store_room(s, p) == 0 ? cw_hex(0xff9a7aff) : cw_hex(0xd0c4a8ff), line, alone ? 0 : 2, 0);
     hit_add(cw_rect_make(alone ? x0 : x1 - sw, y, sw, small * 1.3f), KI_HIT_STORE, p, 0);
@@ -314,8 +370,8 @@ static void draw_log(void) {
   const ki_state *s = ki_game_state(KV.g);
   if (KV.log_n == 0) return;
   (void)s;
-  float top = sz.y * (0.008f + (PANEL_H + 0.008f) * 2) + sz.y * 0.004f;
-  cw_rect r = cw_rect_make(sz.x * COL_X, top, sz.x * COL_W, sz.y * 0.862f - top);
+  float top = left_bottom() + sz.y * 0.012f;
+  cw_rect r = cw_rect_make(sz.x * COL_X, top, sz.x * COL_W, sz.y * COL_BOTTOM - top);
   if (r.h < sz.y * 0.08f) return;
   cw_r2d_round_rect(r, sz.y * 0.008f, 6, cw_rgba(0.08f, 0.07f, 0.06f, 0.72f));
   float fs = sz.y * 0.0205f, y = r.y + fs * 0.4f;
