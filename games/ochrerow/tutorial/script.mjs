@@ -34,7 +34,7 @@ const T = {
   gather: { dur: 10.96, at: [0.60, 5.64] },
   free: { dur: 11.76, at: [0.60, 4.28, 8.44] },
   paid: { dur: 13.32, at: [0.60, 5.43, 9.53] },
-  swap: { dur: 17.03, at: [0.60, 6.18, 11.32] },
+  swap: { dur: 17.14, at: [0.60, 6.18, 11.42] },
   refine: { dur: 13.82, at: [0.60, 5.51, 9.59] },
   rest: { dur: 9.24, at: [0.60, 4.30] },
   claim: { dur: 21.39, at: [0.60, 5.65, 8.84, 16.29] },
@@ -365,7 +365,7 @@ export const scenes = [
   ] },
   { id: 'swap', clip: { capture: 'main', from: fromMark('main', 'scene swap', 5132) }, lines: [
     { text: 'Swap cards trade cubes. Pay the ones on top of the card, and get the ones below the arrow.', ring: 'hand', caption: 'top' },
-    { text: 'The free card Amber took is a swap: three ochre for a cinnabar and a malachite.', ring: 'hand', caption: 'top' },
+    { text: 'The free card Amber took is a swap: three ochre for a cinnabar and a malachite.', say: 'The free card Amber took, is a swap: three ochre for a cinnabar and a malachite.', ring: 'hand', caption: 'top' },
     { text: 'You can swap once, or again and again, as long as you can pay. Amber swaps once.', ring: [{ target: 'plaque', for: 4.0 }, { target: 'amberChest', at: 4.2 }] },
   ] },
   { id: 'rest', clip: { capture: 'main', from: fromMark('main', 'scene rest', 6062) }, lines: [

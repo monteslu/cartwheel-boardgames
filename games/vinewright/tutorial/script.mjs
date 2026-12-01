@@ -11,6 +11,7 @@ export const meta = {
   voice: 'af_heart',
   accent: '#dc6b85',
   tagline: 'Grow a hillside vineyard through the seasons, make wine and fill orders.',
+  heardAs: { cellar: ['seller'] }, // said right; the recognizer spells the same sound another way
 };
 
 const LOG = ['game.year', 'game.season', 'game.phase', 'game.turn', 'game.mode', 'game.busy', 'game.moves', 'game.cpu_moves',
