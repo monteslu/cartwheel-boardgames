@@ -327,8 +327,8 @@ export const targets = {
   cobaltPanel: { box: [966, 8, 932, 152] },
   crimsonIncome: { box: [760, 56, 192, 52] },
   crimsonCards: { box: [36, 100, 340, 54] },
-  hand: { box: [100, 660, 440, 200] },          // the hand of the player to move, in the South Pacific
-  plaques: { box: [690, 842, 980, 64] },
+  hand: { box: [100, 660, 240, 120] },          // the hand of the player to move, in the Pacific west of South America
+  plaques: { box: [760, 846, 820, 58] },
   dice: { box: [700, 730, 320, 140] },
   lanes: { box: [500, 220, 390, 150] },         // dashed sea lanes over the North Atlantic
   northAmerica: { box: [174, 498, 232, 46] },
@@ -366,21 +366,21 @@ export const scenes = [
   { id: 'troops', clip: { capture: 'main', from: from('scene troops') }, lines: [
     { text: 'Each turn starts with new troops: a third of your regions, at least three, plus a bonus for each continent you hold whole.',
       ring: [{ target: 'crimsonIncome', for: 4.0 }, { target: 'northAmerica', at: 4.4 }, { target: 'asia', at: 4.4 }] },
-    { text: 'Pick one of your lit regions, then how many troops to set down there.', ring: { target: 'plaques', at: 2.4 } },
+    { text: 'Pick one of your lit regions, then how many troops to set down there.', ring: { target: 'plaques', at: 2.4 }, caption: 'top' },
   ] },
   { id: 'attack', clip: { capture: 'main', from: from('scene attack') }, lines: [
     { text: 'Now attack. Pick one of your regions with two or more troops. Next, pick a rival\'s region beside it.', ring: 'map' },
-    { text: 'Roll up to three dice, always fewer than your troops there. The defender rolls two, or one with a lone troop.', ring: 'plaques' },
+    { text: 'Roll up to three dice, always fewer than your troops there. The defender rolls two, or one with a lone troop.', ring: 'plaques', caption: 'top' },
   ] },
   { id: 'dice', clip: { capture: 'main', from: from('scene dice') }, lines: [
     { text: 'Highest die against highest, then next against next. The lower die loses a troop each time, and the defender wins ties.', ring: 'dice' },
-    { text: 'Roll again, or pick till it falls, and the dice keep rolling until you take the region or run out of attackers.', ring: 'plaques' },
+    { text: 'Roll again, or pick till it falls, and the dice keep rolling until you take the region or run out of attackers.', ring: 'plaques', caption: 'top' },
   ] },
   { id: 'occupy', clip: { capture: 'main', from: from('scene occupy') }, lines: [
-    { text: 'You took it! Now move troops in: at least as many as the dice you just rolled.', ring: 'plaques' },
+    { text: 'You took it! Now move troops in: at least as many as the dice you just rolled.', ring: 'plaques', caption: 'top' },
   ] },
   { id: 'stop', clip: { capture: 'main', from: from('scene stop') }, lines: [
-    { text: 'Attack as often as you like, then stop.', ring: 'plaques' },
+    { text: 'Attack as often as you like, then stop.', ring: 'plaques', caption: 'top' },
   ] },
   { id: 'fortify', clip: { capture: 'main', from: from('scene fortify') }, lines: [
     { text: 'You took a region this turn, so you draw a card.', ring: 'hand' },
