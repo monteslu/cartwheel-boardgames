@@ -201,9 +201,10 @@ The kit keeps the rule for every text where it knows the ground: `bk_add_app` in
 so each `cw_r2d_text` and `cw_prompt_text` goes through the kit, which makes the colour readable on the text's own
 outline, or on what the same 2D pass painted under it (a panel, a chip, a card face being painted). Under a
 see-through panel the 3D table shows: `bk_hud_ground(table_colour, seat_colours, n)`, called before the HUD, says what
-colour the table is where the panels sit and which colours are the seats'. Text straight on the table needs an outline
-(`bk_text_outline`). Where a game knows its ground better, its text helper passes each colour through `bk_ink_on(colour, ground, seat_colours, n)` with the colour of what the text sits
-on: a seat colour becomes that seat's ink (the same hue, lightened on a dark ground or darkened on a light one just far
+colour the table is where the panels sit and which colours are the seats'. Text straight on the table, where the kit
+knows no ground, gets an outline of its own (`bk_text_outline`: dark round light letters, light round dark ones).
+Where a game knows its ground better, its text helper passes each colour through `bk_ink_on(colour, ground,
+seat_colours, n)` with the colour of what the text sits on: a seat colour becomes that seat's ink (the same hue, lightened on a dark ground or darkened on a light one just far
 enough, and moved further where two seats would look alike with protanopia, deuteranopia or tritanopia), any other
 colour `bk_readable`; a colour that already reads is unchanged. Where the ground is something the same 2D pass
 painted (a chip under a number, a card face being painted), `bk_ink_here(colour, centre)` finds it itself: the kit

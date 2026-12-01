@@ -1,6 +1,8 @@
 /* boardkit: lobby and credits (bk_shell.h). */
 #include "bk_shell.h"
 
+#include "bk_audit.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,6 +21,7 @@ cw_color bk_seat_color(int seat) {
 
 void bk_lobby_desc(cw_shell_desc *d, int max_players, const char *const *names, const cw_color *colors) {
   if (max_players < 1 || max_players > 4) CW_FATAL("bk_lobby_desc: %d players (1..4: the series' cap)", max_players);
+  bk__audit_register(); /* the contrast audit's debug fields, before any host reads the table */
   d->max_players = max_players;
   d->shared_screen = true;
   d->cpu_seats = max_players > 1;

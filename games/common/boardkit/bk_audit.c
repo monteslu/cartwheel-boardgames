@@ -61,6 +61,10 @@ static void reg(void) {
   cw_debug_bytes("bk.contrast", A.json, AUDIT_BYTES);
 }
 
+/* the debug fields from the game's setup on (bk_lobby_desc): a host may read the field table once, before a game's
+ * first 2D pass */
+void bk__audit_register(void) { reg(); }
+
 static bool on(void) {
   reg();
   uint64_t f = cw_frame_index();
@@ -413,6 +417,9 @@ cw_text_metrics bk__audit_text(const char *file, int line, cw_font f, const char
         fixed.color = bk_ink_on(fixed.color, g, HUD.n ? HUD.pal : NULL, HUD.n);
         /* a mid-tone ground (a red chip) that neither dark nor light letters clear: give them an outline */
         if (bk_contrast(fixed.color, g) < BK_TEXT_CONTRAST + 0.3f) bk_text_outline(&fixed);
+      } else if (!F.open) {
+        /* straight on the 3D table, or on painted art: an outline of its own to read against */
+        bk_text_outline(&fixed);
       }
     }
     fixed.color.a = alpha;
