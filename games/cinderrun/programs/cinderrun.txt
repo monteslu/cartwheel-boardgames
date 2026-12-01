@@ -184,3 +184,13 @@ standard+senv+ds+l2801
 standard+senv+ds+l2801+xplain
 standard+shadow+senv+ds+l2801+s100
 standard+shadow+senv+ds+l2801+s100+xplain
+# surveyed (tools/programs.mjs): 2 state(s) the runs drew
+standard+map+fog+rep+instbig+shadow+senv+ds+l2801+s100
+standard+map+fog+rep+instbig+shadow+senv+ds+l2801+s100+xplain
+# closure (tools/programs.mjs): 6 state(s), the surveyed materials in the environments surveyed for their class
+standard+map+fog+rep+instbig+senv+ds+l2801
+standard+map+fog+rep+instbig+senv+ds+l2801+xplain
+standard+map+rep+instbig+senv+ds+l2801
+standard+map+rep+instbig+senv+ds+l2801+xplain
+standard+map+rep+instbig+shadow+senv+ds+l2801+s100
+standard+map+rep+instbig+shadow+senv+ds+l2801+s100+xplain

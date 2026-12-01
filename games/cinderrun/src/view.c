@@ -1228,7 +1228,7 @@ static void test_views(void) {
     int crew = len == 4 ? lu[3] - '1' : -1;
     if (strcmp(lu, "none") && len != 3 && !(len == 4 && crew >= 0 && crew < CR_MAX_TEAMS))
       CW_FATAL("CINDERRUN_TEST_LINEUP=%s: three of d h s D H S and a crew 1 to %d if one, or none", lu, CR_MAX_TEAMS);
-    for (int c = 0; c < CR_MAX_CARS; c++) cw_node_set(V.car[c], "visible", cw_val_bool(false)), fx_dust(c, false, (t3_vec3){ 0 }, 0);
+    for (int c = 0; c < CR_MAX_CARS; c++) cw_node_set(V.car[c], "visible", cw_val_bool(false)), fx_dust(c, false, (t3_vec3){ 0 }, 0), fx_fire(c, false, (t3_vec3){ 0 });
     for (int i = 0; i < POOL_ROCK; i++) cw_node_set(V.rock[i], "visible", cw_val_bool(false));
     for (int i = 0; i < POOL_FLAT; i++)
       cw_node_set(V.slick[i], "visible", cw_val_bool(false)), cw_node_set(V.vent[i], "visible", cw_val_bool(false)), cw_node_set(V.cinder[i], "visible", cw_val_bool(false));
@@ -1238,7 +1238,6 @@ static void test_views(void) {
       if (!k) CW_FATAL("CINDERRUN_TEST_LINEUP=%s: three of d h s D H S, or none", lu);
       int kind = (int)(k - "dhsDHS") % 3, c = (crew >= 0 ? crew : i) * CR_CARS_PER + kind;
       bool wreck = k - "dhsDHS" >= 3;
-      fx_fire(c, false, (t3_vec3){ 0 });
       cw_node_set(V.car[c], "visible", cw_val_bool(true));
       cw_node3d_set_position(V.car[c], cell((CR_ROWS - 1) * 0.5f, 2 + 2 * i));
       cw_node3d_set_quaternion(V.car[c], (t3_quat){ 0, 0, 0, 1 });
@@ -1263,7 +1262,7 @@ static void test_views(void) {
     }
     if (n) {
       at.x /= (float)n, at.y /= (float)n, at.z /= (float)n;
-      const float k = 0.3f;
+      const float k = 0.42f;
       cw_node3d_set_position(V.cam, (t3_vec3){ at.x + (V.cam0.x) * k, at.y + V.cam0.y * k, at.z + (V.cam0.z - 0.2f) * k });
       cw_node3d_look_at(V.cam, (t3_vec3){ at.x, at.y + 0.18f, at.z }, (t3_vec3){ 0, 1, 0 });
     }
