@@ -565,6 +565,19 @@ static void fringe(mb *ground, mb *props, mb *glow, const sp_map *m, float peak_
       for (int i = 0; i < n && !dup; i++) dup = fq[i] == q && fr[i] == r;
       if (!dup && n < MAX_CELLS - SP_MAX_HEX) fq[n] = (int8_t)q, fr[n] = (int8_t)r, n++;
     }
+  /* and the ground the sun peak stands on: every cell within two of the peak's that is not the route's */
+  if (peak_x != 0 || peak_z != 0) {
+    int pr = (int)lroundf(peak_z / 1.5f), pq = (int)lroundf(peak_x / 1.7320508f - (float)pr * 0.5f);
+    for (int dq = -2; dq <= 2; dq++)
+      for (int dr = -2; dr <= 2; dr++) {
+        if (abs(dq + dr) > 2) continue;
+        int q = pq + dq, r = pr + dr;
+        if (sp_hex_at(m, q, r) != SP_NO) continue;
+        bool dup = false;
+        for (int i = 0; i < n && !dup; i++) dup = fq[i] == q && fr[i] == r;
+        if (!dup && n < MAX_CELLS - SP_MAX_HEX) fq[n] = (int8_t)q, fr[n] = (int8_t)r, n++;
+      }
+  }
   for (int i = 0; i < n; i++) {
     float x = 1.7320508f * ((float)fq[i] + (float)fr[i] * 0.5f), z = 1.5f * (float)fr[i];
     ground_add(x, z, FRINGE_TOP);
@@ -576,7 +589,7 @@ static void fringe(mb *ground, mb *props, mb *glow, const sp_map *m, float peak_
     t3_mat4 cm = sp_xf(x, (FRINGE_TOP + TABLE_Y) * 0.5f, z, 0, 1.02f, FRINGE_TOP - TABLE_Y, 1.02f);
     mb_add(ground, P.fringe, &cm, 0x4a4e32, 0x3a3226);
     patches(ground, x, FRINGE_TOP, z, seed, 3, 0.75f, 0.22f, 0x4a4e32, 0.12f);
-    if ((x - peak_x) * (x - peak_x) + (z - peak_z) * (z - peak_z) < 4.0f) continue; /* under the peak */
+    if ((x - peak_x) * (x - peak_x) + (z - peak_z) * (z - peak_z) < 7.0f) continue; /* under the peak */
     /* what stands on it: nothing tall where it would hide the route from the camera (in front of a route hex) */
     bool front = false;
     for (int h = 0; h < m->nhex && !front; h++) {
@@ -654,7 +667,7 @@ void sp_terrain_meshes(sp_built *out, int map, int test_key) {
   fringe(&ground, &props, &glow, m, px, pz);
   if (gn) {
     float ox = gx - px, oz = gz - pz;
-    place(&props, &glow, MD_SUNPEAK, px, AUTO_Y, pz, atan2f(ox, oz), 1.0f, 1.0f, 1);
+    place(&props, &glow, MD_SUNPEAK, px, AUTO_Y, pz, atan2f(ox, oz), 1.2f, 1.2f, 1);
   }
   for (int h = 0; h < m->nhex; h++) {
     const sp_hex *e = &m->hex[h];
