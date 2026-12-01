@@ -8,6 +8,8 @@
 
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_view.h"
+#include "cartwheel/debug.h"
+#include "cartwheel/pick3d.h"
 #include "cartwheel/render3d.h"
 #include "geom.h"
 #include "sound.h"
@@ -18,11 +20,23 @@ rl_view_state RV;
 const uint32_t RL_GOODS_RGB[RL_COLORS] = { 0xc8372d, 0x2f6fd6, 0xf0c419, 0x8e4fc9, 0x2a2a2e };
 const uint32_t RL_SEAT_RGB[RL_MAX_PLAYERS] = { 0xe07b2a, 0x1fa39b, 0xe9e3d3, 0x63a83a };
 
+#define RL_TOWN_SCALE 1.25f  /* the town pieces' scale on the board */
+#define RL_TOWN_SPREAD 0.8f /* their places drawn in toward the middle: a compact town */
+#define RL_TRAIN_SCALE 1.25f
+#define WAGON_GAP 0.545f /* the wagon's middle behind the locomotive's, along the track (the tender between) */
+
 static uint32_t hash32(uint32_t x) {
   x ^= x >> 16, x *= 0x7feb352d, x ^= x >> 15, x *= 0x846ca68b, x ^= x >> 16;
   return x;
 }
 static float rnd(uint32_t seed) { return (float)(hash32(seed) & 0xffff) / 65535.0f; }
+
+/* the edge lines round a settlement's colour ring: dark round a light colour, light round a dark one (WCAG relative
+ * luminance above 0.3 counts as light) */
+static uint32_t rl_ring_edge(uint32_t rgb) {
+  t3_color l = rl_lin(rgb);
+  return 0.2126f * l.r + 0.7152f * l.g + 0.0722f * l.b > 0.3f ? 0x2a2018 : 0xf0e6cc;
+}
 
 /* ── track geometry ── */
 static t3_vec3 edge_local(int d) {
@@ -197,44 +211,66 @@ static void build_board(int map) {
     for (int kind = 0; kind < 2; kind++) {
       if (kind == RL_TOWN && m->set_kind[k] != RL_TOWN) continue;
       rl_gb *walls = rl_gb_new(), *roofs = rl_gb_new(), *wins = rl_gb_new();
-      int nb = kind == RL_CITY ? 6 : 3;
-      static const float BX[6] = { -0.2f, 0.0f, 0.2f, -0.12f, 0.1f, 0.27f }, BZ[6] = { -0.2f, -0.26f, -0.17f, 0.02f, -0.02f, 0.05f };
-      static const float TX[3] = { -0.14f, 0.12f, 0.0f }, TZ[3] = { -0.12f, -0.16f, 0.06f };
-      for (int i = 0; i < nb; i++) {
-        uint32_t sd = (uint32_t)(k * 97 + i * 13 + kind * 5 + map * 1000);
-        float x = kind == RL_CITY ? BX[i] : TX[i], z = kind == RL_CITY ? BZ[i] : TZ[i];
-        float w = (kind == RL_CITY ? 0.07f : 0.06f) + 0.02f * rnd(sd), dpt = 0.055f + 0.015f * rnd(sd + 1);
-        float hgt = (kind == RL_CITY ? 0.12f + 0.12f * rnd(sd + 2) : 0.08f + 0.03f * rnd(sd + 2));
-        if (kind == RL_CITY && i == 1) hgt = 0.3f; /* the clock tower */
-        float yaw = 0.25f * (rnd(sd + 3) - 0.5f);
-        t3_vec3 bc = { c.x + x, c.y + hgt * 0.5f, c.z + z };
-        static const uint32_t WALL[4] = { 0xe4d6b8, 0xb9694a, 0xd9c7a3, 0xa8573e };
-        rl_gb_box(walls, bc, (t3_vec3){ w, hgt * 0.5f, dpt }, yaw, WALL[hash32(sd) % 4]);
-        rl_gb_gable(roofs, (t3_vec3){ c.x + x, 0, c.z + z }, w, dpt, c.y + hgt, c.y + hgt + 0.06f + (i == 1 && kind == RL_CITY ? 0.05f : 0), yaw, 0xffffff);
-        /* windows on the side facing the camera */
-        int rows = (int)(hgt / 0.065f);
-        for (int r = 0; r < rows; r++)
-          for (int q = -1; q <= 1; q += 2) {
-            float wx = q * w * 0.45f, wy = c.y + 0.035f + 0.065f * (float)r, wz = dpt + 0.002f;
-            float cs = cosf(yaw), sn = sinf(yaw);
-#define WP(px, py) ((t3_vec3){ c.x + x + (px) * cs + wz * sn, (py), c.z + z - (px) * sn + wz * cs })
-            rl_gb_quad(wins, WP(wx - 0.014f, wy), WP(wx + 0.014f, wy), WP(wx + 0.014f, wy + 0.026f), WP(wx - 0.014f, wy + 0.026f), 0xffffff);
-#undef WP
-          }
+      /* a compact town of Blender pieces: the station in the middle where the rails arrive, the rest in the six
+       * wedges between the hex's edge lanes (the rails come in through the edges' middles, so the lanes stay clear),
+       * the near side left to the goods row; a seeded turn and mirror per settlement keeps neighbours from matching */
+      typedef struct { const char *piece; float x, z, yaw; } spot;
+      static const spot CITY[] = {
+        { "station", 0.0f, 0.0f, 0.0f },
+        { "hall", 0.0f, -0.235f, 0.0f },
+        { "warehouse", -0.2f, -0.13f, 1.05f },
+        { "water_tower", 0.17f, -0.1f, 0.0f },
+        { "house_b", 0.26f, -0.16f, -0.5f },
+        { "terrace", -0.205f, 0.125f, -0.7f },
+        { "house_a", 0.17f, 0.1f, 0.5f },
+        { "house_b", 0.3f, 0.17f, 0.35f },
+      };
+      static const spot TOWN[] = {
+        { "house_a", -0.11f, -0.1f, 0.25f },
+        { "house_b", 0.12f, -0.12f, -0.3f },
+        { "water_tower", 0.0f, -0.22f, 0.0f },
+      };
+      const spot *sp = kind == RL_CITY ? CITY : TOWN;
+      int ns = kind == RL_CITY ? (int)(sizeof CITY / sizeof *CITY) : (int)(sizeof TOWN / sizeof *TOWN);
+      float flip = (hash32((uint32_t)(k * 31 + map * 7 + 1)) & 1) ? -1.0f : 1.0f; /* mirror the layout left to right */
+      float scale = kind == RL_CITY ? RL_TOWN_SCALE : 1.35f; /* a town's three houses a touch larger: they read at the table */
+  for (int i = 0; i < ns; i++) {
+        float x = sp[i].x * flip * RL_TOWN_SPREAD, z = sp[i].z * RL_TOWN_SPREAD, yaw = sp[i].yaw * flip;
+        t3_vec3 at = { c.x + x, c.y, c.z + z };
+        rl_gb_append(walls, rl_model(sp[i].piece, "wall"), at, yaw, scale);
+        rl_gb_append(walls, rl_model(sp[i].piece, "metal"), at, yaw, scale);
+        rl_gb_append(roofs, rl_model(sp[i].piece, "roof"), at, yaw, scale);
+        rl_gb_append(wins, rl_model(sp[i].piece, "win"), at, yaw, scale);
+      }
+      {
+        settlement_view *mv = &bv->set[k][kind];
+        t3_vec3 l0, h0, l1, h1;
+        rl_gb_bounds(walls, &l0, &h0), rl_gb_bounds(roofs, &l1, &h1);
+        mv->lo = (t3_vec3){ fminf(l0.x, l1.x) - c.x, fminf(l0.y, l1.y) - c.y, fminf(l0.z, l1.z) - c.z };
+        mv->hi = (t3_vec3){ fmaxf(h0.x, h1.x) - c.x, fmaxf(h0.y, h1.y) - c.y, fmaxf(h0.z, h1.z) - c.z };
+        mv->tris = rl_gb_tris(walls) + rl_gb_tris(roofs) + rl_gb_tris(wins);
       }
       /* the colour ring round the plaza (roof material) */
       rl_gb_ring(roofs, c, RL_HEX_SIZE * 0.8f, RL_HEX_SIZE * 0.93f, 6, (float)M_PI / 6, c.y + 0.004f, 0xffffff);
+      /* its edges: a thin line each side in a shade that stands out from the ring's colour (light round a dark colour, dark
+       * round a light one), so every goods colour, black included, has a 3:1 boundary on the plaza and the grass */
+      rl_gb *edges = rl_gb_new();
+      rl_gb_ring(edges, c, RL_HEX_SIZE * 0.76f, RL_HEX_SIZE * 0.8f, 6, (float)M_PI / 6, c.y + 0.0045f, 0xffffff);
+      rl_gb_ring(edges, c, RL_HEX_SIZE * 0.93f, RL_HEX_SIZE * 0.97f, 6, (float)M_PI / 6, c.y + 0.0045f, 0xffffff);
       settlement_view *sv = &bv->set[k][kind];
       sv->root = cw_node_new("Node3D", kind ? "Town" : "City");
       cw_node_add_child(bv->root, sv->root);
       t3_material *wmat = rl_vc_material(0.85f);
-      sv->roof = rl_flat_material(0xffffff, 0.75f, 0);
+      sv->roof = rl_vc_material(0.75f); /* its colour (the goods colour) times the roofs' shading */
       sv->win = rl_flat_material(0x3a3024, 0.6f, 0);
       sv->win->emissive = rl_lin(0xffc46a);
       sv->win->emissive_intensity = 0.5f;
       rl_mesh_node(sv->root, "Walls", rl_gb_geometry(walls), &wmat, 1, true);
       rl_mesh_node(sv->root, "Roofs", rl_gb_geometry(roofs), &sv->roof, 1, true);
       rl_mesh_node(sv->root, "Windows", rl_gb_geometry(wins), &sv->win, 1, false);
+      sv->edge = rl_vc_material(0.85f);
+      rl_mesh_node(sv->root, "Edges", rl_gb_geometry(edges), &sv->edge, 1, false);
+      rl_gb_free(edges);
       t3_release(wmat);
       rl_gb_free(walls), rl_gb_free(roofs), rl_gb_free(wins);
     }
@@ -256,55 +292,34 @@ static void build_board(int map) {
 
 /* ── models: the train, ghosts, markers ── */
 static void build_train(void) {
-  rl_gb *b = rl_gb_new();
-  rl_gb_group(b, 0);
-  /* forward is +X; wheels, boiler, smokebox, chimney, cab, buffer beam */
-  for (int i = 0; i < 3; i++)
-    for (int s = -1; s <= 1; s += 2) {
-      float x = -0.09f + 0.075f * (float)i;
-      rl_gb_cyl(b, (t3_vec3){ x, 0.035f, 0.045f * (float)s }, (t3_vec3){ x, 0.035f, 0.058f * (float)s }, 0.032f, 10, 0x26262a);
-    }
-  rl_gb_box(b, (t3_vec3){ 0, 0.05f, 0 }, (t3_vec3){ 0.15f, 0.012f, 0.048f }, 0, 0x2b2b30);
-  rl_gb_cyl(b, (t3_vec3){ -0.06f, 0.1f, 0 }, (t3_vec3){ 0.11f, 0.1f, 0 }, 0.045f, 12, 0x1f2024);
-  rl_gb_cyl(b, (t3_vec3){ 0.11f, 0.1f, 0 }, (t3_vec3){ 0.125f, 0.1f, 0 }, 0.047f, 12, 0x3a3a40);
-  rl_gb_cyl(b, (t3_vec3){ 0.08f, 0.13f, 0 }, (t3_vec3){ 0.08f, 0.2f, 0 }, 0.017f, 8, 0x1a1a1e);
-  rl_gb_cyl(b, (t3_vec3){ 0.08f, 0.195f, 0 }, (t3_vec3){ 0.08f, 0.21f, 0 }, 0.024f, 8, 0x1a1a1e);
-  rl_gb_dome(b, (t3_vec3){ 0.02f, 0.14f, 0 }, 0.022f, 0.025f, 8, 0xb08a3a); /* the brass dome */
-  rl_gb_box(b, (t3_vec3){ 0.15f, 0.045f, 0 }, (t3_vec3){ 0.008f, 0.02f, 0.055f }, 0, 0x8a1e1e);
-  rl_gb_group(b, 1); /* the seat's colour: cab and running boards */
-  rl_gb_box(b, (t3_vec3){ -0.105f, 0.115f, 0 }, (t3_vec3){ 0.045f, 0.055f, 0.055f }, 0, 0xffffff);
-  rl_gb_box(b, (t3_vec3){ -0.105f, 0.175f, 0 }, (t3_vec3){ 0.055f, 0.007f, 0.065f }, 0, 0xffffff);
-  rl_gb_box(b, (t3_vec3){ 0.02f, 0.064f, 0.05f }, (t3_vec3){ 0.12f, 0.004f, 0.006f }, 0, 0xffffff);
-  rl_gb_box(b, (t3_vec3){ 0.02f, 0.064f, -0.05f }, (t3_vec3){ 0.12f, 0.004f, 0.006f }, 0, 0xffffff);
-  RV.train_accent = rl_flat_material(0xffffff, 0.55f, 0.2f);
-  t3_material *body = rl_vc_material(0.5f);
-  body->metalness = 0.35f;
-  t3_material *mats[2] = { body, RV.train_accent };
+  /* the locomotive and its tender, and the wagon: Blender models (assets/models/train.glb). Matte paint, metal only on
+   * the brass and steel parts, the cab and tender sides in the hauling seat's colour, a lit headlamp */
+  t3_material *body = rl_vc_material(0.7f), *metal = rl_vc_material(0.35f);
+  metal->metalness = 0.8f;
+  RV.train_accent = rl_vc_material(0.6f);
+  t3_material *glass = rl_flat_material(0x101418, 0.2f, 0), *lamp = rl_flat_material(0x3a3024, 0.5f, 0);
+  lamp->emissive = rl_lin(0xffd890);
+  lamp->emissive_intensity = 2.2f;
+  static const char *const MAT[5] = { "body", "metal", "accent", "glass", "lamp" };
+  t3_material *mats[5] = { body, metal, RV.train_accent, glass, lamp };
   RV.loco = cw_node_new("Node3D", "Train");
   cw_node_add_child(RV.world, RV.loco);
-  rl_mesh_node(RV.loco, "Loco", rl_gb_geometry(b), mats, 2, true);
-  rl_gb_free(b);
-  /* the wagon: a flatcar with the good on it */
-  b = rl_gb_new();
-  for (int i = 0; i < 2; i++)
-    for (int s = -1; s <= 1; s += 2) {
-      float x = -0.05f + 0.1f * (float)i;
-      rl_gb_cyl(b, (t3_vec3){ x, 0.03f, 0.045f * (float)s }, (t3_vec3){ x, 0.03f, 0.056f * (float)s }, 0.026f, 8, 0x26262a);
-    }
-  rl_gb_box(b, (t3_vec3){ 0, 0.06f, 0 }, (t3_vec3){ 0.095f, 0.012f, 0.058f }, 0, 0x6b4a2e);
-  rl_gb_box(b, (t3_vec3){ 0, 0.08f, 0.055f }, (t3_vec3){ 0.095f, 0.012f, 0.004f }, 0, 0x5a3c24);
-  rl_gb_box(b, (t3_vec3){ 0, 0.08f, -0.055f }, (t3_vec3){ 0.095f, 0.012f, 0.004f }, 0, 0x5a3c24);
   RV.wagon = cw_node_new("Node3D", "Wagon");
   cw_node_add_child(RV.world, RV.wagon);
-  rl_mesh_node(RV.wagon, "Flatcar", rl_gb_geometry(b), &body, 1, true);
-  t3_release(body);
-  rl_gb_free(b);
+  for (int i = 0; i < 5; i++) {
+    t3_geometry *g = rl_model("loco", MAT[i]);
+    if (!g) CW_FATAL("smokestack: the locomotive has no %s part", MAT[i]);
+    rl_mesh_node(RV.loco, "Loco", g, &mats[i], 1, i < 3);
+    if ((g = rl_model("wagon", MAT[i]))) rl_mesh_node(RV.wagon, "Flatcar", g, &mats[i], 1, true);
+  }
+  RV.stats.loco_tris = rl_model_tris("loco");
+  t3_release(body), t3_release(metal), t3_release(glass), t3_release(lamp);
   RV.wagon_good = cw_node_new("MeshInstance3D", "Load");
   cw_node_add_child(RV.wagon, RV.wagon_good);
   cw_node_set(RV.wagon_good, "primitive", cw_val_enum("BOX"));
   cw_node_set(RV.wagon_good, "size", cw_val_vec3(0.09f, 0.09f, 0.09f));
   cw_node_set(RV.wagon_good, "roughness", cw_val_float(0.55f));
-  cw_node3d_set_position(RV.wagon_good, (t3_vec3){ 0, 0.118f, 0 });
+  cw_node3d_set_position(RV.wagon_good, (t3_vec3){ 0, 0.104f, 0 });
   cw_node_set(RV.loco, "visible", cw_val_bool(false));
   cw_node_set(RV.wagon, "visible", cw_val_bool(false));
   /* smoke: soft grey puffs that rise, swell and fade */
@@ -391,6 +406,7 @@ void rl_view_init(cw_tree *tree, cw_node world, cw_node cam, rl_game *g) {
   memset(&RV, 0, sizeof RV);
   RV.tree = tree, RV.world = world, RV.cam = cam, RV.g = g;
   RV.map = -1;
+  rl_models_load();
   /* the table under the board */
   rl_gb *b = rl_gb_new();
   rl_gb_box(b, (t3_vec3){ 0, -0.26f, 0.4f }, (t3_vec3){ 9.5f, 0.22f, 6.0f }, 0, 0x4a2d18);
@@ -516,8 +532,10 @@ static void sync_settlements(float dt) {
     settlement_view *cv = &bv->set[k][RL_CITY];
     cw_node_set(cv->root, "visible", cw_val_bool(city));
     if (cw_node_valid(bv->set[k][RL_TOWN].root)) cw_node_set(bv->set[k][RL_TOWN].root, "visible", cw_val_bool(!city));
-    if (city) cv->roof->color = rl_lin(RL_GOODS_RGB[s->set_color[k]]);
-    else bv->set[k][RL_TOWN].roof->color = rl_lin(0x8a7d6e);
+    uint32_t ring = city ? RL_GOODS_RGB[s->set_color[k]] : 0x8a7d6e;
+    settlement_view *rv = city ? cv : &bv->set[k][RL_TOWN];
+    rv->roof->color = rl_lin(ring);
+    rv->edge->color = rl_lin(rl_ring_edge(ring));
     /* windows: a warm glow that swells when a good arrives and fades back */
     for (int kind = 0; kind < 2; kind++) {
       settlement_view *sv = &bv->set[k][kind];
@@ -593,7 +611,7 @@ static t3_vec3 path_at(const t3_vec3 *p, const float *acc, int n, float d, t3_ve
 
 static void place_car(cw_node n, t3_vec3 p, t3_vec3 dir) {
   cw_node3d_set_position(n, p);
-  cw_node3d_set_scale(n, (t3_vec3){ 1.6f, 1.6f, 1.6f });
+  cw_node3d_set_scale(n, (t3_vec3){ RL_TRAIN_SCALE, RL_TRAIN_SCALE, RL_TRAIN_SCALE });
   cw_node3d_set_rotation(n, (t3_vec3){ 0, atan2f(-dir.z, dir.x), 0 });
 }
 
@@ -625,11 +643,15 @@ static void run_trains(float dt) {
     float u = RV.train_t / RV.train_time;
     if (u > 1) u = 1;
     float e = u * u * (3 - 2 * u); /* pull away, run, ease into the station */
-    float d = e * len;
+    /* it leaves from the source's station and stops at the destination's, its nose at the platform: the ends of the
+     * path (the settlements' middles) trimmed by STOP */
+    const float STOP = 0.4f;
+    float d = len > 2 * STOP + 0.1f ? STOP + e * (len - 2 * STOP) : e * len;
     t3_vec3 dir, dir2;
     t3_vec3 p = path_at(RV.train_path, RV.train_acc, RV.train_n, d, &dir);
-    t3_vec3 q = path_at(RV.train_path, RV.train_acc, RV.train_n, d - 0.42f < 0 ? 0 : d - 0.42f, &dir2);
+    t3_vec3 q = path_at(RV.train_path, RV.train_acc, RV.train_n, d - WAGON_GAP < 0 ? 0 : d - WAGON_GAP, &dir2);
     place_car(RV.loco, p, dir);
+    RV.train_last = p, RV.train_last_dir = dir;
     place_car(RV.wagon, q, dir2);
     cw_node_set(RV.loco, "visible", cw_val_bool(true));
     cw_node_set(RV.wagon, "visible", cw_val_bool(true));
@@ -639,7 +661,7 @@ static void run_trains(float dt) {
       RV.puff_clock = 0;
       int i = RV.puff_next++ % RL_PUFFS;
       float yaw = atan2f(-dir.z, dir.x);
-      RV.puff_at[i] = (t3_vec3){ p.x + 0.13f * cosf(yaw), p.y + 0.34f, p.z - 0.13f * sinf(yaw) };
+      RV.puff_at[i] = (t3_vec3){ p.x + 0.18f * cosf(yaw), p.y + 0.26f, p.z - 0.18f * sinf(yaw) };
       RV.puff_age[i] = 0.001f;
       if (RV.puff_next % 2) sfx(RL_SND_CHUFF, 0.9f + 0.2f * rnd((uint32_t)RV.puff_next));
     }
@@ -814,8 +836,83 @@ static void sync_scores(void) {
   }
 }
 
+/* the models' numbers (rl.town_*): the current map's cities, their screen boxes at the table camera */
+static void model_stats(void) {
+  const rl_state *s = rl_game_state(RV.g);
+  if (RV.town_px_map == s->map + 1) return;
+  RV.town_px_map = s->map + 1;
+  const rl_map_def *m = rl_map(s->map);
+  board_view *bv = &RV.board[s->map];
+  double tris = 0, cm2 = 0, mm = 0, px = 0;
+  int n = 0;
+  cw_rect vp = { 0, 0, 1920, 1080 };
+  for (int k = 0; k < m->nset; k++) {
+    const settlement_view *sv = &bv->set[k][RL_CITY];
+    if (!cw_node_valid(sv->root)) continue;
+    t3_vec3 c = rl_hex_at(s->map, m->set_hex[k], 0), lo = sv->lo, hi = sv->hi;
+    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+    for (int i = 0; i < 8; i++) {
+      t3_vec3 p = { c.x + (i & 1 ? hi.x : lo.x), c.y + (i & 2 ? hi.y : lo.y), c.z + (i & 4 ? hi.z : lo.z) };
+      cw_vec2 q = cw_camera3d_world_to_screen(RV.cam, vp, p, NULL);
+      x0 = fminf(x0, q.x), y0 = fminf(y0, q.y), x1 = fmaxf(x1, q.x), y1 = fmaxf(y1, q.y);
+    }
+    tris += sv->tris, cm2 += (hi.x - lo.x) * (hi.z - lo.z) * 1e4, mm += hi.y * 1e3, px += (x1 - x0) * (y1 - y0);
+    n++;
+  }
+  if (!n) return;
+  RV.stats.town_tris = (int32_t)lround(tris / n), RV.stats.town_cm2 = (int32_t)lround(cm2 / n);
+  RV.stats.town_mm = (int32_t)lround(mm / n), RV.stats.town_px = (int32_t)lround(px / n);
+}
+
+static void ring_points(void) {
+  const rl_state *s = rl_game_state(RV.g);
+  const rl_map_def *m = rl_map(s->map);
+  static const float R[4] = { 0.72f, 0.78f, 0.865f, 0.95f };
+  cw_rect vp = { 0, 0, 1920, 1080 };
+  float a = 150.0f * (float)M_PI / 180.0f;
+  for (int k = 0; k < 16; k++)
+    for (int i = 0; i < 4; i++) {
+      int32_t *o = &RV.stats.ring_px[k * 8 + i * 2];
+      o[0] = o[1] = -1;
+      if (k >= m->nset || s->set_kind[k] != RL_CITY) continue;
+      t3_vec3 c = rl_hex_at(s->map, m->set_hex[k], 0.0045f);
+      t3_vec3 p = { c.x + cosf(a) * R[i] * RL_HEX_SIZE, c.y, c.z + sinf(a) * R[i] * RL_HEX_SIZE };
+      cw_vec2 q = cw_camera3d_world_to_screen(RV.cam, vp, p, NULL);
+      o[0] = (int32_t)lroundf(q.x), o[1] = (int32_t)lroundf(q.y);
+    }
+}
+
+/* SMOKESTACK_CAM (a test switch for close-ups): "city" frames the map's first city, "train" the locomotive (which then
+ * stays where its last haul ended) */
+static void test_camera(void) {
+  const char *cam = cw_test_env("SMOKESTACK_CAM");
+  if (!cam || !cam[0]) return;
+  const rl_state *s = rl_game_state(RV.g);
+  const rl_map_def *m = rl_map(s->map);
+  t3_vec3 tgt, off;
+  if (!strcmp(cam, "city")) {
+    int k = 0;
+    while (k < m->nset - 1 && s->set_kind[k] != RL_CITY) k++;
+    tgt = rl_hex_at(s->map, m->set_hex[k], 0.1f), off = (t3_vec3){ 0.45f, 0.95f, 1.05f };
+  } else if (!strcmp(cam, "train")) {
+    if (RV.stats.trains_run == 0) return;
+    float dl = hypotf(RV.train_last_dir.x, RV.train_last_dir.z);
+    float fx = dl > 1e-6f ? RV.train_last_dir.x / dl : 1, fz = dl > 1e-6f ? RV.train_last_dir.z / dl : 0;
+    float sx = -fz, sz = fx; /* the side toward the table camera: a three-quarter view from ahead */
+    if (sz < 0) sx = -sx, sz = -sz;
+    tgt = (t3_vec3){ RV.train_last.x - 0.1f * fx, RV.train_last.y + 0.1f, RV.train_last.z - 0.1f * fz };
+    off = (t3_vec3){ 0.5f * fx + 0.55f * sx, 0.32f, 0.5f * fz + 0.55f * sz };
+    cw_node_set(RV.loco, "visible", cw_val_bool(true));
+    cw_node_set(RV.wagon, "visible", cw_val_bool(true));
+  } else CW_FATAL("smokestack: SMOKESTACK_CAM=%s: city or train", cam);
+  cw_node3d_set_position(RV.cam, (t3_vec3){ tgt.x + off.x, tgt.y + off.y, tgt.z + off.z });
+  cw_node3d_look_at(RV.cam, tgt, (t3_vec3){ 0, 1, 0 });
+}
+
 void rl_view_update(float dt) {
   if (!RV.g->match) return;
+  model_stats();
+  ring_points();
   sync_tiles(dt);
   sync_settlements(dt);
   run_trains(dt);
@@ -827,4 +924,5 @@ void rl_view_update(float dt) {
   show_deltas(dt);
   bk_deltas_update(&RV.deltas, dt);
   bk_select_update(RV.g->sel, dt);
+  test_camera();
 }

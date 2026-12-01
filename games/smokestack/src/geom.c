@@ -1,7 +1,10 @@
 /* Smokestack geometry (geom.h). */
 #include "geom.h"
 
+#include "cartwheel/platform.h"
+
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -18,6 +21,19 @@ void rl_gb_free(rl_gb *b) {
   free(b->pos), free(b->nor), free(b->col), free(b->idx), free(b);
 }
 int rl_gb_verts(const rl_gb *b) { return b->nv; }
+int rl_gb_tris(const rl_gb *b) { return b->ni / 3; }
+bool rl_gb_bounds(const rl_gb *b, t3_vec3 *lo, t3_vec3 *hi) {
+  if (!b->nv) return false;
+  float l[3] = { b->pos[0], b->pos[1], b->pos[2] }, h[3] = { b->pos[0], b->pos[1], b->pos[2] };
+  for (int i = 1; i < b->nv; i++)
+    for (int k = 0; k < 3; k++) {
+      float v = b->pos[3 * i + k];
+      if (v < l[k]) l[k] = v;
+      if (v > h[k]) h[k] = v;
+    }
+  *lo = (t3_vec3){ l[0], l[1], l[2] }, *hi = (t3_vec3){ h[0], h[1], h[2] };
+  return true;
+}
 void rl_gb_group(rl_gb *b, int m) {
   if (b->ng == 16) CW_FATAL("rl_gb: more than 16 groups");
   b->gstart[b->ng] = b->ni, b->gmat[b->ng++] = m;
@@ -245,4 +261,81 @@ cw_node rl_mesh_node(cw_node parent, const char *name, t3_geometry *g, t3_materi
   if (!cw_mesh3d_set_procedural(node, mesh)) CW_FATAL("smokestack: the engine refused mesh %s", name);
   t3_release(mesh);
   return node;
+}
+
+/* ── the Blender models (assets/models/town.glb and train.glb, sources in games/smokestack/models): meshes named "<piece>__<material>" ── */
+#define RL_MAX_PARTS 64
+static struct {
+  char name[40];
+  t3_geometry *geo;
+} PARTS[RL_MAX_PARTS];
+static int nparts;
+static t3_gltf *GLTF[2];
+
+static void scan(t3_object *o) {
+  if (o->type == T3_MESH && o->name && strstr(o->name, "__")) {
+    if (nparts == RL_MAX_PARTS) CW_FATAL("smokestack: more than %d model parts", RL_MAX_PARTS);
+    snprintf(PARTS[nparts].name, sizeof PARTS[nparts].name, "%s", o->name);
+    PARTS[nparts++].geo = ((t3_mesh *)o)->geometry;
+  }
+  for (int i = 0; i < o->child_count; i++) scan(o->children[i]);
+}
+
+void rl_models_load(void) {
+  if (nparts) return;
+  static const char *const FILES[2] = { "models/town.glb", "models/train.glb" };
+  for (int f = 0; f < 2; f++) {
+    size_t len = 0;
+    void *data = cw_asset_load(FILES[f], &len);
+    if (!data) CW_FATAL("smokestack: %s missing", FILES[f]);
+    GLTF[f] = t3_gltf_parse(data, len, NULL, NULL);
+    free(data);
+    if (!GLTF[f]) CW_FATAL("smokestack: %s does not parse", FILES[f]);
+    scan(GLTF[f]->scene);
+  }
+}
+
+t3_geometry *rl_model(const char *piece, const char *mat) {
+  char want[40];
+  snprintf(want, sizeof want, "%s__%s", piece, mat);
+  for (int i = 0; i < nparts; i++)
+    if (!strcmp(PARTS[i].name, want)) return PARTS[i].geo;
+  return NULL;
+}
+
+int rl_model_tris(const char *piece) {
+  int n = 0;
+  size_t l = strlen(piece);
+  for (int i = 0; i < nparts; i++) {
+    if (strncmp(PARTS[i].name, piece, l) || strncmp(PARTS[i].name + l, "__", 2)) continue;
+    const t3_geometry *g = PARTS[i].geo;
+    n += (g->index ? g->index->count : g->attributes[T3_ATTR_POSITION]->count) / 3;
+  }
+  return n;
+}
+
+static uint32_t index_at(const t3_attribute *ix, int i) {
+  if (ix->type == T3_UINT16) return ((const uint16_t *)ix->array)[i];
+  if (ix->type == T3_UINT32) return ((const uint32_t *)ix->array)[i];
+  return (uint32_t)((const float *)ix->array)[i];
+}
+
+void rl_gb_append(rl_gb *b, const t3_geometry *g, t3_vec3 at, float yaw, float scale) {
+  if (!g) return;
+  const t3_attribute *P = g->attributes[T3_ATTR_POSITION], *N = g->attributes[T3_ATTR_NORMAL], *C = g->attributes[T3_ATTR_COLOR];
+  if (!P || P->type != T3_FLOAT32 || !N || N->type != T3_FLOAT32) CW_FATAL("smokestack: a model part without float positions and normals");
+  if (C && C->type != T3_FLOAT32) CW_FATAL("smokestack: a model part's colours are not floats");
+  int nv = P->count, ni = g->index ? g->index->count : nv;
+  grow(b, nv, ni);
+  float cs = cosf(yaw), sn = sinf(yaw);
+  const float *p = P->array, *n = N->array, *c = C ? C->array : NULL;
+  int cw = C ? C->item_size : 0;
+  uint32_t base = (uint32_t)b->nv;
+  for (int i = 0; i < nv; i++) {
+    float x = p[3 * i] * scale, y = p[3 * i + 1] * scale, z = p[3 * i + 2] * scale;
+    float nx = n[3 * i], ny = n[3 * i + 1], nz = n[3 * i + 2];
+    t3_color col = c ? (t3_color){ c[cw * i], c[cw * i + 1], c[cw * i + 2] } : (t3_color){ 1, 1, 1 };
+    vert(b, (t3_vec3){ at.x + x * cs + z * sn, at.y + y, at.z - x * sn + z * cs }, (t3_vec3){ nx * cs + nz * sn, ny, -nx * sn + nz * cs }, col);
+  }
+  for (int i = 0; i < ni; i++) b->idx[b->ni++] = base + (g->index ? index_at(g->index, i) : (uint32_t)i);
 }

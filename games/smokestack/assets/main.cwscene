@@ -11,6 +11,8 @@ hemi_energy = 0.9
 rotation = vec3(-0.85, 0.55, 0)
 energy = 4.4
 shadow = true
+shadow_bias = -0.0003
+shadow_normal_bias = 0.006
 
 [node name="Camera" parent="." type="Camera3D"]
 position = vec3(0, 10, 8)

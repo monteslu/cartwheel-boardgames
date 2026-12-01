@@ -20,8 +20,10 @@ enum {
 
 typedef struct settlement_view {
   cw_node root;
-  t3_material *roof, *win;
+  t3_material *roof, *win, *edge;
   float glow;
+  t3_vec3 lo, hi; /* the buildings' bounds (not the colour ring) */
+  int tris;
 } settlement_view;
 
 typedef struct board_view {
@@ -69,6 +71,8 @@ typedef struct rl_view_state {
   int dq[RL_MAX_PLAYERS][2][8], dq_n[RL_MAX_PLAYERS][2];
   float dq_wait[RL_MAX_PLAYERS][2];
   int log_at;
+  int town_px_map; /* the map whose town screen box rl.town_px holds (-1: none yet) */
+  t3_vec3 train_last, train_last_dir;
   /* what the sounds last saw */
   int snd_decisions, snd_turn, snd_target;
   bool snd_over;
