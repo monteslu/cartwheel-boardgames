@@ -1,5 +1,6 @@
 // Vinewright's tutorial video: the narration, what the screen shows on each line, and the gameplay it plays.
 // The tools in tools/tutorial read this file (tools/tutorial/README.md).
+import { readFileSync } from 'node:fs';
 
 export const meta = {
   game: 'vinewright',
@@ -24,19 +25,28 @@ const T = {
   fall: { dur: 9.48, at: [0.60, 4.76] },
   winter: { dur: 15.41, at: [0.60, 7.01] },
   make: { dur: 11.97, at: [0.60, 4.60] },
+  fill: { dur: 15.79, at: [0.60, 7.33, 10.96] },
 };
 const fr = (s) => Math.round(s * 60);
 
 // The frames the builds marked (out/tutorial/vinewright/<capture>-built.json, the pool job of 2026-12-01): the clips
-// start on them and the expect entries and shots follow them. The ending capture's person never filled an order (the
-// build's pick ranks drawing orders too low: she held none after the first), so it has no fill mark; its frames 2980
-// and 3040 (year seven, winter) stand in for the tips.
+// start on them and the expect entries and shots follow them.
 const M = { 'scene spring': 84, 'scene table': 84, 'scene summer': 878, 'scene plant': 2156, 'scene fall': 3711, 'scene winter': 4037, 'scene make': 4366, 'scene year': 4717, end: 5197 };
-const E = { over: 5290, end: 5590 };
+// The ending capture's marks (the pool job of 2026-12-01): a newer out/tutorial/vinewright/ending-built.json (a rebuild)
+// takes their place.
+const E_BUILT = { fill: 1940, over: 4054, end: 4354 };
+function endingMark(name) {
+  try {
+    const m = JSON.parse(readFileSync(new URL('../../../out/tutorial/vinewright/ending-built.json', import.meta.url), 'utf8')).marks.find((x) => x.name === name);
+    if (m) return m.frame;
+  } catch { /* not built here */ }
+  return E_BUILT[name];
+}
+const E = { fill: endingMark('fill'), over: endingMark('over'), end: endingMark('end') };
 
 // the table's targets: a move's game.target_code is type * 10000 + a * 100 + b (rules.h M_*, the actions A_*); a vine
 // card to plant 200000 + its kind; put back 210000
-const MT = { WAKE: 0, PLACE: 1, PASS: 2, DONE: 3, PLANT: 4, BUILD: 5, HARVEST: 6, MAKE: 7, FILL: 8, DECK: 16 };
+const MT = { WAKE: 0, PLACE: 1, PASS: 2, DONE: 3, PLANT: 4, BUILD: 5, HARVEST: 6, MAKE: 7, FILL: 8, WINE: 14, DECK: 16 };
 const ACT = { VINE: 0, TOUR: 1, BUILD: 2, SVISIT: 3, SELL: 4, PLANT: 5, ORDER: 6, HARVEST: 7, TRAIN: 8, WVISIT: 9, MAKE: 10, FILL: 11, JOBS: 12, PLOUGH: 13 };
 const PH = { WAKE: 1, PLACE: 2, TASK: 3, FALL: 4, TRIM: 5 };
 const SEASON = { SPRING: 0, SUMMER: 1, FALL: 2, WINTER: 3 };
@@ -125,6 +135,9 @@ async function reach(play, pred) {
   return s;
 }
 
+// Alba's picks in the ending capture, as target index:code (the ending capture says where they come from)
+const PLAN = '5:500 9:10500 0:200000 1:40001 8:20000 1:160300 1:10700 0:60100 0:10602 0:10800 1:100 11:10500 0:200001 1:40101 3:10300 0:110100 1:120100 1:10100 3:20000 0:160200 1:10700 0:60100 1:11000 1:70101 1:70002 5:500 4:10200 4:50600 7:20000 1:160300 5:11000 0:70002 2:10900 0:113400 1:10702 0:60100 0:11200 1:200 10:20000 0:160200 4:10900 1:113700 0:60100 4:70202 4:11102 1:81100 2:20000 2:200 10:20000 1:160300 9:11100 0:80400 0:140004 7:11002 2:70202 0:10700 0:60100 1:20000 5:150211 4:500 10:20000 0:160200 8:11000 1:70102 0:70002 2:11100 0:81100 1:11200 1:11200 0:10800 5:500 6:10302 1:110600 0:50000 4:20000 1:160300 0:10700 0:60100 0:10900 1:113000 0:120000 0:150114 0:11200 0:11200 0:11200';
+
 export const captures = {
   // One person (Alba) on one pad against a Normal computer (Bruno), year one at the game's own pace: the dawn row
   // (a vine card), a vine planted in summer, then a pass to keep workers for winter; a winter visitor drawn in fall;
@@ -211,29 +224,49 @@ export const captures = {
       await play.mark('end');
     },
   },
-  // The same table played to the end with short waits (VINEWRIGHT_FAST): the person picks by the help card's pipeline
-  // (plant, harvest, make wine, fill orders; two summer workers, the rest kept for winter) as soon as each choice is
-  // offered. Marks: her first order filled, the last year, the end.
+  // The same table played to the end with short waits (VINEWRIGHT_FAST), Bruno again at Normal. Alba's picks are a
+  // fixed plan (target index and what it is, checked at every pick): a headless run of the cart's own match (the rules,
+  // the chance seed and Bruno's search as the cart makes them) with Alba choosing by a Normal search, which plants,
+  // harvests, makes wine and fills three orders, and wins 20 to 14 in year seven. Her first fill is paced to the fill
+  // scene's lines: the fill action, the order, then its wine. Marks: that fill, the end.
   ending: {
     app: 'vinewright',
     seed: 1,
     env: { VINEWRIGHT_SEATS: 'p,c1', VINEWRIGHT_SEED: '5', VINEWRIGHT_FAST: '1' },
     log: LOG,
-    frames: 9000,
-    pad: [[22, 'right'], [34, 'south'], [71, 'down'], [83, 'down'], [95, 'down'], [107, 'down'], [119, 'down'], [131, 'south'], [144, 'south'], [157, 'south'], [200, 'south'], [231, 'down'], [243, 'down'], [255, 'down'], [267, 'down'], [279, 'down'], [291, 'south'], [352, 'right'], [364, 'south'], [392, 'down'], [404, 'south'], [417, 'south'], [430, 'down'], [442, 'down'], [454, 'south'], [467, 'south'], [516, 'right'], [528, 'south'], [550, 'south'], [581, 'south'], [606, 'down'], [618, 'down'], [630, 'down'], [642, 'south'], [661, 'right'], [673, 'south'], [701, 'down'], [713, 'south'], [726, 'south'], [748, 'down'], [760, 'down'], [772, 'south'], [785, 'south'], [822, 'south'], [835, 'south'], [848, 'south'], [861, 'south'], [895, 'right'], [907, 'south'], [944, 'south'], [981, 'south'], [1000, 'down'], [1012, 'down'], [1024, 'down'], [1036, 'south'], [1085, 'right'], [1097, 'south'], [1125, 'down'], [1137, 'south'], [1150, 'south'], [1172, 'down'], [1184, 'down'], [1196, 'down'], [1208, 'south'], [1221, 'south'], [1240, 'south'], [1253, 'south'], [1266, 'south'], [1279, 'south'], [1325, 'south'], [1347, 'south'], [1378, 'south'], [1409, 'down'], [1421, 'down'], [1433, 'down'], [1445, 'south'], [1494, 'right'], [1506, 'south'], [1537, 'down'], [1549, 'south'], [1562, 'south'], [1593, 'south'], [1606, 'south'], [1619, 'south'], [1632, 'south'], [1645, 'south'], [1679, 'right'], [1691, 'south'], [1722, 'south'], [1753, 'south'], [1790, 'down'], [1802, 'down'], [1814, 'south'], [1860, 'right'], [1872, 'south'], [1900, 'down'], [1912, 'south'], [1925, 'south'], [1953, 'south'], [1981, 'south'], [1994, 'south'], [2007, 'south'], [2020, 'south'], [2033, 'south'], [2076, 'south'], [2107, 'down'], [2119, 'down'], [2131, 'down'], [2143, 'down'], [2155, 'left'], [2167, 'down'], [2179, 'south'], [2192, 'south'], [2205, 'south'], [2224, 'right'], [2236, 'up'], [2248, 'south'], [2261, 'down'], [2273, 'down'], [2285, 'down'], [2297, 'down'], [2309, 'south'], [2334, 'right'], [2346, 'south'], [2380, 'south'], [2393, 'south'], [2421, 'down'], [2433, 'down'], [2445, 'down'], [2457, 'south'], [2470, 'south'], [2528, 'south'], [2541, 'south'], [2575, 'right'], [2587, 'south'], [2621, 'down'], [2633, 'down'], [2645, 'down'], [2657, 'down'], [2669, 'south'], [2682, 'south'], [2695, 'south'], [2729, 'south'], [2748, 'down'], [2760, 'down'], [2772, 'down'], [2784, 'down'], [2796, 'down'], [2808, 'south'], [2857, 'right'], [2869, 'south'], [2900, 'down'], [2912, 'south'], [2925, 'south'], [2953, 'down'], [2965, 'down'], [2977, 'down'], [2989, 'south'], [3002, 'south'], [3021, 'south'], [3034, 'south'], [3131, 'right'], [3143, 'south'], [3165, 'down'], [3177, 'down'], [3189, 'down'], [3201, 'down'], [3213, 'south'], [3226, 'south'], [3239, 'south'], [3261, 'south'], [3292, 'down'], [3304, 'down'], [3316, 'down'], [3328, 'down'], [3340, 'south'], [3386, 'right'], [3398, 'south'], [3426, 'down'], [3438, 'south'], [3451, 'south'], [3479, 'down'], [3491, 'down'], [3503, 'down'], [3515, 'south'], [3528, 'south'], [3556, 'south'], [3569, 'south'], [3603, 'right'], [3615, 'south'], [3649, 'south'], [3671, 'down'], [3683, 'down'], [3695, 'down'], [3707, 'left'], [3719, 'down'], [3731, 'south'], [3744, 'south'], [3757, 'south'], [3794, 'down'], [3806, 'down'], [3818, 'down'], [3830, 'down'], [3842, 'south'], [3894, 'right'], [3906, 'south'], [3937, 'down'], [3949, 'south'], [3962, 'south'], [4002, 'south'], [4051, 'south'], [4064, 'south'], [4077, 'south'], [4123, 'right'], [4135, 'south'], [4157, 'down'], [4169, 'down'], [4181, 'down'], [4193, 'down'], [4205, 'south'], [4218, 'south'], [4231, 'south'], [4250, 'south'], [4272, 'down'], [4284, 'down'], [4296, 'south'], [4372, 'right'], [4384, 'south'], [4421, 'down'], [4433, 'south'], [4446, 'south'], [4465, 'south'], [4478, 'south'], [4491, 'south'], [4504, 'south'], [4538, 'right'], [4550, 'south'], [4581, 'south'], [4603, 'south'], [4628, 'down'], [4640, 'south'], [4707, 'right'], [4719, 'south'], [4756, 'down'], [4768, 'south'], [4781, 'south'], [4800, 'south'], [4813, 'south'], [4826, 'south'], [4839, 'south'], [4852, 'south'], [4910, 'south'], [4938, 'down'], [4950, 'down'], [4962, 'down'], [4974, 'left'], [4986, 'down'], [4998, 'south'], [5011, 'south'], [5024, 'south'], [5043, 'south'], [5062, 'down'], [5074, 'down'], [5086, 'south'], [5141, 'right'], [5153, 'south'], [5196, 'down'], [5208, 'south'], [5221, 'south'], [5240, 'south'], [5253, 'south'], [5266, 'south'], [5279, 'south']],
+    frames: 4400,
+    pad: [[22, 'right'], [34, 'right'], [46, 'right'], [58, 'right'], [70, 'right'], [82, 'south'], [139, 'down'], [151, 'down'], [163, 'down'], [175, 'down'], [187, 'south'], [200, 'south'], [213, 'right'], [225, 'south'], [254, 'down'], [266, 'down'], [278, 'down'], [290, 'south'], [325, 'right'], [337, 'south'], [366, 'up'], [378, 'up'], [390, 'south'], [403, 'south'], [424, 'south'], [437, 'south'], [484, 'right'], [496, 'south'], [517, 'down'], [529, 'down'], [541, 'down'], [553, 'down'], [565, 'right'], [577, 'down'], [589, 'south'], [602, 'south'], [615, 'right'], [627, 'south'], [668, 'down'], [680, 'down'], [692, 'down'], [704, 'south'], [717, 'south'], [730, 'right'], [742, 'south'], [765, 'south'], [778, 'down'], [790, 'down'], [802, 'down'], [814, 'south'], [831, 'south'], [860, 'down'], [872, 'south'], [885, 'south'], [906, 'down'], [918, 'south'], [931, 'right'], [943, 'south'], [956, 'right'], [968, 'south'], [1031, 'right'], [1043, 'right'], [1055, 'right'], [1067, 'right'], [1079, 'right'], [1091, 'south'], [1162, 'down'], [1174, 'down'], [1186, 'south'], [1199, 'right'], [1211, 'right'], [1223, 'right'], [1235, 'right'], [1247, 'south'], [1284, 'down'], [1296, 'down'], [1308, 'down'], [1320, 'south'], [1357, 'right'], [1369, 'south'], [1406, 'down'], [1418, 'down'], [1430, 'south'], [1443, 'south'], [1462, 'down'], [1474, 'down'], [1486, 'left'], [1498, 'south'], [1511, 'south'], [1530, 'up'], [1542, 'up'], [1554, 'south'], [1567, 'south'], [1580, 'south'], [1625, 'right'], [1637, 'south'], [1672, 'down'], [1684, 'down'], [1696, 'down'], [1708, 'down'], [1720, 'down'], [1732, 'south'], [1759, 'south'], [1810, 'down'], [1822, 'down'], [1834, 'south'], [1847, 'right'], [1859, 'south'], [1872, 'south'], [1885, 'right'], [1897, 'down'], [1909, 'south'], [1942, 'down'], [1954, 'down'], [1966, 'down'], [2096, 'south'], [2109, 'right'], [2240, 'south'], [2269, 'down'], [2281, 'left'], [2293, 'south'], [2366, 'right'], [2378, 'right'], [2390, 'south'], [2449, 'down'], [2461, 'down'], [2473, 'down'], [2485, 'down'], [2497, 'down'], [2509, 'south'], [2548, 'right'], [2560, 'south'], [2613, 'down'], [2625, 'down'], [2637, 'down'], [2649, 'down'], [2661, 'south'], [2674, 'south'], [2687, 'south'], [2736, 'down'], [2748, 'down'], [2760, 'down'], [2772, 'down'], [2784, 'south'], [2797, 'right'], [2809, 'right'], [2821, 'south'], [2840, 'up'], [2852, 'south'], [2865, 'south'], [2884, 'left'], [2896, 'south'], [2909, 'right'], [2921, 'right'], [2933, 'right'], [2945, 'right'], [2957, 'right'], [2969, 'south'], [3012, 'south'], [3059, 'down'], [3071, 'down'], [3083, 'down'], [3095, 'down'], [3107, 'down'], [3119, 'south'], [3186, 'south'], [3227, 'down'], [3239, 'down'], [3251, 'right'], [3263, 'down'], [3275, 'south'], [3288, 'right'], [3300, 'south'], [3313, 'south'], [3358, 'down'], [3370, 'down'], [3382, 'south'], [3395, 'south'], [3414, 'down'], [3426, 'south'], [3439, 'south'], [3452, 'up'], [3464, 'south'], [3499, 'right'], [3511, 'right'], [3523, 'right'], [3535, 'right'], [3547, 'right'], [3559, 'south'], [3622, 'down'], [3634, 'down'], [3646, 'right'], [3658, 'down'], [3670, 'south'], [3683, 'right'], [3695, 'south'], [3708, 'south'], [3737, 'down'], [3749, 'down'], [3761, 'down'], [3773, 'down'], [3785, 'south'], [3820, 'right'], [3832, 'south'], [3861, 'south'], [3874, 'south'], [3919, 'south'], [3932, 'right'], [3944, 'south'], [3957, 'south'], [3970, 'south'], [4003, 'south'], [4030, 'south'], [4043, 'south']],
     expect: [
-      { frame: 3060, state: { 'game.score': (sc) => sc[0] >= 1 && sc[1] >= 8 }, why: 'year seven: Alba has a point, Bruno more' },
+      { frame: E.fill + fr(T.fill.at[1]), state: { 'game.pad_types': (v) => v[MT.FILL] >= 1 }, why: 'Alba filled a wine order from the pad' },
       { frame: E.over + 30, state: { 'game.over': 1 }, why: 'the game is over' },
+      { frame: E.over + 30, state: { 'game.score': (sc) => sc[0] >= 20 && sc[0] > sc[1] && sc[1] >= 10 }, why: 'Alba won, Bruno not far behind' },
     ],
-    shots: [...new Set([2980, 3040, E.over - 60, E.over + 60, E.over + 200].filter((f) => f > 0 && f <= 9000))].sort((a, b) => a - b),
+    shots: [...new Set([E.fill + fr(1), E.fill + fr(T.fill.at[0] + 3.2), E.fill + fr(T.fill.at[0] + 5.2), E.fill + fr(T.fill.at[1] + 1),
+      E.over - 1000, E.over - 400, E.over + 60, E.over + 200].filter((f) => f > 0 && f <= 9000))].sort((a, b) => a - b),
     async build(play) {
-      let filled = false;
+      const plan = PLAN.split(' ').map((x) => x.split(':').map(Number));
+      let timed = null;
       await step(play, 'game', async () => {
-        await playOn(play, () => false, { limit: 8600, onPick: async (c) => { if (!filled && typeOf(c) === MT.FILL) { filled = true; await play.mark('fill'); } } });
+        for (let k = 0; k < plan.length; k++) {
+          const [i, code] = plan[k];
+          const s = await play.waitFor((x) => mine(x) || x['game.over'] === 1, { every: 2, limit: 4000, what: `Alba's pick ${k}` });
+          if (s['game.over'] === 1) throw new Error(`build: the game ended before pick ${k}`);
+          const c = codes(s);
+          if (c[i] !== code) throw new Error(`build: pick ${k} wants ${code} at ${i}, the table has ${c[i]} (${c.join(',')})`);
+          if (!timed && typeOf(code) === MT.PLACE && argOf(code) === ACT.FILL) {
+            const F = s['cw.frame'];
+            await play.mark('fill');
+            timed = [F + fr(T.fill.at[0] + 2.0), F + fr(T.fill.at[0] + 4.4), F + fr(T.fill.at[0] + 6.0), F + fr(T.fill.at[0] + 7.2)];
+          }
+          const t = typeOf(code);
+          const paced = timed && timed.length && (t === MT.PLACE || t === MT.FILL || t === MT.WINE);
+          if (timed && !paced) timed.length = 0;
+          await choose(play, i, paced ? timed.shift() : undefined);
+        }
       });
-      const s = await play.state();
-      if (s['game.over'] === 1) await play.mark('over');
-      else await play.mark('MISSED over: the game did not end by frame 8600');
+      const s = await play.waitFor((x) => x['game.over'] === 1, { every: 3, limit: 3000, what: 'the end of the game' }).catch(() => null);
+      if (s) await play.mark('over');
+      else await play.mark('MISSED over: the game did not end after the plan');
       await play.until(Math.min(8990, (await play.now()) + 300));
       await play.mark('end');
     },
@@ -303,8 +336,8 @@ export const scenes = [
     { text: 'Then make wine from your grapes: red from red, white from white.', ring: [{ target: 'wineAction', for: 2.4 }, { target: 'albaCellar', at: 2.6 }] },
     { text: 'A wine is worth the grapes that made it. A stone cellar lets you make blush wine, and a deep cellar, sparkling.', ring: 'albaCellar' },
   ] },
-  { id: 'fill', clip: { capture: 'main', from: M['scene make'] + 300, to: M['scene make'] + 360 }, lines: [
-    { text: 'Fill a wine order with the right wines. You pick which ones go. It pays points now, and steady income every year.', ring: [{ target: 'fillAction', for: 2.4 }, { target: 'albaHand', at: 2.6 }] },
+  { id: 'fill', clip: { capture: 'ending', from: Math.max(1, E.fill - 20) }, lines: [
+    { text: 'Fill a wine order with the right wines from your cellar. It pays points now, and steady income every year.', ring: [{ target: 'fillAction', for: 2.4 }, { target: 'albaHand', at: 2.6 }] },
     { text: 'Each order card shows the wines it wants, and what it pays.', ring: 'albaHand' },
     { text: 'Visitors from your hand help along the way, with all kinds of bonuses.', ring: 'albaHand' },
   ] },
@@ -315,7 +348,7 @@ export const scenes = [
   { id: 'ending', clip: { capture: 'ending', from: Math.max(1, E.over - 60) }, lines: [
     { text: 'The year someone reaches twenty points is the last. Then the most points wins!', ring: 'result' },
   ] },
-  { id: 'tips', clip: { capture: 'ending', from: 2900 }, lines: [
+  { id: 'tips', clip: { capture: 'ending', from: Math.max(1, E.over - 1000), to: E.over - 120 }, lines: [
     { text: 'A few tips. Plant early, so you have grapes to harvest every winter.', ring: 'albaFields' },
     { text: 'Train workers early. More workers means more actions every season.', ring: 'winterActions' },
     { text: 'And keep a worker for the fill action. Orders are where most points come from.', ring: 'winterActions' },
