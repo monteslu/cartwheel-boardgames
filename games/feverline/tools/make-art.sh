@@ -17,7 +17,7 @@ if [ "${1:-}" = --shots-inner ]; then # (inside the GPU lock)
   printf '%s' '[{"frame":200,"buttons":["south"]},{"frame":203,"buttons":[]},{"frame":240,"buttons":["right"]},{"frame":243,"buttons":[]}]' > "$OUT/turn.json"
   CW_PROJECT_ROOT="$ROOT" node "$ROOT/deps/cartwheel-engine/tools/run-cart.mjs" --host romdev --app feverline --frames 300 \
     --shot "$OUT/play-0.png" --env '{"FEVERLINE_SEATS":"p:c1:c1","FEVERLINE_SETUP":"1","FEVERLINE_SEED":"21"}' --gpu webgpu --input "$OUT/turn.json" > /dev/null
-  s "${SHOT1:-2300}" "$OUT/play-1.png"
+  s "${SHOT1:-2250}" "$OUT/play-1.png"
   s "${SHOT2:-3300}" "$OUT/play-2.png"
   s "${SHOT3:-1500}" "$OUT/play-3.png"
   s "${KEY:-2400}" "$OUT/key-0.png" --size 3840x2160 BK_NO_HUD=1 # (no HUD: cover, background, title, icon)
