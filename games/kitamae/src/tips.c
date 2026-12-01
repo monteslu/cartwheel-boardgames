@@ -52,14 +52,17 @@ static void good_title(char *buf, size_t cap, int g) {
   snprintf(buf, cap, "%s", KI_GOOD_NAMES[g]);
   if (buf[0] >= 'a' && buf[0] <= 'z') buf[0] = (char)(buf[0] - 32);
 }
-/* a long text as tooltip lines, cut at spaces (the lines joined by a space give the text back) */
+/* a long text as tooltip lines, cut after a clause or else at a space (the lines joined by a space give the text back);
+ * tests/test_rules.c counts the lines the same way */
 static void long_line(bk_tip_text *t, const char *s) {
   const size_t max = 108;
   while (*s) {
     size_t n = strlen(s), cut = n;
     if (n > max) {
-      cut = max;
-      while (cut > 0 && s[cut] != ' ') cut--;
+      cut = 0;
+      for (size_t i = 40; i < max; i++) /* after a clause's punctuation, where one ends in reach */
+        if ((s[i] == '.' || s[i] == ';' || s[i] == ':' || s[i] == ',' || s[i] == ')') && s[i + 1] == ' ') cut = i + 1;
+      if (cut == 0) { cut = max; while (cut > 0 && s[cut] != ' ') cut--; }
       if (cut == 0) cut = max;
     }
     bk_tip_line(t, "%.*s", (int)cut, s);

@@ -153,7 +153,13 @@ static int tip_lines(const char *w) {
   size_t len = strlen(w);
   for (size_t at = 0; at < len; n++) {
     size_t cut = len - at;
-    if (cut > 108) { cut = 108; while (cut > 0 && w[at + cut] != ' ') cut--; }
+    const char *s = w + at;
+    if (cut > 108) {
+      cut = 0;
+      for (size_t i = 40; i < 108; i++)
+        if ((s[i] == '.' || s[i] == ';' || s[i] == ':' || s[i] == ',' || s[i] == ')') && s[i + 1] == ' ') cut = i + 1;
+      if (cut == 0) { cut = 108; while (cut > 0 && s[cut] != ' ') cut--; }
+    }
     at += cut;
     while (w[at] == ' ') at++;
   }
