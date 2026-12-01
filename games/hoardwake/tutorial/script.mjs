@@ -186,15 +186,15 @@ export const captures = {
 };
 
 // Boxes [x, y, w, h] in the 1920x1080 frame: the HUD is drawn on a 1280x720 stage scaled 1.5 times, and the camera stays
-// on the whole board, so the warren, the tray and the bag stay put too (measured on the game's own screenshots, before
-// the latest polish: re-measure before the final recording).
+// on the whole board, so the warren, the tray and the bag stay put too (measured on the main capture's frames of the current
+// build).
 export const targets = {
   helpCard: { box: [105, 105, 1710, 810] },
   helpGoal: { box: [140, 176, 1640, 72] },
-  players: { box: [12, 12, 477, 330] },        // two burglars' panels
-  wrenPanel: { box: [12, 12, 477, 162] },
-  wrenHand: { box: [26, 128, 452, 46] },       // the five cards she plays next turn
-  wrenHealth: { box: [26, 60, 340, 32] },      // ten pips, wounds red
+  players: { box: [12, 12, 477, 508] },        // two burglars' panels
+  wrenPanel: { box: [12, 12, 477, 248] },
+  wrenHand: { box: [26, 198, 388, 60] },       // the five cards she plays next turn
+  wrenHealth: { box: [26, 114, 380, 40] },      // ten pips, wounds red
   dragonPanel: { box: [12, 705, 477, 363] },
   anger: { box: [24, 768, 446, 50] },
   bagLine: { box: [24, 846, 466, 38] },
@@ -214,7 +214,7 @@ export const targets = {
   bag: { box: [1262, 142, 96, 96] },
   dragon: { box: [790, 0, 330, 240] },
   status: { box: [700, 850, 526, 60] },
-  banner: { box: [600, 10, 726, 62] },
+  banner: { box: [700, 10, 526, 68] },
   result: { box: [510, 222, 906, 288] },
 };
 
@@ -263,7 +263,7 @@ export const scenes = [
   { id: 'wake', clip: { capture: 'main', from: 4600, to: 4780, speed: 0.5 }, lines: [
     { text: 'Some cards make noise. Each point of noise drops one of your cubes into the tray.', ring: 'tray' },
     { text: 'When a new card in the row shows the dragon\'s mark, the dragon wakes.', ring: ['deepRow', 'dragon'] },
-    { text: 'Every cube in the tray goes into its bag. Then it draws cubes, and each one of yours is a wound.', ring: [{ target: 'bag', for: 3.0 }, { target: 'bagLine', at: 3.2 }] },
+    { text: 'Every cube in the tray goes into its bag. Then it draws cubes, and each one of yours is a wound.', ring: [{ target: 'tray', for: 3.0 }, { target: 'bagLine', at: 3.2 }] },
     { text: 'Its anger grows with each treasure taken, so it draws more and more.', ring: 'anger' },
     { text: 'Ten wounds knock you out.', ring: 'wrenHealth' },
   ] },
@@ -273,7 +273,7 @@ export const scenes = [
   ] },
   { id: 'escape', clip: { capture: 'main', from: from('escape', 60), speed: 0.5 }, lines: [
     { text: 'Walk out through the gate holding a treasure, and you\'re safe, with twenty points more.', ring: 'gate' },
-    { text: 'The first burglar out starts the countdown. Each of their turns wakes the dragon again, and on the fourth, everyone still inside is knocked out.', ring: 'countdown' },
+    { text: 'The first burglar out starts the countdown. Each of their turns wakes the dragon again, and on the fourth, everyone still inside is knocked out.', ring: 'countdown', caption: 'top' },
     { text: 'Knocked out in the depths, you score nothing. Above them, the villagers drag you out, and you keep your points.', ring: 'depths' },
   ] },
   { id: 'ending', clip: { capture: 'main', from: from('over', 30) }, lines: [
