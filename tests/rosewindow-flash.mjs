@@ -1,6 +1,6 @@
 // Rose Window against the photosensitive flash rules (WCAG 2.3.1 and the Harding thresholds), through the engine's
-// flash-check on romdev, GL and WebGPU: a stretch of the four-seat CPU match where dice are rolled into the pool, set in
-// the windows (their glass glowing brighter there) and panes light up behind them, every frame of it checked.
+// flash-check on romdev, GL and WebGPU: the opening of the four-seat CPU match: the windows rise, dice are rolled into the
+// pool, set in the windows (their glass glowing brighter there) and panes light up behind them, every frame of it checked.
 // flash-check runs its own control on the same frames with an 8 Hz full-screen strobe added, which must fail; it exits 0
 // only when the match passes and the control fails.
 //
@@ -16,10 +16,11 @@ if (!process.env.CW_GPU_SUITE_INNER) {
 }
 let failed = 0;
 for (const gpu of gpusArg(process.argv)) {
-  /* seed 3, short waits between moves (a quiet stretch of a board game would prove nothing): fifteen seconds of rolls,
-   * dice set in the windows and panes lighting behind them */
-  const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/flash-check.mjs'), '--app', 'rosewindow_auto', '--frames', '1100', '--from', '200',
-    '--gpu', gpu, '--host', 'romdev', '--env', JSON.stringify({ ROSEWINDOW_SEED: '3', ROSEWINDOW_FAST: '1' }), '--label', `rosewindow ${gpu}`],
+  /* seed 3: the match opening (the windows rise, the first roll tumbles into the pool, the first dice are set and their
+   * panes light), the stretch that moves most: later stretches of a board game move too little to prove anything (mean
+   * change under the check's floor), though none of them showed a flash either (frames 300 to 1320, 2026-11-30) */
+  const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/flash-check.mjs'), '--app', 'rosewindow_auto', '--frames', '360', '--from', '60',
+    '--gpu', gpu, '--host', 'romdev', '--env', JSON.stringify({ ROSEWINDOW_SEED: '3' }), '--label', `rosewindow ${gpu}`],
   { encoding: 'utf8', env: { ...process.env, CW_PROJECT_ROOT: ROOT } });
   const out = `${r.stdout || ''}${r.stderr || ''}`;
   console.log(out.trim());

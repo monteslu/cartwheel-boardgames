@@ -258,6 +258,6 @@
   {
     "name": "rosewindow-flash",
     "script": "tests/rosewindow-flash.mjs",
-    "note": "romdev, GL and WebGPU: fifteen seconds of the self-playing match with short waits (dice rolled, set in the windows with their glass glowing, panes lighting behind them) checked frame by frame against the photosensitive flash rules (the engine flash-check), whose 8 Hz strobe control must fail."
+    "note": "romdev, GL and WebGPU: five seconds of the self-playing match's opening (windows rising, the first roll, dice set in the windows with their glass glowing, panes lighting behind them) checked frame by frame against the photosensitive flash rules (the engine flash-check), whose 8 Hz strobe control must fail."
   }
 ]
