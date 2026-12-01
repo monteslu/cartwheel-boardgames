@@ -167,6 +167,13 @@ int wo_tile_score(const wo_state *s, int seat) {
   return v;
 }
 
+int wo_score_parts(const wo_state *s, int seat, int out[WO_SC_N]) {
+  out[WO_SC_CANAL_LINKS] = s->era_link[0][seat], out[WO_SC_CANAL_TILES] = s->era_vp[0][seat] - s->era_link[0][seat];
+  out[WO_SC_RAIL_LINKS] = s->era_link[1][seat], out[WO_SC_RAIL_TILES] = s->era_vp[1][seat] - s->era_link[1][seat];
+  out[WO_SC_BONUS] = s->bonus_vp[seat], out[WO_SC_DEBT] = -s->debt_vp[seat];
+  return s->p[seat].vp;
+}
+
 /* ── flips and resources ──────────────────────────────────────────── */
 static void flip(wo_state *s, int k) {
   if (s->slot_flip[k]) return;
@@ -442,7 +449,7 @@ static bool do_sell(wo_state *s, int k, int m, bool *bonus_dev) {
     switch (pd->bonus) {
     case WO_BONUS_MONEY: s->p[seat].money = (int16_t)(s->p[seat].money + pd->bonus_n); break;
     case WO_BONUS_INCOME: add_income(s, seat, pd->bonus_n); break;
-    case WO_BONUS_POINTS: s->p[seat].vp = (int16_t)(s->p[seat].vp + pd->bonus_n); break;
+    case WO_BONUS_POINTS: s->p[seat].vp = (int16_t)(s->p[seat].vp + pd->bonus_n), s->bonus_vp[seat] += pd->bonus_n; break;
     default: *bonus_dev = can_develop_any(s, seat); break;
     }
   }
@@ -561,9 +568,11 @@ static void pay_negative(wo_state *s, int seat) {
     pl->money = (int16_t)(pl->money + WO_TILES[s->slot_ind[best]][s->slot_lvl[best]].cost / 2);
     s->slot_owner[best] = -1, s->slot_ind[best] = -1, s->slot_res[best] = 0, s->slot_flip[best] = 0;
   }
-  if (pl->money < 0) {
+  if (pl->money < 0) { /* then points, one for each money short (never below none) */
+    int before = pl->vp;
     pl->vp = (int16_t)(pl->vp + pl->money);
     if (pl->vp < 0) pl->vp = 0;
+    s->debt_vp[seat] += before - pl->vp;
     pl->money = 0;
   }
 }

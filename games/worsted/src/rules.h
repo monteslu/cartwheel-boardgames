@@ -134,6 +134,8 @@ typedef struct wo_state {
   int32_t last_kind, last_seat, last_a, last_b, last_paid, last_market, last_bonus;
   int32_t era_vp[2][WO_MAX_P];  /* points scored at each era's end (links, tiles) */
   int32_t era_link[2][WO_MAX_P];
+  int32_t bonus_vp[WO_MAX_P];    /* points from markets' point bonuses */
+  int32_t debt_vp[WO_MAX_P];     /* points lost to money a seat could not pay (after selling its tiles) */
 } wo_state;
 
 extern const bk_game WO_RULES[WO_MAX_P + 1];     /* by player count (2..4) */
@@ -165,6 +167,10 @@ int wo_deck_count(const wo_state *s);
 int wo_place_link_value(const wo_state *s, int place);
 int wo_link_score(const wo_state *s, int seat);   /* what this seat's links would score now */
 int wo_tile_score(const wo_state *s, int seat);   /* what its flipped tiles would score now */
+/* where a seat's points came from, the final count's columns: canal links, canal tiles, rail links, rail tiles,
+ * market bonuses, and points lost to debt (zero or less); they always add up to the seat's points, which it returns */
+enum { WO_SC_CANAL_LINKS, WO_SC_CANAL_TILES, WO_SC_RAIL_LINKS, WO_SC_RAIL_TILES, WO_SC_BONUS, WO_SC_DEBT, WO_SC_N };
+int wo_score_parts(const wo_state *s, int seat, int out[WO_SC_N]);
 int wo_coal_price(int in_market);  /* the price of the next cube bought (8 when empty) */
 int wo_iron_price(int in_market);
 int wo_coal_total(const wo_state *s);  /* cubes on the board */

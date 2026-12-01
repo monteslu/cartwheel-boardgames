@@ -672,16 +672,22 @@ static void draw_results(void) {
   char line[96];
   snprintf(line, sizeof line, "%s wins", WO_SEAT_NAMES[o[0]]);
   text(r.x + r.w * 0.5f, r.y + sz.y * 0.02f, sz.y * 0.055f, rgb(WO_SEAT_RGB[o[0]], 1), line, 1, 0);
-  static const char *const COLS[5] = { "canal links", "canal tiles", "rail links", "rail tiles", "total" };
-  for (int c = 0; c < 5; c++) text(r.x + r.w * (0.36f + 0.135f * (float)c), r.y + sz.y * 0.11f, sz.y * 0.022f, cw_hex(0xd8c8a8ff), COLS[c], 1, 0);
+  /* the columns are wo_score_parts, so they always add up to the total: the eras' links and tiles, the markets' point
+   * bonuses, and points lost to money a seat could not pay */
+  static const char *const COLS[WO_SC_N + 1][2] = { { "canal", "links" }, { "canal", "tiles" }, { "rail", "links" }, { "rail", "tiles" },
+                                                   { "market", "bonus" }, { "debt", "" }, { "total", "" } };
+  for (int c = 0; c <= WO_SC_N; c++)
+    for (int l = 0; l < 2; l++)
+      if (COLS[c][l][0]) text(r.x + r.w * (0.3f + 0.105f * (float)c), r.y + sz.y * (0.09f + 0.025f * (float)l), sz.y * 0.022f, cw_hex(0xd8c8a8ff), COLS[c][l], 1, 0);
   for (int k = 0; k < s->players; k++) {
     int p = o[k];
     float y = r.y + sz.y * (0.155f + 0.075f * (float)k);
     text(r.x + r.w * 0.04f, y, sz.y * 0.034f, rgb(WO_SEAT_RGB[p], 1), WO_SEAT_NAMES[p], 0, 0);
-    int v[5] = { s->era_link[0][p], s->era_vp[0][p] - s->era_link[0][p], s->era_link[1][p], s->era_vp[1][p] - s->era_link[1][p], s->p[p].vp };
-    for (int c = 0; c < 5; c++) {
+    int v[WO_SC_N + 1];
+    v[WO_SC_N] = wo_score_parts(s, p, v);
+    for (int c = 0; c <= WO_SC_N; c++) {
       snprintf(line, sizeof line, "%d", v[c]);
-      text(r.x + r.w * (0.36f + 0.135f * (float)c), y, sz.y * 0.034f, c == 4 ? cw_hex(0xf2d27aff) : CW_WHITE, line, 1, 0);
+      text(r.x + r.w * (0.3f + 0.105f * (float)c), y, sz.y * 0.034f, c == WO_SC_N ? cw_hex(0xf2d27aff) : CW_WHITE, line, 1, 0);
     }
   }
 }

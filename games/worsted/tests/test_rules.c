@@ -12,6 +12,15 @@
 #include "rules.h"
 
 static int fails = 0;
+static int seen_bonus = 0, seen_debt = 0, seen_era_only_off = 0; /* seats at a game's end with market points, with points lost to debt, and whose four era columns alone miss their points */
+static void tally_end(const wo_state *s) {
+  for (int i = 0; i < s->players; i++) {
+    int parts[WO_SC_N];
+    int vp = wo_score_parts(s, i, parts);
+    seen_bonus += parts[WO_SC_BONUS] != 0, seen_debt += parts[WO_SC_DEBT] != 0;
+    seen_era_only_off += parts[WO_SC_CANAL_LINKS] + parts[WO_SC_CANAL_TILES] + parts[WO_SC_RAIL_LINKS] + parts[WO_SC_RAIL_TILES] != vp;
+  }
+}
 #define CHECK(c, ...) do { if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
 #define CONTROL(c, ...) do { if (c) { printf("CONTROL "); printf(__VA_ARGS__); printf(": caught\n"); } else { fails++; fprintf(stderr, "FAIL CONTROL not caught: "); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
 
@@ -51,6 +60,11 @@ static const char *invariant_error(const wo_state *s) {
     for (int d = 0; d < WO_NIND; d++)
       for (int l = 0; l < WO_MAX_LVL; l++)
         if (p->tiles[d][l] < 0 || p->tiles[d][l] > (l < WO_LEVELS[d] ? WO_TILES[d][l].count : 0)) return "a tile count out of range";
+    int parts[WO_SC_N], sum = 0;
+    int vp = wo_score_parts(s, i, parts);
+    for (int c = 0; c < WO_SC_N; c++) sum += parts[c];
+    if (sum != vp) return "the final count's columns do not add up to the points";
+    if (parts[WO_SC_BONUS] < 0 || parts[WO_SC_DEBT] > 0) return "a bonus below zero or a debt above zero";
     cards += wo_hand_count(s, i);
   }
   (void)cards;
@@ -133,6 +147,7 @@ static bool play_random(int players, uint64_t seed, bool policy, uint64_t *hash_
     if (e) { *err = e; return false; }
   }
   if (s.phase != WO_PH_OVER) { *err = "the game did not end"; return false; }
+  tally_end(&s);
   *winner = wo_winner(&s);
   *hash_out = wo_hash(&s);
   rounds[0] = era_rounds[0], rounds[1] = era_rounds[1];
@@ -500,6 +515,13 @@ int main(int argc, char **argv) {
         steps++;
       }
       const wo_state *st = bk_match_state(m);
+      tally_end(st);
+      for (int i = 0; i < players; i++) {
+        int parts[WO_SC_N], sum = 0;
+        int vp = wo_score_parts(st, i, parts);
+        for (int c = 0; c < WO_SC_N; c++) sum += parts[c];
+        CHECK(sum == vp, "%d players level %d CPU game: seat %d's final count columns add up to %d, its points are %d", players, level, i, sum, vp);
+      }
       int w = wo_winner(st);
       CHECK(bk_match_over(m) && w >= 0 && w < players, "%d players CPU game ends with a winner", players);
       printf("ok   CPU level %d game at %d players: %d decisions, winner seat %d (", level, players, steps, w);
@@ -507,6 +529,38 @@ int main(int argc, char **argv) {
       printf(" points)\n");
       bk_match_free(m);
     }
+
+  /* 12. debt: money a seat cannot pay at a round's end, with no tiles to sell, costs a point each (never below none),
+   * and the final count shows those points as their own column, so the columns add up to the total */
+  for (int clamp = 0; clamp <= 1; clamp++) {
+    wo_state s = ready(2, 12);
+    int last = s.order[1], debtor = s.order[0];
+    s.turn_i = 1, s.cur = last, s.acts = 1;
+    int cards[2] = { WO_C_COAL, WO_C_IRON };
+    hand(&s, last, cards, 2);
+    s.era_link[0][debtor] = 4, s.era_vp[0][debtor] = clamp ? 4 : 12, s.p[debtor].vp = (int16_t)s.era_vp[0][debtor];
+    s.p[debtor].money = 3, s.p[debtor].inc = 0; /* income level -10: 3 - 10 = 7 short */
+    CHECK(wo_income_level(s.p[debtor].inc) == -10, "income step 0 is level -10");
+    CHECK(invariant_error(&s) == NULL, "debt set up: %s", invariant_error(&s));
+    play(&s, wo_mv(WO_MV_PASS, 0, 0));
+    play(&s, wo_mv(WO_MV_CARD, WO_C_COAL, 0));
+    cw_rng r;
+    cw_rng_seed(&r, 12);
+    bk_settle(&WO_RULES[2], &s, &r, NULL); /* the last seat draws back up; then the round ends */
+    int want = clamp ? 0 : 5, lost = clamp ? 4 : 7;
+    int parts[WO_SC_N], sum = 0;
+    int vp = wo_score_parts(&s, debtor, parts);
+    for (int c = 0; c < WO_SC_N; c++) sum += parts[c];
+    CHECK(s.round == 2 && s.p[debtor].money == 0 && vp == want, "7 short with no tiles: %d points left (got %d, money %d, round %d)", want, vp, s.p[debtor].money, s.round);
+    CHECK(parts[WO_SC_DEBT] == -lost && sum == vp, "the debt column shows %d and the columns add up (debt %d, sum %d, points %d)", -lost, parts[WO_SC_DEBT], sum, vp);
+    CHECK(invariant_error(&s) == NULL, "after the debt: %s", invariant_error(&s));
+    CONTROL(parts[WO_SC_CANAL_LINKS] + parts[WO_SC_CANAL_TILES] + parts[WO_SC_RAIL_LINKS] + parts[WO_SC_RAIL_TILES] != vp, "(%s) the four era columns alone do not add up to the points after a debt", clamp ? "points run out" : "some points left");
+  }
+  printf("ok   debt costs points, shown as its own column\n");
+  /* every game above ends with columns that add up for every seat (the invariant, after every move); they must have
+   * met market points and debts, or the check proved nothing */
+  CHECK(seen_bonus > 0 && seen_debt > 0, "the whole games met market points (%d seats) and debts (%d seats)", seen_bonus, seen_debt);
+  CONTROL(seen_era_only_off > 0, "in %d seats at a game's end the four era columns alone miss the points (market points %d, debts %d)", seen_era_only_off, seen_bonus, seen_debt);
 
   if (fails) { fprintf(stderr, "%d failures\n", fails); return 1; }
   printf("all worsted rules tests pass\n");

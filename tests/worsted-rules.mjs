@@ -29,5 +29,5 @@ const out = `${r.stdout || ''}${r.stderr || ''}`;
 const controls = (out.match(/^CONTROL .* caught$/gm) || []).length;
 process.stdout.write(out);
 if (r.status !== 0) fail(`worsted rules (exit ${r.status ?? r.signal})`);
-if (controls < 12) fail(`worsted rules: ${controls} controls caught, expected 12`);
+if (controls < 15) fail(`worsted rules: ${controls} controls caught, expected 15`);
 console.log(`ok   worsted rules (${controls} controls caught)`);
