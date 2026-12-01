@@ -26,7 +26,11 @@ struct bk_tip {
   /* which source moved last */
   int last_pad;
   cw_vec2 last_ptr;
-  bool ptr_seen, from_pointer;
+  bool ptr_seen, from_pointer, ptr_touch;
+  /* the other things on screen the box should not hide (targets, refreshed when the focus changes and now and then;
+   * then this frame's regions) */
+  cw_rect other[BK_SELECT_MAX_TARGETS + BK_TIP_REGIONS_MAX];
+  int nother_targets, nother, others_for, others_age;
   /* the box */
   int focus, shown_thing;
   bk_tip_text shown;
@@ -42,7 +46,8 @@ struct bk_tip {
   int sweep_i;
   int logged;
   int32_t ok, things, missing, zoom_missing, hover_missing, kinds, kinds_seen, shown_frames, looks;
-  int32_t focus_dbg, pointer_dbg; /* bk.tip_focus: the thing shown (-1 none); bk.tip_pointer: 1 when the pointer picked it */
+  int32_t focus_dbg, pointer_dbg;
+  int32_t fade_frames, stale_frames, fresh_ok; /* BK_TIP_CHECK_STALE: frames drawn fading, those with stale words */ /* bk.tip_focus: the thing shown (-1 none); bk.tip_pointer: 1 when the pointer picked it */
 };
 
 /* ── colours ── */
@@ -60,7 +65,26 @@ static float overlap_area(cw_rect a, cw_rect b) {
 }
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
 
+/* how much of r the box hides, as a share of r (0..1) */
+static float hidden_share(cw_rect box, cw_rect r) {
+  float a = r.w * r.h;
+  return a > 0 ? overlap_area(box, r) / a : 0;
+}
+/* what a place costs: each keep-out (the person's own) hidden counts far above every other thing hidden, so the box
+ * covers other things before the person's; the others count by the share of each that is hidden */
+static float place_cost(cw_rect r, const cw_rect *keep, int nkeep, const cw_rect *others, int nothers) {
+  float c = 0;
+  for (int k = 0; k < nkeep; k++) c += 1000.0f * hidden_share(r, keep[k]);
+  for (int k = 0; k < nothers; k++) c += hidden_share(r, others[k]);
+  return c;
+}
+
 cw_rect bk_tip_place(cw_vec2 canvas, cw_rect thing, cw_vec2 box, const cw_rect *keep, int nkeep, float gap, int *side) {
+  return bk_tip_place_among(canvas, thing, box, keep, nkeep, NULL, 0, gap, side);
+}
+
+cw_rect bk_tip_place_among(cw_vec2 canvas, cw_rect thing, cw_vec2 box, const cw_rect *keep, int nkeep, const cw_rect *others,
+                           int nothers, float gap, int *side) {
   const float m = canvas.y * 0.012f; /* the canvas margin */
   /* a thing inside a keep-out (a seat panel's part, in its own panel) takes the whole keep-out: the box goes beside the
    * panel, never over the rest of it */
@@ -73,34 +97,56 @@ cw_rect bk_tip_place(cw_vec2 canvas, cw_rect thing, cw_vec2 box, const cw_rect *
     }
   }
   float cx = thing.x + thing.w * 0.5f, cy = thing.y + thing.h * 0.5f;
-  cw_rect cand[4] = {
-    { thing.x + thing.w + gap, cy - box.y * 0.5f, box.x, box.y }, /* right */
-    { thing.x - gap - box.x, cy - box.y * 0.5f, box.x, box.y },   /* left */
-    { cx - box.x * 0.5f, thing.y - gap - box.y, box.x, box.y },   /* above */
-    { cx - box.x * 0.5f, thing.y + thing.h + gap, box.x, box.y }, /* below */
-  };
+  /* each side centred on the thing first (right, left, above, below), then slid along that side, still level with the
+   * thing's middle so the little pointer reaches it; and each side again just past a keep-out lying on that side (the
+   * person's plate beside a corner thing: the box goes beyond it). A slid place costs a little more, a place past a
+   * keep-out more: each wins only by hiding less. A canvas corner (far from the thing, no pointer) is taken only when every
+   * side hides part of a keep-out and the corner hides less. */
+  static const float SLIDE[5] = { 0.5f, 0.25f, 0.75f, 0.08f, 0.92f };
   int best = -1;
-  float best_cover = INFINITY;
+  float best_cost = INFINITY;
+  cw_rect best_r = { 0 };
+  for (int s = 0; s < 5; s++)
+    for (int i = 0; i < 4; i++)
+      for (int k = -1; k < nkeep; k++) {
+        float f = SLIDE[s], near; /* the box's edge toward the thing */
+        if (k < 0) near = i == 0 ? thing.x + thing.w + gap : i == 1 ? thing.x - gap : i == 2 ? thing.y - gap : thing.y + thing.h + gap;
+        else {
+          const cw_rect *q = &keep[k];
+          if (i == 0 ? q->x + q->w <= thing.x + thing.w : i == 1 ? q->x >= thing.x : i == 2 ? q->y >= thing.y : q->y + q->h <= thing.y + thing.h) continue;
+          near = i == 0 ? q->x + q->w + gap : i == 1 ? q->x - gap : i == 2 ? q->y - gap : q->y + q->h + gap;
+        }
+        cw_rect r = i == 0 ? (cw_rect){ near, cy - box.y * f, box.x, box.y }
+                  : i == 1 ? (cw_rect){ near - box.x, cy - box.y * f, box.x, box.y }
+                  : i == 2 ? (cw_rect){ cx - box.x * f, near - box.y, box.x, box.y }
+                           : (cw_rect){ cx - box.x * f, near, box.x, box.y };
+        /* slide along the side to stay on the canvas; it may not cross the thing's side */
+        if (i < 2) r.y = clampf(r.y, m, canvas.y - m - box.y);
+        else r.x = clampf(r.x, m, canvas.x - m - box.x);
+        bool fits = r.x >= m - 0.01f && r.y >= m - 0.01f && r.x + r.w <= canvas.x - m + 0.01f && r.y + r.h <= canvas.y - m + 0.01f;
+        if (!fits || overlap_area(r, thing) > 0) continue;
+        float cost = place_cost(r, keep, nkeep, others, nothers) + 0.02f * (float)s + (k >= 0 ? 0.1f : 0);
+        if (cost < best_cost - 1e-4f) best_cost = cost, best = i, best_r = r;
+      }
+  /* the canvas corners: clear of the thing, the one that hides least (the farthest of equals); when no side fits and no
+   * corner is clear, the corner farthest from the thing */
+  int pick = -1;
+  float pick_cost = INFINITY, pick_d = -1;
+  cw_rect corner[4];
   for (int i = 0; i < 4; i++) {
-    cw_rect *r = &cand[i];
-    /* slide along the side to stay on the canvas; it may not cross the thing's side */
-    if (i < 2) r->y = clampf(r->y, m, canvas.y - m - box.y);
-    else r->x = clampf(r->x, m, canvas.x - m - box.x);
-    bool fits = r->x >= m - 0.01f && r->y >= m - 0.01f && r->x + r->w <= canvas.x - m + 0.01f && r->y + r->h <= canvas.y - m + 0.01f;
-    if (!fits || overlap_area(*r, thing) > 0) continue;
-    float cover = 0;
-    for (int k = 0; k < nkeep; k++) cover += overlap_area(*r, keep[k]);
-    if (cover < best_cover - 0.5f) best_cover = cover, best = i;
-    if (cover <= 0) break;
+    corner[i] = (cw_rect){ i & 1 ? canvas.x - m - box.x : m, i & 2 ? canvas.y - m - box.y : m, box.x, box.y };
+    if (overlap_area(corner[i], thing) > 0) continue;
+    float cost = place_cost(corner[i], keep, nkeep, others, nothers);
+    float dx = corner[i].x + box.x * 0.5f - cx, dy = corner[i].y + box.y * 0.5f - cy, d = dx * dx + dy * dy;
+    if (cost < pick_cost - 1e-4f || (cost < pick_cost + 1e-4f && d > pick_d)) pick = i, pick_cost = cost, pick_d = d;
   }
-  if (best >= 0) {
+  if (best >= 0 && !(pick >= 0 && best_cost >= 1000.0f && pick_cost + 0.5f < best_cost)) { /* a corner only to spare a keep-out */
     if (side) *side = best;
-    return cand[best];
+    return best_r;
   }
-  /* no side fits: the corner farthest from the thing */
   if (side) *side = 4;
-  float x = cx < canvas.x * 0.5f ? canvas.x - m - box.x : m, y = cy < canvas.y * 0.5f ? canvas.y - m - box.y : m;
-  return (cw_rect){ x, y, box.x, box.y };
+  if (pick >= 0) return corner[pick];
+  return (cw_rect){ cx < canvas.x * 0.5f ? canvas.x - m - box.x : m, cy < canvas.y * 0.5f ? canvas.y - m - box.y : m, box.x, box.y };
 }
 
 /* ── builders ── */
@@ -153,6 +199,7 @@ bk_tip *bk_tip_new(const bk_tip_desc *d) {
   }
   t->last_pad = -2;
   t->focus = -1, t->shown_thing = -1;
+  t->others_for = -2;
   t->kinds = t->nkinds;
   cw_debug_i32("bk.tip_ok", &t->ok);
   cw_debug_i32("bk.tip_things", &t->things);
@@ -165,6 +212,9 @@ bk_tip *bk_tip_new(const bk_tip_desc *d) {
   cw_debug_i32("bk.tip_looks", &t->looks);
   cw_debug_i32("bk.tip_focus", &t->focus_dbg);
   cw_debug_i32("bk.tip_pointer", &t->pointer_dbg);
+  cw_debug_i32("bk.tip_fade_frames", &t->fade_frames);
+  cw_debug_i32("bk.tip_stale_frames", &t->stale_frames);
+  cw_debug_i32("bk.tip_fresh_ok", &t->fresh_ok);
   t->focus_dbg = -1;
   return t;
 }
@@ -288,6 +338,72 @@ bool bk_tip_audit(bk_tip *t, bk_select *sel, int seat) {
   return t->ok;
 }
 
+/* ── the look closer control ── */
+/* the right mouse button is some other action's (a game's back): it then never looks closer, so one click does one thing */
+bool bk_tip_right_button_taken(const bk_tip *t) {
+  int n = cw_action_count();
+  for (cw_action a = 0; a < n; a++) {
+    if (a == t->look) continue;
+    cw_binding b[CW_INPUT_MAX_BINDINGS];
+    int k = cw_action_bindings(a, b, CW_INPUT_MAX_BINDINGS);
+    for (int i = 0; i < k; i++)
+      if (b[i].kind == CW_BIND_MOUSE && b[i].code == 1) return true;
+  }
+  return false;
+}
+/* the look action's first binding on a pad (desk false) or on the keyboard and mouse (desk true), as markup */
+static bool look_binding(const bk_tip *t, bool desk, char *out, size_t cap) {
+  if (t->look < 0) return false;
+  cw_binding b[CW_INPUT_MAX_BINDINGS];
+  int k = cw_action_bindings(t->look, b, CW_INPUT_MAX_BINDINGS);
+  for (int i = 0; i < k; i++) {
+    bool is_desk = b[i].kind == CW_BIND_KEY || b[i].kind == CW_BIND_MOUSE;
+    bool is_pad = b[i].kind == CW_BIND_PAD_BUTTON || b[i].kind == CW_BIND_PAD_AXIS;
+    if (desk ? !is_desk : !is_pad) continue;
+    char name[48];
+    cw_binding_format(b[i], name, sizeof name);
+    snprintf(out, cap, "{%s}", name);
+    return true;
+  }
+  return false;
+}
+const char *bk_tip_look_prompt(const bk_tip *t, int seat, bool pointer, bool touch, char *buf, size_t cap) {
+  char g[64] = "";
+  if (pointer && touch) snprintf(buf, cap, "Keep a finger on it to look closer");
+  else if (pointer) { /* the mouse: its right button, or the look key when the game's own action has that button */
+    if (!bk_tip_right_button_taken(t)) snprintf(g, sizeof g, "{mouse:right}");
+    else if (!look_binding(t, true, g, sizeof g)) snprintf(g, sizeof g, "{look}");
+    snprintf(buf, cap, "%s look closer", g);
+  } else {
+    /* the pad cursor: the look action on that seat's device; a seat with no device known yet (none plugged in, a
+     * computer's turn) is shown the pad's button, the device every seat has */
+    cw_prompt_device dev = seat >= 0 ? cw_prompt_device_of(seat) : CW_PROMPT_NONE;
+    if (dev == CW_PROMPT_NONE && look_binding(t, false, g, sizeof g)) snprintf(buf, cap, "%s look closer", g);
+    else snprintf(buf, cap, "{look} look closer");
+  }
+  return buf;
+}
+
+/* the other things the box should not hide: every present target but the focus (its rectangle as the tooltip uses it),
+ * kept while the focus stays (refreshed every half second), then this frame's regions */
+static void gather_others(bk_tip *t, bk_select *sel, int seat, int focus) {
+  if (focus != t->others_for || ++t->others_age >= 30) {
+    t->others_for = focus, t->others_age = 0, t->nother_targets = 0;
+    int n = sel ? cw_cursors_count(bk_select_cursors(sel)) : 0;
+    for (int i = 0; i < n && i < BK_SELECT_MAX_TARGETS; i++) {
+      if (i == focus) continue;
+      bk_tip_text x;
+      memset(&x, 0, sizeof x);
+      if (!t->d.describe(i, &x, t->d.user) || x.absent) continue;
+      cw_rect r = thing_rect(t, sel, seat, i, &x);
+      if (r.w > 0 && r.h > 0) t->other[t->nother_targets++] = r;
+    }
+  }
+  t->nother = t->nother_targets;
+  for (int i = 0; i < t->nregions; i++)
+    if (BK_TIP_REGION + t->region[i].id != focus) t->other[t->nother++] = t->region[i].r;
+}
+
 /* ── drawing ── */
 static cw_font font_of(bk_tip *t) {
   if (!t->d.font.id) t->d.font = cw_ui_font_sans();
@@ -330,22 +446,35 @@ static void draw_box(bk_tip *t, bk_select *sel, int seat, float a) {
     if (lw > w) w = lw;
   }
   bool face = has_face(x);
-  float fw = 0, fh = 0;
+  float fw = 0, fh = 0, text_w = w;
   if (face) {
     float asp = face_aspect(x);
     fh = 300 * s, fw = fh * asp;
     if (fw > wrap) fw = wrap, fh = fw / asp;
     if (fw > w) w = fw;
   }
-  const char *pr = "{look} look closer";
-  cw_vec2 psz = face ? cw_prompt_text_size(f, pr, seat, ps) : cw_v2(0, 0);
+  /* the look closer line, with the glyph of the control that looks closer for whoever pointed (none without a look) */
+  char pr[96];
+  bool look_line = face && !t->d.no_look;
+  if (look_line) bk_tip_look_prompt(t, seat, t->from_pointer, t->ptr_touch, pr, sizeof pr);
+  cw_vec2 psz = look_line ? cw_prompt_text_size(f, pr, t->from_pointer ? -1 : seat, ps) : cw_v2(0, 0);
   if (psz.x > w) w = psz.x;
   if (w < 240 * s) w = 240 * s;
-  float h = pad + (face ? fh + pad : 0) + th + 8 * s + lines_h + (face ? psz.y + 6 * s : 0) + pad;
+  float h = pad + (face ? fh + pad : 0) + th + 8 * s + lines_h + (look_line ? psz.y + 6 * s : 0) + pad;
   cw_rect thing = t->thing_r;
   float arrow = 14 * s;
   int side;
-  cw_rect b = bk_tip_place(sz, thing, cw_v2(w + 2 * pad, h), t->keep, t->nkeep, arrow + 6 * s, &side);
+  cw_rect b = bk_tip_place_among(sz, thing, cw_v2(w + 2 * pad, h), t->keep, t->nkeep, t->other, t->nother, arrow + 6 * s, &side);
+  if (face) { /* a smaller close-up when that hides clearly less (the look closer still shows it big) */
+    float cost = place_cost(b, t->keep, t->nkeep, t->other, t->nother);
+    for (float k = 0.7f; k > 0.45f && cost > 0.01f; k -= 0.2f) {
+      float fh2 = fh * k, fw2 = fw * k, w2 = fmaxf(fmaxf(text_w, fw2), fmaxf(psz.x, 240 * s)), h2 = h - (fh - fh2);
+      int side2;
+      cw_rect b2 = bk_tip_place_among(sz, thing, cw_v2(w2 + 2 * pad, h2), t->keep, t->nkeep, t->other, t->nother, arrow + 6 * s, &side2);
+      float c2 = place_cost(b2, t->keep, t->nkeep, t->other, t->nother);
+      if (c2 < cost - 0.5f) b = b2, side = side2, cost = c2, fh = fh2, fw = fw2, w = w2, h = h2;
+    }
+  }
   cw_color edge = x->accent.a > 0 ? x->accent : brass();
   /* shadow, paper, edge, the little pointer toward the thing */
   cw_r2d_round_rect((cw_rect){ b.x + 5 * s, b.y + 7 * s, b.w, b.h }, 12 * s, 8, cw_rgba(0, 0, 0, 0.35f * a));
@@ -375,7 +504,7 @@ static void draw_box(bk_tip *t, bk_select *sel, int seat, float a) {
     text_at(f, x->lines[i], cw_v2(x0, y), ls, wrap, with_a(bk_tip_ink_soft(), a));
     y += lh[i] + 4 * s;
   }
-  if (face) cw_prompt_text(f, pr, seat, cw_v2(x0, y + 2 * s), ps, with_a(bk_tip_ink_soft(), a), CW_ALIGN_LEFT);
+  if (look_line) cw_prompt_text(f, pr, t->from_pointer ? -1 : seat, cw_v2(x0, y + 2 * s), ps, with_a(bk_tip_ink_soft(), a), CW_ALIGN_LEFT);
 }
 
 static void draw_look(bk_tip *t, float a) {
@@ -435,7 +564,7 @@ void bk_tip_draw(bk_tip *t, bk_select *sel, int seat, float dt) {
   }
   if (pt.present) {
     float dx = pp.x - t->last_ptr.x, dy = pp.y - t->last_ptr.y;
-    if (pt.touch ? pt.down : (!t->ptr_seen || dx * dx + dy * dy > 4)) t->from_pointer = true;
+    if (pt.touch ? pt.down : (!t->ptr_seen || dx * dx + dy * dy > 4)) t->from_pointer = true, t->ptr_touch = pt.touch;
     t->last_ptr = pp, t->ptr_seen = true;
   } else if (t->from_pointer) t->from_pointer = false;
   int focus = t->from_pointer ? hit(t, sel, seat, pp) : pad_t;
@@ -452,7 +581,19 @@ void bk_tip_draw(bk_tip *t, bk_select *sel, int seat, float dt) {
     if (focus != t->focus || !t->have) t->alpha = fminf(t->alpha, 0.35f);
     t->shown = x, t->focus = focus, t->shown_thing = focus, t->have = true;
     t->thing_r = thing_rect(t, sel, seat, focus, &x);
-  } else t->have = false, t->focus = -1;
+  } else {
+    t->have = false, t->focus = -1;
+    /* fading out: the words stay those of the thing now (a computer's move may have changed it), and a thing gone from
+     * the table, or a HUD region no longer given, takes its box at once */
+    const char *ts = cw_test_env("BK_TIP_TEST_STALE"); /* the control: the words of the moment the focus left */
+    if (t->shown_thing >= 0 && t->alpha > 0.02f && !(ts && strcmp(ts, "0"))) {
+      bk_tip_text y;
+      bool region_here = t->shown_thing < BK_TIP_REGION;
+      for (int i = 0; i < t->nregions && !region_here; i++) region_here = BK_TIP_REGION + t->region[i].id == t->shown_thing;
+      if (region_here && !sw && describe(t, t->shown_thing, &y)) t->shown = y, t->thing_r = thing_rect(t, sel, seat, t->shown_thing, &y);
+      else t->alpha = 0;
+    }
+  }
   ease(&t->alpha, show ? 1 : 0, 18, dt);
   /* the close look: the action held, the pointer's second button, or a finger held still */
   bool held = false;
@@ -460,7 +601,7 @@ void bk_tip_draw(bk_tip *t, bk_select *sel, int seat, float dt) {
     if (seat >= 0) held = cw_action_pressed(seat, t->look);
     else for (int p = 0; p < 4; p++) held |= cw_action_pressed(p, t->look);
   }
-  held |= pt.present && !pt.touch && pt.secondary;
+  held |= pt.present && !pt.touch && pt.secondary && !bk_tip_right_button_taken(t);
   const char *lk = cw_test_env("BK_TIP_LOOK"); /* screenshots: the close look held */
   held |= lk && strcmp(lk, "0");
   if (pt.present && pt.touch && pt.down) {
@@ -475,6 +616,15 @@ void bk_tip_draw(bk_tip *t, bk_select *sel, int seat, float dt) {
   ease(&t->look_a, look ? 1 : 0, 16, dt);
   bool any = t->shown_thing >= 0 && t->shown.title[0]; /* fading out after the focus left */
   if (any && t->alpha > 0.02f && t->look_a < 0.98f) {
+    const char *cs = cw_test_env("BK_TIP_CHECK_STALE");
+    if (cs && strcmp(cs, "0") && !show) { /* a box fading out: its words against the thing's words now */
+      bk_tip_text now;
+      bool same = describe(t, t->shown_thing, &now) && !strcmp(now.title, t->shown.title) && now.nlines == t->shown.nlines;
+      for (int i = 0; same && i < now.nlines; i++) same = !strcmp(now.lines[i], t->shown.lines[i]);
+      t->fade_frames++, t->stale_frames += !same;
+      t->fresh_ok = t->fade_frames > 0 && t->stale_frames == 0;
+    }
+    gather_others(t, sel, seat, t->shown_thing);
     draw_box(t, sel, seat, t->alpha * (1 - t->look_a));
     t->shown_frames++;
   }

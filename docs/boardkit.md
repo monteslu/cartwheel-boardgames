@@ -164,10 +164,20 @@ pointer's second button, or a finger held still) enlarges it in the middle of th
   seat panel or hand), then `bk_tip_draw(tip, sel, seat, dt)` with the person's seat (-1 on a CPU's turn: the
   pointer alone). The pad cursor or the pointer, whichever moved last, picks the thing; the box shows at once and
   fades gently, sits beside the thing with a little pointer toward it, flips side to stay on screen, never covers
-  the thing and keeps off the keep-outs where it can. Its ink is 13:1 or better on its paper.
+  the thing and keeps off the keep-outs where it can. Of the places left (each side centred, then slid along it) it
+  takes the one that hides least of the other things on screen (the other targets and regions: the next card of a
+  row, another seat's panel); a keep-out counts far above them, so it covers other things before the person's own
+  (`bk_tip_place_among`); a card's close-up shrinks when that hides clearly less (the look closer still shows it big),
+  and a canvas corner is used only to spare a keep-out. While it fades out it shows the thing's words as they are
+  now (a computer's move may have changed them), and a thing gone from the table takes its box at once. Its ink is
+  13:1 or better on its paper.
 - `bk_tip_new` adds the action `look` (`pad:west, key:v` unless `look_bind` names another button, for a game
-  whose west button is taken). Prompts name it as `{look}`. A game whose things read at the table camera (or whose
-  second button is its own) sets `no_look`: no look action, and the second button and a held finger do nothing.
+  whose west button is taken). Prompts name it as `{look}`. The box's "look closer" line draws the control for
+  whoever pointed: the look action on the seat's device for the pad cursor (the pad's button when the seat has no
+  device yet), the mouse's right button for the pointer. A game that binds the right button to its own action (a back)
+  keeps it: the kit sees the binding, the right button never looks closer there, and the line shows the look key
+  instead, so one click never does two things. A game whose things read at the table camera (or whose second button
+  is its own) sets `no_look`: no look action, and the second button and a held finger do nothing.
 - The check: a gate on the game's self-playing cart with `BK_TIP_SWEEP=1` describes every target and region every
   frame, checks the pointer can rest on each, and publishes `bk.tip_ok` (1: no thing without words, no face kind
   without its close-up, every kind of the inventory seen). Controls: `BK_TIP_DROP=<kind>` removes a kind's words

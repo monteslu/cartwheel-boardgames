@@ -3,17 +3,25 @@
  * Placement (a thing inside a keep-out takes the whole keep-out), over a sweep of thing positions and sizes and box sizes on a 1920 x 1080 canvas: the box lies on the
  * canvas and never overlaps the thing it describes (whenever some side fits); near the right edge it flips to the
  * left; with the person's panel to the right of a thing it goes elsewhere instead of covering the panel.
+ * Among other things (bk_tip_place_among): the box for one card of a row hides no other card, a seat panel's box keeps
+ * off the next seat's panel, a tall box in a crowded corner covers other things before the person's own plate, and a box
+ * beside a thing just under the person's plate at the canvas edge goes past the plate.
+ * The look closer line: a seat with no device yet and no seat at all get the pad's look button, a seat on the keyboard
+ * its own device's, the mouse its right button (the look key when a game's back has that button), a finger words.
  * Contrast: the box's ink on its paper is at least WCAG 4.5:1.
  * Audit: a game whose describe gives every thing words, and its face kinds a close-up, passes (bk.tip_ok 1) with
  * every inventory kind seen; HUD regions the pointer rests on count.
  *
  * CONTROLS that must fail: a box centred on its thing (what a naive tooltip does) is caught by the overlap check;
  * mid grey on mid grey is under 4.5:1; one kind's words removed from describe, and one face kind's close-up
- * removed, each drop bk.tip_ok to 0; a kind left out of the inventory drops it too. */
+ * removed, each drop bk.tip_ok to 0; a kind left out of the inventory drops it too; the place made without the others
+ * covers neighbouring cards and the next seat's panel, the four centred sides cover the person's plate; the look action
+ * for every seat, with no seat holding a device, draws no glyph (the line before); a back on the right button is seen. */
 #include <math.h>
 #include <string.h>
 
 #include "boardkit/bk_tip.h"
+#include "cartwheel/prompt.h"
 #include "check.h"
 
 static bool overlaps(cw_rect a, cw_rect b) {
@@ -39,6 +47,27 @@ static int placement_broken(bool naive) {
         bad += overlaps(r, thing);
       }
   return bad;
+}
+
+/* the place before bk_tip_place_among: the four sides centred on the thing, the first that covers no keep-out, else the
+ * one covering least (the control for the crowded corner) */
+static cw_rect centred_place(cw_vec2 canvas, cw_rect thing, cw_vec2 box, const cw_rect *keep, int nkeep, float gap) {
+  const float m = canvas.y * 0.012f;
+  float cx = thing.x + thing.w * 0.5f, cy = thing.y + thing.h * 0.5f;
+  cw_rect cand[4] = { { thing.x + thing.w + gap, cy - box.y * 0.5f, box.x, box.y }, { thing.x - gap - box.x, cy - box.y * 0.5f, box.x, box.y },
+                      { cx - box.x * 0.5f, thing.y - gap - box.y, box.x, box.y }, { cx - box.x * 0.5f, thing.y + thing.h + gap, box.x, box.y } };
+  int best = -1;
+  float best_cover = INFINITY;
+  for (int i = 0; i < 4; i++) {
+    cw_rect *r = &cand[i];
+    if (i < 2) r->y = fminf(fmaxf(r->y, m), canvas.y - m - box.y);
+    else r->x = fminf(fmaxf(r->x, m), canvas.x - m - box.x);
+    if (!on_canvas(canvas, *r) || overlaps(*r, thing)) continue;
+    float cover = 0;
+    for (int k = 0; k < nkeep; k++) cover += overlaps(*r, keep[k]) ? 1 : 0;
+    if (cover < best_cover) best_cover = cover, best = i;
+  }
+  return best >= 0 ? cand[best] : (cw_rect){ 0, 0, box.x, box.y };
 }
 
 /* a pretend game: three cards (a face kind), a space, a score chip in the HUD */
@@ -88,6 +117,40 @@ int main(void) {
   r = bk_tip_place(cv, top, cw_v2(400, 300), NULL, 0, 20, &side);
   CHECK(on_canvas(cv, r) && !overlaps(r, top), "a thing at the top edge: the box stays on screen");
 
+  /* among other things: a row of goal cards across the middle; the box for one card goes where it hides no other card */
+  cw_rect row[9];
+  for (int i = 0; i < 9; i++) row[i] = (cw_rect){ 300.0f + 150 * i, 420, 120, 170 };
+  cw_vec2 big = { 380, 420 };
+  cw_rect old = bk_tip_place(cv, row[4], big, NULL, 0, 20, &side);
+  int hid_old = 0, hid_new = 0;
+  for (int i = 0; i < 9; i++) hid_old += i != 4 && overlaps(old, row[i]);
+  CONTROL(hid_old > 0, "the box placed without the others covers %d neighbouring cards", hid_old);
+  cw_rect others[8];
+  for (int i = 0, k = 0; i < 9; i++) if (i != 4) others[k++] = row[i];
+  r = bk_tip_place_among(cv, row[4], big, NULL, 0, others, 8, 20, &side);
+  for (int i = 0; i < 9; i++) hid_new += i != 4 && overlaps(r, row[i]);
+  CHECK(hid_new == 0 && on_canvas(cv, r) && !overlaps(r, row[4]), "among the row the box hides no other card (side %d)", side);
+  /* seat panels side by side along the top, no person seated: a panel's box keeps off the next panel */
+  cw_rect seat0 = { 20, 20, 400, 200 }, seat1 = { 440, 20, 400, 200 }, seat2 = { 860, 20, 400, 200 };
+  cw_rect seats[2] = { seat1, seat2 };
+  old = bk_tip_place(cv, seat0, cw_v2(380, 300), NULL, 0, 20, &side);
+  CONTROL(overlaps(old, seat1), "the seat panel's box placed without the others covers the next seat's panel");
+  r = bk_tip_place_among(cv, seat0, cw_v2(380, 300), NULL, 0, seats, 2, 20, &side);
+  CHECK(!overlaps(r, seat1) && !overlaps(r, seat2) && on_canvas(cv, r), "among the panels it covers no other seat's panel (side %d)", side);
+  /* a tall box in a crowded corner: it may cover other things, never the person's own name plate */
+  cw_rect corner_thing = { 60, 700, 80, 80 }, plate = { 170, 880, 300, 100 }, stuff[2] = { { 170, 80, 300, 300 }, { 170, 420, 300, 300 } };
+  old = centred_place(cv, corner_thing, cw_v2(400, 700), &plate, 1, 20);
+  CONTROL(overlaps(old, plate), "the tall box centred on its one fitting side (the place before) covers the person's plate");
+  r = bk_tip_place_among(cv, corner_thing, cw_v2(400, 700), &plate, 1, stuff, 2, 20, &side);
+  CHECK(!overlaps(r, plate) && !overlaps(r, corner_thing) && on_canvas(cv, r), "it covers the other things before the person's plate (side %d)", side);
+  /* the first plot of the person's board, just under their name plate at the left edge (a harbour's hillside): a tall box
+   * with a face fits only on the right, where any place level with the plot covers the plate: it goes past the plate */
+  cw_rect plot = { 50, 600, 56, 50 }, own_plate = { 70, 505, 140, 95 };
+  old = centred_place(cv, plot, cw_v2(547, 540), &own_plate, 1, 20);
+  CONTROL(overlaps(old, own_plate), "the box beside the first plot (the place before) covers the person's plate");
+  r = bk_tip_place_among(cv, plot, cw_v2(547, 540), &own_plate, 1, NULL, 0, 20, &side);
+  CHECK(!overlaps(r, own_plate) && !overlaps(r, plot) && on_canvas(cv, r), "it goes past the plate instead (side %d, x %.0f)", side, r.x);
+
   float c1 = bk_contrast(bk_tip_ink(), bk_tip_paper()), c2 = bk_contrast(bk_tip_ink_soft(), bk_tip_paper());
   CHECK(c1 >= 4.5f && c2 >= 4.5f, "ink on paper %.1f:1, soft ink %.1f:1 (WCAG 4.5:1)", c1, c2);
   CONTROL(bk_contrast(cw_hex(0x777777ff), cw_hex(0x8a8a8aff)) < 4.5f, "mid grey on mid grey is under 4.5:1");
@@ -133,6 +196,33 @@ int main(void) {
   bk_tip_rule_expect(&w, "rack", "2 crew");
   CONTROL(bk_tip_rules_missing() == 1, "a rule the words leave out is counted missing");
   bk_tip_rules_reset();
+  /* the look closer line: a glyph for whoever pointed, whether or not a seat has a device yet */
+  char pr[96];
+  for (int p = 0; p < 4; p++) cw_input_assign(p, -1, 0); /* no seat holds a device yet (a cart before any input) */
+  bk_tip_look_prompt(tip, 0, false, false, pr, sizeof pr);
+  CHECK(!strcmp(pr, "{pad:west} look closer"), "the pad cursor of a seat with no device yet: the pad's look button (%s)", pr);
+  bk_tip_look_prompt(tip, -1, false, false, pr, sizeof pr);
+  CHECK(!strcmp(pr, "{pad:west} look closer"), "no seat (a computer's turn): the pad's look button (%s)", pr);
+  cw_action lk = bk_tip_look_action(tip);
+  uint32_t codes[4];
+  CONTROL(cw_prompt_action_codes(&lk, 1, -1, codes, 4) == 0, "the look action for every seat with no device present draws no glyph (the old line)");
+  cw_binding wb;
+  cw_binding_parse("pad:west", &wb);
+  CHECK(cw_prompt_glyph_code(wb) != 0, "the pad's look button is a glyph");
+  cw_prompt_force_device(0, CW_PROMPT_KEYBOARD);
+  bk_tip_look_prompt(tip, 0, false, false, pr, sizeof pr);
+  CHECK(!strcmp(pr, "{look} look closer"), "a seat on the keyboard: the look action on its device (%s)", pr);
+  cw_prompt_force_device(-1, CW_PROMPT_NONE);
+  bk_tip_look_prompt(tip, -1, true, false, pr, sizeof pr);
+  CHECK(!strcmp(pr, "{mouse:right} look closer") && !bk_tip_right_button_taken(tip), "the mouse: its right button (%s)", pr);
+  bk_tip_look_prompt(tip, 0, true, true, pr, sizeof pr);
+  CHECK(strstr(pr, "finger") && !strchr(pr, '{'), "a finger: words, no glyph (%s)", pr);
+  /* a game's back on the right button: the right button no longer looks closer, the look key does */
+  cw_action back = cw_action_add("back", 0.5f);
+  cw_action_bind_text(back, "pad:east, key:backspace, mouse:right");
+  CONTROL(bk_tip_right_button_taken(tip), "a back on the right button takes the button from the look");
+  bk_tip_look_prompt(tip, -1, true, false, pr, sizeof pr);
+  CHECK(!strcmp(pr, "{key:v} look closer"), "the mouse with the right button taken: the look key (%s)", pr);
   /* no_look: a game without the close look adds no look action (the one above, the control, has one) */
   CONTROL(!(bk_tip_look_action(tip) < 0), "a tooltip with the close look has no look action");
   bk_tip *plain = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .no_look = true });

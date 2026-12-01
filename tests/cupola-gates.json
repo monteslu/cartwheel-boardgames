@@ -214,5 +214,61 @@
       "cu.tip_rule_kinds": 1
     },
     "note": "every gift tooltip (and so its close look) carries the gift rule in words from the rules data (cu_gift_text). Control: the Keeper gift (seat 1 at seed 4) loses its rule words, which must be counted"
+  },
+  {
+    "name": "cupola-tips-fresh",
+    "app": "cupola",
+    "frames": 2500,
+    "env": {
+      "CUPOLA_SEATS": "p,c0",
+      "CUPOLA_NEWCOMER": "1",
+      "BK_TIP_CHECK_STALE": "1"
+    },
+    "controlEnv": {
+      "CUPOLA_SEATS": "p,c0",
+      "CUPOLA_NEWCOMER": "1",
+      "BK_TIP_CHECK_STALE": "1",
+      "BK_TIP_TEST_STALE": "1"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_fresh_ok",
+      "bk.tip_fade_frames",
+      "bk.tip_stale_frames"
+    ],
+    "expect": {
+      "bk.tip_fresh_ok": 1
+    },
+    "note": "a tooltip fading out (the person's turn ends, the computer moves) shows the thing's words as they are now, never the words of the moment the focus left (the kit's BK_TIP_CHECK_STALE compares them every fading frame). Control: the box keeps its old words while it fades, which must be counted"
+  },
+  {
+    "name": "cupola-tips-pointer",
+    "app": "cupola",
+    "frames": 900,
+    "env": {
+      "CUPOLA_SEATS": "p,c0",
+      "CUPOLA_NEWCOMER": "1",
+      "BK_TIP_POINTER": "0.66,0.08"
+    },
+    "controlEnv": {
+      "CUPOLA_SEATS": "p,c0",
+      "CUPOLA_NEWCOMER": "1",
+      "BK_TIP_POINTER": ""
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_pointer",
+      "bk.tip_focus"
+    ],
+    "expect": {
+      "bk.tip_pointer": 1
+    },
+    "note": "the screenshot switch BK_TIP_POINTER (a mouse resting on the computer's seat panel) keeps the box on what the mouse rests on while a person's pad cursor moves every few frames (the newcomer plays seat 0). Control: no mouse, the pad cursor's thing or nothing, which must fail"
   }
 ]

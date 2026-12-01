@@ -28,8 +28,15 @@
  *
  * Which thing: the pad cursor of `seat` when it moved last, the pointer's when the pointer moved last (a person's
  * mouse over a thing, at once: no wait). The box fades in and out gently (no flash), sits beside the thing with a
- * little pointer toward it, flips side to stay on screen, never covers the thing itself and keeps off the
- * keep-out rectangles where it can.
+ * little pointer toward it, flips side to stay on screen, never covers the thing itself, keeps off the keep-out
+ * rectangles where it can and, of the places left, takes the one that hides least of the other things on screen
+ * (targets and HUD regions): another card of a row, another seat's panel. While it fades out it shows the thing's
+ * words as they are now, and a thing gone from the table takes its box at once.
+ *
+ * Look closer: the "look" action (its glyph on the seat's device; the pad's button when the seat has no device yet),
+ * the mouse's right button (unless a game's own action has that button, a back: then the look key, so one click
+ * never does two things), or a finger held still on the thing. The box's look closer line shows the control for
+ * whoever pointed: the right button or the look key for the mouse, the look action for the pad cursor.
  *
  * Test switches (cw_test_env; the per-game tooltip gates):
  *   BK_TIP_SWEEP=1          every frame, describe every target and every HUD region: count the things with no words,
@@ -41,12 +48,16 @@
  *   BK_TIP_DROP_ZOOM=<kind> a control: that kind's close-up is dropped (bk.tip_ok must fall to 0)
  *   BK_TIP_POINTER=x,y      screenshots: a mouse resting at x,y (shares of the canvas, 0..1)
  *   BK_TIP_LOOK=1           screenshots: the close look held
+ *   BK_TIP_CHECK_STALE=1    every frame a box fades out, its words against the thing's words now: bk.tip_fade_frames,
+ *                           bk.tip_stale_frames (those that differ) and bk.tip_fresh_ok (1: some fading frames, none stale)
+ *   BK_TIP_TEST_STALE=1     a control: a fading box keeps the words of the moment its focus left (bk.tip_fresh_ok falls)
  * Debug fields every frame: bk.tip_focus (the thing the box shows, -1 none: a target index or BK_TIP_REGION + a region
  * id) and bk.tip_pointer (1 when the pointer picked it), so a test that rests the pointer on a thing can read it */
 #ifndef BK_TIP_H
 #define BK_TIP_H
 
 #include <stdbool.h>
+#include <stddef.h>
 
 #include "bk_contrast.h"
 #include "bk_select.h"
@@ -143,6 +154,16 @@ int bk_tip_rules_missing(void);
  * canvas corner farthest from the thing). Never overlaps thing when any side fits. *side: 0 right, 1 left, 2 above,
  * 3 below, 4 corner. */
 cw_rect bk_tip_place(cw_vec2 canvas, cw_rect thing, cw_vec2 box, const cw_rect *keep, int nkeep, float gap, int *side);
+/* bk_tip_place among other things: each side centred on the thing, then slid along it (still level with the thing's
+ * middle); of the places on the canvas clear of the thing, the one that hides least: any share of a keep-out counts far
+ * above all others (the person's own key information is covered last), then the shares of the others hidden (another
+ * card, another seat's panel); a centred place wins a tie. No side fits: the corner that hides least. */
+cw_rect bk_tip_place_among(cw_vec2 canvas, cw_rect thing, cw_vec2 box, const cw_rect *keep, int nkeep, const cw_rect *others,
+                           int nothers, float gap, int *side);
+/* The look closer line's markup: pointer (touch: a finger) or the pad cursor of seat (-1: none). */
+const char *bk_tip_look_prompt(const bk_tip *t, int seat, bool pointer, bool touch, char *buf, size_t cap);
+/* Some action other than look has the mouse's right button (a game's back): the right button then never looks closer. */
+bool bk_tip_right_button_taken(const bk_tip *t);
 /* (the WCAG 2 contrast ratio, bk_contrast, is the kit's bk_contrast.h) */
 /* the kit's box colours (tests check them against WCAG 4.5:1) */
 cw_color bk_tip_paper(void);
