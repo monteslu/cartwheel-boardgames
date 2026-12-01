@@ -56,6 +56,23 @@ void ki_hud_icon(int cell, cw_vec2 centre, float size, cw_color tint) {
                    .size = { size, size }, .pivot = { 0.5f, 0.5f }, .color = tint };
   cw_r2d_sprite(&sp);
 }
+/* An icon on a ground it does not stand off at 4.5:1 gets a rim round its silhouette (the icon drawn eight times in
+ * the rim colour, nudged out by rim px, then once in its own): dark on a pale ground (a pale good or a patron emblem on
+ * a pale disc), pale on a dark one (a brown or pink good on a dark disc or panel), so its edge reads at 4.5:1 or more
+ * and stays hard when the face is drawn small on the table. An icon that already reads at need is drawn plain: 4.5 on
+ * the HUD; a card face asks more (FACE_NEED), since the table's light and its slant pull a face's colours together (a
+ * patron emblem at 4.5:1 in its colours measured 2.5:1 on the table). */
+#define FACE_NEED 7.0f
+static const cw_color RIM_DARK = { 0.165f, 0.125f, 0.094f, 1 }, RIM_PALE = { 0.953f, 0.91f, 0.8f, 1 }; /* the ink, the paper */
+static void icon_rimmed(int cell, cw_vec2 c, float size, cw_color tint, float rim, uint32_t ground, float need) {
+  static const float D[8][2] = { { 1, 0 }, { 0.7071f, 0.7071f }, { 0, 1 }, { -0.7071f, 0.7071f }, { -1, 0 }, { -0.7071f, -0.7071f }, { 0, -1 }, { 0.7071f, -0.7071f } };
+  cw_color g = rgb(ground, 1);
+  if (bk_contrast(tint, g) < need) {
+    cw_color rc = bk_luminance(g) > 0.18f ? RIM_DARK : RIM_PALE;
+    for (int k = 0; k < 8; k++) ki_hud_icon(cell, cw_v2(c.x + D[k][0] * rim, c.y + D[k][1] * rim), size, rc);
+  }
+  ki_hud_icon(cell, c, size, tint);
+}
 
 
 /* ── faces ─────────────────────────────────────────────────────────── */
@@ -67,13 +84,13 @@ static void paint_card(int c, float w, float h) {
   cw_r2d_round_rect(cw_rect_make(0, 0, w, h * 0.26f), w * 0.07f, 8, rgb(KI_PATRON_RGB[d->patron], 1));
   cw_r2d_rect(cw_rect_make(0, h * 0.16f, w, h * 0.1f), rgb(KI_PATRON_RGB[d->patron], 1));
   cw_r2d_circle(cw_v2(w * 0.5f, h * 0.13f), h * 0.105f, 24, rgb(PAPER, 1));
-  ki_hud_icon(KI_ICON_PATRON0 + d->patron, cw_v2(w * 0.5f, h * 0.13f), h * 0.16f, rgb(KI_PATRON_RGB[d->patron], 1));
+  icon_rimmed(KI_ICON_PATRON0 + d->patron, cw_v2(w * 0.5f, h * 0.13f), h * 0.16f, rgb(KI_PATRON_RGB[d->patron], 1), h * 0.011f, PAPER, FACE_NEED);
   /* the action: one big emblem (a maker shows its good) */
   cw_vec2 mid = cw_v2(w * 0.5f, h * (d->tier ? 0.56f : 0.6f));
   if (d->type >= KI_C_FORESTER) {
     int g = d->type - KI_C_FORESTER;
     cw_r2d_circle(mid, w * 0.36f, 32, rgb(0x3a2c20, 1));
-    ki_hud_icon(KI_ICON_GOOD0 + g, mid, w * 0.56f, rgb(KI_GOOD_RGB[g], 1));
+    icon_rimmed(KI_ICON_GOOD0 + g, mid, w * 0.56f, rgb(KI_GOOD_RGB[g], 1), w * 0.02f, 0x3a2c20, FACE_NEED);
     cw_r2d_circle(cw_v2(mid.x + w * 0.27f, mid.y + w * 0.27f), w * 0.12f, 20, rgb(PAPER, 1));
     ki_hud_icon(KI_ICON_PATRON0 + KI_P_CRAFT, cw_v2(mid.x + w * 0.27f, mid.y + w * 0.27f), w * 0.17f, rgb(INK, 1));
   } else
@@ -88,7 +105,7 @@ static void paint_card(int c, float w, float h) {
     for (int i = 0; i < n; i++) {
       cw_vec2 at = cw_v2(x0 + (float)i * (2 * r + gap), h * 0.9f);
       cw_r2d_circle(at, r, 20, rgb(0x3a2c20, 1));
-      ki_hud_icon(KI_ICON_GOOD0 + gs[i], at, r * 1.55f, rgb(KI_GOOD_RGB[gs[i]], 1));
+      icon_rimmed(KI_ICON_GOOD0 + gs[i], at, r * 1.55f, rgb(KI_GOOD_RGB[gs[i]], 1), r * 0.09f, 0x3a2c20, FACE_NEED);
     }
   }
   cw_r2d_round_rect_lines(cw_rect_make(w * 0.03f, w * 0.03f, w * 0.94f, h - w * 0.06f), w * 0.05f, w * 0.012f, 8, rgb(0x6a5a40, 0.7f));
@@ -129,14 +146,14 @@ void ki_paint_face(int face, cw_vec2 px) {
     int g = face - KI_FACE_GOOD0;
     cw_r2d_circle(cw_v2(w * 0.5f, h * 0.5f), w * 0.5f, 40, rgb(0x2a2018, 1));
     cw_r2d_circle(cw_v2(w * 0.5f, h * 0.5f), w * 0.44f, 40, rgb(PAPER, 1));
-    ki_hud_icon(KI_ICON_GOOD0 + g, cw_v2(w * 0.5f, h * 0.5f), w * 0.72f, rgb(KI_GOOD_RGB[g], 1));
+    icon_rimmed(KI_ICON_GOOD0 + g, cw_v2(w * 0.5f, h * 0.5f), w * 0.72f, rgb(KI_GOOD_RGB[g], 1), w * 0.035f, PAPER, FACE_NEED);
     return;
   }
   if (face >= KI_FACE_SEAL_UP0 && face < KI_FACE_SEAL_UP0 + KI_GOODS) {
     int g = face - KI_FACE_SEAL_UP0;
     cw_r2d_circle(cw_v2(w * 0.5f, h * 0.5f), w * 0.5f, 40, rgb(0xa02a1c, 1));
     cw_r2d_circle(cw_v2(w * 0.5f, h * 0.5f), w * 0.4f, 40, rgb(0xf6e6c0, 1));
-    ki_hud_icon(KI_ICON_GOOD0 + g, cw_v2(w * 0.5f, h * 0.5f), w * 0.62f, rgb(KI_GOOD_RGB[g], 1));
+    icon_rimmed(KI_ICON_GOOD0 + g, cw_v2(w * 0.5f, h * 0.5f), w * 0.62f, rgb(KI_GOOD_RGB[g], 1), w * 0.03f, PAPER, FACE_NEED);
     return;
   }
   if (face >= KI_FACE_SEAL_DOWN0 + 1 && face <= KI_FACE_SEAL_DOWN0 + 2) {
@@ -159,7 +176,7 @@ void ki_paint_face(int face, cw_vec2 px) {
     cw_r2d_rect_lines(cw_rect_make(h * 0.04f, h * 0.04f, w - h * 0.08f, h * 0.92f), h * 0.025f, cw_hex(0xc8a660ff));
     text(w * 0.5f, h * 0.06f, h * 0.34f, cw_hex(sell ? 0xffc890ff : 0xb8f0c0ff), sell ? "Sell" : "Buy", 1, 0);
     cw_r2d_circle(cw_v2(w * 0.3f, h * 0.68f), h * 0.22f, 28, rgb(PAPER, 1));
-    ki_hud_icon(KI_ICON_GOOD0 + g, cw_v2(w * 0.3f, h * 0.68f), h * 0.34f, rgb(KI_GOOD_RGB[g], 1));
+    icon_rimmed(KI_ICON_GOOD0 + g, cw_v2(w * 0.3f, h * 0.68f), h * 0.34f, rgb(KI_GOOD_RGB[g], 1), h * 0.02f, PAPER, FACE_NEED);
     snprintf(words, sizeof words, "%d", KI_PRICE[g]);
     text(w * 0.7f, h * 0.68f - h * 0.24f, h * 0.42f, cw_hex(0xf6e6b8ff), words, 1, 0);
     return;
@@ -301,7 +318,7 @@ static void draw_panels(const char *const *names) {
     x += ic + u * 0.03f + text(x + ic + u * 0.03f, y, small, CW_WHITE, line, 0, 0) + u * 0.12f;
     hit_add(cw_rect_make(x_was, y, x - x_was - u * 0.06f, small * 1.3f), KI_HIT_COINS, p, 0);
     if (tall) y += small * 1.4f, x = x0;
-    ki_hud_icon(KI_ICON_HOUSE, cw_v2(x + ic * 0.5f, y + small * 0.6f), ic, rgb(KI_SEAT_RGB[p], 1));
+    ki_hud_icon(KI_ICON_HOUSE, cw_v2(x + ic * 0.5f, y + small * 0.6f), ic, rgb(KI_SEAT_TEXT_RGB[p], 1)); /* (the lighter seat colour: 4.5:1 on the dark panel) */
     snprintf(line, sizeof line, "%d of 15", pl->houses);
     float hw = text(x + ic + u * 0.03f, y, small, CW_WHITE, line, 0, 0);
     hit_add(cw_rect_make(x, y, ic + u * 0.03f + hw, small * 1.3f), KI_HIT_HOUSES, p, 0);
@@ -309,12 +326,12 @@ static void draw_panels(const char *const *names) {
     int on_p = 0, on_b = 0;
     for (int i = 0; i < KI_TRAVELLERS; i++)
       if (pl->loc[i] != KI_LOC_STORE) { if (i < 3) on_p++; else on_b++; }
-    ki_hud_icon(KI_ICON_PORTER, cw_v2(x + ic * 0.5f, y + small * 0.6f), ic, rgb(KI_SEAT_RGB[p], 1));
+    ki_hud_icon(KI_ICON_PORTER, cw_v2(x + ic * 0.5f, y + small * 0.6f), ic, rgb(KI_SEAT_TEXT_RGB[p], 1)); /* (the lighter seat colour: 4.5:1 on the dark panel) */
     snprintf(line, sizeof line, "%d", on_p);
     x_was = x;
     x += ic + u * 0.02f + text(x + ic + u * 0.02f, y, small, CW_WHITE, line, 0, 0) + u * 0.08f;
     hit_add(cw_rect_make(x_was, y, x - x_was - u * 0.04f, small * 1.3f), KI_HIT_PORTERS, p, 0);
-    ki_hud_icon(KI_ICON_BOAT, cw_v2(x + ic * 0.5f, y + small * 0.6f), ic, rgb(KI_SEAT_RGB[p], 1));
+    ki_hud_icon(KI_ICON_BOAT, cw_v2(x + ic * 0.5f, y + small * 0.6f), ic, rgb(KI_SEAT_TEXT_RGB[p], 1)); /* (the lighter seat colour: 4.5:1 on the dark panel) */
     snprintf(line, sizeof line, "%d", on_b);
     float bw = text(x + ic + u * 0.02f, y, small, CW_WHITE, line, 0, 0);
     hit_add(cw_rect_make(x, y, ic + u * 0.02f + bw, small * 1.3f), KI_HIT_BOATS, p, 0);
@@ -330,7 +347,7 @@ static void draw_panels(const char *const *names) {
     for (int g = 0; g < KI_GOODS; g++) {
       if (g && g % gcols == 0) y += small * 1.5f;
       float cx = x0 + gw * ((float)(g % gcols) + 0.5f);
-      ki_hud_icon(KI_ICON_GOOD0 + g, cw_v2(cx - small * 0.45f, y + small * 0.6f), ic * 1.1f, rgb(KI_GOOD_RGB[g], 1));
+      icon_rimmed(KI_ICON_GOOD0 + g, cw_v2(cx - small * 0.45f, y + small * 0.6f), ic * 1.1f, rgb(KI_GOOD_RGB[g], 1), ic * 0.06f, 0x1c1510, 4.5f);
       hit_add(cw_rect_make(cx - small * 0.45f - ic * 0.55f, y, gw, small * 1.2f), KI_HIT_GOOD, p, g);
       snprintf(line, sizeof line, "%d", pl->goods[g]);
       text(cx + small * 0.25f, y, small, pl->goods[g] ? CW_WHITE : cw_hex(0x8a8070ff), line, 0, 0);

@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "boardkit/bk_card.h"
+#include "boardkit/bk_contrast.h"
 #include "cartwheel/debug.h"
 #include "cartwheel/prompt.h"
 #include "cartwheel/ui.h"
@@ -34,6 +35,18 @@ static void wrap(float x, float y, float w, float size, cw_color col, const char
   cw_r2d_text(cw_ui_font_sans(), s, cw_v2(x, y), &st);
 }
 
+/* A seat's colour for an icon on its dark panel. The trader and office icons are shaded (their middle face is 0.82 of
+ * the tint), and the panel lets the table through (measured on screen: 0x281b12 round the icons): the colour is lifted
+ * toward white until that face reads at 4.5:1 on that ground, as the seat's words do. */
+static cw_color seat_icon_ink(int p) {
+  cw_color ground = cw_hex(0x281b12ff), c = rgb(SM_SEAT_RGB[p], 1);
+  for (int i = 0; i < 40; i++) {
+    cw_color mid = { c.r * 0.82f, c.g * 0.82f, c.b * 0.82f, 1 };
+    if (bk_contrast(mid, ground) >= 4.5f) break;
+    c.r += (1 - c.r) * 0.08f, c.g += (1 - c.g) * 0.08f, c.b += (1 - c.b) * 0.08f;
+  }
+  return c;
+}
 void sm_hud_icon(int cell, cw_vec2 centre, float size, cw_color tint) {
   cw_sprite sp = { .texture = SV.icons, .src = { (float)cell * 256.0f, 0, 256, 256 }, .pos = centre, .size = { size, size },
                    .pivot = { 0.5f, 0.5f }, .color = tint };
@@ -175,11 +188,11 @@ static void draw_panels(const char *const *names) {
       if (need > right - left) small *= (right - left) / need;
       x = left + small * 0.8f, y = r.y + u * 0.06f;
     }
-    sm_hud_icon(5, cw_v2(x - u * 0.1f * small / (u * 0.135f), y + small * 0.62f), small * 1.1f, rgb(SM_SEAT_RGB[p], 1));
+    sm_hud_icon(5, cw_v2(x - u * 0.1f * small / (u * 0.135f), y + small * 0.62f), small * 1.1f, seat_icon_ink(p));
     float w1 = text(x, y, small, CW_WHITE, l1, 0, 0);
     float w2 = text(x + w1 + u * 0.14f, y, small, cw_hex(0xd8ccb0ff), l2, 0, 0);
     float ox = x + w1 + w2 + u * 0.3f;
-    sm_hud_icon(6, cw_v2(ox, y + small * 0.55f), small * 1.1f, rgb(SM_SEAT_RGB[p], 1));
+    sm_hud_icon(6, cw_v2(ox, y + small * 0.55f), small * 1.1f, seat_icon_ink(p));
     text(ox + small * 0.8f, y, small, CW_WHITE, l3, 0, 0);
   }
 }

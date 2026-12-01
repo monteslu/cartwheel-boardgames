@@ -159,7 +159,7 @@ static void draw_panels(const char *const *names) {
     float w1 = text(x, y, u * 0.25f, CW_WHITE, line, 0, 0);
     text(x + w1 + u * 0.06f, y + u * 0.06f, small, cw_hex(0xd8ccb0ff), "regions", 0, 0);
     x += w1 + u * 0.06f + measure(small, "regions") + u * 0.2f;
-    am_hud_icon(IC_TROOP, cw_v2(x + u * 0.1f, y + u * 0.14f), u * 0.24f, seat_col(p));
+    am_hud_icon(IC_TROOP, cw_v2(x + u * 0.1f, y + u * 0.14f), u * 0.24f, seat_text(p)); /* (the seat colour lifted to 4.5:1 on the dark panel, as its words are) */
     snprintf(line, sizeof line, "%d", bk_counter_value(&AV.troops[p]));
     x += u * 0.24f;
     float w2 = text(x, y, u * 0.25f, CW_WHITE, line, 0, 0);
