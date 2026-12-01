@@ -155,7 +155,7 @@ export const captures = {
     env: ENV,
     log: LOG,
     frames: 8400,
-    pad: [],
+    pad: [[21, 'north'], [665, 'south'], [2788, 'south'], [3684, 'south'], [4346, 'right'], [4358, 'right'], [4370, 'down'], [4493, 'south'], [4613, 'south'], [5440, 'south'], [5815, 'down'], [5827, 'down'], [5933, 'south'], [6070, 'south'], [6093, 'south'], [6198, 'south'], [6221, 'south']],
     expect: [
       { frame: at('goal', 3), state: { 'game.help': 1 }, why: 'the how-to-play card is open' },
       { frame: at('turn', T.turn.at[3]), state: { 'game.mode': 1, 'game.moves': 0 }, why: 'a group in hand, the row to choose' },
@@ -239,7 +239,7 @@ export const captures = {
     env: { ...ENV, SMALTI_FAST: '1' },
     log: LOG,
     frames: 5400,
-    pad: [],
+    pad: [[46, 'south'], [69, 'south'], [106, 'right'], [118, 'right'], [130, 'down'], [152, 'south'], [175, 'south'], [226, 'south'], [239, 'down'], [251, 'down'], [273, 'south'], [320, 'south'], [343, 'south'], [394, 'south'], [417, 'south'], [566, 'south'], [589, 'south'], [626, 'left'], [638, 'left'], [650, 'left'], [662, 'left'], [684, 'south'], [707, 'south'], [754, 'down'], [766, 'down'], [778, 'down'], [800, 'south'], [823, 'south'], [864, 'right'], [886, 'south'], [899, 'down'], [921, 'south'], [962, 'down'], [984, 'south'], [997, 'down'], [1019, 'south'], [1070, 'south'], [1093, 'south'], [1264, 'down'], [1276, 'down'], [1288, 'right'], [1300, 'down'], [1322, 'south'], [1345, 'south'], [1394, 'right'], [1406, 'right'], [1418, 'right'], [1430, 'down'], [1452, 'south'], [1475, 'south'], [1522, 'down'], [1544, 'south'], [1567, 'south'], [1618, 'south'], [1641, 'south'], [1692, 'south'], [1715, 'south'], [1848, 'south'], [1871, 'south'], [1918, 'right'], [1940, 'south'], [1963, 'south'], [2006, 'right'], [2018, 'right'], [2040, 'south'], [2063, 'south'], [2120, 'south'], [2143, 'south'], [2184, 'right'], [2206, 'south'], [2229, 'south'], [2280, 'south'], [2303, 'south'], [2474, 'right'], [2496, 'south'], [2519, 'south'], [2566, 'down'], [2578, 'down'], [2590, 'down'], [2612, 'south'], [2635, 'south'], [2684, 'right'], [2706, 'south'], [2719, 'down'], [2741, 'south'], [2782, 'left'], [2804, 'south'], [2827, 'south'], [2878, 'south'], [2901, 'south']],
     expect: [
       { frame: 1500, state: { 'game.round': (r) => r >= 2 }, why: 'the rounds go on' },
       { frame: 5400, state: { 'game.over': 1, 'game.round': 5, 'game.score': (p) => p[0] > p[1] && p[0] - p[1] <= 8 }, why: 'the game is over after round 5, the person ahead by a few points' },
