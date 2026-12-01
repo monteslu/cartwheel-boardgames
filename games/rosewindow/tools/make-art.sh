@@ -34,8 +34,10 @@ mkdir -p "$ROOT/docs/screenshots"
 convert "$OUT/play-2.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/rosewindow.jpg"
 for i in 0 1 2 3; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
 # the cover: a portrait of one lit window under the sash, the name across the foot (across the top it covered the
-# tool cards)
-convert "$OUT/key-0.png" -crop 800x1200+${COVER_X:-1140}+${COVER_Y:-880} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
+# tool cards); the near table below the frame is out of focus, so the foot under the name is clean table from above the
+# window, flipped
+convert "$OUT/key-0.png" -crop 700x1050+${COVER_X:-1180}+${COVER_Y:-884} +repage -resize 1200x1800! \
+  \( "$OUT/key-0.png" -crop 700x115+1300+890 +repage -flip -resize 1200x340! \) -geometry +0+1460 -composite -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png" bottom
 # the background: the table, darkened; the title: the same with the name over a band
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -20x-5 -quality 90 "$ART/background.jpg"
