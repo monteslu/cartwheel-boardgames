@@ -50,6 +50,11 @@
 #define WO_COAL_SPACES 14
 #define WO_IRON_SPACES 10
 #define WO_WILDS 4
+/* debt: a seat left under 0 money by its income sells its own tiles, the cheapest first, each for its cost divided by
+ * WO_DEBT_SELL_DIV (rounded down), and then loses WO_DEBT_VP_PER_MONEY points for each money still short (never below
+ * none); the how-to-play card says so from these */
+#define WO_DEBT_SELL_DIV 2
+#define WO_DEBT_VP_PER_MONEY 1
 
 enum { WO_MILL, WO_WORKS, WO_POTTERY, WO_COAL, WO_IRON, WO_BREW };
 /* cards: a town card per town (0 .. WO_NTOWN-1), then the industry cards and the wilds */

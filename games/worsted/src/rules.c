@@ -560,17 +560,17 @@ static bool hands_empty(const wo_state *s) {
 }
 static void pay_negative(wo_state *s, int seat) {
   wo_player *pl = &s->p[seat];
-  while (pl->money < 0) { /* sell your own tiles for half their cost, the cheapest first */
+  while (pl->money < 0) { /* sell your own tiles for part of their cost (WO_DEBT_SELL_DIV), the cheapest first */
     int best = -1;
     for (int k = 0; k < WO_NSLOT; k++)
       if (s->slot_owner[k] == seat && (best < 0 || WO_TILES[s->slot_ind[k]][s->slot_lvl[k]].cost < WO_TILES[s->slot_ind[best]][s->slot_lvl[best]].cost)) best = k;
     if (best < 0) break;
-    pl->money = (int16_t)(pl->money + WO_TILES[s->slot_ind[best]][s->slot_lvl[best]].cost / 2);
+    pl->money = (int16_t)(pl->money + WO_TILES[s->slot_ind[best]][s->slot_lvl[best]].cost / WO_DEBT_SELL_DIV);
     s->slot_owner[best] = -1, s->slot_ind[best] = -1, s->slot_res[best] = 0, s->slot_flip[best] = 0;
   }
-  if (pl->money < 0) { /* then points, one for each money short (never below none) */
+  if (pl->money < 0) { /* then points, WO_DEBT_VP_PER_MONEY for each money short (never below none) */
     int before = pl->vp;
-    pl->vp = (int16_t)(pl->vp + pl->money);
+    pl->vp = (int16_t)(pl->vp + pl->money * WO_DEBT_VP_PER_MONEY);
     if (pl->vp < 0) pl->vp = 0;
     s->debt_vp[seat] += before - pl->vp;
     pl->money = 0;

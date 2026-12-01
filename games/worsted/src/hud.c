@@ -491,19 +491,43 @@ static void draw_help(cw_vec2 sz, bool prompt) {
   cw_r2d_round_rect_lines(r, sz.y * 0.02f, sz.y * 0.005f, 8, cw_rgba(0.35f, 0.22f, 0.12f, 1));
   cw_color ink = cw_rgba(0.16f, 0.11f, 0.07f, 1);
   text(sz.x * 0.5f, r.y + sz.y * 0.02f, sz.y * 0.045f, ink, "How to play Worsted", 1, 0);
-  static const char *const LINES[] = {
+  /* the debt line from the rules constants (rules.h), so the card and the rules agree */
+  _Static_assert(WO_DEBT_SELL_DIV == 2, "the how-to-play card says half: reword it");
+  char debt[256];
+  snprintf(debt, sizeof debt,
+           "Debt: income that leaves you under 0 money sells your own tiles back, the cheapest first, for half their cost (rounded down) until you are out of debt; each money still owed then costs %d point%s (never below 0 points).",
+           WO_DEBT_VP_PER_MONEY, WO_DEBT_VP_PER_MONEY == 1 ? "" : "s");
+  const char *const LINES[] = {
     "Two eras, canals then railways. Each turn: two actions, each paid with a card from your hand of eight (everyone's hand is on show).",
     "Build: your next tile of an industry on a lit space. A town card builds in that town; an industry card builds in your network. Pay money, coal (nearest joined colliery, or bought through a line to a market) and iron.",
     "Network: open a canal (3) or a railway (5 and a coal) next to your network. Sell: mills, works and potteries joined to a market that buys them, with beer.",
     "Develop skips tiles for an iron each. Loan: 30 now, income down three levels. Scout: three cards for two wild ones. Spending less goes first next round.",
+    debt,
     "Flipped tiles raise your income. At each era's end links score the link points at both ends, then flipped tiles score. Canals and level 1 tiles then go. Most points wins.",
   };
-  float y = r.y + sz.y * 0.1f;
-  for (int i = 0; i < 5; i++) {
-    cw_r2d_circle(cw_v2(r.x + sz.x * 0.03f, y + sz.y * 0.016f), sz.y * 0.007f, 12, cw_rgba(0.45f, 0.18f, 0.12f, 1));
-    wrap(r.x + sz.x * 0.045f, y, r.w - sz.x * 0.08f, sz.y * 0.028f, ink, LINES[i]);
-    y += sz.y * (i == 1 ? 0.14f : 0.105f);
+  enum { NLINES = sizeof LINES / sizeof LINES[0] };
+  /* each line as tall as it wraps, the words a little smaller when they would push the industries, the look closer line
+   * or the start prompt off the card */
+  float lw = r.w - sz.x * 0.08f, ls = sz.y * 0.028f, gap = sz.y * 0.014f, top = r.y + sz.y * 0.1f;
+  float room = (r.y + r.h - sz.y * 0.065f) - sz.y * 0.19f - top; /* below: a gap, two rows of industries, the look closer line */
+  float lh[NLINES];
+  for (int pass = 0; pass < 12; pass++) {
+    float tot = 0;
+    for (int i = 0; i < NLINES; i++) {
+      cw_text_style st = { .size = ls, .wrap_width = lw, .align = CW_ALIGN_LEFT, .fixed_size = true };
+      lh[i] = cw_font_measure(cw_ui_font_sans(), LINES[i], &st).height;
+      tot += lh[i] + (i ? gap : 0);
+    }
+    if (tot <= room) break;
+    ls *= 0.97f, gap *= 0.97f;
   }
+  float y = top;
+  for (int i = 0; i < NLINES; i++) {
+    cw_r2d_circle(cw_v2(r.x + sz.x * 0.03f, y + ls * 0.57f), sz.y * 0.007f, 12, cw_rgba(0.45f, 0.18f, 0.12f, 1));
+    wrap(r.x + sz.x * 0.045f, y, lw, ls, ink, LINES[i]);
+    y += lh[i] + gap;
+  }
+  y += sz.y * 0.025f - gap;
   /* the six industries, with what flips them */
   static const char *const FLIP[WO_NIND] = { "flips when sold", "flips when sold", "flips when sold", "flips when its coal is used", "flips when its iron is used", "flips when its beer is drunk" };
   float x0 = r.x + sz.x * 0.04f, cw = (r.w - sz.x * 0.08f) / 3.0f;
