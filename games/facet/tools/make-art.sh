@@ -30,9 +30,10 @@ convert -size 2400x720 xc:none -font "$FONT" -pointsize 440 -gravity center \
   -fill "#f6e3a4" -stroke "#f6e3a4" -strokewidth 6 -annotate +0+0 FACET \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 for i in 0 1 2 3; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
-# the cover: a portrait over the tray of stones and the decks, the name across the top
+# the cover: a portrait over the tray of stones and the decks, the name across the foot on the felt (across the top it
+# covered the patron tiles)
 convert "$OUT/key-1.png" -resize 3840x2160! -crop 1440x2160+150+0 +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
-"$COVER_NAME" "$ART/cover.jpg" "$ART/logo.png"
+"$COVER_NAME" "$ART/cover.jpg" "$ART/logo.png" bottom
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -20x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -30x-5 -fill "rgba(0,0,0,0.6)" -draw "rectangle 0,380 1920,700" \
   \( "$ART/logo.png" -resize 1300x \) -gravity center -composite -quality 92 "$ART/title.jpg"
