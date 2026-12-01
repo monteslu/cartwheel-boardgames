@@ -305,14 +305,14 @@ export const scenes = [
     { text: 'The panel shows the score of each side, what it would count right now, and the discs left to shoot.', ring: 'scores' },
   ] },
   { id: 'aim', clip: { capture: 'main', from: at('aim') }, lines: [
-    { text: 'On your turn, the bar at the bottom shows your controls.', ring: 'prompt' },
+    { text: 'On your turn, the bar at the bottom shows your controls.', ring: 'prompt', caption: 'top' },
     { text: 'First, slide your disc along the shooting line to where you want to shoot from.', ring: 'board' },
     { text: 'Then turn your aim. The aiming line shows the first disc or peg your shot would meet.', ring: 'board' },
     { text: 'Both move faster the longer you hold them.' },
     { text: 'The board is empty, so this shot goes straight in toward the hole.', ring: 'hole' },
   ] },
   { id: 'flick', clip: { capture: 'main', from: at('flick'), to: fromMark('cpu turn', 5600) }, lines: [
-    { text: 'Hold the flick button to charge the power. A ring shows where the disc would stop.', ring: 'meter' },
+    { text: 'Hold the flick button to charge the power. A ring shows where the disc would stop.', ring: { target: 'meter', at: 3.6 } },
     { text: 'Let go to shoot. It drops into the hole, for twenty!', ring: 'hole' },
     { text: 'A weak shot stops short, and a hard one rolls on into the ditch around the edge.', ring: 'board' },
     { text: 'With a finger or the mouse, you can also drag back and let go.' },
@@ -325,7 +325,7 @@ export const scenes = [
     { text: 'Once the other side has a disc on the board, every shot must hit one. Miss, and your own comes off.', ring: 'banner' },
     { text: 'Hitting one of yours that then hits theirs counts too.' },
     { text: 'Turn the aim until the aiming line meets one of theirs.', ring: 'board' },
-    { text: 'A firm flick knocks it away. Anything touching the outer line or beyond it comes off after each shot.', ring: 'result' },
+    { text: 'A firm flick knocks it away. Anything touching the outer line or beyond it comes off after each shot.', ring: { target: 'result', at: 3.0, for: 1.5 } },
   ] },
   { id: 'replay', clip: { capture: 'main', from: fromMark('replay turn', 8600) }, lines: [
     { text: 'You can watch the last shot again, at half speed, with the replay button the prompts show.', ring: 'banner' },
