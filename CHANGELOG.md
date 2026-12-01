@@ -34,7 +34,10 @@ Three new games, so the collection holds thirty, and a polish pass over every ga
 - **Fixes:** Vinewright's board face lines up with its worker spots; Hoardwake's news banners stay up long enough to
   read; overlaps fixed in Bottleworks, Lampline, Worsted, Facet, Northlight Fair and Fever Line; Vinewright's flat
   cards and boards no longer shade themselves in diagonal stripes; Fever Line's prompt sits clear of the agents'
-  panels; Lantern Harbor's cursor frame goes round the whole lifted job card; Worsted's how-to-play card explains debt.
+  panels; Lantern Harbor's cursor frame goes round the whole lifted job card; Worsted's how-to-play card explains debt;
+  Wealdmark no longer freezes when a fading tooltip outlives the turn; Fever Line's city names no longer overlap;
+  Smokestack's job cards and Tideholm's dock plaques are no longer cut off at the board's edge.
+- **New launcher art and screenshots** for every game, from the current tables.
 
 ## 0.5.0
 
