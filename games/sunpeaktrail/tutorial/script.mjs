@@ -338,7 +338,7 @@ export const scenes = [
     { text: 'The reserve below opens up once a market stack is sold out.', ring: 'reserve' },
   ] },
   { id: 'endturn', clip: { capture: 'main', from: fromMark('main', 'scene endturn', 4798) }, lines: [
-    { text: 'When you are done, end your turn. The cards you played are discarded, and you draw back up to four.', ring: 'plates' },
+    { text: 'When you are done, end your turn. The cards you played are discarded, and you draw back up to four.', ring: 'plates', caption: 'top' },
     { text: 'When your draw pile runs out, your discards are shuffled into a new one, so the cards you buy come back to help you.', ring: 'hand' },
   ] },
   { id: 'cpu', clip: { capture: 'main', from: fromMark('main', 'turn ended', 5053), to: fromMark('main', 'mara again', 5585, -10), fit: true }, lines: [
@@ -361,13 +361,13 @@ export const scenes = [
   ] },
   { id: 'ending', clip: { capture: 'ending', from: fromMark('ending', 'explorer 0 reached the terrace', 9600, -30) }, lines: [
     { text: 'When an explorer reaches the terrace, the round is played out, so everyone has the same number of turns.', ring: 'explorers' },
-    { text: 'Of those who made it, the one who opened the most barriers wins.', ring: 'result' },
+    { text: 'Of those who made it, the one who opened the most barriers wins.', ring: 'barriersMara' },
     { text: 'Here, Mara reaches the terrace first, with two barriers, and wins the race!', ring: 'result' },
   ] },
   { id: 'tips', clip: { capture: 'main', from: fromMark('main', 'scene tips', 7202) }, lines: [
     { text: 'A few tips. Buy stronger cards early. A jungle three goes much farther than a jungle one.', ring: 'market' },
     { text: 'Look at the whole route, and buy the cards its terrain needs.', ring: 'route' },
-    { text: 'And point at anything, or move the cursor onto it, to read what it does.', ring: 'info' },
+    { text: 'And point at anything, or move the cursor onto it, to read what it does.' },
   ] },
   { id: 'end', card: 'end', lines: [
     { text: 'Now you\'re ready to take the trail. Have fun!' },

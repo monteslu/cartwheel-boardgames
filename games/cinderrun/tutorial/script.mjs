@@ -256,7 +256,7 @@ export const scenes = [
   ] },
   { id: 'third', clip: { capture: 'main', from: P.third }, lines: [
     { text: 'The third die drives the last car. Each car moves once a turn.', ring: 'dice' },
-    { text: 'After a drive, if a rival car is in range, your Sting may fire. A four or five hits once, and a six hits twice.', ring: 'banner' },
+    { text: 'After a drive, if a rival car is in range, your Sting may fire. A four or five hits once, and a six hits twice.', ring: 'panelEmber' },
   ] },
   // from the 'cpu turn' mark: Tide drives its three cars (its Hammer rams at about 5539), then starts round 2 as well
   { id: 'hazards', clip: { capture: 'main', from: 5238 }, lines: [

@@ -352,7 +352,7 @@ export const scenes = [
   { id: 'tips', clip: { capture: 'ending', from: Math.max(1, E.over - 1000), to: E.over - 120 }, lines: [
     { text: 'A few tips. Plant early, so you have grapes to harvest every winter.', ring: 'albaFields' },
     { text: 'Train workers early. More workers means more actions every season.', ring: 'winterActions' },
-    { text: 'And keep a worker for the fill action. Orders are where most points come from.', ring: 'winterActions' },
+    { text: 'And keep a worker for the fill action. Orders are where most points come from.', ring: 'fillAction' },
   ] },
   { id: 'end', card: 'end', lines: [
     { text: 'Now you\'re ready to grow your vineyard. Have fun!' },
