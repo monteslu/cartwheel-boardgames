@@ -30,8 +30,8 @@ convert -size 2600x700 xc:none -font "$FONT" -pointsize 330 -gravity center \
   -fill "#f4f0e2" -stroke none -annotate +0+0 "NORTHLIGHT FAIR" \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 for i in 0 1 2 3; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
-# the cover: a portrait over the row, the bag and the sky board, the name across the top
-convert "$OUT/key-0.png" -resize 3840x2160! -crop 1440x2160+760+0 +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
+# the cover: a portrait over the bid stone, the first goods on the row and the sky board, the name across the top
+convert "$OUT/key-0.png" -resize 3840x2160! -crop 1440x2160+${COVER_X:-420}+0 +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
 "$COVER_NAME" "$ART/cover.jpg" "$ART/logo.png"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -20x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -30x-5 -fill "rgba(0,0,0,0.55)" -draw "rectangle 0,400 1920,680" \
