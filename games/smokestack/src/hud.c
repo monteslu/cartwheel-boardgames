@@ -141,10 +141,19 @@ int rl_option_face(const rl_state *s, bk_move m) {
 
 /* ── panels ── */
 /* The seat panels share the strip above the board (left of the round and order): four sit side by side at the
- * size they always had; at fewer seats bk_seat_areas tries a wider form with the panel's three rows in two, so a
- * strip that cannot get taller still shows the names, money and points bigger. */
+ * size they always had; at fewer seats bk_seat_areas tries two other forms of the same content, so a strip that
+ * cannot get taller still shows the names, money and points bigger: a close form (the four-seat rows with the room
+ * between them taken in, a little wider: three seats share the room four had) and a wide form (the three rows in
+ * two: two seats). */
 #define RL_PANEL_WIDE_W 3.8f  /* the wide form in units of its own height-at-scale-1 (the four-seat panel height) */
 #define RL_PANEL_WIDE_H 0.72f
+#define RL_PANEL_CLOSE_W 2.8f /* the close form, in the same units */
+#define RL_PANEL_CLOSE_H 0.84f
+enum { FORM_FOUR, FORM_WIDE, FORM_CLOSE };
+/* where each row of the four-seat and close forms sits, in content units from the panel's top */
+typedef struct panel_rows { float name, shares, money, income, engine, engine_icon, h; } panel_rows;
+static const panel_rows ROWS[2] = { { 0.08f, 0.1f, 0.36f, 0.7f, 0.69f, 0.79f, 1.0f },
+                                    { 0.05f, 0.07f, 0.29f, 0.62f, 0.61f, 0.71f, RL_PANEL_CLOSE_H } };
 static bk_seat_area PANEL[RL_MAX_PLAYERS];
 float rl_seat_scale, rl_seat_cover;
 static void layout_panels(void) {
@@ -152,7 +161,7 @@ static void layout_panels(void) {
   int n = RV.g->players;
   float w = sz.x * 0.19f, gap = sz.x * 0.008f, h = sz.y * 0.135f;
   bk_seat_layout L = { .space = { sz.x * 0.012f, sz.y * 0.015f, 4 * w + 3 * gap, h }, .w = w, .h = h, .gap = gap, .arrange = BK_SEATS_ROW,
-                       .nshapes = 1, .shape = { { RL_PANEL_WIDE_W * h, RL_PANEL_WIDE_H * h } } };
+                       .nshapes = 2, .shape = { { RL_PANEL_WIDE_W * h, RL_PANEL_WIDE_H * h }, { RL_PANEL_CLOSE_W * h, RL_PANEL_CLOSE_H * h } } };
   rl_seat_scale = bk_seat_areas(&L, n, PANEL);
   float cover = 0;
   for (int i = 0; i < n; i++) cover += PANEL[i].r.w * PANEL[i].r.h;
@@ -169,13 +178,15 @@ cw_rect rl_hud_panel_rect(int seat) {
 cw_rect rl_hud_part_rect(int seat, int part) {
   cw_rect r = rl_hud_panel_rect(seat);
   float h = r.h;
-  if (!PANEL[seat].shape) { /* the four-seat form: name and shares, money and points, income and engine */
+  if (PANEL[seat].shape != FORM_WIDE) { /* the four-seat and close forms: name and shares, money and points, income and engine */
+    const panel_rows *R = &ROWS[PANEL[seat].shape == FORM_CLOSE];
+    float u = h / R->h, dm = R->money - 0.36f, di = R->income - 0.7f, hb = R->h - 0.71f - di; /* hb: the bottom row's height */
     switch (part) {
-    case 0: return cw_rect_make(r.x + h * 0.2f, r.y + h * 0.33f, r.w * 0.53f - h * 0.2f, h * 0.36f);
-    case 1: return cw_rect_make(r.x + r.w * 0.53f, r.y + h * 0.33f, r.w * 0.45f, h * 0.36f);
-    case 2: return cw_rect_make(r.x + h * 0.2f, r.y + h * 0.69f, r.w * 0.5f - h * 0.2f, h * 0.29f);
-    case 3: return cw_rect_make(r.x + r.w * 0.55f, r.y + h * 0.69f, r.w * 0.43f, h * 0.29f);
-    default: return cw_rect_make(r.x + r.w * 0.62f, r.y + h * 0.04f, r.w * 0.36f, h * 0.26f);
+    case 0: return cw_rect_make(r.x + u * 0.2f, r.y + u * (0.33f + dm), r.w * 0.53f - u * 0.2f, u * 0.36f);
+    case 1: return cw_rect_make(r.x + r.w * 0.53f, r.y + u * (0.33f + dm), r.w * 0.45f, u * 0.36f);
+    case 2: return cw_rect_make(r.x + u * 0.2f, r.y + u * (0.69f + di), r.w * 0.5f - u * 0.2f, u * hb);
+    case 3: return cw_rect_make(r.x + r.w * 0.55f, r.y + u * (0.69f + di), r.w * 0.43f, u * hb);
+    default: return cw_rect_make(r.x + r.w * 0.62f, r.y + u * (0.04f + R->shares - 0.1f), r.w * 0.36f, u * 0.26f);
     }
   }
   float q = h / RL_PANEL_WIDE_H; /* the wide form (draw_panels): name, shares, income; then money, points, engine */
@@ -190,7 +201,7 @@ cw_rect rl_hud_part_rect(int seat, int part) {
 cw_vec2 rl_hud_panel_point(int seat, int which) {
   layout_panels();
   cw_rect r = panel_rect(seat);
-  if (PANEL[seat].shape) {
+  if (PANEL[seat].shape == FORM_WIDE) {
     float q = r.h / RL_PANEL_WIDE_H;
     return cw_v2(r.x + q * (which ? 1.45f : 0.45f), r.y + r.h + q * 0.25f);
   }
@@ -220,8 +231,9 @@ static void draw_panels(const char *const *names) {
   layout_panels();
   for (int p = 0; p < s->players; p++) {
     cw_rect r = panel_rect(p);
-    bool wide = PANEL[p].shape != 0;
-    float u = wide ? r.h / RL_PANEL_WIDE_H : r.h; /* the content unit: the four-seat panel height times the scale */
+    bool wide = PANEL[p].shape == FORM_WIDE;
+    const panel_rows *R = &ROWS[PANEL[p].shape == FORM_CLOSE];
+    float u = wide ? r.h / RL_PANEL_WIDE_H : r.h / R->h; /* the content unit: the four-seat panel height times the scale */
     bool now = p == turn && !bk_match_over(RV.g->match);
     cw_r2d_round_rect(r, u * 0.12f, 6, cw_rgba(0.09f, 0.07f, 0.05f, now ? 0.9f : 0.72f));
     if (now) cw_r2d_round_rect_lines(r, u * 0.12f, u * 0.035f, 6, rgb(RL_SEAT_RGB[p], 1));
@@ -248,21 +260,21 @@ static void draw_panels(const char *const *names) {
       icon(RL_A_ENGINE, r.x + r.w - u * 0.12f - ew - u * 0.22f, r.y + u * 0.49f, u * 0.14f, rgb(RL_SEAT_RGB[p], 1));
       continue;
     }
-    text(r.x + u * 0.24f, r.y + u * 0.08f, u * 0.2f, rgb(RL_SEAT_RGB[p], 1), line, 0, 0);
+    text(r.x + u * 0.24f, r.y + u * R->name, u * 0.2f, rgb(RL_SEAT_RGB[p], 1), line, 0, 0);
     snprintf(line, sizeof line, "$%d", bk_counter_value(&RV.money[p]));
-    text(r.x + u * 0.24f, r.y + u * 0.36f, u * 0.3f, cw_hex(0xf2d27aff), line, 0, 0);
+    text(r.x + u * 0.24f, r.y + u * R->money, u * 0.3f, cw_hex(0xf2d27aff), line, 0, 0);
     snprintf(line, sizeof line, "%d pts", bk_counter_value(&RV.points[p]));
-    text(r.x + r.w * 0.55f, r.y + u * 0.36f, u * 0.3f, cw_hex(0xf4efe4ff), line, 0, 0);
+    text(r.x + r.w * 0.55f, r.y + u * R->money, u * 0.3f, cw_hex(0xf4efe4ff), line, 0, 0);
     int net = rl_net_income(pl);
     snprintf(line, sizeof line, "%s$%d a round", net < 0 ? "-" : "+", net < 0 ? -net : net);
-    text(r.x + u * 0.24f, r.y + u * 0.7f, u * 0.15f, net < 0 ? cw_hex(0xf08a7aff) : cw_hex(0xbcd9a4ff), line, 0, 0);
+    text(r.x + u * 0.24f, r.y + u * R->income, u * 0.15f, net < 0 ? cw_hex(0xf08a7aff) : cw_hex(0xbcd9a4ff), line, 0, 0);
     /* the engine: a locomotive and its size in words (a good goes that many links), under the points */
     snprintf(line, sizeof line, "engine %d", pl->engine);
-    float ew = text(r.x + r.w - u * 0.1f, r.y + u * 0.69f, u * 0.16f, cw_hex(0xe8dcc0ff), line, 2, 0);
-    icon(RL_A_ENGINE, r.x + r.w - u * 0.1f - ew - u * 0.2f, r.y + u * 0.79f, u * 0.13f, rgb(RL_SEAT_RGB[p], 1));
+    float ew = text(r.x + r.w - u * 0.1f, r.y + u * R->engine, u * 0.16f, cw_hex(0xe8dcc0ff), line, 2, 0);
+    icon(RL_A_ENGINE, r.x + r.w - u * 0.1f - ew - u * 0.2f, r.y + u * R->engine_icon, u * 0.13f, rgb(RL_SEAT_RGB[p], 1));
     if (pl->shares) {
       snprintf(line, sizeof line, "%d share%s", pl->shares, pl->shares > 1 ? "s" : "");
-      text(r.x + r.w - u * 0.1f, r.y + u * 0.1f, u * 0.15f, cw_hex(0xe0c8a0ff), line, 2, 0);
+      text(r.x + r.w - u * 0.1f, r.y + u * R->shares, u * 0.15f, cw_hex(0xe0c8a0ff), line, 2, 0);
     }
   }
   /* round and phase */
