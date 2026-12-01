@@ -91,6 +91,17 @@ async function play(gpu, { control = '' } = {}) {
     };
     const FOREST = 1; /* targets are the places in order while placing: the forest asks how many */
     const pick = s.cursor === FOREST ? 2 : FOREST;
+
+    {
+      /* the tooltip (bk_tip.h): the pointer resting on a place (no button) shows its box at once, picked by the pointer
+       * (bk.tip_pointer), and plays nothing */
+      const px = (await g()).target_px, was = await h.state();
+      await call('input', { op: 'pointer', x: Math.round(px[2 * pick] * k), y: Math.round(px[2 * pick + 1] * k), left: false }, h.session);
+      await h.step(8);
+      const st = await h.state(), now = await g();
+      check(st['bk.tip_pointer'] === 1 && st['bk.tip_focus'] >= 0 && st['bk.tip_shown'] > was['bk.tip_shown'] && now.decisions === 0,
+        `${gpu}: a pointer resting on a place shows its tooltip and plays nothing (focus ${st['bk.tip_focus']}, by the pointer ${st['bk.tip_pointer']}, shown ${was['bk.tip_shown']} to ${st['bk.tip_shown']}, decisions ${now.decisions})`);
+    }
     await pt(pick, 30);
     s = await g();
     check(s.decisions === 0 && s.cursor === pick && s.mode === 0, `${gpu}: a tap on a place puts the cursor there and shows the ghost kin (cursor ${s.cursor}, decisions ${s.decisions})`);

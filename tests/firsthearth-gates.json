@@ -34,5 +34,81 @@
     "fields": ["firsthearth.games_done", "firsthearth.decisions", "firsthearth.cpu_moves", "firsthearth.hash"],
     "expect": { "firsthearth.games_done": 1 },
     "note": "a newcomer on one pad against CPU Easy, using only what the screen offers: the confirm press the how-to-play card and every prompt name, every 20 frames, which closes the card and then takes the highlighted place, the highlighted number of kin and the highlighted option each time; a full game ends inside the budget (every move legal by construction: the highlights are legal moves). Control: the same presses on the back action, which the prompts offer only to pick another place, so the person never sends a kin and no game ends"
+  },
+  {
+    "name": "firsthearth-tips",
+    "app": "firsthearth_auto",
+    "frames": 2400,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "goods"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "tooltips (bk_tip.h): through CPU turns every place, lore card (on offer and held), building (on a pile and built), count chip and option plate, each village panel, goods chip, kin row, tool row, field track, the round line and the lore deck have words every frame, the pointer can rest on each, and every kind of the inventory is seen. Control: the goods chips lose their words, which must fail"
+  },
+  {
+    "name": "firsthearth-tips-zoom",
+    "app": "firsthearth_auto",
+    "frames": 1200,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": "card"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every lore card tooltip shows the card face close up. Control: the cards lose their close-up, which must fail"
+  },
+  {
+    "name": "firsthearth-tips-rules",
+    "app": "firsthearth_auto",
+    "frames": 600,
+    "env": {
+      "BK_TIP_RULES": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "card 0"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_rules_ok",
+      "bk.tip_rules",
+      "bk.tip_rules_missing"
+    ],
+    "expect": {
+      "bk.tip_rules_ok": 1
+    },
+    "note": "the rules in words (bk_tip_rule_expect): every lore card says each effect of taking it and its end scoring, every building its cost and points, from the card data the rules read. Control: the first card loses its rule words, which must fail"
   }
 ]

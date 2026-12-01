@@ -4,7 +4,7 @@
 #   firsthearth_test_rules   the rules, CPU games and their controls, headless (native only; tests/firsthearth-rules.mjs)
 #   firsthearth_cpu_bench    CPU level against CPU level over seeded games (native only)
 set(FIRSTHEARTH_RULES src/rules.c)
-set(FIRSTHEARTH_SRC src/main.c src/game.c src/view.c ${FIRSTHEARTH_RULES})
+set(FIRSTHEARTH_SRC src/main.c src/game.c src/view.c src/tips.c ${FIRSTHEARTH_RULES})
 set(FIRSTHEARTH_META TITLE "First Hearth" DESCRIPTION "Send your kin to hunt, gather and build, roll for every haul and feed the village, against friends or the computer." AUTHOR "Luis Montes")
 set(FIRSTHEARTH_ASSETS ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ART ${CMAKE_CURRENT_SOURCE_DIR}/art)
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/programs/firsthearth.txt)

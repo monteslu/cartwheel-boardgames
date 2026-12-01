@@ -17,6 +17,7 @@
 #include "cartwheel/shell.h"
 #include "cartwheel/ui.h"
 #include "layout.h"
+#include "tips.h"
 #include "three.h"
 
 #define TOKENS 10 /* goods shown per pile (the HUD prints the count) */
@@ -495,6 +496,7 @@ void view_init(cw_tree *t) {
   V.snd_thump = synth(3);
   V.sound_ok = true;
   bk_deltas_init(&V.deltas);
+  fh_tips_init();
 }
 
 static void free_seat_nodes(void) {
@@ -1039,6 +1041,7 @@ void view_hud(const tg_game *g, float dt) {
   float u = sz.y / 720.0f;
   const tr_state *s = &g->shown;
   int n = g->players;
+  memset(&FH_TIPGEO, 0, sizeof FH_TIPGEO); /* what the HUD draws this frame (tips.c) */
   view_stage = 10;
   /* seats along the top: four fill the width; three grow (bk_seat_areas) down to the board's top edge, text and all; two keep
    * their size (the two-seat camera brings the board up under them) */
@@ -1049,6 +1052,7 @@ void view_hud(const tg_game *g, float dt) {
     u = sz.y / 720.0f * k; /* this panel's unit */
     bool turn = !g->over && g->turn == i && !tg_busy(g);
     panel(x, y, w, h, 1);
+    FH_TIPGEO.seat[i] = (cw_rect){ x, y, w, h };
     if (turn) cw_r2d_round_rect_lines((cw_rect){ x - 2 * u, y - 2 * u, w + 4 * u, h + 4 * u }, h * 0.2f, 3 * u, 6, rgba(SEAT_RGBA[i]));
     cw_r2d_circle(cw_v2(x + 18 * u, y + 20 * u), 8 * u, 16, rgba(SEAT_RGBA[i]));
     char line[96];
@@ -1111,6 +1115,7 @@ void view_hud(const tg_game *g, float dt) {
        * top panel and the how-to-play card name them) */
       float cw = 38 * mu, ch = 28 * mu;
       cw_r2d_round_rect((cw_rect){ p.x - cw * 0.5f, p.y - ch * 0.5f, cw, ch }, 6 * mu, 6, cw_rgba(0.1f, 0.065f, 0.04f, 0.82f));
+      FH_TIPGEO.goods[i][r] = (cw_rect){ p.x - cw * 0.5f, p.y - ch * 0.5f, cw, ch };
       good_icon(r, cw_v2(p.x - 9 * mu, p.y), 8.5f * mu);
       char num[8];
       snprintf(num, sizeof num, "%d", s->p[i].res[r]);
@@ -1126,6 +1131,7 @@ void view_hud(const tg_game *g, float dt) {
     /* (two seats' mats reach the screen's foot at its sides: the line stands over the left mat instead) */
     float ry = g->players == 2 ? to_screen(v3(0, 0, LY_ROOM_Z0)).y - 30 * u : sz.y - 34 * u;
     text(line, 16 * u, ry, 17 * u, rgba(0xe8dcc4cc), CW_ALIGN_LEFT);
+    FH_TIPGEO.round = (cw_rect){ 10 * u, ry - 4 * u, cw_font_measure(font(), line, &(cw_text_style){ .size = 17 * u }).width + 12 * u, 28 * u };
   }
   view_stage = 13;
   /* the roll line and the round banner, eased in and out */
@@ -1162,6 +1168,7 @@ void view_hud(const tg_game *g, float dt) {
       const char *what = s->need == TR_NEED_TOOLS ? "Use tools on this roll?" : s->need == TR_NEED_BUY ? "Your kin are back with goods:" : "Not enough food:";
       snprintf(line, sizeof line, "%s %s", tg_seat_name(g->turn), what);
       text(line, sz.x * 0.5f, sz.y * 0.62f, 22 * u, rgba(SEAT_RGBA[g->turn]), CW_ALIGN_CENTER);
+      FH_TIPGEO.info = (cw_rect){ sz.x * 0.5f - 470 * u, sz.y * 0.62f - 4 * u, 940 * u, (s->need == TR_NEED_BUY ? 60 : 32) * u };
       if (s->need == TR_NEED_BUY) {
         char info[200];
         site_line(s, g->turn, s->step, info, sizeof info);
@@ -1185,6 +1192,7 @@ void view_hud(const tg_game *g, float dt) {
         site_line(s, g->turn, tt->site, line, sizeof line);
       }
       panel(sz.x * 0.5f - 470 * u, 424 * u, 940 * u, 36 * u, 1); /* (even canvas units: whole pixels at 1.5x too) */
+      FH_TIPGEO.info = (cw_rect){ sz.x * 0.5f - 470 * u, 386 * u, 940 * u, 74 * u };
       text(line, sz.x * 0.5f, 431 * u, 18 * u, rgba(0xf4ead6ff), CW_ALIGN_CENTER);
       if (!human) {
         snprintf(line, sizeof line, "%s is choosing", tg_seat_name(g->turn));
@@ -1199,6 +1207,8 @@ void view_hud(const tg_game *g, float dt) {
       snprintf(head, sizeof head, "%s, your turn", tg_seat_name(g->turn));
       text(head, sz.x * 0.5f, 390 * u, 22 * u, rgba(SEAT_RGBA[g->turn]), CW_ALIGN_CENTER);
       cw_prompt_text(font(), pr, g->turn, cw_v2(sz.x * 0.5f, sz.y - 52 * u), 19 * u, cw_rgba(1, 0.96f, 0.9f, 0.95f), CW_ALIGN_CENTER);
+      cw_vec2 ps = cw_prompt_text_size(font(), pr, g->turn, 19 * u);
+      FH_TIPGEO.prompt = (cw_rect){ sz.x * 0.5f - ps.x * 0.5f, sz.y - 54 * u, ps.x, ps.y + 4 * u };
     }
   }
   view_stage = 16;
@@ -1224,9 +1234,14 @@ void view_hud(const tg_game *g, float dt) {
     }
     cw_prompt_text(font(), "{choose} back to the title", -1, cw_v2(sz.x * 0.5f, py + ph - 36 * u), 18 * u, cw_rgba(1, 0.95f, 0.85f, a), CW_ALIGN_CENTER);
   }
+  fh_tips_draw(g, dt, g->help);
   if (g->help) view_help(sz, true);
-  (void)dt;
 }
+
+/* tips.c */
+cw_node view_card_node(int card) { return V.card[card]; }
+cw_node view_hut_node(int building) { return V.hut[building]; }
+void view_option_words(const tr_state *s, bk_move m, char *buf, size_t cap) { option_label(s, m, buf, cap); }
 
 void view_help(cw_vec2 sz, bool close_prompt) {
   float u = sz.y / 720.0f;
@@ -1234,5 +1249,5 @@ void view_help(cw_vec2 sz, bool close_prompt) {
   panel(px, py, pw, ph, 1);
   for (unsigned i = 0; i < sizeof HELP / sizeof HELP[0]; i++)
     text(HELP[i], px + 28 * u, py + (20 + i * 36) * u, (i ? 18 : 26) * u, i ? rgba(0xf0e4ccff) : rgba(0xffd890ff), CW_ALIGN_LEFT);
-  if (close_prompt) cw_prompt_text(font(), "{choose} close", -1, cw_v2(sz.x * 0.5f, py + ph - 34 * u), 18 * u, cw_rgba(1, 0.95f, 0.85f, 1), CW_ALIGN_CENTER);
+  cw_prompt_text(font(), close_prompt ? "{choose} close    {look} look closer at what the cursor is on" : "{look} look closer at what the cursor is on", -1, cw_v2(sz.x * 0.5f, py + ph - 34 * u), 18 * u, cw_rgba(1, 0.95f, 0.85f, 1), CW_ALIGN_CENTER);
 }

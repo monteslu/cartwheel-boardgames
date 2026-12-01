@@ -4,6 +4,7 @@
  *   FIRSTHEARTH_SEATS=c2,c1,...  skip the menus: p a person on a pad, h a hot seat, c0..c2 a CPU (read in the menu tick, bk_title)
  *   FIRSTHEARTH_SEED=<n>         the match's seed (default from the frame the match began)
  *   FIRSTHEARTH_FAST=1           short beats (a self-playing run)
+ *   FIRSTHEARTH_NO_HELP=1        no how-to-play card at the start (the tooltip pictures)
  *   FIRSTHEARTH_NO_HUD=1         the table alone (the launcher art's key frames, tools/make-cart-art.sh)
  * The firsthearth_auto cart starts four Normal CPUs with short beats and plays match after match.
  *
@@ -74,7 +75,7 @@ static void start(int players, void *user) {
   M.replaying = M.replay_done = 0;
   tg_start(&M.g, k, lv, seed, fast);
   for (int i = 0; i < k; i++)
-    if (lv[i] < 0) M.g.help = true; /* people start with the how-to-play card open */
+    if (lv[i] < 0 && !cw_test_env("FIRSTHEARTH_NO_HELP")) M.g.help = true; /* people start with the how-to-play card open */
   M.counted = false;
   view_start(&M.g);
   M.started = true;
@@ -103,7 +104,7 @@ static void cmd_replay(int argc, const char **argv, cw_reply *r) {
   tg_start(&M.g, M.start_players, M.start_lv, M.start_seed, M.start_fast);
   M.g.help = false;
   for (int i = 0; i < M.start_players; i++)
-    if (M.start_lv[i] < 0) M.g.help = true; /* as the match began: the card open for people */
+    if (M.start_lv[i] < 0 && !cw_test_env("FIRSTHEARTH_NO_HELP")) M.g.help = true; /* as the match began: the card open for people */
   view_start(&M.g);
   if (!cw_input_replay_begin(M.recording, len)) {
     cw_reply_error(r, "the recording did not load");
