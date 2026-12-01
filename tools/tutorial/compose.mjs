@@ -176,6 +176,10 @@ function boxOf(p, target, gf) {
     // the first member that has a box there: one piece through the nodes that show it in turn (a stall's tile, the tile
     // in flight, the stored tile), each visible only while it holds the piece
     for (const m of def.first) if ((b = member(m))) break;
+  } else if (def.box && !def.source && !def.track) {
+    // a fixed box: the script's own (the sidecar's rect is a copy of it from the capture, so a box measured again on the
+    // recorded frames takes effect without recording again)
+    b = p.clip ? [def.box[0] - pad, def.box[1] - pad, def.box[2] + 2 * pad, def.box[3] + 2 * pad] : def.box;
   } else {
     // the sidecar's box for it (capture.mjs records every target: fixed boxes as rects, sources tracked), else its own box
     b = sideBox(p, def.track || target, gf, pad);
