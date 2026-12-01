@@ -81,7 +81,10 @@
       "rl.games_done": 1,
       "rl.pad_moves": 0
     },
-    "note": "two CPUs (Hard, Easy) on the small valley: a full two-player game ends with a legal winner, both GPU hosts agree. Control: the run one frame short differs"
+    "note": "two CPUs (Hard, Easy) on the small valley: a full two-player game ends with a legal winner, both GPU hosts agree. Control: another seed (9, one frame short) deals another game, which must differ (one frame short alone ends on the same still end table, which the WebGPU leg could not tell apart)",
+    "controlEnv": {
+      "SMOKESTACK_SEED": "9"
+    }
   },
   {
     "name": "smokestack-idle-seat",
