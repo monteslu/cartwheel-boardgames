@@ -42,7 +42,7 @@ enum {
 };
 static bk_tip *TIP;
 static const kg_game *G;
-static const char *const FUEL_NAME[KC_NFUEL] = { "Coal", "Oil", "Garbage", "Uranium" };
+static const char *const FUEL_NAME[KC_NFUEL] = { "Wood", "Oil", "Garbage", "Uranium" };
 static const uint32_t SEAT_ACCENT[KC_MAX_P] = { 0xf4b04cffu, 0x6a9cf0ffu, 0xf07c98ffu, 0x5cd29affu };
 
 static int owner_of(const kc_state *s, int plant, int *k) {
@@ -133,7 +133,7 @@ static void tray_words(const kc_state *s, int i, bk_tip_text *t) {
   bk_tip_line(t, "%d plant%s (three at most)", kc_nplants(p), kc_nplants(p) == 1 ? "" : "s");
   bk_tip_line(t, "With the fuel held it can light %d of %d %s", kc_can_power(p), p->ncity, p->ncity == 1 ? "city" : "cities");
   bk_tip_line(t, "Its plants could light %d with fuel", kc_capacity(p));
-  bk_tip_line(t, "Fuel: %d coal, %d oil, %d garbage, %d uranium", p->fuel[KC_COAL], p->fuel[KC_OIL], p->fuel[KC_GARBAGE], p->fuel[KC_URANIUM]);
+  bk_tip_line(t, "Fuel: %d wood, %d oil, %d garbage, %d uranium", p->fuel[KC_WOOD], p->fuel[KC_OIL], p->fuel[KC_GARBAGE], p->fuel[KC_URANIUM]);
 }
 static void company_words(const kc_state *s, int i, bk_tip_text *t) {
   const kc_player *p = &s->p[i];
