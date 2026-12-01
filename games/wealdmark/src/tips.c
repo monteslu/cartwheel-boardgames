@@ -145,6 +145,9 @@ static void say_turn(int rot, bk_tip_text *t) {
 }
 static void say_place(int seg, bk_tip_text *t) {
   const wm_state *s = mg_state(T.g);
+  /* a place on the tile just laid: none when no tile is laid this turn (a fading tooltip outlives the warden step, and
+   * describing it then read segment numbers far past the board and hung the game) */
+  if (s->last == 0xff || s->last >= s->nplaced || seg < 0 || seg >= wm_kinds[s->tk[s->last]].nseg) { t->absent = true; return; }
   wm_feature f;
   wm_feature_of(s, s->last, seg, &f);
   char a[96], b[120];

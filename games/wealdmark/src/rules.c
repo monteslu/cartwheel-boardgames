@@ -48,6 +48,7 @@ int wm_bag_left(const wm_state *s) {
 }
 
 int wm_find(const wm_state *s, int g) {
+  if (g < 0 || g >= WM_GSEG) CW_FATAL("wealdmark: segment %d is not on the board (0 to %d)", g, WM_GSEG - 1); /* fail fast, never spin */
   while (s->parent[g] != g) g = s->parent[g];
   return g;
 }
