@@ -55,7 +55,20 @@ static struct {
   cw_sound snd_step, snd_buy, snd_chime, snd_thud;
   bool sound_ok;
   cw_rect line_r; /* the line over the hand, as last drawn (stage units) */
+  /* highlights, lifts and dimming eased per slot (no hard on/off: a CPU's cursor hops quickly, and a highlight that
+   * snapped on and off with it strobed; tests/sunpeaktrail-flash.mjs) */
+  struct { int type, z, who; float x, w, alpha, hot, pay, dim; bool live, want; } slot[32]; /* the hand as drawn */
+  float mkt_hot[SP_MARKET], mkt_dim[SP_MARKET], res_hot[16], res_dim[16];
+  float plate_hot[8], plates_a;
+  float reach_a[SP_MAX_HEX], look_a[SP_MAX_HEX], hover_a, ghost_a; /* the map's rings and the ghost grow and shrink */
+  int hover_at, ghost_at;
 } V;
+
+/* ease v toward to: about a quarter second to swell or fade, never a jump */
+static float glide(float *v, float to, float dt) {
+  *v += (to - *v) * (1 - expf(-dt * 9.0f));
+  return *v;
+}
 
 #define LOOK_F 6
 static float look_hex[SP_MAX_HEX * LOOK_F];
@@ -246,6 +259,7 @@ void view_init(cw_tree *t, tg_game *g) {
   }
   t3_release(dg);
   V.map_shown = -1;
+  V.hover_at = V.ghost_at = -1;
   cw_debug_f32_array("sunpeaktrail.hex_px", look_hex, SP_MAX_HEX * LOOK_F);
   cw_debug_i32("sunpeaktrail.map_tris", &look_map_tris);
   cw_debug_i32("sunpeaktrail.map_draws", &look_map_draws);
@@ -261,6 +275,9 @@ static void apply_map(int map) {
   for (int i = 0; i < SP_MAX_HEX; i++) show(V.ring[i], false), show(V.look[i], false);
   show(V.hover, false);
   V.map_shown = map;
+  memset(V.reach_a, 0, sizeof V.reach_a), memset(V.look_a, 0, sizeof V.look_a);
+  V.hover_a = V.ghost_a = 0, V.hover_at = V.ghost_at = -1;
+  memset(V.slot, 0, sizeof V.slot);
 }
 
 void view_start(const tg_game *g) {
@@ -270,6 +287,8 @@ void view_start(const tg_game *g) {
   memset(V.hops, 0, sizeof V.hops);
   V.players = 0;
   V.beat_seen = g->beat.serial;
+  memset(V.reach_a, 0, sizeof V.reach_a), memset(V.look_a, 0, sizeof V.look_a);
+  V.hover_a = V.ghost_a = 0, V.hover_at = V.ghost_at = -1;
   V.banner[0] = 0;
   bk_deltas_init(&V.deltas);
 }
@@ -507,18 +526,24 @@ void view_update(const tg_game *g, float dt) {
       if (g->target[i].kind == TG_HEX) reach[g->target[i].value] = true;
   }
   int hh = live ? hover_hex(g) : -1;
+  /* each ring grows in and shrinks away over a quarter second, never snapping on or off (a CPU's cursor hops across
+   * the hand several times a second, and the reach it shows came and went with it: tests/sunpeaktrail-flash.mjs) */
   for (int i = 0; i < SP_MAX_HEX; i++) {
     bool r = i < m->nhex && reach[i], l = i < m->nhex && look[i] && !reach[i];
-    show(V.ring[i], r), show(V.look[i], l);
-    if (!r && !l) continue;
+    float ra = glide(&V.reach_a[i], r ? 1.0f : 0.0f, dt), la = glide(&V.look_a[i], l ? 1.0f : 0.0f, dt);
+    show(V.ring[i], i < m->nhex && ra > 0.02f), show(V.look[i], i < m->nhex && la > 0.02f);
+    if (i >= m->nhex || (ra <= 0.02f && la <= 0.02f)) continue;
     t3_vec3 p = ly_hex(m, i);
-    cw_node3d_set_position(r ? V.ring[i] : V.look[i], v3(p.x, p.y + 0.02f, p.z));
+    cw_node3d_set_position(V.ring[i], v3(p.x, p.y + 0.02f, p.z)), cw_node3d_set_scale(V.ring[i], v3(ra, 1, ra));
+    cw_node3d_set_position(V.look[i], v3(p.x, p.y + 0.02f, p.z)), cw_node3d_set_scale(V.look[i], v3(la, 1, la));
   }
   look_fill(g, m, reach, look, hh);
-  show(V.hover, hh >= 0);
-  if (hh >= 0) {
-    t3_vec3 p = ly_hex(m, hh);
-    cw_node3d_set_position(V.hover, v3(p.x, p.y + 0.03f, p.z));
+  if (hh != V.hover_at && hh >= 0) V.hover_a = 0, V.hover_at = hh;
+  float ha = glide(&V.hover_a, hh >= 0 ? 1.0f : 0.0f, dt);
+  show(V.hover, V.hover_at >= 0 && V.hover_at < m->nhex && ha > 0.02f);
+  if (V.hover_at >= 0 && V.hover_at < m->nhex) {
+    t3_vec3 p = ly_hex(m, V.hover_at);
+    cw_node3d_set_position(V.hover, v3(p.x, p.y + 0.03f, p.z)), cw_node3d_set_scale(V.hover, v3(1.08f * ha, 1, 1.08f * ha));
   }
   float pulse = 0.65f + 0.25f * sinf(V.time * 3.2f);
   V.ring_reach->opacity = pulse;
@@ -526,12 +551,17 @@ void view_update(const tg_game *g, float dt) {
   bk_move pv = live ? tg_preview(g) : BK_MOVE_NONE;
   int pk = bk_move_field(pv, 0);
   bool ghost = pv != BK_MOVE_NONE && (pk == M_MOVE || pk == M_GUIDE || pk == M_ENTER) && (person || g->fast);
-  show(V.ghost, ghost);
+  int gdest = ghost ? (pk == M_ENTER ? bk_move_field(pv, 1) : bk_move_field(pv, 2)) : -1;
+  if (gdest >= 0 && gdest != V.ghost_at) V.ghost_a = 0, V.ghost_at = gdest; /* a new place: it grows in there */
+  float ga = glide(&V.ghost_a, ghost ? 1.0f : 0.0f, dt);
+  show(V.ghost, ga > 0.02f && V.ghost_at >= 0 && V.ghost_at < m->nhex);
+  if (V.ghost_at >= 0 && V.ghost_at < m->nhex) {
+    cw_node3d_set_position(V.ghost, ly_hex(m, V.ghost_at));
+    cw_node3d_set_scale(V.ghost, v3(1.4f * ga, 1.4f * ga, 1.4f * ga)); /* make_pawn's scale, grown in */
+  }
   int nd = 0;
   if (ghost) {
-    int dest = pk == M_ENTER ? bk_move_field(pv, 1) : bk_move_field(pv, 2);
-    t3_vec3 d = ly_hex(m, dest);
-    cw_node3d_set_position(V.ghost, d);
+    int dest = gdest;
     uint8_t path[24];
     int n = pk == M_MOVE ? sp_path(s, bk_move_field(pv, 1), bk_move_field(pv, 3), dest, path, 24) : 0;
     t3_vec3 prev = ly_hex(m, s->pos[s->cur]);
@@ -541,6 +571,7 @@ void view_update(const tg_game *g, float dt) {
         float f = (float)k / 3.0f;
         float bounce = 0.08f * sinf(V.time * 5.0f - (float)(nd) * 0.7f);
         cw_node3d_set_position(V.dot[nd], v3(prev.x + (q.x - prev.x) * f, fmaxf(prev.y, q.y) + 0.12f + fmaxf(0, bounce), prev.z + (q.z - prev.z) * f));
+        cw_node3d_set_scale(V.dot[nd], v3(ga, ga, ga));
         show(V.dot[nd++], true);
       }
       prev = q;
@@ -555,11 +586,11 @@ int view_moving(void) { return V.moving; }
 /* ── HUD: cards ──────────────────────────────────────────────────────── */
 
 /* a card face: the kind's colour band, the icon, the strength big, the name, the price in the market */
-static void card_face(int t, float x, float y, float w, float h, float a, bool hot, int price, int left) {
+static void card_face(int t, float x, float y, float w, float h, float a, float hot, int price, int left) {
   const sp_card *c = &SP_CARDS[t];
   cw_color band = with_a(rgba(kind_rgba(t)), a);
   x = roundf(x), y = roundf(y);
-  if (hot) cw_r2d_round_rect((cw_rect){ x - 5, y - 5, w + 10, h + 10 }, 12, 6, cw_rgba(1, 0.86f, 0.45f, 0.95f * a));
+  if (hot > 0.01f) cw_r2d_round_rect((cw_rect){ x - 5, y - 5, w + 10, h + 10 }, 12, 6, cw_rgba(1, 0.86f, 0.45f, 0.95f * a * hot));
   cw_r2d_round_rect((cw_rect){ x, y, w, h }, 9, 6, with_a(cw_hex(0xf6efdcff), a));
   cw_r2d_round_rect((cw_rect){ x, y, w, h * 0.2f }, 9, 6, band);
   cw_r2d_rect((cw_rect){ x, y + h * 0.12f, w, h * 0.08f }, band);
@@ -607,7 +638,7 @@ void view_card_close(int t, cw_rect r, int price, int left) {
   float k = r.w / LY_CARD_W;
   cw_xform2d st = { k, 0, 0, k, r.x, r.y };
   cw_r2d_set_transform(&st);
-  card_face(t, 0, 0, LY_CARD_W, LY_CARD_H, 1, false, price, left);
+  card_face(t, 0, 0, LY_CARD_W, LY_CARD_H, 1, 0, price, left);
   cw_xform2d id = cw_xform2d_identity();
   cw_r2d_set_transform(&id);
 }
@@ -625,7 +656,7 @@ static bool target_on(const tg_game *g, int kind, int value, int extra, int *ind
   return false;
 }
 
-static void hud_market(const tg_game *g, float u, bool choosing) {
+static void hud_market(const tg_game *g, float u, bool choosing, float dt) {
   const sp_state *s = &g->shown;
   (void)u;
   panel(LY_MKT_X - 10, 56, 2 * LY_MKT_W + LY_MKT_GAP + 20, 650, 1);
@@ -643,8 +674,8 @@ static void hud_market(const tg_game *g, float u, bool choosing) {
     }
     int idx;
     bool on = target_on(g, TG_MARKET, t, i, &idx);
-    float a = !choosing || on ? 1.0f : 0.75f;
-    card_face(t, x, y, LY_MKT_W, LY_MKT_H, a, choosing && idx >= 0 && idx == cur, SP_CARDS[t].cost, s->stock[t]);
+    float a = glide(&V.mkt_dim[i], !choosing || on ? 1.0f : 0.75f, dt);
+    card_face(t, x, y, LY_MKT_W, LY_MKT_H, a, glide(&V.mkt_hot[i], choosing && idx >= 0 && idx == cur ? 1.0f : 0.0f, dt), SP_CARDS[t].cost, s->stock[t]);
   }
   bool open = sp_reserve_open(s);
   text(open ? "Reserve: open to buy" : "Reserve: opens on a sell-out", LY_MKT_X + LY_MKT_W + LY_MKT_GAP * 0.5f, LY_RES_Y - 27, 17,
@@ -658,9 +689,9 @@ static void hud_market(const tg_game *g, float u, bool choosing) {
     float x = ly_res_x(r), y = ly_res_y(r);
     int idx;
     bool on = target_on(g, TG_RESERVE, t, 0, &idx);
-    bool hot = choosing && idx >= 0 && idx == cur;
-    float a = open ? (on || !choosing ? 1.0f : 0.8f) : 0.8f;
-    if (hot) cw_r2d_round_rect((cw_rect){ x - 4, y - 4, LY_MKT_W + 8, LY_RES_H + 8 }, 8, 6, cw_rgba(1, 0.86f, 0.45f, 0.95f));
+    float hot = r < 16 ? glide(&V.res_hot[r], choosing && idx >= 0 && idx == cur ? 1.0f : 0.0f, dt) : 0;
+    float a = r < 16 ? glide(&V.res_dim[r], open ? (on || !choosing ? 1.0f : 0.8f) : 0.8f, dt) : 0.8f;
+    if (hot > 0.01f) cw_r2d_round_rect((cw_rect){ x - 4, y - 4, LY_MKT_W + 8, LY_RES_H + 8 }, 8, 6, cw_rgba(1, 0.86f, 0.45f, 0.95f * hot));
     cw_r2d_round_rect((cw_rect){ x, y, LY_MKT_W, LY_RES_H }, 6, 6, with_a(cw_hex(0xf6efdcff), a));
     cw_r2d_round_rect((cw_rect){ x, y, 6, LY_RES_H }, 3, 3, with_a(rgba(kind_rgba(t)), a));
     icon(card_icon(t), x + 17, y + LY_RES_H * 0.5f, 22, a);
@@ -677,7 +708,11 @@ static void hud_market(const tg_game *g, float u, bool choosing) {
 }
 
 /* the hand of the explorer to move (and the finds beside it), the cards a buy would spend marked */
-static void hud_hand(const tg_game *g, float u) {
+/* The hand as drawn: each card a slot that slides to its place and fades in when it comes and out when it goes
+ * (cards played, drawn, discarded, and the next explorer's hand), a quarter second or so, never popping on or off:
+ * a CPU plays and draws several times a second, and cards that appeared and vanished at once strobed
+ * (tests/sunpeaktrail-flash.mjs). */
+static void hud_hand(const tg_game *g, float u, float dt) {
   const sp_state *s = &g->shown;
   (void)u;
   int p = s->cur;
@@ -689,11 +724,24 @@ static void hud_hand(const tg_game *g, float u) {
   int i = 0, cur_i = tg_cursor(g);
   bool chosen_drawn = false;
   bool choosing = !tg_busy(g) && !g->dirty && !g->over;
+  for (int k = 0; k < 32; k++) V.slot[k].want = false;
   for (int z = 0; z < 2; z++)
     for (int t = 0; t < SP_NCARDS; t++) {
       int c = s->zone[p][z ? Z_TRAY : Z_HAND][t];
       for (int k = 0; k < c; k++, i++) {
-        float w = ly_hand_w(count), x = ly_hand_x(i, count), y = LY_HAND_Y;
+        float w = ly_hand_w(count), x = ly_hand_x(i, count);
+        /* its slot: the same card of the same explorer already shown, else a free one (it fades in where it lands) */
+        int sl = -1;
+        for (int q = 0; q < 32 && sl < 0; q++)
+          if (V.slot[q].live && !V.slot[q].want && V.slot[q].type == t && V.slot[q].z == z && V.slot[q].who == p) sl = q;
+        for (int q = 0; q < 32 && sl < 0; q++)
+          if (!V.slot[q].live) {
+            sl = q;
+            V.slot[q].live = true, V.slot[q].type = t, V.slot[q].z = z, V.slot[q].who = p, V.slot[q].x = x, V.slot[q].w = w;
+            V.slot[q].alpha = V.slot[q].hot = V.slot[q].pay = 0, V.slot[q].dim = 1;
+          }
+        if (sl < 0) continue;
+        V.slot[sl].want = true;
         int ti = -1;
         for (int j = 0, seen = 0; j < g->ntargets; j++)
           if (g->target[j].kind == TG_CARD) {
@@ -704,35 +752,51 @@ static void hud_hand(const tg_game *g, float u) {
         bool hot = choosing && ti >= 0 && ti == cur_i;
         bool spend = paying && (z ? pay_t[t] : pay_h[t]) > 0;
         if (spend) { if (z) pay_t[t]--; else pay_h[t]--; }
-        float lift = hot ? 14 : spend ? 8 : 0;
-        float a = !choosing || on || g->mode == UI_DEST ? 1.0f : 0.75f;
         bool picked = g->mode == UI_DEST && t == g->chosen && z == g->chosen_tray && !chosen_drawn;
         if (picked) chosen_drawn = true;
-        if (g->mode == UI_DEST && !picked) a = 0.7f;
-        card_face(t, x, y - lift, w, LY_CARD_H, a, hot || picked, 0, 0);
-        if (spend) {
-          cw_r2d_round_rect((cw_rect){ x + 4, y - lift + LY_CARD_H * 0.62f, w - 8, 24 }, 6, 4, cw_rgba(0.95f, 0.75f, 0.2f, 0.95f));
-          text("pays", x + w * 0.5f, y - lift + LY_CARD_H * 0.62f + 1, 17, cw_hex(0x2a1a08ff), CW_ALIGN_CENTER);
-        }
-        if (z && k == 0) text("find", x + w * 0.5f, y - 22, 15, cw_hex(0x9ae8ffff), CW_ALIGN_CENTER);
+        float a0 = !choosing || on || g->mode == UI_DEST ? 1.0f : 0.75f;
+        if (g->mode == UI_DEST && !picked) a0 = 0.7f;
+        glide(&V.slot[sl].hot, hot || picked ? 1.0f : 0.0f, dt), glide(&V.slot[sl].pay, spend ? 1.0f : 0.0f, dt), glide(&V.slot[sl].dim, a0, dt);
+        glide(&V.slot[sl].x, x, dt), glide(&V.slot[sl].w, w, dt);
       }
+    }
+  /* draw: the cards leaving first (under), then the hand */
+  for (int pass = 0; pass < 2; pass++)
+    for (int q = 0; q < 32; q++) {
+      if (!V.slot[q].live || V.slot[q].want != (pass == 1)) continue;
+      float al = V.slot[q].alpha += ((V.slot[q].want ? 1.0f : 0.0f) - V.slot[q].alpha) * (1 - expf(-dt * 7.0f));
+      if (!V.slot[q].want && al < 0.01f) { V.slot[q].live = false; continue; }
+      float x = V.slot[q].x, w = V.slot[q].w, hv = V.slot[q].hot, pv = V.slot[q].pay, y = LY_HAND_Y;
+      float lift = 14 * hv + 8 * pv * (1 - hv) - 18 * (1 - al); /* it rises in and sinks away */
+      card_face(V.slot[q].type, x, y - lift, w, LY_CARD_H, V.slot[q].dim * al, hv * al, 0, 0);
+      if (pv * al > 0.01f) {
+        cw_r2d_round_rect((cw_rect){ x + 4, y - lift + LY_CARD_H * 0.62f, w - 8, 24 }, 6, 4, cw_rgba(0.95f, 0.75f, 0.2f, 0.95f * pv * al));
+        text("pays", x + w * 0.5f, y - lift + LY_CARD_H * 0.62f + 1, 17, cw_rgba(0.16f, 0.1f, 0.03f, pv * al), CW_ALIGN_CENTER);
+      }
+      if (V.slot[q].z) text("find", x + w * 0.5f, y - 22, 15, cw_rgba(0.6f, 0.91f, 1, al), CW_ALIGN_CENTER);
     }
   if (!count) text("no cards left this turn", LY_HAND_CX, LY_HAND_Y + 50, 18, cw_hex(0xe0d8c8ff), CW_ALIGN_CENTER);
 }
 
-static void hud_plates(const tg_game *g) {
+static void hud_plates(const tg_game *g, float dt) {
   int cur = tg_cursor(g);
+  /* the plates fade in and out with the turn's choosing (busy beats come and go several times a second) */
+  float pa = glide(&V.plates_a, !tg_busy(g) && !g->dirty ? 1.0f : 0.0f, dt);
+  if (pa < 0.01f) return;
   for (int i = 0; i < g->ntargets; i++) {
     const tg_target *t = &g->target[i];
     if (t->kind != TG_PLATE) continue;
     const char *lab = t->value == PL_END ? "End turn" : t->value == PL_KEEP ? "Keep hand, end" : t->value == PL_BACK ? "Back" : "Done";
     cw_vec2 at = tg_unstage(g, t->at);
     float x = at.x - LY_PLATE_W * 0.5f, y = at.y - LY_PLATE_H * 0.5f;
-    bool hot = i == cur && !tg_busy(g);
-    cw_color fill = hot ? cw_rgba(0.98f, 0.86f, 0.5f, 0.97f) : t->on ? cw_rgba(0.12f, 0.1f, 0.07f, 0.92f) : cw_rgba(0.12f, 0.1f, 0.07f, 0.5f);
+    float hv = glide(&V.plate_hot[t->value & 7], i == cur && !tg_busy(g) ? 1.0f : 0.0f, dt);
+    cw_color base = t->on ? cw_rgba(0.12f, 0.1f, 0.07f, 0.92f) : cw_rgba(0.12f, 0.1f, 0.07f, 0.5f), lit = cw_rgba(0.98f, 0.86f, 0.5f, 0.97f);
+    cw_color fill = cw_rgba(base.r + (lit.r - base.r) * hv, base.g + (lit.g - base.g) * hv, base.b + (lit.b - base.b) * hv, (base.a + (lit.a - base.a) * hv) * pa);
     cw_r2d_round_rect((cw_rect){ x, y, LY_PLATE_W, LY_PLATE_H }, 10, 6, fill);
-    cw_r2d_round_rect_lines((cw_rect){ x, y, LY_PLATE_W, LY_PLATE_H }, 10, 2, 6, cw_rgba(0.9f, 0.75f, 0.45f, t->on ? 0.8f : 0.3f));
-    text(lab, at.x, at.y - 11, 18, hot ? cw_hex(0x1c1408ff) : t->on ? cw_hex(0xf6efdcff) : cw_hex(0x8a8070ff), CW_ALIGN_CENTER);
+    cw_r2d_round_rect_lines((cw_rect){ x, y, LY_PLATE_W, LY_PLATE_H }, 10, 2, 6, cw_rgba(0.9f, 0.75f, 0.45f, (t->on ? 0.8f : 0.3f) * pa));
+    cw_color dark = cw_hex(0x1c1408ff), light = t->on ? cw_hex(0xf6efdcff) : cw_hex(0x8a8070ff);
+    cw_color ink = cw_rgba(light.r + (dark.r - light.r) * hv, light.g + (dark.g - light.g) * hv, light.b + (dark.b - light.b) * hv, pa);
+    text(lab, at.x, at.y - 11, 18, ink, CW_ALIGN_CENTER);
   }
 }
 
@@ -1169,7 +1233,6 @@ static void hud_minimap(const tg_game *g) {
 }
 
 void view_hud(const tg_game *g, float dt) {
-  (void)dt;
   cw_vec2 sz = { LY_CANVAS_W, LY_CANVAS_H }; /* drawn on the stage: main.c sets the transform */
   float u = 1;
   if (g->mode == UI_SETUP) {
@@ -1181,13 +1244,11 @@ void view_hud(const tg_game *g, float dt) {
     hud_minimap(g);
     bool person = g->turn >= 0 && !tg_cpu(g, g->turn);
     bool choosing = !g->over && !tg_busy(g) && !g->dirty && g->mode == UI_HAND;
-    hud_market(g, u, choosing);
+    hud_market(g, u, choosing, dt);
     if (!g->over) {
-      hud_hand(g, u);
-      if (!tg_busy(g) && !g->dirty) {
-        hud_plates(g);
-        if (person) hud_line(g);
-      }
+      hud_hand(g, u, dt);
+      hud_plates(g, dt);
+      if (!tg_busy(g) && !g->dirty && person) hud_line(g);
       if (!person || tg_busy(g)) {
         char who[96], nm[32];
         const char *what = s->phase == PH_PAY ? "pays for the way" : "is on the move";

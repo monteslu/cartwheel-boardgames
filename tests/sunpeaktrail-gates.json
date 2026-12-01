@@ -157,5 +157,10 @@
       "bk.tip_rules_ok": 1
     },
     "note": "every card type, and every card face on the table (hand, finds, market, reserve, a cave top find), says its rule in words in its tooltip and close look, built from the card table the rules read: the terrain and strength, the coins, or what an action draws, removes or moves, with every number. Control: the Local Guide card loses its rule words, which must fail"
+  },
+  {
+    "name": "sunpeaktrail-flash",
+    "script": "tests/sunpeaktrail-flash.mjs",
+    "note": "romdev, GL and WebGPU: twenty seconds of the self-playing cart (CPU cursors hopping across the hand, the market and the plates, cards played and drawn, the reach on the map) checked frame by frame against the photosensitive flash rules (the engine flash-check) held to 2 flashes a second, whose 8 Hz strobe control must fail"
   }
 ]
