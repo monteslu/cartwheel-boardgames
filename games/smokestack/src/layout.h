@@ -84,7 +84,7 @@ static inline int rl_opt_count(int phase) {
 }
 static inline t3_vec3 rl_act_at(int map, int a) {
   cw_vec2 h = rl_board_half(map);
-  float x = -0.9f + h.x + 1.05f;
+  float x = -0.9f + h.x + 1.5f; /* clear of the board's rim: at 1.05 the lower cards' titles ran under it */
   return (t3_vec3){ x, 0.03f, -h.y + 0.4f + (2 * h.y - 0.3f) * (float)a / (RL_ACTIONS - 1) };
 }
 
