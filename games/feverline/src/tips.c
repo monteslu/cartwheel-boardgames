@@ -353,5 +353,20 @@ void fv_tips_draw(const tg_game *g, float dt, bool covered) {
   bool person = me >= 0 && g->turn >= 0 && !tg_role_cpu(g, g->turn);
   if (FV_TIPGEO.choice.w > 0) bk_tip_keepout(TIP, FV_TIPGEO.choice);
   if (person && FV_TIPGEO.agent[me].w > 0) bk_tip_keepout(TIP, FV_TIPGEO.agent[me]);
+  /* every stack of cubes and its count badge: the box never hides how many cubes a city holds (the box beside a
+   * city covered the stacks of the next one). More stacks than keep-outs left: the nearest the cursor's target */
+  int ns = FV_TIPGEO.nstack, order[FV_NCITY * FV_NCOL], room = BK_TIP_KEEPOUTS_MAX - 2;
+  float dist[FV_NCITY * FV_NCOL];
+  int ct = tg_cursor(g);
+  cw_vec2 fp = ct >= 0 && ct < g->ntargets ? view_to_screen(g->target[ct].at) : cw_v2(cw_r2d_canvas_size().x * 0.5f, cw_r2d_canvas_size().y * 0.5f);
+  for (int k = 0; k < ns; k++) {
+    cw_rect r = FV_TIPGEO.stack[k];
+    float dx = r.x + r.w * 0.5f - fp.x, dy = r.y + r.h * 0.5f - fp.y;
+    dist[k] = dx * dx + dy * dy, order[k] = k;
+  }
+  if (ns > room)
+    for (int i = 1; i < ns; i++) /* insertion sort, nearest first */
+      for (int j = i; j > 0 && dist[order[j]] < dist[order[j - 1]]; j--) { int t = order[j]; order[j] = order[j - 1], order[j - 1] = t; }
+  for (int k = 0; k < ns && k < room; k++) bk_tip_keepout(TIP, FV_TIPGEO.stack[order[k]]);
   bk_tip_draw(TIP, g->sel, person ? tg_input_seat(g) : -1, dt);
 }

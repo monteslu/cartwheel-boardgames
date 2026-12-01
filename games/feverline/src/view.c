@@ -88,6 +88,9 @@ static struct {
   /* the city names as drawn this frame (a badge keeps off them) and how many badges still cover a name or another badge */
   cw_rect label[FV_NCITY];
   int32_t badge_hits;
+  /* what the person's or computer's line under the map covers: cities (the dot and the name) and stacks; and the stacks
+   * that another city's name covers */
+  int32_t prompt_hits, stack_cover, stack_cover_at;
   /* 2D */
   cw_texture art;
   int roles;
@@ -566,6 +569,9 @@ void view_init(cw_tree *t) {
   t3_release(tor), t3_release(mk);
   cw_debug_field("feverline.stacks", V.stack_px, CW_DBG_F32, FV_NCITY * FV_NCOL * 9);
   cw_debug_i32("feverline.badge_hits", &V.badge_hits);
+  cw_debug_i32("feverline.prompt_hits", &V.prompt_hits);
+  cw_debug_i32("feverline.stack_cover", &V.stack_cover);
+  cw_debug_i32("feverline.stack_cover_at", &V.stack_cover_at); /* the first stack a name covers: city * 4 + fever, -1 none */
   V.snd_tick = synth(0);
   V.snd_drop = synth(1);
   V.snd_chime = synth(2);
@@ -1066,11 +1072,13 @@ static void hud_top(const tg_game *g, float u) {
 /* a count badge over each stack of cubes: the number in the fever's colour on a dark plate (over 4.5:1 for every
  * fever), so a stack's size reads at a glance from the couch; feverline.stacks says where each one is drawn */
 static bool hits(cw_rect a, cw_rect b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
-static void hud_counts(const fv_state *s, float u) {
+/* each stack's cubes as a box on screen (its eight corners and its badge's place; w 0: no stack), before the names and badges, which keep off
+ * them; feverline.stacks gets each one's count, foot and top */
+static cw_rect CUBE_R[FV_NCITY * FV_NCOL];
+static int STACK_ID[FV_NCITY * FV_NCOL]; /* FV_TIPGEO.stack[k] is city * 4 + fever STACK_ID[k] */
+static void stack_cubes(const fv_state *s, float u) {
   memset(V.stack_px, 0, sizeof V.stack_px);
-  cw_rect placed[FV_NCITY * FV_NCOL];
-  int np = 0;
-  V.badge_hits = 0;
+  memset(CUBE_R, 0, sizeof CUBE_R);
   for (int i = 0; i < FV_N; i++)
     for (int c = 0; c < FV_NCOL; c++) {
       int n = s->cubes[i][c];
@@ -1080,6 +1088,42 @@ static void hud_counts(const fv_state *s, float u) {
       foot.y = LY_BOARD_Y, top.y += (V.cube_plain ? LY_CUBE_PLAIN : LY_CUBE) * 0.5f;
       cw_vec2 a = view_to_screen(foot), b = view_to_screen(top);
       o[0] = (float)n, o[1] = a.x, o[2] = a.y, o[3] = b.x, o[4] = b.y;
+      float hc = (V.cube_plain ? LY_CUBE_PLAIN : LY_CUBE) * 0.5f, x0 = INFINITY, y0 = INFINITY, x1 = -INFINITY, y1 = -INFINITY;
+      for (int k = 0; k < 8; k++) {
+        cw_vec2 q = view_to_screen((t3_vec3){ foot.x + (k & 1 ? hc : -hc), k & 4 ? top.y : foot.y, foot.z + (k & 2 ? hc : -hc) });
+        x0 = fminf(x0, q.x), y0 = fminf(y0, q.y), x1 = fmaxf(x1, q.x), y1 = fmaxf(y1, q.y);
+      }
+      /* with the badge's own place over the top (a name keeps off it, so the badge stays on its stack) */
+      if (!V.cube_plain) x0 = fminf(x0, b.x - 7.5f * u), x1 = fmaxf(x1, b.x + 7.5f * u), y0 = fminf(y0, b.y - 22 * u);
+      CUBE_R[i * FV_NCOL + c] = (cw_rect){ x0, y0, x1 - x0, y1 - y0 };
+    }
+}
+static bool on_cubes(cw_rect r, int skip) {
+  for (int k = 0; k < FV_N * FV_NCOL; k++)
+    if (k != skip && CUBE_R[k].w > 0 && hits(r, CUBE_R[k])) return true;
+  return false;
+}
+
+static void hud_counts(const fv_state *s, float u) {
+  cw_rect placed[FV_NCITY * FV_NCOL];
+  int np = 0;
+  V.badge_hits = 0;
+  for (int i = 0; i < FV_N; i++)
+    for (int c = 0; c < FV_NCOL; c++) {
+      int n = s->cubes[i][c];
+      if (!n) continue;
+      float *o = &V.stack_px[(i * FV_NCOL + c) * 9];
+      cw_vec2 b = cw_v2(o[3], o[4]);
+      /* the stack with its badge: the tooltip keeps off it (tips.c) */
+      STACK_ID[FV_TIPGEO.nstack] = i * FV_NCOL + c;
+      cw_rect *sr = &FV_TIPGEO.stack[FV_TIPGEO.nstack++];
+      t3_vec3 f0 = ly_cube_at(i, c, 0, V.cube_plain), f1 = ly_cube_at(i, c, n - 1, V.cube_plain);
+      float hc = (V.cube_plain ? LY_CUBE_PLAIN : LY_CUBE) * 0.5f, x0 = INFINITY, y0 = INFINITY, x1 = -INFINITY, y1 = -INFINITY;
+      for (int k = 0; k < 8; k++) { /* the cubes alone; the badge as drawn joins below */
+        cw_vec2 q = view_to_screen((t3_vec3){ f0.x + (k & 1 ? hc : -hc), k & 4 ? f1.y + hc : LY_BOARD_Y, f0.z + (k & 2 ? hc : -hc) });
+        x0 = fminf(x0, q.x), y0 = fminf(y0, q.y), x1 = fmaxf(x1, q.x), y1 = fmaxf(y1, q.y);
+      }
+      *sr = (cw_rect){ x0, y0, x1 - x0, y1 - y0 };
       if (V.cube_plain) continue;
       char num[4];
       snprintf(num, sizeof num, "%d", n);
@@ -1096,6 +1140,7 @@ static void hud_counts(const fv_state *s, float u) {
         hit = 0;
         for (int q = 0; q < FV_N && !hit; q++) hit = hits(r, V.label[q]);
         for (int q = 0; q < np && !hit; q++) hit = hits(r, placed[q]);
+        if (!hit) hit = on_cubes(r, i * FV_NCOL + c); /* nor another stack's cubes */
       }
       if (hit) { /* nowhere clear: over the stack as before, counted */
         x = 2 * roundf((b.x - w * 0.5f) * 0.5f), y = 2 * roundf((b.y - h - 2 * u) * 0.5f);
@@ -1106,6 +1151,8 @@ static void hud_counts(const fv_state *s, float u) {
       cw_r2d_round_rect_lines((cw_rect){ x, y, w, h }, 4 * u, 1.5f * u, 4, with_a(rgba(FEVER_RGBA[c]), 0.7f));
       text(num, x + w * 0.5f, y + h * 0.5f - size * 0.62f, size, rgba(FEVER_RGBA[c]), CW_ALIGN_CENTER);
       o[5] = x, o[6] = y, o[7] = w, o[8] = h;
+      float ux = fminf(sr->x, x), uy = fminf(sr->y, y);
+      *sr = (cw_rect){ ux, uy, fmaxf(sr->x + sr->w, x + w) - ux, fmaxf(sr->y + sr->h, y + h) - uy };
     }
 }
 
@@ -1113,6 +1160,7 @@ static void hud_labels(const tg_game *g, float u) {
   const fv_state *s = &g->shown;
   int t = tg_cursor(g);
   int hot = t >= 0 && t < g->ntargets && g->target[t].kind == TG_CITY && !tg_busy(g) ? g->target[t].city : -1;
+  stack_cubes(s, u);
   for (int i = 0; i < FV_N; i++) {
     cw_vec2 p = view_to_screen(v3(FV_CITIES[i].x, LY_BOARD_Y, FV_CITIES[i].z + 0.3f));
     bool big = i == hot;
@@ -1120,8 +1168,22 @@ static void hud_labels(const tg_game *g, float u) {
     for (int c = 0; c < FV_NCOL; c++) most = s->cubes[i][c] > most ? s->cubes[i][c] : most;
     cw_color col = most == 3 ? rgba(0xffb8a0ff) : cw_rgba(0.92f, 0.94f, 0.98f, 0.78f);
     float fs = (big ? 19 : 15) * u, lw = text_w(FV_CITIES[i].name, fs);
-    text(FV_CITIES[i].name, p.x, p.y + 2 * u, fs, big ? rgba(0xfff0c0ff) : col, CW_ALIGN_CENTER);
-    V.label[i] = (cw_rect){ p.x - lw * 0.5f, p.y + 2 * u + fs * 0.12f, lw, fs * 1.02f };
+    /* under the dot; when that covers a stack of cubes (Novosibirsk's name ran over Lahore's stack), slid aside or a
+     * little lower, the first place clear of every stack (and of the names placed before, when one is) */
+    static const float DX[9] = { 0, 0.3f, -0.3f, 0.5f, -0.5f, 0.7f, -0.7f, 0.9f, -0.9f }, DY[3] = { 0, 9, -27 }; /* -27: over the dot */
+    int pick = -1, loose = -1;
+    for (int k = 0; k < 27 && pick < 0; k++) {
+      cw_rect r = { p.x + DX[k % 9] * lw - lw * 0.5f, p.y + (2 + DY[k / 9]) * u + fs * 0.12f, lw, fs * 1.02f };
+      if (on_cubes(r, -1)) continue;
+      bool clash = false;
+      for (int q = 0; q < i && !clash; q++) clash = hits(r, V.label[q]);
+      if (!clash) pick = k;
+      else if (loose < 0) loose = k;
+    }
+    if (pick < 0) pick = loose >= 0 ? loose : 0;
+    float lx = p.x + DX[pick % 9] * lw, ly = p.y + (2 + DY[pick / 9]) * u;
+    text(FV_CITIES[i].name, lx, ly, fs, big ? rgba(0xfff0c0ff) : col, CW_ALIGN_CENTER);
+    V.label[i] = (cw_rect){ lx - lw * 0.5f, ly + fs * 0.12f, lw, fs * 1.02f };
   }
   hud_counts(s, u);
   /* the tracks' and decks' names on the left wing */
@@ -1241,9 +1303,6 @@ static void hud_choice(const tg_game *g, float u) {
     } else if (tt->plate == PL_SHARE_OPEN) snprintf(line, sizeof line, "Share: give or take a card with an agent in this city");
     else if (tt->plate == PL_BACK) snprintf(line, sizeof line, "Back to the map");
   }
-  /* a stack over the agents' panels, on a dark band so it reads over the map: the agent's power, whose move it
-   * is, what the highlighted target does, and the buttons */
-  float top = sz.y - 168 * u, yp = top - 24 * u, yi = yp - 34 * u, yh = yi - 26 * u, yw = yh - 22 * u;
   bool acting = g->turn >= 0 && !g->over && g->mode != UI_SETUP;
   if (!person && acting) { /* a computer's turn: one line under the map (the four-line stack covered its lower edge) */
     char who[260];
@@ -1253,27 +1312,60 @@ static void hud_choice(const tg_game *g, float u) {
     under_line(who, ROLE_RGBA[s->role[g->turn]]);
     return;
   }
-  if (acting) {
+  if (!person) return;
+  const char *pr = g->mode == UI_SETUP ? "{left|right} {up|down} choose    {choose} pick    {how_to_play} how to play"
+                 : g->mode == UI_SHARE ? "{up|down} a card    {choose} share it    {back} back"
+                 : g->mode == UI_DISCARD ? "{up|down} a card    {choose} discard it"
+                                         : "{left|right} {up|down} a city or an action    {choose} do it    {how_to_play} how to play";
+  if (g->mode == UI_SETUP) {
+    cw_prompt_text(font(), pr, tg_input_seat(g), cw_v2(sz.x * 0.5f, sz.y - 194 * u), 16 * u, cw_rgba(1, 1, 1, 0.92f), CW_ALIGN_CENTER);
+    return;
+  }
+  if (cw_test_env("FEVERLINE_TEST_TALL_PROMPT")) { /* the test control: the four-line stack over the map's lower edge, as before */
+    float top = sz.y - 168 * u, yp = top - 24 * u, yi = yp - 34 * u, yh = yi - 26 * u, yw = yh - 22 * u;
     FV_TIPGEO.choice = (cw_rect){ sz.x * 0.5f - 500 * u, yw - 6 * u, 1000 * u, top - yw + 2 * u };
-    cw_r2d_round_rect((cw_rect){ 2 * roundf((sz.x * 0.5f - 500 * u) * 0.5f), 2 * roundf((yw - 6 * u) * 0.5f), 2 * roundf(500 * u), 2 * roundf((top - yw + 2 * u) * 0.5f) },
-                      12 * u, 6, cw_rgba(0.01f, 0.02f, 0.05f, 0.72f));
+    cw_r2d_round_rect(FV_TIPGEO.choice, 12 * u, 6, cw_rgba(0.01f, 0.02f, 0.05f, 0.72f));
     char pw[160];
     snprintf(pw, sizeof pw, "%s: %s", fv_role_name(s->role[g->turn]), fv_role_power(s->role[g->turn]));
     text(pw, sz.x * 0.5f, yw, 16 * u, with_a(rgba(ROLE_RGBA[s->role[g->turn]]), 0.95f), CW_ALIGN_CENTER);
+    if (line[0]) text(line, sz.x * 0.5f, yi, 18 * u, rgba(0xf4f6faff), CW_ALIGN_CENTER);
+    char head[96];
+    snprintf(head, sizeof head, s->phase == FV_PH_DISCARD ? "%s: too many cards" : "%s, your move", fv_role_name(s->role[g->turn]));
+    text(head, sz.x * 0.5f, yh, 18 * u, rgba(ROLE_RGBA[s->role[g->turn]]), CW_ALIGN_CENTER);
+    cw_prompt_text(font(), pr, tg_input_seat(g), cw_v2(sz.x * 0.5f, yp), 16 * u, cw_rgba(1, 1, 1, 0.92f), CW_ALIGN_CENTER);
+    return;
   }
-  if (line[0]) text(line, sz.x * 0.5f, yi, 18 * u, rgba(0xf4f6faff), CW_ALIGN_CENTER);
-  if (person) {
-    const char *pr = g->mode == UI_SETUP ? "{left|right} {up|down} choose    {choose} pick    {how_to_play} how to play"
-                   : g->mode == UI_SHARE ? "{up|down} a card    {choose} share it    {back} back"
-                   : g->mode == UI_DISCARD ? "{up|down} a card    {choose} discard it"
-                                           : "{left|right} {up|down} a city or an action    {choose} do it    {how_to_play} how to play";
-    if (g->mode != UI_SETUP) {
-      char head[96];
-      snprintf(head, sizeof head, s->phase == FV_PH_DISCARD ? "%s: too many cards" : "%s, your move", fv_role_name(s->role[g->turn]));
-      text(head, sz.x * 0.5f, yh, 18 * u, rgba(ROLE_RGBA[s->role[g->turn]]), CW_ALIGN_CENTER);
-    }
-    cw_prompt_text(font(), pr, tg_input_seat(g), cw_v2(sz.x * 0.5f, g->mode == UI_SETUP ? sz.y - 194 * u : yp), 16 * u, cw_rgba(1, 1, 1, 0.92f), CW_ALIGN_CENTER);
+  /* a person's turn: one line under the map like a computer's, never over the map (the four-line stack over the
+   * agents covered the map's bottom row): whose move it is in the agent's colour, what the highlighted target does,
+   * then the buttons. A long line drops the words it can spare (the how to play button is also on the help card) */
+  char head[260];
+  const char *role = fv_role_name(s->role[g->turn]);
+  if (s->phase == FV_PH_DISCARD) snprintf(head, sizeof head, "%s: too many cards", role);
+  else if (line[0]) snprintf(head, sizeof head, "%s, your move: %s", role, line);
+  else snprintf(head, sizeof head, "%s, your move", role);
+  if (s->phase == FV_PH_DISCARD && line[0]) {
+    size_t n = strlen(head);
+    snprintf(head + n, sizeof head - n, ": %s", line);
   }
+  const float fs = 15 * u, gap = 26 * u, room = sz.x - 40 * u - 36 * u;
+  const int seat = tg_input_seat(g);
+  float hw = text_w(head, fs), pw = cw_prompt_text_size(font(), pr, seat, fs).x;
+  if (hw + gap + pw > room && g->mode == UI_MAIN) { /* drop the how to play button */
+    pr = "{left|right} {up|down} a city or an action    {choose} do it";
+    pw = cw_prompt_text_size(font(), pr, seat, fs).x;
+  }
+  if (hw + gap + pw > room && line[0] && s->phase != FV_PH_DISCARD) { /* the target's words alone */
+    snprintf(head, sizeof head, "%s", line);
+    hw = text_w(head, fs);
+  }
+  cw_rect b = under_map_box(g, head, u);
+  float tw = fminf(hw + gap + pw + 36 * u, sz.x - 40 * u);
+  b.x = 2 * roundf((sz.x * 0.5f - tw * 0.5f) * 0.5f), b.w = 2 * roundf(tw * 0.5f);
+  FV_TIPGEO.choice = b;
+  cw_r2d_round_rect(b, 10 * u, 6, cw_rgba(0.01f, 0.02f, 0.05f, 0.86f));
+  float x0 = b.x + 18 * u;
+  text(head, x0, b.y + 2.5f * u, fs, rgba(ROLE_RGBA[s->role[g->turn]]), CW_ALIGN_LEFT);
+  cw_prompt_text(font(), pr, seat, cw_v2(x0 + hw + gap, b.y + 2.5f * u), fs, cw_rgba(1, 1, 1, 0.95f), CW_ALIGN_LEFT);
 }
 
 static void hud_setup(const tg_game *g, float u) {
@@ -1337,6 +1429,24 @@ void view_hud(const tg_game *g, float dt) {
     }
   }
   if (g->match && !g->over) under_line_draw(g, u, dt);
+  /* the measure: what the line under the map covers, what names cover stacks */
+  V.prompt_hits = V.stack_cover = 0, V.stack_cover_at = -1;
+  if (g->match && !g->help) {
+    cw_rect pb = FV_TIPGEO.choice;
+    for (int i = 0; i < FV_N; i++) {
+      cw_vec2 p = view_to_screen(ly_city(i));
+      cw_rect dot = { p.x - 8 * u, p.y - 8 * u, 16 * u, 16 * u };
+      if (pb.w > 0 && (hits(pb, dot) || hits(pb, V.label[i]))) V.prompt_hits++;
+    }
+    for (int k = 0; k < FV_TIPGEO.nstack; k++) {
+      if (pb.w > 0 && hits(pb, FV_TIPGEO.stack[k])) V.prompt_hits++;
+      for (int i = 0; i < FV_N; i++)
+        if (hits(V.label[i], FV_TIPGEO.stack[k])) {
+          if (!V.stack_cover++) V.stack_cover_at = STACK_ID[k];
+          break;
+        }
+    }
+  }
   else UL.asked = false, UL.a = 0;
   fv_tips_draw(g, dt, g->help || g->mode == UI_SETUP);
   if (g->help) view_help(g, sz, true);

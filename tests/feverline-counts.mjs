@@ -6,7 +6,9 @@
 //     drawn by ImageMagick, must equal the rules' count for that city and fever; the digit is the fever's colour and
 //     its contrast against the plate is measured from the pixels (WCAG, 4.5:1 or more);
 //   - no badge covers a city's name or another badge (feverline.badge_hits 0: a badge in the way of a name moves beside
-//     its stack's top);
+//     its stack's top); no city's name covers a stack (feverline.stack_cover 0); the person's line under the map covers
+//     no city and no stack (feverline.prompt_hits 0; its control, the old four-line stack, FEVERLINE_TEST_TALL_PROMPT=1,
+//     must cover some); the tooltip at the cursor keeps off every stack (a covered stack misreads);
 //   - the cubes themselves: the dark bands across the stack (the spacer and bevels between two cubes) counted along
 //     the stack's axis must give the rules' count too.
 // Where each stack stands on screen comes from the game (feverline.stacks: its foot and top, the badge's box); the
@@ -33,7 +35,7 @@ const OUT = join(ROOT, 'out', 'gate', 'feverline-counts');
 mkdirSync(OUT, { recursive: true });
 const ENV = 'FEVERLINE_SEATS=c1,c1,c1,p FEVERLINE_SETUP=1 FEVERLINE_SEED=5';
 const NCOL = 4, NCITY = 48;
-const RUNS = [{ tag: 'counts', env: ENV }, { tag: 'control', env: `${ENV} FEVERLINE_TEST_PLAIN_CUBES=1` }];
+const RUNS = [{ tag: 'counts', env: ENV }, { tag: 'control', env: `${ENV} FEVERLINE_TEST_PLAIN_CUBES=1 FEVERLINE_TEST_TALL_PROMPT=1` }];
 
 async function capture(gpu, run) {
   const h = await openCart('feverline', { gpu, seed: 1, tag: `counts-${gpu}-${run.tag}` });
@@ -52,7 +54,7 @@ async function capture(gpu, run) {
     st = await h.state();
     const png = join(OUT, `${gpu}-${run.tag}.png`);
     await h.shot(png);
-    const rec = { frame: h.frame, ncity: st['feverline.ncity'], turn: st['feverline.turn'], cubes: st['feverline.city_cubes'], stacks: st['feverline.stacks'], canvasW: st['feverline.canvas_w'], badgeHits: st['feverline.badge_hits'] };
+    const rec = { frame: h.frame, ncity: st['feverline.ncity'], turn: st['feverline.turn'], cubes: st['feverline.city_cubes'], stacks: st['feverline.stacks'], canvasW: st['feverline.canvas_w'], badgeHits: st['feverline.badge_hits'], promptHits: st['feverline.prompt_hits'], stackCover: st['feverline.stack_cover'], stackCoverAt: st['feverline.stack_cover_at'] };
     writeFileSync(join(OUT, `${gpu}-${run.tag}.json`), JSON.stringify(rec));
     console.log(`info ${gpu} ${run.tag}: captured frame ${h.frame} (turn ${rec.turn})`);
   } finally {
@@ -210,7 +212,7 @@ function analyze(gpu, run) {
       }
   });
   writePng(join(OUT, `${gpu}-${run.tag}-crops.png`), cols * CW, rows * CH, sheet);
-  return { total, multi, wrongBadge, wrongCubes, minRatio, minH, lines, badgeHits: rec.badgeHits };
+  return { total, multi, wrongBadge, wrongCubes, minRatio, minH, lines, badgeHits: rec.badgeHits, promptHits: rec.promptHits, stackCover: rec.stackCover, stackCoverAt: rec.stackCoverAt };
 }
 
 let failed = 0;
@@ -225,6 +227,9 @@ for (const gpu of gpusArg(argv)) {
   say(a.minRatio >= 4.5, `${gpu}: the badge digits stand out from their plates at ${a.minRatio.toFixed(2)}:1 or more (WCAG 4.5:1)`);
   say(a.badgeHits === 0, `${gpu}: no badge covers a city's name or another badge (feverline.badge_hits ${a.badgeHits})`);
   say(a.wrongCubes === 0, `${gpu}: every stack of cubes counts out to the rules count from the picture (${a.total - a.wrongCubes} of ${a.total})`);
+  say(a.stackCover === 0, `${gpu}: no city's name covers a stack of cubes (feverline.stack_cover ${a.stackCover}${a.stackCover ? `, first city ${a.stackCoverAt >> 2} fever ${a.stackCoverAt & 3}` : ''})`);
+  say(a.promptHits === 0, `${gpu}: the person's line under the map covers no city and no stack (feverline.prompt_hits ${a.promptHits})`);
+  say(k.promptHits > 0, `CONTROL ${gpu}: the old four-line stack over the map (FEVERLINE_TEST_TALL_PROMPT=1) covers cities or stacks (feverline.prompt_hits ${k.promptHits})`);
   const controlFails = k.wrongBadge > 0 && k.wrongCubes > 0;
   say(controlFails, `CONTROL ${gpu}: plain merged cubes with no badge (FEVERLINE_TEST_PLAIN_CUBES=1) misread: badges ${k.wrongBadge} of ${k.total} wrong, cube counts ${k.wrongCubes} of ${k.total} wrong`);
 }

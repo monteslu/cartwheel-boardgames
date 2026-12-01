@@ -13,7 +13,9 @@ typedef struct fv_tipgeo {
   cw_rect agent[FV_MAX_R];                       /* each agent's panel along the bottom */
   cw_rect hand[FV_MAX_R][FV_TIP_HAND];           /* the city cards' tags in each hand */
   int hand_city[FV_MAX_R][FV_TIP_HAND], nhand[FV_MAX_R];
-  cw_rect choice;                                /* the stack over the agents: power, whose move, the target's words */
+  cw_rect choice;                                /* the line under the map: whose move, the target's words, the buttons */
+  cw_rect stack[FV_NCITY * FV_NCOL];              /* each stack of cubes on the map with its count badge (the tooltip keeps off) */
+  int nstack;
 } fv_tipgeo;
 extern fv_tipgeo FV_TIPGEO;
 

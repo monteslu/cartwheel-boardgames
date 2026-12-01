@@ -71,7 +71,7 @@ extern "C" {
 #define BK_TIP_LINES 6
 #define BK_TIP_REGION 1024  /* things from here up are HUD regions: BK_TIP_REGION + the id given bk_tip_region */
 #define BK_TIP_REGIONS_MAX 512
-#define BK_TIP_KEEPOUTS_MAX 16
+#define BK_TIP_KEEPOUTS_MAX 64
 #define BK_TIP_KINDS_MAX 48
 
 /* Draws a thing's face inside r (canvas px) in the HUD's 2D pass: the same picture the table shows, big. */
