@@ -924,7 +924,7 @@ static void draw_hud(void) {
                      rgba(1, 1, 1, a), CW_ALIGN_CENTER);
     return;
   }
-  bool must_empress = st->turns[side] == 3 && !sw_empress_placed(st, side);
+  bool must_empress = st->turns[side] == SW_EMPRESS_BY - 1 && !sw_empress_placed(st, side);
   if (!human) snprintf(line, sizeof line, "%s is thinking", SIDE_NAME[side]);
   else if (G.m.phase == PH_SELECT) snprintf(line, sizeof line, "%s to play: %s", SIDE_NAME[side], must_empress ? "your Empress must go down now" : "choose a piece");
   else {

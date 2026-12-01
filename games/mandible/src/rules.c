@@ -203,8 +203,8 @@ static void set_add(hex_set *set, cw_axial h) {
   set->h[set->n++] = h;
 }
 
-static void weaver_walk(const sw_state *s, cw_axial at, cw_axial path[4], int depth, hex_set *dest) {
-  if (depth == 3) {
+static void weaver_walk(const sw_state *s, cw_axial at, cw_axial path[SW_WEAVER_STEPS + 1], int depth, hex_set *dest) {
+  if (depth == SW_WEAVER_STEPS) {
     set_add(dest, at);
     return;
   }
@@ -243,7 +243,7 @@ static void piece_moves(sw_state *s, int id, move_list *l) {
     }
     break;
   case SW_WEAVER: {
-    cw_axial path[4] = { from };
+    cw_axial path[SW_WEAVER_STEPS + 1] = { from };
     weaver_walk(s, from, path, 0, &dest);
     break;
   }
@@ -306,7 +306,7 @@ int sw_moves(const sw_state *cs, sw_move *out, int cap) {
   int side = s->to_move;
   cw_axial cells[64];
   int nc = place_cells(s, side, cells, 64);
-  bool must_empress = s->turns[side] == 3 && !sw_empress_placed(s, side);
+  bool must_empress = s->turns[side] == SW_EMPRESS_BY - 1 && !sw_empress_placed(s, side);
   for (int k = 0; k < SW_KINDS; k++) {
     if (must_empress && k != SW_EMPRESS) continue;
     int id = first_in_hand(s, side, k);
@@ -559,3 +559,15 @@ void mandible_level_options(int level, cw_search_options *o) {
   o->max_nodes = nodes[l];
   o->tt_entries = 1 << 16;
 }
+
+/* a kind's move in words (the tooltips): what piece_moves above does for it */
+void sw_kind_rule(int kind, char *out, size_t cap) {
+  switch (kind) {
+  case SW_EMPRESS: snprintf(out, cap, "Moves one step, sliding"); break;
+  case SW_RAM: snprintf(out, cap, "Moves one step any way, and may climb on top of other pieces"); break;
+  case SW_LOCUST: snprintf(out, cap, "Jumps in a straight line over one or more pieces to the next empty space"); break;
+  case SW_WEAVER: snprintf(out, cap, "Moves exactly %d steps around the group, never back onto a space it used", SW_WEAVER_STEPS); break;
+  default: snprintf(out, cap, "Moves any number of steps around the group"); break;
+  }
+}
+int sw_kind_count(int kind) { return kind >= 0 && kind < SW_KINDS ? KIND_COUNT[kind] : 0; }

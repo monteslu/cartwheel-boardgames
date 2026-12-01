@@ -22,13 +22,14 @@
 
 static const char *const TIP_KINDS[] = { "piece", "hand", "choice", "seat", "pressure", NULL };
 static const char *const SIDE[2] = { "Ivory", "Ebony" };
-static const char *const MOVES[SW_KINDS] = {
-  "Moves one step, sliding",
-  "Moves one step any way, and may climb on top of other pieces",
-  "Jumps in a straight line over pieces to the next empty space",
-  "Moves exactly three steps around the group",
-  "Moves any number of steps around the group",
-};
+/* a kind's move in words, from the rules (sw_kind_rule); the rules check's control leaves one kind's out */
+static void kind_rule(int kind, bk_tip_text *t) {
+  char item[16], rule[112];
+  snprintf(item, sizeof item, "kind%d", kind);
+  if (bk_tip_rule_dropped(item)) return;
+  sw_kind_rule(kind, rule, sizeof rule);
+  bk_tip_line(t, "%s", rule);
+}
 
 enum { TH_PICK, TH_PIECE, TH_HAND, TH_SEAT, TH_PRESSURE };
 typedef struct thing { int16_t what, a, b; } thing;
@@ -55,7 +56,7 @@ static void piece_words(int id, bk_tip_text *t) {
   const sw_piece *p = &s->p[id];
   t->kind = "piece";
   bk_tip_title(t, "%s %s", SIDE[p->side], sw_kind_name(p->kind));
-  bk_tip_line(t, "%s", MOVES[p->kind]);
+  kind_rule(p->kind, t);
   if (p->kind == SW_EMPRESS) bk_tip_line(t, "Surrounded on %d of 6 sides: all six and %s loses", sw_empress_pressure(s, p->side), SIDE[p->side]);
   bool covered = false;
   for (int j = 0; j < SW_PIECES; j++) covered |= s->p[j].placed && s->p[j].below == id;
@@ -74,10 +75,10 @@ static void hand_words(int side, int kind, bk_tip_text *t) {
   t->kind = "hand";
   bk_tip_title(t, "%s %s%s in the tray", SIDE[side], sw_kind_name(kind), n == 1 ? "" : "s");
   bk_tip_line(t, n ? "%d left to place" : "None left", n);
-  bk_tip_line(t, "%s", MOVES[kind]);
+  kind_rule(kind, t);
   if (T.m->phase != PH_OVER && side == s->to_move) {
     if (pick_of_src(SRC_HAND + kind) >= 0) bk_tip_line(t, "Pick one up to place it: touching your pieces, none of theirs");
-    else if (n && kind != SW_EMPRESS && s->turns[side] == 3 && !sw_empress_placed(s, side)) bk_tip_line(t, "The Empress must go down this turn");
+    else if (n && kind != SW_EMPRESS && s->turns[side] == SW_EMPRESS_BY - 1 && !sw_empress_placed(s, side)) bk_tip_line(t, "The Empress must go down this turn");
   }
 }
 
@@ -149,13 +150,41 @@ static bool thing_words(thing x, bk_tip_text *t) {
     int side = x.a;
     t->kind = "pressure";
     bk_tip_title(t, "The %s Empress", SIDE[side]);
-    if (!sw_empress_placed(s, side)) bk_tip_line(t, "Not on the table yet: she must go down by the fourth turn");
+    if (!sw_empress_placed(s, side)) bk_tip_line(t, "Not on the table yet: she must go down by turn %d", SW_EMPRESS_BY);
     else bk_tip_line(t, "Surrounded on %d of 6 sides", sw_empress_pressure(s, side));
     bk_tip_line(t, "All six filled, by either side's pieces, and %s loses", SIDE[side]);
     return true;
   }
   default: return false;
   }
+}
+
+/* the rules check (BK_TIP_RULES=1): each kind of piece, on the table and in a tray, says how it moves (the movement
+ * code's own numbers), and the Empress hexes say what surrounds her */
+static void rules_check(void) {
+  bk_tip_rules_reset();
+  static const char *const NEED[SW_KINDS] = { "one step sliding", "one step climb on top", "jumps straight line over", NULL, "any number of steps" };
+  char item[16], need[48];
+  for (int k = 0; k < SW_KINDS; k++) {
+    snprintf(item, sizeof item, "kind%d", k);
+    if (NEED[k]) snprintf(need, sizeof need, "%s", NEED[k]);
+    else snprintf(need, sizeof need, "exactly %d steps", SW_WEAVER_STEPS);
+    bk_tip_text t;
+    memset(&t, 0, sizeof t);
+    hand_words(0, k, &t);
+    bk_tip_rule_expect(&t, item, need);
+    for (int id = 0; id < SW_PIECES; id++)
+      if (T.m->st.p[id].kind == k) {
+        memset(&t, 0, sizeof t);
+        piece_words(id, &t);
+        bk_tip_rule_expect(&t, item, need);
+        break;
+      }
+  }
+  bk_tip_text t;
+  memset(&t, 0, sizeof t);
+  thing_words((thing){ TH_PRESSURE, 0, 0 }, &t);
+  bk_tip_rule_expect(&t, "pressure", "all six loses");
 }
 
 static bool describe(int th, bk_tip_text *t, void *user) {
@@ -189,6 +218,7 @@ void md_tips_hide(float dt) {
 
 void md_tips_draw(const sw_match *m, const md_tips_view *v, float dt) {
   T.m = m;
+  if (bk_tip_rules_on()) rules_check();
   T.nregions = 0;
   const sw_state *s = &m->st;
   cw_vec2 sz = cw_r2d_canvas_size();

@@ -121,6 +121,11 @@ float sw_priority(const sw_state *s, sw_move m);
 
 /* names and labels (our names) */
 const char *sw_kind_name(int kind);
+/* a kind's move in words (from the movement code's own numbers), and how many of it each side has */
+void sw_kind_rule(int kind, char *out, size_t cap);
+int sw_kind_count(int kind);
+#define SW_WEAVER_STEPS 3 /* a Weaver moves exactly this many steps */
+#define SW_EMPRESS_BY 4   /* a side's Empress must be on the table by its turn this */
 
 /* the rules as the kit's bk_game (two seats, undo, the position key as hash, sw_priority ordering) */
 const bk_game *mandible_bk_game(void);

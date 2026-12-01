@@ -114,5 +114,30 @@
       "bk.tip_ok": 1
     },
     "note": "the tooltip sweep (bk_tip.h): through a CPU game every pick and every table and HUD region (pieces, tray stacks, the spaces on offer, the side panels, their tray counts and the Empress hexes) is described every frame, the pointer can rest on each, and every kind of the inventory is seen. No zoom gate: the pieces are carved models with no painted face. Control: the Empress hexes words removed must fail"
+  },
+  {
+    "name": "mandible-tip-rules",
+    "app": "mandible_auto",
+    "frames": 120,
+    "env": {
+      "BK_TIP_RULES": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "kind3"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_rules",
+      "bk.tip_rules_missing",
+      "bk.tip_rules_ok"
+    ],
+    "expect": {
+      "bk.tip_rules_ok": 1
+    },
+    "note": "the rules in words: each kind of piece, on the table and in a tray, says how it moves (sw_kind_rule, beside the movement code and its own step count), and the Empress hexes say all six surrounded loses. Control: the Weaver left without its move words must fail"
   }
 ]
