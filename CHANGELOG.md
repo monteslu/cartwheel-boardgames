@@ -32,7 +32,9 @@ Three new games, so the collection holds thirty, and a polish pass over every ga
 - **Maps and boards:** livelier Saltmark and Worsted maps; Fever Line's cubes have outlines and counts; Kilowatt
   Country burns wood (brown) and oil (black), with clean energy on light green cards.
 - **Fixes:** Vinewright's board face lines up with its worker spots; Hoardwake's news banners stay up long enough to
-  read; overlaps fixed in Bottleworks, Lampline, Worsted, Facet, Northlight Fair and Fever Line.
+  read; overlaps fixed in Bottleworks, Lampline, Worsted, Facet, Northlight Fair and Fever Line; Vinewright's flat
+  cards and boards no longer shade themselves in diagonal stripes; Fever Line's prompt sits clear of the agents'
+  panels; Lantern Harbor's cursor frame goes round the whole lifted job card; Worsted's how-to-play card explains debt.
 
 ## 0.5.0
 
