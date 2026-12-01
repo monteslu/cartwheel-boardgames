@@ -40,8 +40,9 @@ convert -size 3000x720 xc:none -font "$FONT" -pointsize 400 -gravity center \
   -fill "#fff3d0" -stroke "#fff3d0" -strokewidth 4 -annotate +0+0 "Lampline" \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 for i in 0 1 2 3; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
-# the cover: a portrait slice of the board where the trains are thickest, the name across the top
-convert "$OUT/key-0.png" -crop "${COVER_W:-860}x1290+${COVER_X:-1560}+${COVER_Y:-250}" +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
+# the cover: a portrait slice of the board where the trains are thickest, the name across the top over the table and
+# the map's northern edge, clear of the trains
+convert "$OUT/key-0.png" -crop "${COVER_W:-860}x1290+${COVER_X:-1560}+${COVER_Y:-0}" +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -15x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -25x-5 -fill "rgba(0,0,0,0.5)" -draw "rectangle 0,380 1920,700" \

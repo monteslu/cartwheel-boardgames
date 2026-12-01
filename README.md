@@ -312,7 +312,7 @@ and by being the last crew left racing; a crew with no car left rolls boulders d
 
 ### Bottleworks
 
-![Four soda works in round three: bottling carousels turning, robot arms swinging and crate racks on each floor, tiles waiting on the belt above, each works paying out by its meters](docs/screenshots/bottleworks.jpg)
+![Four soda works in round four: bottling carousels, robot arms and crate racks on each floor, an order tile up for auction and tiles waiting on the belt above, each works paying out by its meters](docs/screenshots/bottleworks.jpg)
 Run a soda bottling works for five rounds. Bid crew for your place in line, bring tiles to the market belt, then
 buy bottlers, robot arms, crew bots and crate racks for your floor. Each shift pays for every batch you can both bottle
 and store, less the power you draw at a price that keeps rising; the last round pays double, and the most cash wins.
@@ -353,7 +353,7 @@ players) the round is played out, and the most points wins.
 
 ### Worsted
 
-![Worsted in the railway era with four players: a map of the West Riding from Skipton to Sheffield with mills, works, kilns and pit heads in four colours on the towns' spaces and railways in their owners' colours between them, every hand face up in the panels on the left, the price board and the player's tiles on the right, and Indigo choosing which market a sale goes to](docs/screenshots/worsted.jpg)
+![Worsted in the railway era with four players: a map of the West Riding from Skipton to Sheffield with mills, works, kilns and pit heads in four colours on the towns' spaces and railways in their owners' colours between them, every hand face up in the panels on the left, the price board and the player's tiles on the right, and Indigo choosing the card it pays with](docs/screenshots/worsted.jpg)
 Build mills, works, potteries, collieries, ironworks and breweries in the real towns of the West Riding, join them by
 canal and then by railway, and sell cloth, metal goods and pots to the outside markets, paying for each action with a
 card (every hand is face up). Sold and used-up tiles raise your income; at the end of each era your links score the
