@@ -6,7 +6,8 @@
 // (BK_NO_HUD=1), as scripts/romdev-shot.mjs takes them; the second with TRAMONTANE_TEST_NO_SHIPS=1 (the same frame
 // without the ships), on each GPU (add --gl for GL), through the GPU pool or lock:
 //   node scripts/romdev-shot.mjs build/cart-wgpu/carts/tramontane_auto.wasc 40 out/lead/start.png BK_NO_HUD=1
-//   node scripts/romdev-shot.mjs build/cart-wgpu/carts/tramontane_auto.wasc 40 out/lead/noships.png BK_NO_HUD=1 TRAMONTANE_TEST_NO_SHIPS=1 A pixel belongs to a boat when the two frames differ there by more than a shadow does (a
+//   node scripts/romdev-shot.mjs build/cart-wgpu/carts/tramontane_auto.wasc 40 out/lead/noships.png BK_NO_HUD=1 TRAMONTANE_TEST_NO_SHIPS=1
+// A pixel belongs to a boat when the two frames differ there by more than a shadow does (a
 // shadow only darkens what is under it, keeping its hue). Each home-row square of each fleet is cropped as a column
 // from the near edge of its square up past the tallest mast; per boat: its area (pixels) and its height (rows from the
 // top of the outline to the foot of the plinth).
