@@ -738,7 +738,7 @@ void sv_view_hud(float dt, bool help, const char *const *names) {
   { /* the see-through panels lie on the table (this colour where they sit), and the seats' colours (bk_contrast.h) */
     cw_color seats[SV_MAX_PLAYERS];
     for (int p = 0; p < SV_MAX_PLAYERS; p++) seats[p] = cw_hex((SV_SEAT_RGB[p] << 8) | 0xff);
-    bk_hud_ground(cw_hex(0x331f17ff), seats, SV_MAX_PLAYERS);
+    bk_hud_ground(cw_hex(0x6a4a34ff), seats, SV_MAX_PLAYERS);
   }
   (void)dt;
   if (!SV.g->match) return;
