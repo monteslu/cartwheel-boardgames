@@ -80,6 +80,7 @@ cw_rect sv_hud_round_rect(int i);                        /* hud.c: round tile i 
 void sv_choice_words(const sv_state *s, int seat, bk_move m, char *l1, char *l2, size_t cap); /* hud.c: a choice in words */
 void sv_tips_init(void);                                 /* tips.c: the tooltips (after the game's actions) */
 void sv_tips_draw(float dt, bool covered);               /* tips.c: in the HUD pass, last */
+bool sv_tips_says_choice(int target);                    /* tips.c: the tooltip up now says that target's choice in words */
 cw_vec2 sv_hud_vp_point(int seat);                        /* hud.c: where a seat's points sit on the canvas */
 cw_vec2 sv_hud_bowl_point(int seat, int bowl);            /* hud.c: the centre of a seat's bowl */
 

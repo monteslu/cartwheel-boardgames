@@ -851,7 +851,10 @@ void sv_view_hud(float dt, bool help, const char *const *names) {
       snprintf(l1, sizeof l1, "%s built next to %s: %d power for %d point%s?", names[s->actor], names[turn], amt, cost, cost == 1 ? "" : "s");
       text(sz.x * 0.5f, sz.y * 0.8f, sz.y * 0.034f, rgb(SV_SEAT_RGB[turn], 1), l1, 1, 2.5f);
     }
-    if (m != BK_MOVE_NONE) {
+    if (m != BK_MOVE_NONE && !cpu && sv_tips_says_choice(tg)) {
+      /* the tooltip beside the choice says it in words: the band keeps only the prompt */
+      if (!help) hex_label(s, turn, m);
+    } else if (m != BK_MOVE_NONE) {
       choice_words(s, turn, m, l1, l2, sizeof l1);
       fit_text(sz.x * 0.5f, sz.y * 0.86f, sz.y * 0.03f, sz.x * 0.96f, cw_hex(0xf6e9cbff), l1, 1, 0);
       if (l2[0]) fit_text(sz.x * 0.5f, sz.y * 0.9f, sz.y * 0.025f, sz.x * 0.96f, cw_hex(0xcfc2a6ff), l2, 1, 0);

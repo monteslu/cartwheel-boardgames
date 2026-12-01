@@ -332,6 +332,13 @@ static bool describe(int thing, bk_tip_text *t, void *user) {
   return true;
 }
 
+/* the box shows this target (from the last frame), and its words hold the choice's words (an option's, a hex's): the band
+ * at the foot then leaves them out instead of saying them twice */
+bool sv_tips_says_choice(int target) {
+  if (!TIP || target < 0 || bk_tip_focus(TIP) != target) return false;
+  return target < SV_T_PATH0 || (target >= SV_T_HEX0 && target < SV_TARGETS);
+}
+
 void sv_tips_init(void) { TIP = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .face_kinds = FACES, .radius = 34 }); }
 
 void sv_tips_draw(float dt, bool covered) {
