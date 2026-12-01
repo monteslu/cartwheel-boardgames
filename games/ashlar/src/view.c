@@ -130,7 +130,7 @@ void as_view_init(cw_tree *tree, cw_node world, cw_node cam, as_game *g) {
     uint32_t tint = as_mix(0x7286a2, as_city_rgb(p), 0.2f); /* mid-light mats: the table reads lit, the cream cards still stand off them */
     AV.seat_mat[p] = box_node(world, "SeatCloth", v3(0, -0.004f, 0), v3(LY_MAT_HW, 0.004f, LY_MAT_HD), tint, 0.97f, false);
   }
-  AV.neutral_mat = box_node(world, "SeatCloth", v3(0, -0.004f, 0), v3(LY_MAT_HW, 0.004f, LY_MAT_HD), as_mix(0x3a4c64, AS_NEUTRAL_RGB, 0.2f), 0.97f, false);
+  AV.neutral_mat = box_node(world, "SeatCloth", v3(0, -0.004f, 0), v3(LY_MAT_HW, 0.004f, LY_MAT_HD), as_mix(0x7286a2, AS_NEUTRAL_RGB, 0.2f), 0.97f, false);
   show(AV.neutral_mat, false);
   /* cards: one node per card instance, worn faces painted once */
   for (int i = 0; i < AS_INSTANCES; i++) {
