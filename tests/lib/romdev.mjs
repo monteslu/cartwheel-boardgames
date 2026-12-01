@@ -120,5 +120,5 @@ export async function inPairs(tasks, n = 2) {
 // The --gpu option of a gate: 'gl', 'webgpu' or both (the default)
 export function gpusArg(argv = process.argv) {
   const i = argv.indexOf('--gpu');
-  return i > 0 ? argv[i + 1].split(',') : ['gl', 'webgpu'];
+  return i >= 0 ? argv[i + 1].split(',') : ['gl', 'webgpu'];
 }

@@ -75,6 +75,7 @@
   {
     "name": "sunpeaktrail-meshes",
     "script": "tests/sunpeaktrail-meshes.mjs",
+    "webgpu": false,
     "note": "the map meshes headless (no GPU): every route built from the Blender models, its triangles, no scenery piece above the ground under its foot, the explorer in its seat colour. Control: every piece lifted a little floats"
   },
   {
