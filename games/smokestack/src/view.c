@@ -4,6 +4,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "boardkit/bk_card.h"
@@ -20,8 +21,8 @@ rl_view_state RV;
 const uint32_t RL_GOODS_RGB[RL_COLORS] = { 0xc8372d, 0x2f6fd6, 0xf0c419, 0x8e4fc9, 0x2a2a2e };
 const uint32_t RL_SEAT_RGB[RL_MAX_PLAYERS] = { 0xe07b2a, 0x1fa39b, 0xe9e3d3, 0x63a83a };
 
-#define RL_TOWN_SCALE 1.25f  /* the town pieces' scale on the board */
-#define RL_TOWN_SPREAD 0.8f /* their places drawn in toward the middle: a compact town */
+#define RL_TOWN_SCALE 1.58f   /* the city pieces' scale on the board */
+#define RL_TOWN_SCALE_T 1.7f  /* a town's three houses a touch larger: they read at the table */
 #define RL_TRAIN_SCALE 1.25f
 #define WAGON_GAP 0.545f /* the wagon's middle behind the locomotive's, along the track (the tender between) */
 
@@ -135,6 +136,120 @@ static uint32_t ground_rgb(int t, uint32_t seed) {
   }
 }
 
+/* ── a settlement's clearances (rl.town_clear_mm, tests/smokestack-models.mjs) ── */
+/* a piece's footprint: the rectangle round its parts' points in the piece's own frame, turned and placed as on the board
+ * (hex-local x, z), and its lowest point */
+static int piece_footprint(const char *piece, float x, float z, float yaw, float scale, cw_vec2 out[4], float *base) {
+  static const char *const MATS[] = { "wall", "metal", "roof", "win" };
+  float lx = 1e9f, lz = 1e9f, hx = -1e9f, hz = -1e9f, ly = 1e9f;
+  for (int m = 0; m < 4; m++) {
+    const t3_geometry *g = rl_model(piece, MATS[m]);
+    if (!g) continue;
+    const t3_attribute *P = g->attributes[T3_ATTR_POSITION];
+    const float *p = P->array;
+    for (int i = 0; i < P->count; i++)
+      lx = fminf(lx, p[3 * i]), hx = fmaxf(hx, p[3 * i]), ly = fminf(ly, p[3 * i + 1]), lz = fminf(lz, p[3 * i + 2]), hz = fmaxf(hz, p[3 * i + 2]);
+  }
+  if (lx > hx) CW_FATAL("smokestack: the town piece %s has no model", piece);
+  float cs = cosf(yaw), sn = sinf(yaw);
+  const float cx[4] = { lx, hx, hx, lx }, cz[4] = { lz, lz, hz, hz };
+  for (int i = 0; i < 4; i++) {
+    float px = cx[i] * scale, pz = cz[i] * scale;
+    out[i] = (cw_vec2){ x + px * cs + pz * sn, z - px * sn + pz * cs };
+  }
+  *base = ly * scale;
+  return 4;
+}
+static float seg_dist(cw_vec2 p, cw_vec2 a, cw_vec2 b) {
+  float dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+  float t = l2 > 0 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2 : 0;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  return hypotf(p.x - a.x - t * dx, p.y - a.y - t * dy);
+}
+static bool seg_cross(cw_vec2 a, cw_vec2 b, cw_vec2 c, cw_vec2 d) {
+  float d1 = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x), d2 = (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x);
+  float d3 = (d.x - c.x) * (a.y - c.y) - (d.y - c.y) * (a.x - c.x), d4 = (d.x - c.x) * (b.y - c.y) - (d.y - c.y) * (b.x - c.x);
+  return d1 * d2 < 0 && d3 * d4 < 0;
+}
+static bool poly_has(const cw_vec2 *a, int na, cw_vec2 p) { /* p inside convex polygon a (either winding) */
+  int pos = 0, neg = 0;
+  for (int i = 0; i < na; i++) {
+    cw_vec2 u = a[i], v = a[(i + 1) % na];
+    float c = (v.x - u.x) * (p.y - u.y) - (v.y - u.y) * (p.x - u.x);
+    pos += c > 0, neg += c < 0;
+  }
+  return !(pos && neg);
+}
+/* the gap between two convex polygons (2 points: a segment), 0 when they touch or overlap */
+static float poly_gap(const cw_vec2 *a, int na, const cw_vec2 *b, int nb) {
+  if ((na > 2 && poly_has(a, na, b[0])) || (nb > 2 && poly_has(b, nb, a[0]))) return 0;
+  float d = 1e9f;
+  for (int i = 0; i < na; i++)
+    for (int j = 0; j < nb; j++) {
+      cw_vec2 a0 = a[i], a1 = a[(i + 1) % na], b0 = b[j], b1 = b[(j + 1) % nb];
+      if (seg_cross(a0, a1, b0, b1)) return 0;
+      d = fminf(d, fminf(fminf(seg_dist(a0, b0, b1), seg_dist(a1, b0, b1)), fminf(seg_dist(b0, a0, a1), seg_dist(b1, a0, a1))));
+    }
+  return d;
+}
+/* a compact town of Blender pieces, in hex-local metres (x right, z toward the near side): the station in the middle where
+ * the rails arrive, the rest in the wedges between the lanes (the lines from the edges' middles, where the rails come in,
+ * to the station) and clear of them, inside the colour ring, the near side left to the goods row. The places were fitted
+ * to the scales at the top with the clearances town_clearance measures (tests/smokestack-models.mjs checks them). */
+typedef struct { const char *piece; float x, z, yaw; } spot;
+static const spot CITY[] = {
+  { "station", 0.0f, 0.0f, 0.0f },
+  { "hall", 0.0f, -0.188f, 0.0f },
+  { "warehouse", -0.22f, -0.128f, 1.05f },
+  { "water_tower", 0.164f, -0.08f, 0.0f },
+  { "house_b", 0.228f, -0.164f, -0.5f },
+  { "terrace", -0.172f, 0.1f, -0.7f },
+  { "house_a", 0.148f, 0.112f, 0.5f },
+  { "house_b", 0.252f, 0.08f, 1.92f },
+};
+static const spot TOWN[] = {
+  { "house_a", -0.124f, -0.068f, 0.25f },
+  { "house_b", 0.136f, -0.076f, -0.3f },
+  { "water_tower", 0.0f, -0.176f, 0.0f },
+};
+enum { N_CITY = sizeof CITY / sizeof *CITY, N_TOWN = sizeof TOWN / sizeof *TOWN };
+
+/* a settlement's clearances (m), each building a footprint rectangle: [0] from the plaza's edge (the colour ring's inner
+ * edge line, so it stays on its own hex), [1] from the goods row (cubes at their hover size), [2] every building but the
+ * station from the lanes, [3] the buildings from each other; *base the lowest point against the plaza (on it, not
+ * floating). grow scales the buildings for the measurement only (tests/smokestack-models.mjs's control). */
+static void town_clearance(int map, int k, int kind, float flip, float grow, float clear[4], float *base) {
+  const spot *sp = kind == RL_CITY ? CITY : TOWN;
+  int ns = kind == RL_CITY ? N_CITY : N_TOWN;
+  float scale = (kind == RL_CITY ? RL_TOWN_SCALE : RL_TOWN_SCALE_T) * grow;
+  t3_vec3 c = rl_hex_at(map, rl_map(map)->set_hex[k], 0), g0 = rl_good_at(map, k, 0), g1 = rl_good_at(map, k, RL_CITY_CUBES - 1);
+  float hw = 0.13f * 1.25f * 0.5f;
+  cw_vec2 goods[4] = { { g0.x - c.x - hw, g0.z - c.z - hw }, { g1.x - c.x + hw, g0.z - c.z - hw }, { g1.x - c.x + hw, g0.z - c.z + hw },
+                       { g0.x - c.x - hw, g0.z - c.z + hw } };
+  float apothem = RL_HEX_SIZE * 0.76f * 0.8660254f;
+  cw_vec2 foot[N_CITY][4];
+  for (int i = 0; i < 4; i++) clear[i] = 1e9f;
+  *base = 1e9f;
+  for (int i = 0; i < ns; i++) {
+    float b;
+    piece_footprint(sp[i].piece, sp[i].x * flip, sp[i].z, sp[i].yaw * flip, scale, foot[i], &b);
+    *base = fminf(*base, b);
+    for (int v = 0; v < 4; v++)
+      for (int e = 0; e < 6; e++) {
+        float a = (float)e * (float)M_PI / 3; /* toward the edges' middles: 0, 60, ... degrees */
+        clear[0] = fminf(clear[0], apothem - (foot[i][v].x * cosf(a) + foot[i][v].y * sinf(a)));
+      }
+    clear[1] = fminf(clear[1], poly_gap(foot[i], 4, goods, 4));
+    if (strcmp(sp[i].piece, "station"))
+      for (int e = 0; e < 6; e++) {
+        t3_vec3 el = edge_local(e);
+        cw_vec2 lane[2] = { { 0, 0 }, { el.x, el.z } };
+        clear[2] = fminf(clear[2], poly_gap(foot[i], 4, lane, 2));
+      }
+    for (int j = 0; j < i; j++) clear[3] = fminf(clear[3], poly_gap(foot[i], 4, foot[j], 4));
+  }
+}
+
 static void build_board(int map) {
   board_view *bv = &RV.board[map];
   const rl_map_def *m = rl_map(map);
@@ -212,31 +327,14 @@ static void build_board(int map) {
     for (int kind = 0; kind < 2; kind++) {
       if (kind == RL_TOWN && m->set_kind[k] != RL_TOWN) continue;
       rl_gb *walls = rl_gb_new(), *roofs = rl_gb_new(), *wins = rl_gb_new();
-      /* a compact town of Blender pieces: the station in the middle where the rails arrive, the rest in the six
-       * wedges between the hex's edge lanes (the rails come in through the edges' middles, so the lanes stay clear),
-       * the near side left to the goods row; a seeded turn and mirror per settlement keeps neighbours from matching */
-      typedef struct { const char *piece; float x, z, yaw; } spot;
-      static const spot CITY[] = {
-        { "station", 0.0f, 0.0f, 0.0f },
-        { "hall", 0.0f, -0.235f, 0.0f },
-        { "warehouse", -0.2f, -0.13f, 1.05f },
-        { "water_tower", 0.17f, -0.1f, 0.0f },
-        { "house_b", 0.26f, -0.16f, -0.5f },
-        { "terrace", -0.205f, 0.125f, -0.7f },
-        { "house_a", 0.17f, 0.1f, 0.5f },
-        { "house_b", 0.3f, 0.17f, 0.35f },
-      };
-      static const spot TOWN[] = {
-        { "house_a", -0.11f, -0.1f, 0.25f },
-        { "house_b", 0.12f, -0.12f, -0.3f },
-        { "water_tower", 0.0f, -0.22f, 0.0f },
-      };
+      /* a compact town of Blender pieces (CITY, TOWN); a seeded mirror per settlement keeps neighbours from matching */
       const spot *sp = kind == RL_CITY ? CITY : TOWN;
-      int ns = kind == RL_CITY ? (int)(sizeof CITY / sizeof *CITY) : (int)(sizeof TOWN / sizeof *TOWN);
+      int ns = kind == RL_CITY ? N_CITY : N_TOWN;
       float flip = (hash32((uint32_t)(k * 31 + map * 7 + 1)) & 1) ? -1.0f : 1.0f; /* mirror the layout left to right */
-      float scale = kind == RL_CITY ? RL_TOWN_SCALE : 1.35f; /* a town's three houses a touch larger: they read at the table */
-  for (int i = 0; i < ns; i++) {
-        float x = sp[i].x * flip * RL_TOWN_SPREAD, z = sp[i].z * RL_TOWN_SPREAD, yaw = sp[i].yaw * flip;
+      float scale = kind == RL_CITY ? RL_TOWN_SCALE : RL_TOWN_SCALE_T;
+      bv->set[k][kind].flip = flip;
+      for (int i = 0; i < ns; i++) {
+        float x = sp[i].x * flip, z = sp[i].z, yaw = sp[i].yaw * flip;
         t3_vec3 at = { c.x + x, c.y, c.z + z };
         rl_gb_append(walls, rl_model(sp[i].piece, "wall"), at, yaw, scale);
         rl_gb_append(walls, rl_model(sp[i].piece, "metal"), at, yaw, scale);
@@ -844,6 +942,28 @@ static void sync_scores(void) {
 /* the models' numbers (rl.town_*): the current map's cities, their screen boxes at the table camera */
 static void model_stats(void) {
   const rl_state *s = rl_game_state(RV.g);
+  /* the clearances, over the map's cities and towns; SMOKESTACK_TOWN_GROW=<f> (a test switch) measures buildings f times
+   * the size, the control that must fail */
+  const char *gs = cw_test_env("SMOKESTACK_TOWN_GROW");
+  float grow = gs && *gs ? strtof(gs, NULL) : 1.0f;
+  static int clear_map = -1;
+  static float clear_grow = 0;
+  if (clear_map != s->map || clear_grow != grow) {
+    clear_map = s->map, clear_grow = grow;
+    const rl_map_def *cm = rl_map(s->map);
+    float clear[4] = { 1e9f, 1e9f, 1e9f, 1e9f }, base = 1e9f;
+    for (int k = 0; k < cm->nset; k++)
+      for (int kind = 0; kind < 2; kind++) {
+        const settlement_view *sv = &RV.board[s->map].set[k][kind];
+        if (!cw_node_valid(sv->root)) continue;
+        float c4[4], b;
+        town_clearance(s->map, k, kind, sv->flip, grow, c4, &b);
+        for (int i = 0; i < 4; i++) clear[i] = fminf(clear[i], c4[i]);
+        base = fminf(base, b);
+      }
+    for (int i = 0; i < 4; i++) RV.stats.town_clear_mm[i] = (int32_t)lroundf(clear[i] * 1e3f);
+    RV.stats.town_base_mm = (int32_t)lroundf(base * 1e3f);
+  }
   if (RV.town_px_map == s->map + 1) return;
   RV.town_px_map = s->map + 1;
   const rl_map_def *m = rl_map(s->map);

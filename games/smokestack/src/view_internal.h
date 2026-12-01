@@ -24,6 +24,7 @@ typedef struct settlement_view {
   float glow;
   t3_vec3 lo, hi; /* the buildings' bounds (not the colour ring) */
   int tris;
+  float flip; /* its layout mirrored left to right (-1) or not (1) */
 } settlement_view;
 
 typedef struct board_view {

@@ -10,6 +10,10 @@ typedef struct rl_view_stats {
   /* the models: a city's buildings (mean over the map's cities: triangles, footprint in cm2, height in mm, screen
    * box in px2 at the table camera on a 1920x1080 view) and the locomotive's triangles */
   int32_t town_tris, town_cm2, town_mm, town_px, loco_tris;
+  /* the smallest gap (mm, over the map's cities and towns) from a building to the plaza's edge, the goods row, the lanes
+   * (not the station) and another building, a footprint's rectangle each; and the lowest building point against the
+   * plaza (view.c town_clearance) */
+  int32_t town_clear_mm[4], town_base_mm;
   /* per settlement that is a city (else -1s): screen points (1920x1080) of its plaza, the ring's inner edge line, the
    * ring and its outer edge line, along the ring's far left corner (tests/smokestack-models.mjs reads the colours there) */
   int32_t ring_px[16 * 8];

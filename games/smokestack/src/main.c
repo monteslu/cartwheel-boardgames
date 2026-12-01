@@ -6,7 +6,8 @@
  *   smokestack_auto   CPUs on every seat, match after match (cart-smoke runs it)
  *
  * Test switches (cw_test_env): SMOKESTACK_SEATS=p,c1 (bk_lobby_test_start: p a pad, h a hot seat, c0..c2 a CPU),
- * SMOKESTACK_SEED=<n>, SMOKESTACK_FAST=1 (CPUs without pauses). Debug command `replay`: replay the match so far
+ * SMOKESTACK_SEED=<n>, SMOKESTACK_FAST=1 (CPUs without pauses), SMOKESTACK_TOWN_GROW=<f> (rl.town_clear_mm measures the
+ * buildings f times their size: tests/smokestack-models.mjs's control). Debug command `replay`: replay the match so far
  * from its own input recording and compare the state (rl.replay_match) and the input hash (rl.replay_hash_match). */
 #include <math.h>
 #include <stdio.h>
@@ -171,6 +172,8 @@ static void init(void *user) {
   cw_debug_i32("rl.town_px", &V.town_px);
   cw_debug_i32("rl.loco_tris", &V.loco_tris);
   cw_debug_field("rl.ring_px", (void *)rl_view_stats_get()->ring_px, CW_DBG_I32, 16 * 8);
+  cw_debug_field("rl.town_clear_mm", (void *)rl_view_stats_get()->town_clear_mm, CW_DBG_I32, 4);
+  cw_debug_field("rl.town_base_mm", (void *)&rl_view_stats_get()->town_base_mm, CW_DBG_I32, 1);
   cw_debug_i32("rl.target", &V.target);
   cw_debug_field("rl.target_px", V.target_px, CW_DBG_I32, 2);
   cw_debug_i32("rl.replaying", &V.replaying);
