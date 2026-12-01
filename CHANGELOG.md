@@ -38,6 +38,10 @@ Three new games, so the collection holds thirty, and a polish pass over every ga
   Wealdmark no longer freezes when a fading tooltip outlives the turn; Fever Line's city names no longer overlap;
   Smokestack's job cards and Tideholm's dock plaques are no longer cut off at the board's edge.
 - **New launcher art and screenshots** for every game, from the current tables.
+- **Rules cards grow from their hint:** the how-to-play card opens out of the button hint that shows it, and closes back
+  into it; a card opened from the pause menu or as a match begins grows from the middle or the foot of the screen.
+- **Lampline: The Southwest**, a seventh map of 38 towns from the Pacific coast to the Rockies, with Cajon Pass, Raton
+  Pass and the Sunset Route among its 81 routes. The ticket cards on offer no longer blink while the computer chooses.
 
 ## 0.5.0
 
