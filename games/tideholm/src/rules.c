@@ -21,7 +21,7 @@ const th_chart_def TH_CHART_DEFS[TH_CHARTS] = {
 void th_chart_rule(int k, bool sea, char *buf, size_t cap) {
   const th_chart_def *d = &TH_CHART_DEFS[k];
   if (d->corsair && sea)
-    snprintf(buf, cap, "Sail the corsair to a new land or the pirate to a new sea, take a random card from a player there; %d played: Largest Fleet, %d points",
+    snprintf(buf, cap, "Sail the corsair or the pirate on, take a random card from a player there; %d played: Largest Fleet, %d points",
              TH_FLEET_MIN, TH_FLEET_POINTS);
   else if (d->corsair)
     snprintf(buf, cap, "Sail the corsair to a new land, take a random card from a player there; %d played: Largest Fleet, %d points", TH_FLEET_MIN,
@@ -293,9 +293,9 @@ int th_bonus_at(const th_state *s, int seat, int v) {
 void th_bonus_rule(int map, char *buf, size_t cap) {
   const th_map *m = &TH_MAP_DEFS[map];
   if (m->bonus == TH_BONUS_ONCE)
-    snprintf(buf, cap, "Your first hamlet on an island foreign to you scores 1 bonus point, once in all");
+    snprintf(buf, cap, "First hamlet on an island foreign to you: 1 bonus point, once in all");
   else if (m->bonus == TH_BONUS_GROW)
-    snprintf(buf, cap, "Your first hamlet on each island foreign to you scores a bonus: 1 point for the first such island, 2 for each after");
+    snprintf(buf, cap, "First hamlet on each island foreign to you: 1 bonus point for the first such island, 2 for each after");
   else snprintf(buf, cap, "No island bonus");
 }
 
@@ -1491,7 +1491,7 @@ float th_newcomer_bonus(const th_state *s, int seat, bk_move m, const bool done[
   if (k > 0 && k < TH_MV_KINDS && !done[k] && k != TH_MV_END) v += 100;
   /* the kinds that need the table to come round: a corsair beside two players (a choice of whom to take from), charts
    * that pick cards, a full hand when a 7 may come */
-  if (k == TH_MV_CORSAIR && !done[TH_MV_STEAL]) {
+  if ((k == TH_MV_CORSAIR || k == TH_MV_PIRATE) && !done[TH_MV_STEAL]) {
     int8_t vic[TH_MAX_PLAYERS];
     if (th_victims(s, seat, a, vic) >= 2) v += 60;
   }
@@ -1501,6 +1501,11 @@ float th_newcomer_bonus(const th_state *s, int seat, bk_move m, const bool done[
       s->p[seat].res[th_mv_a(m)] - th_ratio(s, seat, th_mv_a(m)) >= TH_COST_TOWN[th_mv_a(m)])
     v += 80;
   if (k == TH_MV_PLAY && (a == TH_C_BOUNTY || a == TH_C_LEVY) && !done[TH_MV_PICK]) v += 120;
+  /* the sea: a Privateer sails the pirate when no 7 has come the newcomer's way; a ship line to sail, once one is out */
+  if (th_sea_map(s) && k == TH_MV_PLAY && a == TH_C_PRIVATEER && !done[TH_MV_PIRATE]) v += 110;
+  if (th_sea_map(s) && k == TH_MV_CORSAIR && !done[TH_MV_PIRATE]) v -= 60; /* the pirate first: the corsair comes round again */
+  if (th_sea_map(s) && k == TH_MV_SHIP && done[TH_MV_SHIP] && !done[TH_MV_SAIL]) v += 40;
+  if (th_sea_map(s) && k == TH_MV_BUY && done[TH_MV_BUY] && !done[TH_MV_PICK] && !done[TH_MV_TOWN]) v += 70; /* a longer game: charts until one picks cards */
   if (k == TH_MV_END && !done[TH_MV_DISCARD] && th_cards(s, seat) >= 6 && th_cards(s, seat) <= 9) v += 60; /* hold the cards */
   return v;
 }

@@ -18,6 +18,7 @@ if [ "${1:-}" = --shots-inner ]; then # (inside the GPU lock)
   s "$AUTO" ${F2:-700} "$OUT/play-2.png" $SEATS $SEED
   s "$AUTO" ${F3:-3100} "$OUT/play-3.png" $SEATS $SEED
   s "$AUTO" ${F4:-1000} "$OUT/play-4.png" TIDEHOLM_SEATS=c1:c2:c0:c1 TIDEHOLM_MAP=classic TIDEHOLM_SEED=11
+  s "$AUTO" ${F5:-2400} "$OUT/play-5.png" TIDEHOLM_SEATS=c1:c2:c0:c1 TIDEHOLM_MAP=cross $SEED
   s "$AUTO" ${FK:-1300} "$OUT/key-0.png" --size 3840x2160 $SEATS $SEED BK_NO_HUD=1
   exit 0
 fi
@@ -33,7 +34,7 @@ convert -size 3600x700 xc:none -font "$FONT" -pointsize 380 -gravity center \
   -fill "#3a9fb4" -stroke "#3a9fb4" -strokewidth 12 -annotate +0+0 "$NAME" \
   -fill "#f3f0e2" -stroke "#f3f0e2" -strokewidth 2 -annotate +0+0 "$NAME" \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
-for i in 0 1 2 3 4; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
+for i in 0 1 2 3 4 5; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
 # the cover: a portrait of the island's middle, the name across the top
 convert "$OUT/key-0.png" -crop ${COVER_W:-1240}x${COVER_H:-1860}+${COVER_X:-1260}+${COVER_Y:-200} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
@@ -43,7 +44,7 @@ convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -30x-5 -fill "r
   \( "$ART/logo.png" -resize 1300x \) -gravity south -geometry +0+110 -composite -quality 92 "$ART/title.jpg"
 # the icon: a close square of hamlets and paths on the land
 convert "$OUT/key-0.png" -crop ${ICON_S:-760}x${ICON_S:-760}+${ICON_X:-1600}+${ICON_Y:-700} +repage -resize 512x512! "$ART/icon.png"
-# the README screenshot: a mid-game frame with its HUD
+# the README screenshot: a mid-game frame with its HUD, on a sea map (ships between the islands)
 mkdir -p "$ROOT/docs/screenshots"
-convert "$OUT/play-1.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/tideholm.jpg"
+convert "$OUT/play-5.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/tideholm.jpg"
 ls -la "$ART"

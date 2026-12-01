@@ -486,8 +486,8 @@ void th_view_start(void) {
    * sea map's seven rows of islands from further back */
   {
     bool sea = th_sea_map(s);
-    float d = sea ? 22.0f : 15.9f;
-    t3_vec3 tgt = sea ? (t3_vec3){ 0.85f, 0, -0.45f } : (t3_vec3){ 0.35f, 0, 0.95f };
+    float d = sea ? 20.8f : 15.9f;
+    t3_vec3 tgt = sea ? (t3_vec3){ 0.85f, 0, 0.3f } : (t3_vec3){ 0.35f, 0, 0.95f };
     cw_node3d_set_position(TV.cam, (t3_vec3){ tgt.x, tgt.y + d * 0.88f, tgt.z + d * 0.47f });
     cw_node3d_look_at(TV.cam, tgt, (t3_vec3){ 0, 1, 0 });
   }
@@ -679,11 +679,12 @@ static void sync_cursor(void) {
   }
   for (int e = 0; e < TH_MAXE; e++) { /* a ship's place: a bead floating on the water */
     int t = TH_T_SHIP0 + e;
-    bool on = !over && turn >= 0 && TV.g->tmove[t] != BK_MOVE_NONE && TV.g->ton[t] && th_mv_kind(TV.g->tmove[t]) != TH_UI_SAIL;
+    bool on = !over && turn >= 0 && TV.g->tmove[t] != BK_MOVE_NONE && TV.g->ton[t];
     set_vis(TV.sdot[e], on);
-    if (on) {
+    if (on) { /* a ship that may sail: a wide lit ring round its hull; a place for a ship: a bead */
+      float k = th_mv_kind(TV.g->tmove[t]) == TH_UI_SAIL ? 2.6f : 0.9f;
       cw_node3d_set_position(TV.sdot[e], (t3_vec3){ TV.g->tpos[t].x, 0.03f, TV.g->tpos[t].z });
-      cw_node3d_set_scale(TV.sdot[e], (t3_vec3){ 0.9f, 1, 0.9f });
+      cw_node3d_set_scale(TV.sdot[e], (t3_vec3){ k, 1, k });
     }
   }
   for (int e = 0; e < TH_MAXE; e++) {

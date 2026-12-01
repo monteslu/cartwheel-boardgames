@@ -1,5 +1,5 @@
 // Tideholm's pieces checked against the rules' geometry and their colours, through romdev on GL and WebGPU, late in a
-// seeded four-player game (the self-playing cart, seed 5, frame 2900: many paths, hamlets and towns):
+// seeded four-player game (the self-playing cart, seed 5, frame 2300, still in play: many paths, hamlets and towns):
 //   - every path lies on its side: centred on the side's midpoint (within 3 mm, and at the land's height), turned along
 //     it (within 2 degrees), flat (within 2 degrees); measured from the nodes' world transforms (`piececheck`);
 //   - every hamlet and town is clear of the number tokens of its lands and of the paths' ends at its corner;
@@ -82,9 +82,10 @@ async function run(gpu, { dark = false } = {}) {
   const h = await openCart('tideholm_auto', { gpu, seed: 1, tag: `pieces-${gpu}${dark ? '-dark' : ''}` });
   try {
     await h.command(`env TIDEHOLM_SEATS=c1,c2,c0,c1 TIDEHOLM_SEED=5 TIDEHOLM_MAP=wild${dark ? ' TIDEHOLM_DARK_ROOFS=1' : ''}`);
-    await h.step(2900 - h.frame);
+    await h.step(2300 - h.frame);
     const k = (h.loaded.fbWidth || 1280) / 1280;
     const st = await h.state();
+    check(st['th.over'] === 0, `${gpu}: the game is still in play at frame 2300 (over ${st['th.over']}): the roofs are not under the results`);
     const file = join(OUT, `${gpu}-pieces${dark ? '-dark' : ''}.png`);
     await h.shot(file);
     const roofs = roofColours(file, st['th.roof_px'], st['th.roofs'], k);

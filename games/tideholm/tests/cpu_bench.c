@@ -128,7 +128,11 @@ int main(int argc, char **argv) {
     for (int i = 0; i < players; i++) bonus += st->p[i].bonus;
     if (st->phase != TH_PH_OVER || th_points(st, w) < th_win(st)) CW_FATAL("bench: game %d ended without a legal winner", gi);
     for (int i = 0; i < players; i++) seats[lv[i]]++, pts[lv[i]] += th_points(st, i);
-    fprintf(stderr, "game %d: winner seat %d (level %d) after %d turns\n", gi, w, lv[w], st->turns);
+    fprintf(stderr, "game %d: winner seat %d (level %d) after %d turns;", gi, w, lv[w], st->turns);
+    for (int i = 0; i < players; i++)
+      fprintf(stderr, " [L%d %dpts h%d t%d ships %d paths %d bonus %d]", lv[i], th_points(st, i), TH_HAMLETS - st->p[i].hamlets_left, TH_TOWNS - st->p[i].towns_left,
+              (th_sea_map(st) ? TH_SHIPS : 0) - st->p[i].ships_left, TH_PATHS - st->p[i].paths_left, st->p[i].bonus);
+    fprintf(stderr, "\n");
     bk_match_free(m);
   }
   double secs = (double)(clock() - t0) / CLOCKS_PER_SEC;

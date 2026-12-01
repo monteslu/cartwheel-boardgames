@@ -335,7 +335,7 @@ static void say_pirate(const th_state *s, bk_tip_text *t) {
   char round[96];
   ships_round(s, s->pirate, round, sizeof round);
   bk_tip_line(t, "Blocks this sea: no ship is built on its sides, or sails to or from them, while it stays");
-  bk_tip_line(t, "A 7 or a Privateer may sail it to another sea, and its sailor takes a random card from a player with a ship there");
+  bk_tip_line(t, "A 7 or a Privateer may sail it to another sea; its sailor then robs a player with a ship there");
   bk_tip_line(t, round[0] ? "Ships beside it now: %s" : "No ships beside it now%s", round);
 }
 static void say_option(const th_state *s, int target, bk_move m, bk_tip_text *t) {
@@ -415,8 +415,8 @@ static void say_seat(const th_state *s, int p, int field, bk_tip_text *t) {
   } else if (field == TH_RES + TH_CHARTS + 2) {
     t->kind = "run";
     bk_tip_title(t, th_sea_map(s) ? "%s's longest run of paths and ships: %d" : "%s's longest run of paths: %d", name, pl->path_len);
-    bk_tip_line(t, th_sea_map(s) ? "The longest unbroken run of 5 or more takes Longest Path (2 points); a path and a ship join only at the owner's hamlet or town"
-                                 : "The longest unbroken run of 5 or more takes Longest Path (2 points)");
+    bk_tip_line(t, "The longest unbroken run of 5 or more takes Longest Path (2 points)");
+    if (th_sea_map(s)) bk_tip_line(t, "Paths and ships count together; a path and a ship join only at the owner's hamlet or town");
     bk_tip_line(t, s->longest == p ? "%s holds Longest Path" : s->longest >= 0 ? "%s holds Longest Path" : "Nobody holds it yet",
                 TH_SEAT_NAMES[s->longest >= 0 ? s->longest : p]);
   } else {

@@ -248,7 +248,7 @@
   {
     "name": "tideholm-cpu-game-outer",
     "app": "tideholm_auto",
-    "frames": 6000,
+    "frames": 2600,
     "env": {
       "TIDEHOLM_SEATS": "c1,c2,c0",
       "TIDEHOLM_MAP": "outer"
@@ -272,12 +272,12 @@
       "th.games_done": 1,
       "th.pad_moves": 0
     },
-    "note": "the self-playing cart on the Outer Isles (a home island of 19 and three small outer isles, 13 points to win, one island bonus point at most): 3 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target; a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
+    "note": "the self-playing cart on the Outer Isles (a home island of 19 and three small outer isles, 13 points to win, one island bonus point at most): 3 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target (frame 2445); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
   },
   {
     "name": "tideholm-cpu-game-cross",
     "app": "tideholm_auto",
-    "frames": 6000,
+    "frames": 3150,
     "env": {
       "TIDEHOLM_SEATS": "c1,c2,c0,c1",
       "TIDEHOLM_MAP": "cross"
@@ -301,12 +301,12 @@
       "th.games_done": 1,
       "th.pad_moves": 0
     },
-    "note": "the self-playing cart on the Crosswater (four islands round a cross of water, the setup on any one or two of them, 12 points, one bonus point for the first foreign island and two for each after): 4 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target; a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
+    "note": "the self-playing cart on the Crosswater (four islands round a cross of water, the setup on any one or two of them, 12 points, one bonus point for the first foreign island and two for each after): 4 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target (frame 2981); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
   },
   {
     "name": "tideholm-cpu-game-saltwaste",
     "app": "tideholm_auto",
-    "frames": 6000,
+    "frames": 1800,
     "env": {
       "TIDEHOLM_SEATS": "c1,c2,c0",
       "TIDEHOLM_MAP": "saltwaste"
@@ -330,12 +330,12 @@
       "th.games_done": 1,
       "th.pad_moves": 0
     },
-    "note": "the self-playing cart on the Saltwaste (a big island cut by a belt of dunes, a far coast past it and two islets, 12 points, one bonus point at most): 3 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target; a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
+    "note": "the self-playing cart on the Saltwaste (a big island cut by a belt of dunes, a far coast past it and two islets, 12 points, one bonus point at most): 3 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target (frame 1640); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
   },
   {
     "name": "tideholm-cpu-game-scattered",
     "app": "tideholm_auto",
-    "frames": 6000,
+    "frames": 3800,
     "env": {
       "TIDEHOLM_SEATS": "c1,c2,c0,c1",
       "TIDEHOLM_MAP": "scattered"
@@ -359,15 +359,15 @@
       "th.games_done": 1,
       "th.pad_moves": 0
     },
-    "note": "the self-playing cart on the Scattered Sea (four islands scattered at random each game, 12 points, one bonus point at most): 4 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target; a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
+    "note": "the self-playing cart on the Scattered Sea (four islands scattered at random each game, 12 points, one bonus point at most): 4 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target (frame 3627); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: the run one frame short differs"
   },
   {
     "name": "tideholm-newcomer-sea",
     "app": "tideholm",
-    "frames": 14000,
+    "frames": 5650,
     "env": {
       "TIDEHOLM_SEATS": "p,c0,c0",
-      "TIDEHOLM_SEED": "24",
+      "TIDEHOLM_SEED": "21",
       "TIDEHOLM_FAST": "1",
       "TIDEHOLM_NEWCOMER": "1",
       "TIDEHOLM_MAP": "cross"
@@ -393,7 +393,7 @@
       "th.games_done": 1,
       "th.kinds_missing": 0
     },
-    "note": "a newcomer on one pad against two Easy CPUs on the Crosswater sea map, using only what the screen offers: the confirm every 20 frames, which closes the how-to-play card and then takes whatever the cursor starts on (the newcomer switch starts it on a kind of move not made yet; a trade walks the cursor through the trade table, a sail through the ship and then where it goes). The game ends with a legal winner and by then the newcomer has made every kind of move, the sea's too: ships, a sail and the pirate, besides hamlets, paths, a town, rolls, charts, trades, offers and answers, giving back, the corsair, whom to rob and picks (th.kinds_missing 0). Control: the same presses on the back action, so no game is played"
+    "note": "a newcomer on one pad against two Easy CPUs on the Crosswater sea map, using only what the screen offers: the confirm every 20 frames, which closes the how-to-play card and then takes whatever the cursor starts on (the newcomer switch starts it on a kind of move not made yet; a trade walks the cursor through the trade table, a sail through the ship and then where it goes). The game ends with a legal winner (frame 5445) and by then the newcomer has made every kind of move, the sea's too: ships, a sail and the pirate, besides hamlets, paths, a town, rolls, charts, trades, offers and answers, giving back, the corsair, whom to rob and picks (th.kinds_missing 0). Control: the same presses on the back action, so no game is played"
   },
   {
     "name": "tideholm-idle-seat-sea",
