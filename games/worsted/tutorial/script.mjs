@@ -265,7 +265,7 @@ export const targets = {
   panelMe: { box: [10, 8, 366, 446] },
   panelRival: { box: [10, 460, 366, 448] },
   panels: { box: [10, 8, 366, 900] },
-  hand: { box: [444, 836, 1244, 90] },
+  hand: { box: [606, 812, 1084, 112] },
   prices: { box: [1452, 98, 312, 174] },
   tiles: { box: [1486, 266, 350, 170] },
   plaques: { box: [1536, 476, 320, 112] },
@@ -323,7 +323,7 @@ export const scenes = [
     { text: 'After the railway era is scored, the most points wins!', ring: 'results' },
     { text: 'A tie goes to the higher income, then to more money.', ring: 'results' },
   ] },
-  { id: 'tips', clip: { capture: 'ending', from: fromMark('ending', 'scene tips', 4000) }, lines: [
+  { id: 'tips', clip: { capture: 'ending', from: fromMark('ending', 'scene tips', 4000), to: fromMark('ending', 'scene results', 4491, -30), fit: true }, lines: [
     { text: 'A few tips. Build in towns that others will link to, so your links score more.', ring: 'board' },
     { text: 'Watch your income. It pays you every round, and every tile that flips raises it.', ring: 'panelMe', caption: 'top-right' },
     { text: 'And sell while a market still has its barrel. Its bonus can be worth a lot.', ring: 'board' },
