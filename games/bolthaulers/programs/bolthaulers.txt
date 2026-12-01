@@ -53,3 +53,5 @@ standard+map+l1201
 standard+map+l1201+xplain
 standard+map+trans+l1201
 standard+map+trans+l1201+xplain
+# boardkit: the face copy quad (bk_cards_mipmapped)
+basic+map

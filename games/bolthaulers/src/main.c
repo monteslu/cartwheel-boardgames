@@ -595,6 +595,7 @@ static void init(void *user) {
   /* the setting: a salvage dock out in space. The deck of steel plates the hulls are bolted on, its edge, and the
    * starfield with a ringed planet beyond it */
   bk_cards_init(V.tree, bh_paint, NULL);
+  bk_cards_mipmapped(true); /* faces on cards seen at a slant stay sharp */
   cw_node edge = mesh(V.world, "DeckEdge", "BOX", (t3_vec3){ 0, -0.3f, 0.35f }, (t3_vec3){ 23.2f, 0.56f, 11.4f }, 0x23262aff, 0.5f);
   cw_node_set(edge, "metalness", cw_val_float(0.6f));
   cw_node deckn = bk_card_new(V.world, "Deck", &(bk_card_desc){ .width = 22.6f, .height = 10.8f, .thickness = 0.04f, .corner = 0.2f,
