@@ -51,6 +51,7 @@ enum {
 _Static_assert(R_COUNT <= BK_TIP_REGIONS_MAX, "lampline: too many tooltip regions");
 
 static bk_tip *TIP;
+static bool RULES_ONLY; /* the rules check is building words: only the thing's own rule lines */
 static const tg_game *G; /* this frame's game (describe reads it) */
 
 static const ll_state *S(void) { return &G->shown; }
@@ -93,6 +94,7 @@ static void say_route(int r, bk_tip_text *t) {
     if (x->kind == LL_ROUTE_TUNNEL) bk_tip_line(t, "A tunnel: three cards turn after paying, each match asks one more");
     if (x->kind == LL_ROUTE_FERRY || x->engines) bk_tip_line(t, "A ferry: %d engine%s among the cards", x->engines, x->engines == 1 ? "" : "s");
   }
+  if (RULES_ONLY) return; /* the rules check reads the route's own words, not the turn's (which also name its cars) */
   if (s->owner[r] >= 0) {
     t->accent = accent(s->owner[r]);
     bk_tip_line(t, "%s's trains are on it", name_of(s->owner[r]));
@@ -334,6 +336,7 @@ static bool describe(int thing, bk_tip_text *t, void *user) {
  * all from the map and card data the rules read (lampline_maps.h, rules.c) */
 static void rules_check(void) {
   bk_tip_rules_reset();
+  RULES_ONLY = true;
   char item[24], need[64];
   for (int r = 0; r < LL_MAP->nroute; r++) {
     const ll_route *x = &LL_MAP->route[r];
@@ -361,6 +364,7 @@ static void rules_check(void) {
     snprintf(need, sizeof need, "%d points joined", LL_MAP->ticket[k].value);
     bk_tip_rule_expect(&t, item, need);
   }
+  RULES_ONLY = false;
 }
 
 void ll_tips_init(void) { TIP = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .radius = 40, .no_look = true }); }
