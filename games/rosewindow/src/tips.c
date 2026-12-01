@@ -25,6 +25,8 @@
 
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_tip.h"
+#include "cartwheel/debug.h"
+#include "cartwheel/platform.h"
 #include "cartwheel/shell.h"
 #include "cartwheel/ui.h"
 #include "view.h"
@@ -59,6 +61,26 @@ enum { K_NONE, K_DIE, K_PANE, K_WINDOW, K_FRAME, K_GOAL, K_TOOL, K_BELL, K_BACK,
 
 static bk_tip *TIP;
 static const mg_game *G;
+
+/* The rule words check: a goal or tool card's tooltip (and so its close look) carries the card's rule in words from the
+ * rules' own data (rw_goal_infos / rw_tool_infos: the text, and a goal's points). Every describe checks it:
+ * rw.tip_rule_missing counts the cards whose words lack it, rw.tip_rule_kinds the kinds checked (1 goal, 2 tool).
+ * Control: ROSEWINDOW_TIP_DROP_RULE=1 empties the rule words of the tool in the first slot, which must be counted. */
+static int32_t RULE_MISSING, RULE_KINDS;
+static bool said(const bk_tip_text *t, const char *want) {
+  if (!want || !want[0]) return false;
+  if (strstr(t->title, want)) return true;
+  for (int i = 0; i < t->nlines; i++)
+    if (strstr(t->lines[i], want)) return true;
+  return false;
+}
+static void rule_check(const bk_tip_text *t, int kind_bit, const char *text, int points) {
+  char pts[24];
+  snprintf(pts, sizeof pts, "%d point", points);
+  RULE_KINDS |= kind_bit;
+  if (!said(t, text) || (points > 0 && !said(t, pts))) RULE_MISSING++;
+}
+static void face(int thing, cw_rect r, void *user);
 
 static int resolve(int thing, int *a, int *b) {
   *a = *b = 0;
@@ -215,6 +237,7 @@ static void say_goal(const rw_state *s, int i, bk_tip_text *t) {
   bk_tip_title(t, "%s: %d point%s each", gi->name, gi->points, gi->points == 1 ? "" : "s");
   bk_tip_line(t, "%s", gi->text);
   bk_tip_line(t, "A shared goal: every window scores it at the end");
+  rule_check(t, 1, gi->text, gi->points);
   char buf[112];
   size_t n = (size_t)snprintf(buf, sizeof buf, "Now:");
   for (int p = 0; p < s->players && n < sizeof buf; p++)
@@ -228,14 +251,16 @@ static void say_tool(const rw_state *s, int i, bk_tip_text *t) {
   int k = s->tools[i], cost = rw_tool_cost(s, i), p = G->turn;
   const rw_tool_info *ti = &rw_tool_infos[k];
   t->kind = "tool";
+  const char *drop = cw_test_env("ROSEWINDOW_TIP_DROP_RULE");
   bk_tip_title(t, "%s", ti->name);
-  bk_tip_line(t, "%s", ti->text);
+  bk_tip_line(t, "%s", drop && !strcmp(drop, "1") && k == s->tools[0] ? "" : ti->text);
   bk_tip_line(t, "Costs %d favour now (1 the first time, 2 after); used %d time%s", cost, s->tool_used[i], s->tool_used[i] == 1 ? "" : "s");
   if (drafting(s)) {
     if (s->tool_now) bk_tip_line(t, "%s has used a tool this turn: one a turn", mg_seat_name(p));
     else if (s->p[p].favour < cost) bk_tip_line(t, "%s has %d favour: not enough", mg_seat_name(p), s->p[p].favour);
     else bk_tip_line(t, "%s has %d favour: enough to use it, before setting a die", mg_seat_name(p), s->p[p].favour);
   }
+  rule_check(t, 2, ti->text, 0);
   bk_tip_card(t, view_card_face(false, k));
 }
 
@@ -370,8 +395,8 @@ static bool describe(int thing, bk_tip_text *t, void *user) {
   }
   if (t->absent) return false;
   /* the face painters read the thing again; the aspect of a window's face */
-  if (k == K_DIE || k == K_PANE) t->face_aspect = 1;
-  else if (k == K_WINDOW || k == K_FRAME) t->face_aspect = LY_WIN_W / LY_WIN_H;
+  if (k == K_DIE || k == K_PANE) t->face = face, t->face_aspect = 1;
+  else if (k == K_WINDOW || k == K_FRAME) t->face = face, t->face_aspect = LY_WIN_W / LY_WIN_H;
   return true;
 }
 
@@ -429,6 +454,8 @@ static void face(int thing, cw_rect r, void *user) {
 /* ── hooking up ────────────────────────────────────────────────────── */
 
 void rw_tips_init(void) {
+  cw_debug_i32("rw.tip_rule_missing", &RULE_MISSING);
+  cw_debug_i32("rw.tip_rule_kinds", &RULE_KINDS);
   TIP = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .face_kinds = FACES, .radius = 34,
                                    /* west opens the cards panel and north the rules here: look closer on the right shoulder */
                                    .look_bind = "pad:rshoulder, key:v" });

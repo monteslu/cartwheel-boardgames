@@ -224,5 +224,30 @@
       "bk.tip_zoom_missing": 0
     },
     "note": "every die, pane, window, offered frame, goal and tool card shows its face big in its tooltip. Control: the goal cards lose their close-up, which must fail"
+  },
+  {
+    "name": "rosewindow-tips-rules",
+    "app": "rosewindow_auto",
+    "frames": 900,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "ROSEWINDOW_TIP_DROP_RULE": "1"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "rw.tip_rule_missing",
+      "rw.tip_rule_kinds"
+    ],
+    "expect": {
+      "rw.tip_rule_missing": 0,
+      "rw.tip_rule_kinds": 3
+    },
+    "note": "every goal and tool card tooltip (and so its close look) carries the card rule in words from the rules data: a goal its condition and its points, a tool what it does; both kinds checked. Control: the first tool in play loses its rule words, which must be counted"
   }
 ]
