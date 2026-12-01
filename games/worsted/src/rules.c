@@ -971,7 +971,11 @@ int wo_winner(const wo_state *s) {
   wo_standing(s, o);
   return o[0];
 }
-uint64_t wo_hash(const wo_state *s) { return cw_hash_bytes(s, sizeof *s, 0); }
+/* the state's hash covers the play, not the final count's bookkeeping after it (bonus_vp, debt_vp: what the points
+ * already in the state came from), so the CPU's seeds, its search and every recorded game stay what they were */
+#define WO_HASHED offsetof(wo_state, bonus_vp)
+uint64_t wo_hash(const wo_state *s) { return cw_hash_bytes(s, WO_HASHED, 0); }
+static uint64_t hash_cb(const void *st, void *user) { (void)user; return cw_hash_bytes(st, WO_HASHED, 0); }
 
 /* ── the CPU's evaluation ─────────────────────────────────────────── */
 /* An estimate of a seat's final points that plans across the eras: points held; what the era's end will pay for its
@@ -1236,7 +1240,7 @@ void wo_move_label(const void *state, bk_move m, char *buf, size_t cap, void *us
 
 #define RULES_FOR(n)                                                                                                         \
   { .players = n, .state_size = sizeof(wo_state), .moves = moves_cb, .apply = apply_cb, .turn = turn_cb, .terminal = terminal_cb, \
-    .evaluate = evaluate_cb, .outcomes = outcomes_cb }
+    .evaluate = evaluate_cb, .outcomes = outcomes_cb, .hash = hash_cb }
 const bk_game WO_RULES[WO_MAX_P + 1] = { { 0 }, { 0 }, RULES_FOR(2), RULES_FOR(3), RULES_FOR(4) };
 
 /* the CPU levels: how many actions each choice keeps */
@@ -1247,7 +1251,7 @@ void wo_cpu_game_make(bk_game *g, wo_cpu_cfg *cfg, int level, int players, const
   cfg->keep = KEEP[level < 0 ? 0 : level > 2 ? 2 : level];
   cfg->w = w ? w : WO_EVAL_DEFAULT;
   *g = (bk_game){ .players = players, .state_size = sizeof(wo_state), .moves = cpu_moves, .apply = cpu_apply, .turn = turn_cb,
-                  .terminal = cpu_terminal, .evaluate = evaluate_cb, .outcomes = outcomes_cb, .priority = cpu_priority, .user = cfg };
+                  .terminal = cpu_terminal, .evaluate = evaluate_cb, .outcomes = outcomes_cb, .priority = cpu_priority, .hash = hash_cb, .user = cfg };
 }
 const bk_game *wo_cpu_rules(int level, int players) {
   int l = level < 0 ? 0 : level > 2 ? 2 : level;

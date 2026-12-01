@@ -176,9 +176,12 @@ static int log_game(int players, int l0, int l1, uint64_t seed) {
     bk_match_play(m, mv);
   }
   const wo_state *s = bk_match_state(m);
-  for (int p = 0; p < players; p++)
-    printf("seat %d: %d points (canal: links %d, tiles %d; railway: links %d, tiles %d)\n", p, s->p[p].vp, s->era_link[0][p],
-           s->era_vp[0][p] - s->era_link[0][p], s->era_link[1][p], s->era_vp[1][p] - s->era_link[1][p]);
+  for (int p = 0; p < players; p++) {
+    int v[WO_SC_N];
+    int vp = wo_score_parts(s, p, v);
+    printf("seat %d: %d points (canal: links %d, tiles %d; railway: links %d, tiles %d; market bonus %d; debt %d)\n", p, vp,
+           v[WO_SC_CANAL_LINKS], v[WO_SC_CANAL_TILES], v[WO_SC_RAIL_LINKS], v[WO_SC_RAIL_TILES], v[WO_SC_BONUS], v[WO_SC_DEBT]);
+  }
   bk_match_free(m);
   return 0;
 }
