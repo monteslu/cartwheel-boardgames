@@ -33,8 +33,10 @@ convert -size 3600x700 xc:none -font "$FONT" -pointsize 420 -gravity center \
 mkdir -p "$ROOT/docs/screenshots"
 convert "$OUT/play-2.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/larchmere.jpg"
 for i in 0 1 2 3; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
-# the cover: a portrait of two estates on the left of the table, the name across the top
-convert "$OUT/key-0.png" -crop 1280x1920+${COVER_X:-190}+${COVER_Y:-110} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
+# the cover: a portrait of two estates on the left of the table, the name across the top on the felt above them (the
+# frame's top rows mirrored above it make the room, so the name stays clear of the first row of tiles)
+convert "$OUT/key-0.png" -crop 1533x2160+${COVER_X:-80}+0 +repage \( +clone -crop 1533x140+0+0 +repage -flip \) +swap -append \
+  -resize 1200x1800! -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 # the background: the table, darkened; the title: the same with the name over a band
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -20x-5 -quality 90 "$ART/background.jpg"
