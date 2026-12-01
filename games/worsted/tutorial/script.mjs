@@ -19,6 +19,7 @@ export const meta = {
   logo: 'art/logo.png',
   background: 'art/background.jpg',
   voice: 'af_heart',
+  gameVolume: 1.1, gameDucked: 0.4, // the game's sounds are soft clicks and short chimes: lifted so they are heard under the voice, still ducked about 9 dB
   accent: '#c0504a',
   tagline: 'Build mills and pits across the West Riding, join them by canal and railway, and sell to the world.',
 };
