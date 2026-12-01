@@ -146,6 +146,35 @@ static int town(const char *name) {
   exit(1);
 }
 
+/* every card's rule words (the tooltips read them): there, with its numbers from the rules' table, and short enough
+ * that the rule and the patron's scoring fit the tooltip's lines (cut at 108 characters, six lines) */
+static int tip_lines(const char *w) {
+  int n = 0;
+  size_t len = strlen(w);
+  for (size_t at = 0; at < len; n++) {
+    size_t cut = len - at;
+    if (cut > 108) { cut = 108; while (cut > 0 && w[at + cut] != ' ') cut--; }
+    at += cut;
+    while (w[at] == ' ') at++;
+  }
+  return n;
+}
+static void test_card_words(void) {
+  char w[512], p[200], num[16];
+  for (int c = 0; c < KI_NCARD; c++) {
+    ki_card_words(c, w, sizeof w);
+    ki_patron_words(c, p, sizeof p);
+    char pl[260];
+    snprintf(pl, sizeof pl, "%s patron: %s", KI_PATRON_NAMES[KI_CARD[c].patron], p);
+    CHECK(strlen(w) > 40 && strlen(w) < sizeof w - 1 && strlen(p) > 20, "card %d has its rule in words (%zu, %zu)", c, strlen(w), strlen(p));
+    CHECK(tip_lines(w) + tip_lines(pl) <= 6, "card %d's rule and patron fit six tooltip lines (%d + %d)", c, tip_lines(w), tip_lines(pl));
+    if (KI_CARD[c].type == KI_C_MERCHANT) {
+      snprintf(num, sizeof num, "Take %d coins", ki_merchant_coins(c));
+      CHECK(strstr(w, num) != NULL, "a Merchant's words name its coins (%s)", w);
+    }
+  }
+}
+
 static void test_setup(void) {
   ki_state s = fresh(3, 1);
   CHECK(s.phase == KI_PH_PLAY && s.cur == 0, "setup ends on seat 0 to play (phase %d)", s.phase);
@@ -482,6 +511,7 @@ int main(int argc, char **argv) {
   test_score();
   test_end();
   test_round_limit();
+  test_card_words();
   /* random and policy games: invariants after every move, a legal winner */
   for (int players = 2; players <= KI_MAX_P; players++) {
     int ok = 0, turns = 0;

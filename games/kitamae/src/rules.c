@@ -14,8 +14,13 @@ const char *const KI_CTYPE_NAMES[KI_CTYPES] = { "Builder", "Steward", "Merchant"
 const int KI_PRICE[KI_GOODS] = { 3, 4, 5, 6, 7 };
 const int KI_BASE[KI_GOODS] = { 1, 2, 3, 4, 5 };
 const int KI_SLOT_EXTRA[KI_MARKET] = { -1, KI_RICE, KI_IRON, KI_IRON, KI_SAKE, KI_SILK, KI_SILK };
-static const int PROV_COINS[KI_GOODS] = { 1, 1, 2, 2, 2 };
-static const int CRAFT_PTS[KI_GOODS] = { 3, 3, 2, 2, 2 };
+const ki_rule_numbers KI_RULE = {
+  .merchant_coins = { 3, 5 }, .trade_kinds = 2, .buys_broker = 2, .buys_agent = 1, .magistrate_free = 3, .magistrate_hires = 1,
+  .settler_coins = 5, .steward_take = 1, .chief_take = 2, .seal_coins = { 1, 1, 2, 2, 2 }, .coin_per_point = 10, .trade_pts = 2,
+  .road_pts = 2, .craft_pts = { 3, 3, 2, 2, 2 },
+};
+#define PROV_COINS KI_RULE.seal_coins
+#define CRAFT_PTS KI_RULE.craft_pts
 /* the goods each grade of town draws from (grade 0 nearest Osaka): timber, rice, iron, sake, silk */
 static const int8_t POOL[4][KI_GOODS] = { { 2, 2, 1, 1, 1 }, { 2, 1, 2, 1, 1 }, { 1, 2, 1, 2, 1 }, { 1, 1, 2, 1, 2 } };
 
@@ -182,7 +187,7 @@ int ki_prov_coins(const ki_state *s) {
     if (!s->prov_up[p]) n += PROV_COINS[s->prov_bonus[p]];
   return n;
 }
-int ki_merchant_coins(int card) { return KI_CARD[card].tier == 0 ? 3 : 5; }
+int ki_merchant_coins(int card) { return KI_RULE.merchant_coins[KI_CARD[card].tier == 0 ? 0 : 1]; }
 int ki_produced_kinds(const ki_state *s, int seat) {
   int mask = 0;
   for (int t = 1; t < KI_NTOWN; t++)
@@ -288,7 +293,7 @@ static int patron_base(const ki_state *s, int seat, int patron) {
   case KI_P_COIN: {
     int v = p->money;
     for (int g = 0; g < KI_GOODS; g++) v += p->goods[g] * KI_PRICE[g];
-    return v / 10;
+    return v / KI_RULE.coin_per_point;
   }
   case KI_P_TOWN: {
     int n = 0;
@@ -304,8 +309,8 @@ static int patron_base(const ki_state *s, int seat, int patron) {
     }
     return n;
   }
-  case KI_P_TRADE: return 2 * ki_produced_kinds(s, seat);
-  case KI_P_ROAD: return 2 * ki_on_board(s, seat);
+  case KI_P_TRADE: return KI_RULE.trade_pts * ki_produced_kinds(s, seat);
+  case KI_P_ROAD: return KI_RULE.road_pts * ki_on_board(s, seat);
   default: return 0;
   }
 }
@@ -383,7 +388,7 @@ static bool can_buy_card(const ki_state *s, int seat, int slot) {
   ki_card_cost(s, slot, s->surcharge, goods);
   return has_goods(&s->p[seat], goods);
 }
-static bool trade_kind_ok(const ki_state *s, int g) { return ((s->traded >> g) & 1) || __builtin_popcount((unsigned)s->traded) < 2; }
+static bool trade_kind_ok(const ki_state *s, int g) { return ((s->traded >> g) & 1) || __builtin_popcount((unsigned)s->traded) < KI_RULE.trade_kinds; }
 static bool can_buy_good(const ki_state *s, int seat, int g) {
   return trade_kind_ok(s, g) && !((s->sold >> g) & 1) && s->p[seat].money >= KI_PRICE[g] && ki_store_room(s, seat) > 0;
 }
@@ -585,7 +590,7 @@ static void begin_action(ki_state *s, int type, int card) {
   case KI_C_ENVOY: s->phase = KI_PH_ENVOY; break;
   case KI_C_BROKER:
   case KI_C_AGENT:
-    s->buys = type == KI_C_BROKER ? 2 : 1;
+    s->buys = type == KI_C_BROKER ? KI_RULE.buys_broker : KI_RULE.buys_agent;
     s->surcharge = type == KI_C_BROKER;
     s->phase = KI_PH_BUYCARD;
     if (!any_card(s)) end_turn(s);
@@ -594,7 +599,7 @@ static void begin_action(ki_state *s, int type, int card) {
     int n = 0;
     for (int c = 0; c < KI_NCARD; c++)
       if (s->where[c] == KI_W_DISCARD + s->cur) s->where[c] = (int8_t)(KI_W_HAND + s->cur), s->order[c] = 0, n++;
-    if (n > 3) p->money = (int16_t)(p->money + n - 3);
+    if (n > KI_RULE.magistrate_free) p->money = (int16_t)(p->money + n - KI_RULE.magistrate_free);
     s->last_v = n;
     s->hired = 0;
     s->phase = KI_PH_HIRE;
@@ -685,7 +690,7 @@ static void apply_cb(void *st, bk_move m, void *u) {
       for (int q = 0; q < s->players; q++)
         if (ki_has_house(s, t, q)) add_good(s, q, s->good[t], 1);
     }
-    int bonus = s->chief == me ? 2 : 1;
+    int bonus = s->chief == me ? KI_RULE.chief_take : KI_RULE.steward_take;
     add_good(s, me, s->prov_bonus[a], bonus);
     s->last_v = bonus;
     if (s->chief == me) s->chief = (me + s->players - 1) % s->players;
@@ -700,7 +705,7 @@ static void apply_cb(void *st, bk_move m, void *u) {
       s->last_v = c;
       for (int q = 0; q < KI_NPROV; q++) s->prov_up[q] = 1;
     } else {
-      int c = 5 + ki_on_board(s, me);
+      int c = KI_RULE.settler_coins + ki_on_board(s, me);
       p->money = (int16_t)(p->money + c);
       s->last_v = c;
     }
@@ -745,10 +750,61 @@ static void apply_cb(void *st, bk_move m, void *u) {
       if (p->loc[i] == KI_LOC_STORE) { p->loc[i] = (int8_t)(KI_LOC_TOWN + a); s->last_v = i; break; }
     p->goods[KI_RICE]--, p->goods[KI_IRON]--;
     s->hired++;
-    if (s->phase == KI_PH_HIRE || !any_hire(s)) end_turn(s);
+    if ((s->phase == KI_PH_HIRE && s->hired >= KI_RULE.magistrate_hires) || !any_hire(s)) end_turn(s);
     break;
   }
   default: CW_FATAL("kitamae: move kind %d", k);
+  }
+}
+
+/* ── the words for a card's rule, from the numbers above (the tooltips and the close look read these) ── */
+void ki_card_words(int card, char *buf, size_t cap) {
+  const ki_rule_numbers *r = &KI_RULE;
+  int type = KI_CARD[card].type;
+  switch (type) {
+  case KI_C_BUILDER:
+    snprintf(buf, cap, "Move your travellers: as many steps in all as you have travellers on the map, porters on roads and boats on sea lanes (a road or lane someone stands on is passed for free). Then build houses in the towns at either end of where they stand, one a town: its good's coins (timber %d, rice %d, iron %d, sake %d, silk %d) times one more than the houses already there, a timber and one of its good (a timber town takes a rice instead).",
+             KI_BASE[0], KI_BASE[1], KI_BASE[2], KI_BASE[3], KI_BASE[4]);
+    break;
+  case KI_C_STEWARD:
+    snprintf(buf, cap, "Choose a province whose seal is up: each house there makes one of its town's good for its owner, you take %d of the province's best good (%d while you hold the chief's seal) and the seal turns down. Or take coins for every seal that is down (%d for timber or rice, %d for the rest) and turn them all up.",
+             r->steward_take, r->chief_take, r->seal_coins[KI_TIMBER], r->seal_coins[KI_SILK]);
+    break;
+  case KI_C_MERCHANT:
+    snprintf(buf, cap, "Take %d coins, then buy and sell up to %d kinds of goods at the market's prices (timber %d, rice %d, iron %d, sake %d, silk %d).",
+             ki_merchant_coins(card), r->trade_kinds, KI_PRICE[0], KI_PRICE[1], KI_PRICE[2], KI_PRICE[3], KI_PRICE[4]);
+    break;
+  case KI_C_ENVOY: snprintf(buf, cap, "Do what the top card of another player's discard pile does (not another Envoy)."); break;
+  case KI_C_BROKER: snprintf(buf, cap, "Buy up to %d market cards, each for its goods plus the extra good of its slot.", r->buys_broker); break;
+  case KI_C_AGENT: snprintf(buf, cap, "Buy %d market card for its goods alone, without the slot's extra good.", r->buys_agent); break;
+  case KI_C_MAGISTRATE:
+    snprintf(buf, cap, "Take every card of your discard pile back into your hand, and 1 coin for each card past %d. Then you may hire %d traveller for a rice and an iron.",
+             r->magistrate_free, r->magistrate_hires);
+    break;
+  case KI_C_SETTLER:
+    snprintf(buf, cap, "Hire travellers, a rice and an iron each, into Osaka or towns where you have a house. Or take %d coins and 1 more for each traveller you have on the map.",
+             r->settler_coins);
+    break;
+  default: {
+    const char *g = KI_GOOD_NAMES[type - KI_C_FORESTER];
+    snprintf(buf, cap, "Each of your houses in a %s town makes 1 %s now.", g, g);
+    break;
+  }
+  }
+}
+void ki_patron_words(int card, char *buf, size_t cap) {
+  const ki_rule_numbers *r = &KI_RULE;
+  switch (KI_CARD[card].patron) {
+  case KI_P_COIN: snprintf(buf, cap, "1 point for every %d coins you have, goods counted at their market price", r->coin_per_point); break;
+  case KI_P_TOWN: snprintf(buf, cap, "1 point for each of your houses outside timber towns"); break;
+  case KI_P_PROVINCE: snprintf(buf, cap, "1 point for each province where you have a house"); break;
+  case KI_P_TRADE: snprintf(buf, cap, "%d points for each kind of good your houses make", r->trade_pts); break;
+  case KI_P_ROAD: snprintf(buf, cap, "%d points for each of your travellers on the map", r->road_pts); break;
+  default: {
+    int g = KI_CARD[card].type - KI_C_FORESTER;
+    snprintf(buf, cap, "%d points for each %s town where you have a house", r->craft_pts[g], KI_GOOD_NAMES[g]);
+    break;
+  }
   }
 }
 
@@ -986,7 +1042,7 @@ float ki_move_value(const ki_state *s, bk_move m) {
   case KI_MV_BUILD: return 4.0f + build_value(s, me, a);
   case KI_MV_DONE: return 0.0f;
   case KI_MV_PROD: {
-    float v = 0.4f * (float)(s->prov_bonus[a] + 1) * (s->chief == me ? 2 : 1);
+    float v = 0.4f * (float)(s->prov_bonus[a] + 1) * (float)(s->chief == me ? KI_RULE.chief_take : KI_RULE.steward_take);
     for (int i = 0; i < B.prov_n[a]; i++) {
       int t = B.prov_towns[a][i];
       for (int q = 0; q < s->players; q++)
@@ -994,7 +1050,7 @@ float ki_move_value(const ki_state *s, bk_move m) {
     }
     return v;
   }
-  case KI_MV_COINS: return s->phase == KI_PH_STEWARD ? 0.35f * (float)ki_prov_coins(s) : 0.3f * (float)(5 + ki_on_board(s, me));
+  case KI_MV_COINS: return s->phase == KI_PH_STEWARD ? 0.35f * (float)ki_prov_coins(s) : 0.3f * (float)(KI_RULE.settler_coins + ki_on_board(s, me));
   case KI_MV_BUY: { /* what the next houses take */
     int8_t towns[KI_NTOWN];
     int need[KI_GOODS];

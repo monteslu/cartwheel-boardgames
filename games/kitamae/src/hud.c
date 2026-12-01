@@ -1,5 +1,5 @@
 /* Kitamae HUD and painted faces (view_internal.h): card faces, tokens, seals, plaques, the seat panels, the town
- * names, the focus panel, prompts, the how-to-play card and the results. Plain words for players; prompts name
+ * names, prompts, the how-to-play card and the results. Plain words for players; prompts name
  * actions, never buttons. */
 #include <math.h>
 #include <stdio.h>
@@ -18,7 +18,6 @@ static cw_color rgb(uint32_t c, float a) {
   k.a = a;
   return k;
 }
-static bool DRY; /* measure only: the focus panel lays itself out once to know its height */
 /* what the HUD text being drawn sits on (bk_contrast.h): every colour the helpers draw is made readable on it, a seat
  * colour as that seat's ink; card faces (no ground) keep their colours */
 static cw_color GROUND;
@@ -37,66 +36,26 @@ static float text(float x, float y, float size, cw_color col, const char *s, int
   cw_text_metrics m = cw_font_measure(f, s, &st);
   float at = align == 0 ? x : align == 1 ? x - m.width * 0.5f : x - m.width;
   st.color = bk_ink_here(st.color, cw_v2(at + m.width * 0.5f, y + m.height * 0.5f)); /* and on what this pass painted under it (a chip, a face) */
-  if (!DRY) cw_r2d_text(f, s, cw_v2(at, y), &st);
+  cw_r2d_text(f, s, cw_v2(at, y), &st);
   return m.width;
 }
 static float measure(float size, const char *s) {
   cw_text_style st = { .size = size, .fixed_size = true };
   return cw_font_measure(cw_ui_font_sans(), s, &st).width;
 }
-static float CLIP_Y = 1e9f; /* a panel's bottom: a wrapped block that would run past it is left out */
 static float wrap(float x, float y, float w, float size, cw_color col, const char *s) {
   cw_text_style st = { .size = size, .color = ink_of(col), .wrap_width = w, .align = CW_ALIGN_LEFT, .fixed_size = true, .own_backdrop = true };
   float h = cw_font_measure(cw_ui_font_sans(), s, &st).height;
-  if (!DRY && y + h <= CLIP_Y) cw_r2d_text(cw_ui_font_sans(), s, cw_v2(x, y), &st);
+  cw_r2d_text(cw_ui_font_sans(), s, cw_v2(x, y), &st);
   return h;
 }
 
 void ki_hud_icon(int cell, cw_vec2 centre, float size, cw_color tint) {
-  if (DRY) return;
   cw_sprite sp = { .texture = KV.icons, .src = { (float)(cell % 8) * 256.0f, (float)(cell / 8) * 256.0f, 256, 256 }, .pos = centre,
                    .size = { size, size }, .pivot = { 0.5f, 0.5f }, .color = tint };
   cw_r2d_sprite(&sp);
 }
 
-/* ── words ─────────────────────────────────────────────────────────── */
-static const char *const CRAFT_GOOD_WORDS[KI_GOODS] = { "timber", "rice", "iron", "sake", "silk" };
-const char *ki_card_effect(int card) {
-  static char buf[256];
-  int type = KI_CARD[card].type;
-  switch (type) {
-  case KI_C_BUILDER: return "Move your travellers: a step for each one on the map. Then build in towns next to them.";
-  case KI_C_STEWARD: return "A province with its seal up makes goods: one per house there, and its best good for you. Or take coins for seals down.";
-  case KI_C_MERCHANT:
-    snprintf(buf, sizeof buf, "Take %d coins, then buy and sell up to two kinds of goods.", ki_merchant_coins(card));
-    return buf;
-  case KI_C_ENVOY: return "Do what the top card of another player's discard pile does.";
-  case KI_C_BROKER: return "Buy up to two market cards: each its goods plus its slot's extra good.";
-  case KI_C_AGENT: return "Buy one market card for its goods alone, no slot extra.";
-  case KI_C_MAGISTRATE: return "Take your discard pile back, a coin a card past three. You may hire a traveller.";
-  case KI_C_SETTLER: return "Hire travellers (a rice and an iron each) in Osaka or your towns, or take 5 coins and 1 per traveller out.";
-  default: {
-    const char *g = CRAFT_GOOD_WORDS[type - KI_C_FORESTER];
-    snprintf(buf, sizeof buf, "Each of your houses in a %s town makes one %s.", g, g);
-    return buf;
-  }
-  }
-}
-static const char *patron_rule(int card) {
-  static char buf[96];
-  switch (KI_CARD[card].patron) {
-  case KI_P_COIN: return "1 point per 10 coins (goods at their price)";
-  case KI_P_TOWN: return "1 point per house outside timber towns";
-  case KI_P_PROVINCE: return "1 point per province with your house";
-  case KI_P_TRADE: return "2 points per kind of good you make";
-  case KI_P_ROAD: return "2 points per traveller on the map";
-  default: {
-    int g = KI_CARD[card].type - KI_C_FORESTER;
-    snprintf(buf, sizeof buf, "%d points per %s town with your house", g <= KI_RICE ? 3 : 2, CRAFT_GOOD_WORDS[g]);
-    return buf;
-  }
-  }
-}
 
 /* ── faces ─────────────────────────────────────────────────────────── */
 static const uint32_t PAPER = 0xf3e8cc, INK = 0x2a2018;
@@ -207,12 +166,15 @@ void ki_paint_face(int face, cw_vec2 px) {
 }
 
 /* ── panels ─────────────────────────────────────────────────────────── */
-/* what the pointer can rest on in the HUD (laid out as it is drawn, read by the focus panel the same frame) */
-enum { HIT_CARD = 1, HIT_GOOD };
-static struct { cw_rect r; int kind, a; } HITS[160];
+/* what the pointer can rest on in the HUD (laid out as it is drawn, read by the tooltips the same frame: tips.c) */
+static ki_hud_hit HITS[KI_HUD_HITS];
 static int NHITS;
-static void hit_add(cw_rect r, int kind, int a) {
-  if (NHITS < 160) HITS[NHITS].r = r, HITS[NHITS].kind = kind, HITS[NHITS].a = a, NHITS++;
+static void hit_add(cw_rect r, int kind, int seat, int a) {
+  if (NHITS < KI_HUD_HITS) HITS[NHITS].r = r, HITS[NHITS].kind = kind, HITS[NHITS].seat = seat, HITS[NHITS].a = a, NHITS++;
+}
+int ki_hud_hits(const ki_hud_hit **out) {
+  *out = HITS;
+  return NHITS;
 }
 
 /* the seats down the two sides of the table: 0 and 2 on the left, 1 and 3 on the right */
@@ -231,6 +193,7 @@ static cw_rect panel_rect(int seat) {
   if (column_seats(seat) == 1) return cw_rect_make(x, sz.y * 0.008f, sz.x * COL_W, sz.y * (2 * PANEL_H + 0.008f));
   return cw_rect_make(x, sz.y * (0.008f + (PANEL_H + 0.008f) * (float)(seat / 2)), sz.x * COL_W, sz.y * PANEL_H);
 }
+cw_rect ki_hud_panel_rect(int seat) { return panel_rect(seat); }
 cw_vec2 ki_hud_panel_point(int seat) {
   cw_rect r = panel_rect(seat);
   return cw_v2(r.x + r.w * 0.62f, r.y + r.h * 0.26f);
@@ -257,37 +220,52 @@ static void draw_panels(const char *const *names) {
     float x0 = r.x + u * 0.12f, x1 = r.x + r.w - u * 0.08f, y = r.y + u * 0.06f;
     /* the name and the level; the points big on the right */
     text(x0, y, small * 1.2f, rgb(KI_SEAT_TEXT_RGB[p], 1), names[p], 0, u * 0.01f);
+    hit_add(cw_rect_make(r.x, r.y, r.w, y + small * 1.5f - r.y), KI_HIT_SEAT, p, 0);
     snprintf(line, sizeof line, "%d", bk_counter_value(&KV.points[p]));
     float pw = text(x1, y - small * 0.15f, small * 1.55f, cw_hex(0xf6e6b8ff), line, 2, 0);
     ki_hud_icon(KI_ICON_POINTS, cw_v2(x1 - pw - small * 0.75f, y + small * 0.7f), small * 1.15f, cw_hex(0xf3d890ff));
     y += small * 1.55f;
     float xs = x0;
     if (st->kind == BK_SEAT_CPU) xs += u * 0.08f + text(x0, y, small, cw_hex(0xb8ac94ff), st->level == 0 ? "Easy" : st->level == 1 ? "Normal" : "Hard", 0, 0);
-    if (s->chief == p && s->phase != KI_PH_SETUP) ki_hud_icon(KI_ICON_CHIEF, cw_v2(xs + small * 0.6f, y + small * 0.6f), small * 1.2f, cw_hex(0xe0604cff)), xs += small * 1.5f;
-    if (s->bonus == p) ki_hud_icon(KI_ICON_BONUS, cw_v2(xs + small * 0.6f, y + small * 0.6f), small * 1.2f, cw_hex(0xf3d890ff));
+    if (s->chief == p && s->phase != KI_PH_SETUP) {
+      ki_hud_icon(KI_ICON_CHIEF, cw_v2(xs + small * 0.6f, y + small * 0.6f), small * 1.2f, cw_hex(0xe0604cff));
+      hit_add(cw_rect_make(xs, y, small * 1.3f, small * 1.3f), KI_HIT_CHIEF, p, 0);
+      xs += small * 1.5f;
+    }
+    if (s->bonus == p) {
+      ki_hud_icon(KI_ICON_BONUS, cw_v2(xs + small * 0.6f, y + small * 0.6f), small * 1.2f, cw_hex(0xf3d890ff));
+      hit_add(cw_rect_make(xs, y, small * 1.3f, small * 1.3f), KI_HIT_BONUS, p, 0);
+    }
     y += small * 1.45f;
     /* coins and houses; travellers on the map; the storehouse */
     float ic = small * 1.15f, x = x0;
     ki_hud_icon(KI_ICON_COIN, cw_v2(x + ic * 0.5f, y + small * 0.6f), ic, cw_hex(0xe8c050ff));
     snprintf(line, sizeof line, "%d", bk_counter_value(&KV.money[p]));
+    float x_was = x;
     x += ic + u * 0.03f + text(x + ic + u * 0.03f, y, small, CW_WHITE, line, 0, 0) + u * 0.12f;
+    hit_add(cw_rect_make(x_was, y, x - x_was - u * 0.06f, small * 1.3f), KI_HIT_COINS, p, 0);
     ki_hud_icon(KI_ICON_HOUSE, cw_v2(x + ic * 0.5f, y + small * 0.6f), ic, rgb(KI_SEAT_RGB[p], 1));
     snprintf(line, sizeof line, "%d of 15", pl->houses);
-    text(x + ic + u * 0.03f, y, small, CW_WHITE, line, 0, 0);
+    float hw = text(x + ic + u * 0.03f, y, small, CW_WHITE, line, 0, 0);
+    hit_add(cw_rect_make(x, y, ic + u * 0.03f + hw, small * 1.3f), KI_HIT_HOUSES, p, 0);
     y += small * 1.4f, x = x0;
     int on_p = 0, on_b = 0;
     for (int i = 0; i < KI_TRAVELLERS; i++)
       if (pl->loc[i] != KI_LOC_STORE) { if (i < 3) on_p++; else on_b++; }
     ki_hud_icon(KI_ICON_PORTER, cw_v2(x + ic * 0.5f, y + small * 0.6f), ic, rgb(KI_SEAT_RGB[p], 1));
     snprintf(line, sizeof line, "%d", on_p);
+    x_was = x;
     x += ic + u * 0.02f + text(x + ic + u * 0.02f, y, small, CW_WHITE, line, 0, 0) + u * 0.08f;
+    hit_add(cw_rect_make(x_was, y, x - x_was - u * 0.04f, small * 1.3f), KI_HIT_PORTERS, p, 0);
     ki_hud_icon(KI_ICON_BOAT, cw_v2(x + ic * 0.5f, y + small * 0.6f), ic, rgb(KI_SEAT_RGB[p], 1));
     snprintf(line, sizeof line, "%d", on_b);
-    text(x + ic + u * 0.02f, y, small, CW_WHITE, line, 0, 0);
+    float bw = text(x + ic + u * 0.02f, y, small, CW_WHITE, line, 0, 0);
+    hit_add(cw_rect_make(x, y, ic + u * 0.02f + bw, small * 1.3f), KI_HIT_BOATS, p, 0);
     snprintf(line, sizeof line, "store %d/12", ki_store_used(s, p));
     bool alone = column_seats(p) == 1; /* a tall panel: the store on a row of its own */
     if (alone) y += small * 1.4f;
-    text(alone ? x0 : x1, y, small, ki_store_room(s, p) == 0 ? cw_hex(0xff9a7aff) : cw_hex(0xd0c4a8ff), line, alone ? 0 : 2, 0);
+    float sw = text(alone ? x0 : x1, y, small, ki_store_room(s, p) == 0 ? cw_hex(0xff9a7aff) : cw_hex(0xd0c4a8ff), line, alone ? 0 : 2, 0);
+    hit_add(cw_rect_make(alone ? x0 : x1 - sw, y, sw, small * 1.3f), KI_HIT_STORE, p, 0);
     /* goods: an icon over its count, five across */
     y += small * 1.45f;
     /* (a tall panel: three goods a row, room to spare) */
@@ -297,7 +275,7 @@ static void draw_panels(const char *const *names) {
       if (g && g % gcols == 0) y += small * 1.5f;
       float cx = x0 + gw * ((float)(g % gcols) + 0.5f);
       ki_hud_icon(KI_ICON_GOOD0 + g, cw_v2(cx - small * 0.45f, y + small * 0.6f), ic * 1.1f, rgb(KI_GOOD_RGB[g], 1));
-      hit_add(cw_rect_make(cx - small * 0.45f - ic * 0.55f, y, gw, small * 1.2f), HIT_GOOD, g);
+      hit_add(cw_rect_make(cx - small * 0.45f - ic * 0.55f, y, gw, small * 1.2f), KI_HIT_GOOD, p, g);
       snprintf(line, sizeof line, "%d", pl->goods[g]);
       text(cx + small * 0.25f, y, small, pl->goods[g] ? CW_WHITE : cw_hex(0x8a8070ff), line, 0, 0);
     }
@@ -318,7 +296,7 @@ static void draw_panels(const char *const *names) {
         if (y + cell > r.y + r.h - u * 0.03f) break;
         cw_r2d_round_rect(cw_rect_make(x, y, cell, cell), cell * 0.18f, 4, rgb(KI_PATRON_RGB[pt], 1));
         for (int c = 0; c < KI_NCARD; c++)
-          if (s->where[c] == KI_W_HAND + p && KI_CARD[c].type == t && KI_CARD[c].patron == pt) { hit_add(cw_rect_make(x, y, w, cell), HIT_CARD, c); break; }
+          if (s->where[c] == KI_W_HAND + p && KI_CARD[c].type == t && KI_CARD[c].patron == pt) { hit_add(cw_rect_make(x, y, w, cell), KI_HIT_CARD, p, c); break; }
         ki_hud_icon(t >= KI_C_FORESTER ? KI_ICON_GOOD0 + t - KI_C_FORESTER : KI_ICON_CTYPE0 + t, cw_v2(x + cell * 0.5f, y + cell * 0.5f), cell * 0.85f, CW_WHITE);
         if (cnt[t][pt] > 1) {
           snprintf(line, sizeof line, "%d", cnt[t][pt]);
@@ -383,7 +361,7 @@ static void draw_labels(void) {
   KV.stats.label_overlaps = over;
 }
 
-/* ── words ─────────────────────────────────────────────────────────── */
+
 static void goods_words(const int *goods, char *buf, size_t cap) {
   buf[0] = 0;
   int n = 0;
@@ -420,8 +398,11 @@ void ki_event_words(const ki_state *s, char *buf, size_t cap) {
   }
 }
 
+void ki_goods_text(const int *goods, char *buf, size_t cap) { goods_words(goods, buf, cap); }
+void ki_link_text(int l, char *buf, size_t cap) { link_words(l, buf, cap); }
+
 /* what the cursor's choice does, in words */
-static void choice_words(const ki_state *s, int turn, bk_move m, char *buf, size_t cap) {
+void ki_choice_words(const ki_state *s, int turn, bk_move m, char *buf, size_t cap) {
   int k = ki_mv_kind(m), a = ki_mv_a(m), b = ki_mv_b(m);
   char w[120];
   int goods[KI_GOODS];
@@ -501,148 +482,8 @@ static const char *phase_words(const ki_state *s, char *buf, size_t cap) {
   return buf;
 }
 
-/* ── the focus panel: what the cursor is on, in full ─────────────────── */
 static float line_h(float size);
 static float fit(char *s, size_t cap, float size, float min_size, float max_w);
-/* a card lying on the table at p (scale k of a market card) under the canvas point q */
-static bool over_card(t3_vec3 p, float k, cw_vec2 q) {
-  cw_vec2 a = ki_view_screen((t3_vec3){ p.x - KI_CARD_W * 0.5f * k, p.y, p.z - KI_CARD_H * 0.5f * k });
-  cw_vec2 b = ki_view_screen((t3_vec3){ p.x + KI_CARD_W * 0.5f * k, p.y, p.z + KI_CARD_H * 0.5f * k });
-  return q.x >= fminf(a.x, b.x) && q.x <= fmaxf(a.x, b.x) && q.y >= fminf(a.y, b.y) && q.y <= fmaxf(a.y, b.y);
-}
-static bool over_spot(t3_vec3 p, float r, cw_vec2 q) {
-  cw_vec2 c = ki_view_screen(p), e = ki_view_screen((t3_vec3){ p.x + r, p.y, p.z });
-  return hypotf(q.x - c.x, q.y - c.y) <= fabsf(e.x - c.x);
-}
-/* what the pointer rests on: a HUD chip or goods icon, a card on the table, a town or a province's seal (0 nothing) */
-static int pointer_subject(const ki_state *s, int *card, int *town, int *prov, int *good) {
-  cw_pointer pt = cw_input_pointer();
-  if (!pt.present) return 0;
-  cw_vec2 q = cw_r2d_window_to_canvas(pt.pos);
-  for (int i = NHITS - 1; i >= 0; i--) {
-    cw_rect r = HITS[i].r;
-    if (q.x < r.x || q.x > r.x + r.w || q.y < r.y || q.y > r.y + r.h) continue;
-    if (HITS[i].kind == HIT_CARD) *card = HITS[i].a;
-    else *good = HITS[i].a;
-    return 1;
-  }
-  for (int i = 0; i < KV.g->hand_n; i++)
-    if (KV.card_shown[KV.g->hand_card[i]] && over_card(ly_hand(i, KV.g->hand_n), LY_HAND_W / KI_CARD_W, q)) *card = KV.g->hand_card[i];
-  if (*card >= 0) return 1;
-  for (int k = 0; k < KI_MARKET; k++)
-    if (s->market[k] >= 0 && over_card(ly_market(k), 1, q)) { *card = s->market[k]; return 1; }
-  for (int p = 0; p < s->players; p++)
-    if (ki_discard_top(s, p) >= 0 && over_card(ly_pile(p), 1, q)) { *card = ki_discard_top(s, p); return 1; }
-  for (int t = 1; t < KI_NTOWN; t++)
-    if (over_spot(ly_town(t), 0.4f, q)) { *town = t; return 1; }
-  for (int p = 0; p < KI_NPROV; p++)
-    if (over_spot(ly_prov(p), 0.3f, q)) { *prov = p; return 1; }
-  return 0;
-}
-
-static void draw_focus(const ki_state *s, int turn) {
-  on_ground(0xf5ebd1); /* the paper focus panel */
-  if (s->phase == KI_PH_SETUP) return;
-  int card = -1, town = -1, prov = -1, good = -1, tg = -1;
-  if (!pointer_subject(s, &card, &town, &prov, &good)) { /* else what the pad's cursor is on */
-    if (turn < 0 || bk_match_over(KV.g->match)) return;
-    tg = bk_select_target(KV.g->sel, turn);
-    if (tg < 0 || KV.g->tmove[tg] == BK_MOVE_NONE) return;
-    if (tg >= LY_T_HAND0 && tg < LY_T_MARKET0) card = KV.g->hand_card[tg - LY_T_HAND0];
-    else if (tg >= LY_T_MARKET0 && tg < LY_T_PILE0) card = s->market[tg - LY_T_MARKET0];
-    else if (tg >= LY_T_PILE0 && tg < LY_T_LINK0) card = ki_discard_top(s, tg - LY_T_PILE0);
-    else if (tg >= LY_T_TOWN0 && tg < LY_T_HIRE0) town = tg - LY_T_TOWN0;
-    else if (tg >= LY_T_PROV0 && tg < LY_T_TRADE0) prov = tg - LY_T_PROV0;
-  } else
-    for (int k = 0; k < KI_MARKET; k++) if (card >= 0 && s->market[k] == card) tg = LY_T_MARKET0 + k; /* (its price) */
-  if (card < 0 && town < 0 && prov < 0 && good < 0) return;
-  if (turn < 0) turn = s->cur;
-  cw_vec2 sz = cw_r2d_canvas_size();
-  const ki_state *st0 = s;
-  (void)st0;
-  float top = sz.y * (0.008f + (PANEL_H + 0.008f) * 2) + sz.y * 0.004f;
-  cw_rect r = cw_rect_make(sz.x * (1 - COL_X - COL_W), top, sz.x * COL_W, sz.y * 0.862f - top);
-  float used = r.h;
-  for (int pass = 0; pass < 2; pass++) {
-  DRY = pass == 0;
-  if (!DRY) {
-    r.h = fminf(r.h, used);
-    CLIP_Y = r.y + r.h;
-    cw_r2d_round_rect(r, sz.y * 0.012f, 8, cw_rgba(0.96f, 0.92f, 0.82f, 0.97f));
-    cw_r2d_round_rect_lines(r, sz.y * 0.012f, sz.y * 0.003f, 8, cw_rgba(0.35f, 0.24f, 0.14f, 1));
-  }
-  cw_color ink = cw_rgba(0.14f, 0.1f, 0.07f, 1);
-  float pad = sz.y * 0.016f, fs = sz.y * 0.0215f;
-  char line[200];
-  if (!DRY) KV.stats.focus_shown++;
-  float W = r.w - 2 * pad, y = r.y + pad * 0.6f;
-  if (card >= 0) {
-    const ki_card_def *d = &KI_CARD[card];
-    snprintf(line, sizeof line, "%s", KI_CTYPE_NAMES[d->type]);
-    float ns = fit(line, sizeof line, sz.y * 0.034f, fs, W);
-    text(r.x + pad, y, ns, ink, line, 0, 0);
-    y += line_h(ns) + pad * 0.2f;
-    ki_hud_icon(KI_ICON_PATRON0 + d->patron, cw_v2(r.x + pad + fs * 0.6f, y + fs * 0.62f), fs * 1.3f, rgb(KI_PATRON_RGB[d->patron], 1));
-    snprintf(line, sizeof line, "%s patron", KI_PATRON_NAMES[d->patron]);
-    text(r.x + pad + fs * 1.5f, y, fs, rgb(KI_PATRON_RGB[d->patron], 1), line, 0, 0);
-    y += fs * 1.4f;
-    /* the price first: a long rule below it may run out of panel, the price never does */
-    if (tg >= LY_T_MARKET0 && tg < LY_T_PILE0) {
-      int goods[KI_GOODS];
-      char gw[64];
-      ki_card_cost(s, tg - LY_T_MARKET0, s->phase != KI_PH_BUYCARD || s->surcharge, goods);
-      goods_words(goods, gw, sizeof gw);
-      snprintf(line, sizeof line, "Costs %s", gw);
-      y += wrap(r.x + pad, y, W, fs, cw_rgba(0.55f, 0.18f, 0.1f, 1), line) + pad * 0.5f;
-    }
-    y += wrap(r.x + pad, y, W, fs, cw_rgba(0.35f, 0.25f, 0.15f, 1), patron_rule(card)) + pad * 0.5f;
-    y += wrap(r.x + pad, y, W, fs, ink, ki_card_effect(card)) + pad * 0.5f;
-  } else if (good >= 0) {
-    char nm[24];
-    snprintf(nm, sizeof nm, "%s", KI_GOOD_NAMES[good]);
-    nm[0] = (char)(nm[0] - 32);
-    text(r.x + pad, y, sz.y * 0.032f, ink, nm, 0, 0);
-    ki_hud_icon(KI_ICON_GOOD0 + good, cw_v2(r.x + r.w - pad - fs, y + fs * 0.8f), fs * 2, rgb(KI_GOOD_RGB[good], 1));
-    y += sz.y * 0.05f;
-    int towns = 0;
-    for (int t = 1; t < KI_NTOWN; t++) towns += s->good[t] == good;
-    snprintf(line, sizeof line, "The market buys and sells it for %d coins. %d town%s make%s it; a house there costs %d coins for each house.",
-             KI_PRICE[good], towns, towns == 1 ? "" : "s", towns == 1 ? "s" : "", KI_BASE[good]);
-    y += wrap(r.x + pad, y, W, fs, ink, line) + pad * 0.5f;
-    y += wrap(r.x + pad, y, W, fs, ink, good == KI_TIMBER ? "Every house takes a timber (a timber town's house takes rice too)." : "A house in one of its towns takes one, and timber.");
-  } else if (town >= 0) {
-    text(r.x + pad, y, sz.y * 0.032f, ink, KI_TOWNS[town].name, 0, 0);
-    int g = s->good[town];
-    ki_hud_icon(KI_ICON_GOOD0 + g, cw_v2(r.x + r.w - pad - fs, y + fs * 0.8f), fs * 2, rgb(KI_GOOD_RGB[g], 1));
-    int hn = ki_houses_in(s, town);
-    snprintf(line, sizeof line, "Makes %s, in %s. %d house%s here.", KI_GOOD_NAMES[g], KI_PROVS[KI_TOWNS[town].prov].name, hn, hn == 1 ? "" : "s");
-    y += sz.y * 0.05f;
-    y += wrap(r.x + pad, y, r.w - 2 * pad, fs, ink, line) + pad * 0.5f;
-    int goods[KI_GOODS];
-    char gw[64];
-    int coins = ki_build_cost(s, town, goods);
-    goods_words(goods, gw, sizeof gw);
-    snprintf(line, sizeof line, "Your house here: %d coins (%d for each house, yours counted), %s.", coins, KI_BASE[g], gw);
-    y += wrap(r.x + pad, y, r.w - 2 * pad, fs, ink, line);
-  } else {
-    text(r.x + pad, y, sz.y * 0.032f, ink, KI_PROVS[prov].name, 0, 0);
-    y += sz.y * 0.05f;
-    line[0] = 0;
-    for (int t = 1; t < KI_NTOWN; t++)
-      if (KI_TOWNS[t].prov == prov) {
-        size_t l = strlen(line);
-        snprintf(line + l, sizeof line - l, "%s%s (%s)", l ? ", " : "Towns: ", KI_TOWNS[t].name, KI_GOOD_NAMES[s->good[t]]);
-      }
-    y += wrap(r.x + pad, y, r.w - 2 * pad, fs, ink, line) + pad * 0.5f;
-    snprintf(line, sizeof line, "Each house makes its town's good; you take %s %s more.", s->chief == turn ? "two" : "one",
-             KI_GOOD_NAMES[s->prov_bonus[prov]]);
-    y += wrap(r.x + pad, y, r.w - 2 * pad, fs, ink, line);
-  }
-  used = y - r.y + pad;
-  }
-  DRY = false;
-  CLIP_Y = 1e9f;
-}
 
 /* the how-to-play card: over play (with its close prompt) and as the title page */
 static void draw_help(cw_vec2 sz, bool prompt) {
@@ -665,6 +506,8 @@ static void draw_help(cw_vec2 sz, bool prompt) {
     cw_r2d_circle(cw_v2(r.x + sz.x * 0.033f, y + sz.y * 0.016f), sz.y * 0.007f, 12, cw_rgba(0.62f, 0.18f, 0.12f, 1));
     y += wrap(r.x + sz.x * 0.05f, y, r.w - sz.x * 0.085f, sz.y * 0.029f, ink, LINES[i]) + sz.y * 0.022f;
   }
+  cw_prompt_text(cw_ui_font_sans(), "Point at anything, or move the cursor onto it, to read what it is.    {look} look closer", -1,
+                 cw_v2(sz.x * 0.5f, r.y + r.h - sz.y * (prompt ? 0.115f : 0.06f)), sz.y * 0.026f, ink, CW_ALIGN_CENTER);
   if (prompt) cw_prompt_text(cw_ui_font_sans(), "{ok} start playing", -1, cw_v2(sz.x * 0.5f, r.y + r.h - sz.y * 0.06f), sz.y * 0.032f, ink, CW_ALIGN_CENTER);
 }
 
@@ -790,7 +633,7 @@ static void foot_draw(const ki_state *s, int turn, const char *const *names, cw_
     int tg = bk_select_target(KV.g->sel, turn);
     bk_move m = tg >= 0 ? KV.g->tmove[tg] : BK_MOVE_NONE;
     if (m != BK_MOVE_NONE) {
-      choice_words(s, turn, m, line, sizeof line);
+      ki_choice_words(s, turn, m, line, sizeof line);
       foot_pad(line, sizeof line);
       float cs = fit(line, sizeof line, sz.y * 0.027f, min_size, 2 * half);
       row_w[1] = text(sz.x * 0.5f, sz.y * ROW_Y[1], cs, cw_hex(0xf4e7c8ff), line, 1, 0), row_h[1] = line_h(cs);
@@ -884,7 +727,6 @@ void ki_view_hud(float dt, bool help, const char *const *names) {
   draw_log();
   bk_deltas_draw(&KV.deltas, cw_ui_font_sans(), sz.y * 0.04f);
   int turn = bk_match_turn(KV.g->match);
-  if (!help) draw_focus(s, turn);
   cw_color ink = cw_rgba(1, 1, 1, 0.95f);
   cw_r2d_rect(cw_rect_make(0, sz.y * 0.87f, sz.x, sz.y * 0.13f), cw_rgba(0.06f, 0.05f, 0.04f, 0.84f));
   foot_draw(s, turn, names, ink);

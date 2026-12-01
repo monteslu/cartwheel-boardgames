@@ -16,5 +16,8 @@ void ki_view_hud(float dt, bool help, const char *const *seat_names); /* inside 
 void ki_view_help_page(cw_vec2 canvas);  /* the how-to-play card as the title page, in a cw_r2d pass */
 const ki_view_stats *ki_view_stats_get(void);
 cw_vec2 ki_view_screen(t3_vec3 p);       /* a world point on the canvas */
+/* the tooltips (tips.c, boardkit/bk_tip.h): whatever the cursor is on or the pointer rests on, in words */
+void ki_tips_init(void);                  /* in init, after the game's actions */
+void ki_tips_frame(float dt, bool hide);  /* last in the HUD's 2D pass; hide: a menu, the rules card or the results over the table */
 
 #endif

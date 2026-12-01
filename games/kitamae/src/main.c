@@ -145,6 +145,7 @@ static void init(void *user) {
   V.cam = cw_node_get(V.world, "Camera");
   ki_game_init(&V.g, V.world);
   ki_view_init(V.tree, V.world, V.cam, &V.g);
+  ki_tips_init();
   cw_node_set(V.cam, "cull_layers", cw_val_int(3));
   cw_debug_i32("ki.players", &V.players);
   cw_debug_i32("ki.phase", &V.phase);
@@ -291,6 +292,7 @@ static void render(void *user, double alpha) {
   if (V.playing && hud && (cw_shell_screen_now() == CW_SHELL_PLAY || cw_shell_screen_now() == CW_SHELL_PAUSE)) {
     cw_r2d_begin(&(cw_r2d_pass_desc){ 0 });
     ki_view_hud(dt, V.g.help_open, KI_SEAT_NAMES);
+    ki_tips_frame(dt, V.g.help_open || cw_shell_screen_now() != CW_SHELL_PLAY);
     cw_r2d_end();
   }
   cw_shell_draw();

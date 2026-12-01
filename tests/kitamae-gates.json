@@ -151,5 +151,89 @@
       "ki.games_done": 1
     },
     "note": "a newcomer on one pad against CPU Easy, pressing only the confirm the how-to-play card and every prompt name, every 20 frames: it closes the card and then takes whatever the cursor starts on (the lit choice the table suggests) each time; a full game ends inside the budget (every move legal by construction: the cursor only stands on lit, legal choices). The pad-only bot that plays every kind of move is tests/kitamae-newcomer.mjs. Control: the same presses on the back action, which only takes a move back, so no game is played"
+  },
+  {
+    "name": "kitamae-tips",
+    "app": "kitamae_auto",
+    "frames": 1400,
+    "env": {
+      "KITAMAE_SEED": "5",
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "KITAMAE_SEED": "5",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "seal"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_things",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "the tooltip sweep (bk_tip.h): through a three-player CPU game to its last turns, every cursor target and HUD region (towns, seals, travellers, piles, the market, the hand, seat panel parts, the foot) is described every frame, every card, pile, seal and plaque shows its close-up, the pointer can rest on each, and every kind of the inventory is seen. Control: the seals' words removed must fail"
+  },
+  {
+    "name": "kitamae-tips-zoom",
+    "app": "kitamae_auto",
+    "frames": 600,
+    "env": {
+      "KITAMAE_SEED": "5",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": ""
+    },
+    "controlEnv": {
+      "KITAMAE_SEED": "5",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_ZOOM": "card"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_zoom_missing"
+    ],
+    "expect": {
+      "bk.tip_zoom_missing": 0
+    },
+    "note": "every card's tooltip shows the card's face big. Control: the cards' close-up removed must fail"
+  },
+  {
+    "name": "kitamae-tips-rules",
+    "app": "kitamae_auto",
+    "frames": 600,
+    "env": {
+      "KITAMAE_SEED": "5",
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "KITAMAE_SEED": "5",
+      "BK_TIP_SWEEP": "1",
+      "KITAMAE_TEST_RULE_DROP": "steward"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "ki.tip_rules_ok",
+      "ki.tip_rules_checked",
+      "ki.tip_rules_missing"
+    ],
+    "expect": {
+      "ki.tip_rules_ok": 1
+    },
+    "note": "every card's tooltip (and the close look, which shows the same lines) carries the card's whole rule and its patron's scoring in words, from the rules' own words and numbers (ki_card_words, ki_patron_words), checked every frame for every card and every pile's top card. Control: the Steward's rule words left out must fail"
   }
 ]

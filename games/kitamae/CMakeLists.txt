@@ -6,7 +6,7 @@
 #   kitamae_cpu_bench    CPU level against CPU level over seeded games (native only)
 set(KITAMAE_RULES src/rules.c)
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/main.c)
-  set(KITAMAE_SRC src/main.c src/game.c src/view.c src/hud.c src/geom.c src/sound.c ${KITAMAE_RULES})
+  set(KITAMAE_SRC src/main.c src/game.c src/view.c src/hud.c src/tips.c src/geom.c src/sound.c ${KITAMAE_RULES})
   set(KITAMAE_META TITLE "Kitamae" DESCRIPTION "Send porters along the old roads and boats along the coasts of Edo-period Japan, build trading houses in real castle towns and ports, and play a hand of cards whose patrons score at the end, against friends or the computer." AUTHOR "Luis Montes")
   set(KITAMAE_ASSETS ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets)
   set(KITAMAE_ART)

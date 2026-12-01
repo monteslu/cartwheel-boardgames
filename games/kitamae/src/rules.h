@@ -189,6 +189,23 @@ int ki_deck_left(const ki_state *s);
 int ki_steps_to(const ki_state *s, int seat, int traveller, int link); /* steps a move costs, -1 cannot stop there */
 int ki_prov_coins(const ki_state *s);                       /* what a Steward's coins give now */
 int ki_merchant_coins(int card);
+/* the rules' numbers: the rules read them, and so do the words that explain each card (ki_card_words, ki_patron_words) */
+typedef struct ki_rule_numbers {
+  int merchant_coins[2];        /* a starting Merchant, a bought one */
+  int trade_kinds;              /* kinds of goods a Merchant may trade */
+  int buys_broker, buys_agent;  /* market cards a Broker, an Agent buys */
+  int magistrate_free;          /* a Magistrate pays a coin for each card past this many */
+  int magistrate_hires;         /* travellers a Magistrate may hire after */
+  int settler_coins;            /* a Settler's coins, plus one for each traveller on the map */
+  int steward_take, chief_take; /* a Steward's extra of a province's best good, with the chief's seal */
+  int seal_coins[KI_GOODS];     /* a face-down seal's coins, by the province's best good */
+  int coin_per_point;           /* Coin patron: coins and goods' worth for a point */
+  int trade_pts, road_pts;      /* Trade patron: a kind of good made; Road patron: a traveller on the map */
+  int craft_pts[KI_GOODS];      /* Craft patron: a town of that good with your house */
+} ki_rule_numbers;
+extern const ki_rule_numbers KI_RULE;
+void ki_card_words(int card, char *buf, size_t cap);   /* what a card does, with every number */
+void ki_patron_words(int card, char *buf, size_t cap); /* how a card's patron scores, with every number */
 int ki_produced_kinds(const ki_state *s, int seat);
 /* score */
 typedef struct ki_breakdown { int patron[KI_PATRONS]; int bonus, total; } ki_breakdown;

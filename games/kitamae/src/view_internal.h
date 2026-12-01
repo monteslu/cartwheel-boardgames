@@ -97,6 +97,15 @@ void ki_paint_face(int face, cw_vec2 px);                              /* hud.c 
 cw_vec2 ki_hud_panel_point(int seat);                                  /* hud.c: where a seat's points show */
 void ki_hud_icon(int cell, cw_vec2 centre, float size, cw_color tint); /* hud.c: icons.png cells */
 void ki_event_words(const ki_state *s, char *buf, size_t cap);        /* hud.c */
-const char *ki_card_effect(int card);                                  /* hud.c: a card's words */
+void ki_goods_text(const int *goods, char *buf, size_t cap);           /* hud.c: "rice, iron" */
+void ki_link_text(int l, char *buf, size_t cap);                       /* hud.c: "the road between A and B" */
+void ki_choice_words(const ki_state *s, int turn, bk_move m, char *buf, size_t cap); /* hud.c: what a move does */
+cw_rect ki_hud_panel_rect(int seat);                                   /* hud.c: a seat's panel */
+
+/* the HUD things the pointer can rest on, as the HUD drew them this frame (hud.c), for the tooltips (tips.c) */
+enum { KI_HIT_CARD = 1, KI_HIT_GOOD, KI_HIT_SEAT, KI_HIT_COINS, KI_HIT_HOUSES, KI_HIT_PORTERS, KI_HIT_BOATS, KI_HIT_STORE, KI_HIT_CHIEF, KI_HIT_BONUS };
+#define KI_HUD_HITS 160
+typedef struct ki_hud_hit { cw_rect r; int kind, seat, a; } ki_hud_hit;
+int ki_hud_hits(const ki_hud_hit **out);
 
 #endif

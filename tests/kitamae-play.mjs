@@ -138,6 +138,18 @@ async function play(gpu, { control = '' } = {}) {
     s = await untilMine();
     check(s.turn === 0 && s.cpu_moves >= 3, `${gpu}: the computer plays its turns through the pad's actions (cpu moves ${s.cpu_moves})`);
     await shot('5-after-cpu');
+    if (!control) {
+      /* the pointer resting on a card of the hand (no press): its tooltip shows at once */
+      const b = await h.state();
+      const hc = s.tkind.findIndex((x, i) => x === PLAY && i !== s.cursor);
+      await call('input', { op: 'pointer', x: Math.round(s.tpx[2 * hc] * k), y: Math.round(s.tpx[2 * hc + 1] * k) }, h.session);
+      await h.step(10);
+      const a = await h.state();
+      check(a['bk.tip_shown'] > b['bk.tip_shown'] && a['bk.tip_pointer'] === 1 && a['bk.tip_focus'] >= 0,
+        `${gpu}: the pointer resting on a card shows its tooltip (shown ${b['bk.tip_shown']} to ${a['bk.tip_shown']}, pointer ${a['bk.tip_pointer']}, focus ${a['bk.tip_focus']})`);
+      await shot('6-hover');
+      s = await st();
+    }
     /* the replay */
     const want = s.hash;
     const r = await h.command('replay', 8);
