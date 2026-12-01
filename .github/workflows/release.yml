@@ -41,7 +41,7 @@ jobs:
       - name: System packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake ninja-build zip unzip
+          sudo apt-get install -y --no-install-recommends cmake ninja-build libgles-dev zip unzip
       - name: Cache dependencies
         uses: actions/cache@v6
         with:

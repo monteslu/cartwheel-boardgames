@@ -30,7 +30,7 @@ jobs:
       - name: System packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake ninja-build mesa-vulkan-drivers libvulkan1 libgles2 libegl1 libegl-mesa0 libgl1-mesa-dri zip unzip
+          sudo apt-get install -y --no-install-recommends cmake ninja-build mesa-vulkan-drivers libvulkan1 libgles2 libgles-dev libegl1 libegl-mesa0 libgl1-mesa-dri zip unzip
       - name: Cache dependencies
         uses: actions/cache@v6
         with:
