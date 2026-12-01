@@ -104,6 +104,7 @@ static t3_texture *texture(const char *path, bool srgb) {
   if (V.nres < (int)(sizeof V.res / sizeof V.res[0])) V.res[V.nres++] = r;
   t3_texture *t = cw_res_texture(r);
   if (!t) CW_FATAL("smalti: %s is not a texture", path);
+  t->anisotropy = 8; /* the table and board lie at a slant: filtered along it, their print stays sharp */
   return t;
 }
 

@@ -128,6 +128,7 @@ static t3_texture *texture(const char *path) {
   if (cw_res_wait(r) != CW_RES_STATE_READY) CW_FATAL("kilowattcountry: texture %s did not load", path);
   t3_texture *t = cw_res_texture(r);
   if (!t) CW_FATAL("kilowattcountry: %s is not a texture", path);
+  t->anisotropy = 8; /* the table and board lie at a slant: filtered along it, their print stays sharp */
   if (t->color_space != T3_SRGB_COLOR_SPACE) CW_FATAL("kilowattcountry: %s did not load as a colour picture", path);
   return t;
 }
