@@ -141,7 +141,7 @@ static void say_cell(bk_tip_text *t, int seat, int row, int col) {
   t->kind = "cell";
   t->accent = view_glass(c);
   bool set = ms_wall_has(pl, row, col);
-  bk_tip_title(t, "%s mosaic: %s, row %d", mg_seat_name(seat), colour(c), row + 1);
+  bk_tip_title(t, "%s's mosaic: %s, row %d", mg_seat_name(seat), colour(c), row + 1);
   if (set) bk_tip_line(t, "Set");
   else {
     int p = ms_place_points(pl->wall, row, col);
@@ -281,7 +281,7 @@ void tips_board_face(int thing, cw_rect r, void *user) {
       cw_color gc = view_glass(ms_wall_colour(row, col));
       if (ms_wall_has(pl, row, col)) cw_r2d_round_rect(c, u * 0.08f, 4, gc);
       else {
-        cw_r2d_round_rect(c, u * 0.08f, 4, cw_rgba(gc.r * 0.3f + 0.62f, gc.g * 0.3f + 0.6f, gc.b * 0.3f + 0.55f, 1));
+        cw_r2d_round_rect(c, u * 0.08f, 4, cw_rgba(gc.r * 0.22f + 0.7f, gc.g * 0.22f + 0.66f, gc.b * 0.22f + 0.58f, 1));
         cw_r2d_round_rect_lines(c, u * 0.08f, u * 0.04f, 4, cw_rgba(gc.r * 0.7f, gc.g * 0.7f, gc.b * 0.7f, 1));
       }
     }
@@ -353,7 +353,7 @@ void tips_frame(const mg_game *g, float dt) {
   bk_tip_region(T.tip, R_ROUND, (cw_rect){ sz.x * 0.5f - 60 * u, 4 * u, 120 * u, 30 * u });
   /* keep the box off the prompt line, and off the trays and the centre while a colour is being picked (the other choices) */
   bk_tip_keepout(T.tip, (cw_rect){ 0, sz.y - 60 * u, sz.x, 60 * u });
-  if (g->mode == UI_PICK) {
+  if (g->mode == UI_PICK && bk_tip_focus(T.tip) >= 0 && bk_tip_focus(T.tip) < BK_TIP_REGION) { /* the pad on a group */
     ly_point c[MS_MAX_TRAYS + 2];
     int n = 0;
     for (int k = 0; k < ly->trays; k++) c[n++] = ly->tray[k];

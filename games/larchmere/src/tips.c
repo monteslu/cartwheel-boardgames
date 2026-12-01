@@ -410,7 +410,7 @@ void tips_frame(const mg_game *g, float dt) {
   cw_vec2 sz = cw_r2d_canvas_size();
   float u = sz.y / 720.0f;
   bk_tip_keepout(T.tip, (cw_rect){ sz.x * 0.5f - 470 * u, sz.y - 46 * u, 940 * u, 38 * u });
-  if (g->mode == UI_DIE) {
+  if (g->mode == UI_DIE && bk_tip_focus(T.tip) >= 0 && bk_tip_focus(T.tip) < BK_TIP_REGION) { /* the pad on a die */
     ly_point a = ly_die(0), b = ly_die(2);
     bk_tip_keepout(T.tip, box((ly_point){ (a.x + b.x) * 0.5f, a.z }, (b.x - a.x) * 0.5f + 0.8f, 0.9f));
   }

@@ -423,7 +423,7 @@ void tips_frame(const mg_game *g, float dt) {
     float u = sz.y / 720.0f;
     bk_tip_keepout(T.tip, (cw_rect){ 0, sz.y - 50 * u, sz.x, 50 * u });
   }
-  if (s->phase == PH_PICK && s->roles_in_play > 0) {
+  if (s->phase == PH_PICK && s->roles_in_play > 0 && bk_tip_focus(T.tip) >= 0 && bk_tip_focus(T.tip) < BK_TIP_REGION) { /* the pad on a job */
     ly_point a = ly_role(0), b = ly_role(s->roles_in_play - 1);
     cw_vec2 p = view_project((t3_vec3){ a.x - VIEW_ROLE_W * 0.5f, 0.1f, a.z - VIEW_ROLE_H * 0.5f }), q = view_project((t3_vec3){ b.x + VIEW_ROLE_W * 0.5f, 0.1f, b.z + VIEW_ROLE_H * 0.5f });
     bk_tip_keepout(T.tip, (cw_rect){ fminf(p.x, q.x), fminf(p.y, q.y), fabsf(q.x - p.x), fabsf(q.y - p.y) });

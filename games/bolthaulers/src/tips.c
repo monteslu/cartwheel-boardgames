@@ -90,8 +90,10 @@ static void tile_face(bk_tip_text *t) {
 static void say_design(bk_tip_text *t, int design) {
   char help[112];
   bh_tile_help(design, help, sizeof help);
-  const char *say = strstr(help, ": "); /* the help starts with the kind's name, already the title */
-  bk_tip_line(t, "%s", say ? say + 2 : help);
+  char *say = strstr(help, ": "); /* the help starts with the kind's name, already the title */
+  say = say ? say + 2 : help;
+  if (*say >= 'a' && *say <= 'z') *say -= 'a' - 'A';
+  bk_tip_line(t, "%s", say);
 }
 
 static bool flying_phase(const bh_state *st) { return st->phase == BH_P_DRAW || st->phase == BH_P_DECIDE || st->phase == BH_P_ROLL; }
@@ -129,7 +131,8 @@ static bool say_thing(int id, bk_tip_text *t) {
       t->kind = "module";
       bk_tip_title(t, "%s's %s", name_of(s), bh_kind_name(d->kind));
       say_design(t, x->design);
-      if (d->kind == BH_K_COCKPIT || d->kind == BH_K_CABIN) bk_tip_line(t, "%d crew aboard", x->crew);
+      if ((d->kind == BH_K_COCKPIT || d->kind == BH_K_CABIN) && flying_phase(st)) bk_tip_line(t, "%d crew aboard", x->crew);
+      else if (d->kind == BH_K_COCKPIT || d->kind == BH_K_CABIN) bk_tip_line(t, "Its crew boards at launch");
       if (d->kind == BH_K_BATTERY) bk_tip_line(t, "%d of %d charge%s left", x->charge, d->cap, plural(d->cap));
       if (d->kind == BH_K_HOLD) {
         static const char *const GOOD[BH_GOODS] = { "ore", "grain", "fuel", "relics" };
@@ -240,6 +243,7 @@ static bool say_thing(int id, bk_tip_text *t) {
     t->kind = "credits";
     t->accent = bk_seat_color(s);
     bk_tip_title(t, "%s's credits: %d", name_of(s), st->s[s].credits);
+    t->bounds = v->panel[s];
     bk_tip_line(t, "Paid each payday: finish place, the tidiest hull, cargo sold");
     bk_tip_line(t, "Tiles lost cost a credit each; most credits after round 3 wins");
     return true;
@@ -269,7 +273,9 @@ static bool say_thing(int id, bk_tip_text *t) {
     bool fl = flying_phase(st);
     int vals[5] = { h.thrust1 + 2 * h.engines2, (h.fire_half + 4 * h.cannons2) / 2, fl ? h.crew : h.bunks, h.holds, h.exposed };
     t->accent = bk_seat_color(s);
-    bk_tip_title(t, "%s's %s: %d", name_of(s), FIG[f], vals[f]);
+    static const char *const FIG_LOW[5] = { "thrust", "firepower", "crew", "cargo space", "open clamps" };
+    bk_tip_title(t, "%s's %s: %d", name_of(s), FIG_LOW[f], vals[f]);
+    t->bounds = v->panel[s]; /* the box goes beside the whole panel, never over its other figures */
     bk_tip_line(t, "%s", DOES[f]);
     if (f == 0 && h.engines2) bk_tip_line(t, "Counts each twin thruster as 2: it needs a charge (%d charge%s aboard)", h.charges, plural(h.charges));
     if (f == 1 && h.cannons2) bk_tip_line(t, "Counts twin cannons at full: they need a charge (%d charge%s aboard)", h.charges, plural(h.charges));
@@ -367,7 +373,7 @@ void tips_frame(const bh_tips_view *v, float dt) {
   if (person) bk_tip_keepout(T.tip, v->panel[turn]);
   if (v->focus.w > 0) bk_tip_keepout(T.tip, v->focus);
   if (v->prompt.w > 0) bk_tip_keepout(T.tip, v->prompt);
-  if (st->phase == BH_P_PICK) { /* the yard while a tile is being chosen (the other choices) */
+  if (st->phase == BH_P_PICK && bk_tip_focus(T.tip) >= 0 && bk_tip_focus(T.tip) < TG_CELL) { /* the pad on the yard: keep the other tiles in view */
     cw_rect a = around(bh_yard_pos(0), BH_TILE * bh_yard_scale() * 0.5f, BH_TILE * bh_yard_scale() * 0.5f);
     cw_rect b = around(bh_yard_pos(BH_YARD - 1), BH_TILE * bh_yard_scale() * 0.5f, BH_TILE * bh_yard_scale() * 0.5f);
     bk_tip_keepout(T.tip, (cw_rect){ a.x, fminf(a.y, b.y), b.x + b.w - a.x, fmaxf(a.y + a.h, b.y + b.h) - fminf(a.y, b.y) });
