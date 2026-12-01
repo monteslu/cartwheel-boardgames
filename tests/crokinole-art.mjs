@@ -29,7 +29,8 @@ async function take(file, env, { frames = 0, until = null, after = 0 }) {
 const TWO = 'CRK_SEATS=c2:c1 CRK_SEED=21';
 const FOUR = 'CRK_SEATS=c0:c0:c0:c0 CRK_SEED=8';
 /* mid-round, a CPU lining up with the board full of discs */
-await take('play-1', TWO, { frames: 3600, until: { field: 'aim.charging', equals: 1 }, after: 40 });
+/* (20 frames on: by 40 the shot had gone and the aim line and the meter with it) */
+await take('play-1', TWO, { frames: 3600, until: { field: 'aim.charging', equals: 1 }, after: 20 });
 await take('key-1', `${TWO} CRK_NO_HUD=1`, { frames: 3600, until: { field: 'aim.charging', equals: 1 }, after: 40 });
 /* four seats, two teams (Easy hands leave more discs about), late in the round */
 await take('play-2', FOUR, { frames: 6000, until: { field: 'aim.charging', equals: 1 }, after: 30 });
