@@ -1,5 +1,6 @@
 // Tideholm's tutorial video: the narration, what the screen shows on each line, and the gameplay it plays.
 // The tools in tools/tutorial read this file (tools/tutorial/README.md).
+import { readFileSync } from 'node:fs';
 
 export const meta = {
   game: 'tideholm',
@@ -22,20 +23,39 @@ const T = {
   goal: { dur: 21.34, at: [0.60, 8.32, 15.54] },
   setup: { dur: 20.88, at: [0.60, 7.55, 14.49] },
   roll: { dur: 14.59, at: [0.60, 3.08, 9.65] },
-  build: { dur: 20.00, at: [0.60, 5.46, 12.16, 16.90] },
+  build: { dur: 12.51, at: [0.60, 5.46] },
+  chart: { dur: 3.69, at: [0.60] },
+  offer: { dur: 5.30, at: [0.60] },
+  trade: { dur: 7.03, at: [0.60] },
+  seven: { dur: 12.66, at: [0.60, 5.65] },
+  charts: { dur: 12.93, at: [0.60, 9.25] },
+  town: { dur: 5.69, at: [0.60] },
 };
 const fr = (s) => Math.round(s * 60);
 
-// The frames the builds marked (out/tutorial/<capture>-built.json, the pool job of 2026-12-01): the clips start on them
-// and the expect entries and shots follow them. Red's suggestions never led to a bank trade, a town or a chart, so
-// those have no marks: the trade scene plays from the trade a computer offered her (reply), the charts scene from late
-// in the game (5030, every hand and chart in the panels), and the points scene over the final scores' table.
-const M = { 'scene goal': 4, 'scene setup': 304, 'setup done': 1583, 'scene roll': 1583, 'scene build': 2458, reply: 3725, seven: 3770, over: 5714, end: 6014 };
+// The main capture's marks (name and cart frame, the pool job of 2026-12-01): a newer
+// out/tutorial/tideholm/main-built.json (a rebuild) takes their place. A trade's clip starts where its composer opened:
+// the 'trade open' mark before the 'offer' or 'bank' mark.
+const BUILT = { main: [{"name":"scene goal","frame":4},{"name":"scene setup","frame":304},{"name":"setup done","frame":1583},{"name":"scene roll","frame":1583},{"name":"scene build","frame":2458},{"name":"buy","frame":3257},{"name":"trade open","frame":3376},{"name":"offer","frame":3561},{"name":"seven","frame":3664},{"name":"trade open","frame":4230},{"name":"bank","frame":4541},{"name":"play","frame":4541},{"name":"town","frame":5034},{"name":"over","frame":7187},{"name":"end","frame":7487}] };
+function marksOf(capture) {
+  try { return JSON.parse(readFileSync(new URL(`../../../out/tutorial/tideholm/${capture}-built.json`, import.meta.url), 'utf8')).marks; } catch { return BUILT[capture] || []; }
+}
+const M = (() => {
+  const out = {}, marks = marksOf('main');
+  for (const [i, m] of marks.entries()) {
+    if (!(m.name in out)) out[m.name] = m.frame;
+    if (m.name === 'offer' || m.name === 'bank') {
+      const open = marks.slice(0, i).reverse().find((x) => x.name === 'trade open');
+      if (open && !(`${m.name} open` in out)) out[`${m.name} open`] = open.frame;
+    }
+  }
+  return out;
+})();
 const S = { 'scene sea': 4, ship: 17, sail: 427, end: 2390 };
 
 // the table's targets: th.target_code is kind * 1000 + a (rules.h TH_MV_*, the trade table's plaques 100 and up), -1
 // off, -2 a dimmed plaque; th.target is the cursor's target (the table's suggestion when a choice opens)
-const MV = { HAMLET: 1, PATH: 2, TOWN: 3, ROLL: 4, END: 5, BUY: 6, PLAY: 7, BANK: 8, OFFER: 9, ACCEPT: 10, DECLINE: 11, SHIP: 16, SAIL: 17, PIRATE: 18, TRADE: 100 };
+const MV = { HAMLET: 1, PATH: 2, TOWN: 3, ROLL: 4, END: 5, BUY: 6, PLAY: 7, BANK: 8, OFFER: 9, ACCEPT: 10, DECLINE: 11, STEAL: 14, PICK: 15, SHIP: 16, SAIL: 17, PIRATE: 18, TRADE: 100 };
 const PH = { SETUP_HAMLET: 0, SETUP_PATH: 1, ROLL: 2, DISCARD: 4, CORSAIR: 5, MAIN: 8, REPLY: 9 };
 const mine = (s) => s['th.turn'] === 0 && s['th.ntargets'] > 0 && s['th.help'] === 0 && !s['th.over'];
 const kindAt = (s) => { const t = s['th.target']; const c = t >= 0 ? s['th.target_code'][t] : -1; return c >= 0 ? Math.floor(c / 1000) : -1; };
@@ -56,29 +76,87 @@ async function playOn(play, { limit, marks }) {
     if (mine(s)) await confirm(play);
   }
 }
+/** the same, with the first of each moment a scene narrates paced to its lines: the moment marked, then its presses at
+ * the narration's times (the composer of a trade one press at a time, until an offer and a bank trade were both shown) */
+async function playPaced(play, limit) {
+  const once = new Set();
+  const seven = (x) => x['th.phase'] === PH.CORSAIR || x['th.phase'] === PH.DISCARD;
+  let S7 = -1, after = []; // after: press frames for the next choices (a chart's free paths or picks)
+  for (;;) {
+    const s = await play.waitFor((x) => mine(x) || x['th.over'] === 1 || x['cw.frame'] >= limit || (!once.has('seven') && seven(x)),
+      { every: 3, limit: 4000, what: 'a choice' });
+    if (!once.has('seven') && seven(s)) { once.add('seven'); S7 = s['cw.frame']; await play.mark('seven'); }
+    if (s['th.over'] === 1 || s['cw.frame'] >= limit) return s;
+    if (!mine(s)) continue;
+    const k = kindAt(s), F = s['cw.frame'], ph = s['th.phase'];
+    if (k === MV.TRADE && (!once.has('offer') || !once.has('bank'))) {
+      const before = s['th.pad_kinds'].slice();
+      await play.mark('trade open');
+      let t = F + fr(0.8);
+      for (let n = 0; n < 24; n++) {
+        await confirm(play, t);
+        t += fr(0.7);
+        const x = await play.state();
+        if (!(mine(x) && x['th.trade_open'] === 1)) break;
+      }
+      const got = (await play.state())['th.pad_kinds'];
+      for (const [name, kind] of [['offer', MV.OFFER], ['bank', MV.BANK]])
+        if (!once.has(name) && got[kind] > before[kind]) { once.add(name); await play.mark(name); }
+      continue;
+    }
+    if (S7 >= 0 && !once.has('seven paced') && (ph === PH.CORSAIR || kindAt(s) === MV.STEAL)) {
+      // her own seven: the corsair sailed on the scene's second line, then the card taken
+      if (kindAt(s) === MV.STEAL || ph !== PH.CORSAIR) once.add('seven paced');
+      await confirm(play, S7 + fr(T.seven.at[1] + (ph === PH.CORSAIR ? 1.6 : 3.6)));
+      continue;
+    }
+    if (k === MV.BUY && !once.has('buy')) { once.add('buy'); await play.mark('buy'); await confirm(play, F + fr(T.chart.at[0] + 1.2)); continue; }
+    if (k === MV.PLAY && !once.has('play')) {
+      once.add('play');
+      await play.mark('play');
+      await confirm(play, F + fr(T.charts.at[0] + 3.0));
+      after = [F + fr(T.charts.at[0] + 4.6), F + fr(T.charts.at[0] + 6.2)];
+      continue;
+    }
+    if (k === MV.TOWN && !once.has('town')) { once.add('town'); await play.mark('town'); await confirm(play, F + fr(T.town.at[0] + 2.0)); continue; }
+    if (after.length && (k === MV.PATH || k === MV.PICK)) { await confirm(play, after.shift()); continue; }
+    after = [];
+    await confirm(play);
+  }
+}
 
 export const captures = {
-  // One person (Red) on one pad against two Normal computers (Blue, Green) on the Classic island; the computers play
-  // without pauses (TIDEHOLM_FAST, so no how-to-play card). The person waits while the island is explained, places her
-  // first hamlet and path on their lines, rolls on its line, then takes the table's suggestion (where the cursor
-  // starts) at each choice as soon as it opens, to the end of the game. Marks: the first trade, the first seven (the
-  // corsair), her first town and chart, the end.
+  // One person (Red) on one pad against two Easy computers (Blue, Green) on the Classic island; the computers play
+  // without pauses (TIDEHOLM_FAST, so no how-to-play card), and the cursor starts on a kind of move Red has not made yet
+  // (TIDEHOLM_NEWCOMER). The person waits while the island is explained, places her first hamlet and path on their
+  // lines, rolls on its line, then takes the table's suggestion (where the cursor starts) at each choice, to the end of
+  // the game. A headless run of the cart's own match with that player (the island, dice and the computers' search as
+  // the cart makes them) finds seed 150: in her first three turns she draws a chart and offers a trade, rolls a seven,
+  // trades with the bank and plays a chart, then plays another and builds a town; she wins 10 to 8 to 5. The first of
+  // each is paced to its scene's lines (playPaced). Marks: those moments, the end.
   main: {
     app: 'tideholm',
     seed: 1,
-    env: { TIDEHOLM_SEATS: 'p,c1,c1', TIDEHOLM_SEED: '8', TIDEHOLM_FAST: '1', TIDEHOLM_MAP: 'classic' },
+    env: { TIDEHOLM_SEATS: 'p,c0,c0', TIDEHOLM_SEED: '150', TIDEHOLM_FAST: '1', TIDEHOLM_MAP: 'classic', TIDEHOLM_NEWCOMER: '1' },
     log: LOG,
-    frames: 9000,
-    pad: [[520, 'south'], [640, 'south'], [1559, 'south'], [1572, 'south'], [1751, 'south'], [3660, 'south'], [3676, 'south'], [3689, 'south'], [3702, 'south'], [3727, 'south'], [3746, 'south'], [3759, 'south'], [3772, 'south'], [3785, 'south'], [3798, 'south'], [3823, 'south'], [3845, 'south'], [3858, 'south'], [3871, 'south'], [3884, 'south'], [3897, 'south'], [3910, 'south'], [3938, 'south'], [3951, 'south'], [3964, 'south'], [3983, 'south'], [3996, 'south'], [4009, 'south'], [4037, 'south'], [4050, 'south'], [4069, 'south'], [4082, 'south'], [4095, 'south'], [4108, 'south'], [4124, 'south'], [4137, 'south'], [4150, 'south'], [4175, 'south'], [4188, 'south'], [4201, 'south'], [4214, 'south'], [4227, 'south'], [4240, 'south'], [4253, 'south'], [4272, 'south'], [4285, 'south'], [4298, 'south'], [4320, 'south'], [4363, 'south'], [4376, 'south'], [4398, 'south'], [4414, 'south'], [4427, 'south'], [4470, 'south'], [4483, 'south'], [4496, 'south'], [4536, 'south'], [4549, 'south'], [4577, 'south'], [4590, 'south'], [4603, 'south'], [4616, 'south'], [4632, 'south'], [4645, 'south'], [4658, 'south'], [4671, 'south'], [4684, 'south'], [4697, 'south'], [4710, 'south'], [4723, 'south'], [4748, 'south'], [4761, 'south'], [4855, 'south'], [4868, 'south'], [4881, 'south'], [4894, 'south'], [4907, 'south'], [4920, 'south'], [4942, 'south'], [4958, 'south'], [4971, 'south'], [4984, 'south'], [5003, 'south'], [5016, 'south'], [5029, 'south'], [5042, 'south'], [5055, 'south'], [5083, 'south'], [5099, 'south'], [5112, 'south'], [5146, 'south'], [5159, 'south'], [5199, 'south'], [5212, 'south'], [5225, 'south'], [5238, 'south'], [5251, 'south'], [5288, 'south'], [5301, 'south'], [5314, 'south'], [5327, 'south'], [5340, 'south'], [5353, 'south'], [5366, 'south'], [5379, 'south'], [5392, 'south'], [5405, 'south'], [5421, 'south'], [5434, 'south'], [5447, 'south'], [5538, 'south'], [5551, 'south'], [5570, 'south'], [5583, 'south'], [5605, 'south'], [5618, 'south'], [5697, 'south']],
+    frames: 7560,
+    pad: [[520, 'south'], [640, 'south'], [1559, 'south'], [1572, 'south'], [1751, 'south'], [3211, 'south'], [3233, 'south'], [3246, 'south'], [3365, 'south'], [3424, 'south'], [3466, 'south'], [3508, 'south'], [3550, 'south'], [3563, 'south'], [3588, 'south'], [3640, 'south'], [3653, 'south'], [4099, 'south'], [4219, 'south'], [4278, 'south'], [4320, 'south'], [4362, 'south'], [4404, 'south'], [4446, 'south'], [4488, 'south'], [4530, 'south'], [4757, 'south'], [4853, 'south'], [4949, 'south'], [4962, 'south'], [4975, 'south'], [4997, 'south'], [5010, 'south'], [5023, 'south'], [5190, 'south'], [5203, 'south'], [5216, 'south'], [5241, 'south'], [5263, 'south'], [5285, 'south'], [5298, 'south'], [5311, 'south'], [5324, 'south'], [5337, 'south'], [5392, 'south'], [5405, 'south'], [5418, 'south'], [5449, 'south'], [5462, 'south'], [5475, 'south'], [5503, 'south'], [5552, 'south'], [5580, 'south'], [5593, 'south'], [5606, 'south'], [5619, 'south'], [5632, 'south'], [5645, 'south'], [5658, 'south'], [5671, 'south'], [5684, 'south'], [5700, 'south'], [5713, 'south'], [5732, 'south'], [5745, 'south'], [5767, 'south'], [5789, 'south'], [5802, 'south'], [5815, 'south'], [5867, 'south'], [5880, 'south'], [5893, 'south'], [5921, 'south'], [5970, 'south'], [5983, 'south'], [5996, 'south'], [6009, 'south'], [6022, 'south'], [6035, 'south'], [6048, 'south'], [6061, 'south'], [6074, 'south'], [6087, 'south'], [6100, 'south'], [6113, 'south'], [6132, 'south'], [6145, 'south'], [6170, 'south'], [6249, 'south'], [6262, 'south'], [6275, 'south'], [6288, 'south'], [6301, 'south'], [6314, 'south'], [6327, 'south'], [6340, 'south'], [6353, 'south'], [6366, 'south'], [6379, 'south'], [6407, 'south'], [6420, 'south'], [6433, 'south'], [6446, 'south'], [6474, 'south'], [6523, 'south'], [6557, 'south'], [6570, 'south'], [6583, 'south'], [6596, 'south'], [6609, 'south'], [6622, 'south'], [6635, 'south'], [6648, 'south'], [6661, 'south'], [6674, 'south'], [6702, 'south'], [6727, 'south'], [6743, 'south'], [6756, 'south'], [6805, 'south'], [6863, 'south'], [6891, 'south'], [6904, 'south'], [6917, 'south'], [6930, 'south'], [6943, 'south'], [6956, 'south'], [6969, 'south'], [6982, 'south'], [6995, 'south'], [7008, 'south'], [7033, 'south'], [7046, 'south'], [7059, 'south'], [7072, 'south'], [7085, 'south'], [7098, 'south'], [7111, 'south'], [7124, 'south'], [7137, 'south'], [7150, 'south'], [7163, 'south'], [7176, 'south']],
     expect: [
       { frame: M['scene goal'] + 20, state: { 'th.phase': PH.SETUP_HAMLET, 'th.turn': 0 }, why: 'Red places her first hamlet' },
       { frame: M['setup done'], state: { 'th.vp': (v) => v[0] === 2 }, why: 'her two hamlets are down' },
       { frame: M['scene build'] + 10, state: { 'th.phase': PH.MAIN, 'th.turn': 0 }, why: 'she rolled; building and trading' },
-      { frame: M.over + 30, state: { 'th.over': 1, 'th.winner': (w) => w >= 0 }, why: 'someone reached ten points' },
+      { frame: M.buy + fr(T.chart.at[0] + 2), state: { 'th.pad_kinds': (v) => v[MV.BUY] >= 1 }, why: 'Red drew a chart' },
+      { frame: M.offer + 30, state: { 'th.pad_kinds': (v) => v[MV.OFFER] >= 1 }, why: 'Red offered a trade' },
+      { frame: M.bank + 30, state: { 'th.pad_kinds': (v) => v[MV.BANK] >= 1 }, why: 'Red traded with the bank' },
+      { frame: M.play + fr(T.charts.at[0] + 4), state: { 'th.pad_kinds': (v) => v[MV.PLAY] >= 1 }, why: 'Red played a chart' },
+      { frame: M.town + fr(T.town.at[0] + 3), state: { 'th.pad_kinds': (v) => v[MV.TOWN] >= 1 }, why: 'Red built a town' },
+      { frame: M.over + 30, state: { 'th.over': 1, 'th.winner': 0, 'th.vp': (v) => v[0] >= 10 }, why: 'Red reached ten points and won' },
     ],
     shots: [...new Set([M['scene goal'] + 60, M['scene setup'] + fr(T.setup.at[0] + 4), M['scene setup'] + fr(T.setup.at[1] + 2), M['setup done'],
       M['scene roll'] + fr(T.roll.at[0] + 3), M['scene roll'] + fr(T.roll.at[1] + 2), M['scene build'] + 60, M['scene build'] + fr(T.build.at[2]),
-      M.reply + 30, M.seven + 20, M.seven + 120, 5030, 5230, M.over + 30, M.over + 240].filter((f) => f > 0 && f <= 9000))].sort((a, b) => a - b),
+      M.buy + fr(T.chart.at[0] + 2), M['offer open'] + fr(2.5), M.offer + 20, M['bank open'] + fr(3), M.bank + 20, M.seven + fr(T.seven.at[1] + 2.4),
+      M.seven + fr(T.seven.at[1] + 4.4), M.play + fr(T.charts.at[0] + 3.6), M.play + fr(T.charts.at[0] + 7), M.town + fr(T.town.at[0] + 2.8),
+      M.over + 30, M.over + 240].filter((f) => f > 1 && f <= 9000))].sort((a, b) => a - b),
     async build(play) {
       let G = 0;
       await step(play, 'goal', async () => {
@@ -119,16 +197,8 @@ export const captures = {
         await play.mark('scene build');
         await play.until(B + fr(T.build.dur));
       });
-      // the rest of the game on the table's suggestions
-      await step(play, 'game', async () => {
-        await playOn(play, { limit: 8500, marks: [
-          ['trade', (x) => mine(x) && (kindAt(x) === MV.TRADE || kindAt(x) === MV.BANK)],
-          ['seven', (x) => x['th.phase'] === PH.CORSAIR || x['th.phase'] === PH.DISCARD],
-          ['town', (x) => mine(x) && kindAt(x) === MV.TOWN],
-          ['chart', (x) => mine(x) && (kindAt(x) === MV.BUY || kindAt(x) === MV.PLAY)],
-          ['reply', (x) => mine(x) && x['th.phase'] === PH.REPLY],
-        ] });
-      });
+      // the rest of the game on the table's suggestions, its first moments paced to their lines
+      await step(play, 'game', async () => { await playPaced(play, 8500); });
       const s = await play.state();
       if (s['th.over'] === 1) await play.mark('over'); else await play.mark('MISSED over: the game did not end by frame 8500');
       await play.until(Math.min(8990, (await play.now()) + 300));
@@ -203,20 +273,26 @@ export const scenes = [
   { id: 'build', clip: { capture: 'main', from: from('scene build') }, lines: [
     { text: 'Then build what you can afford. Lit spots on the island show where you can build.', ring: 'redCards' },
     { text: 'A path costs timber and clay. A hamlet costs timber, clay, kelp and salt, and must join your paths.', ring: 'island' },
-    { text: 'A town replaces your hamlet for two salt and three basalt, and yields double.', ring: 'island' },
+  ] },
+  { id: 'chart', clip: { capture: 'main', from: from('buy', 20) }, lines: [
     { text: 'A chart costs kelp, salt and basalt.', ring: 'redCards' },
   ] },
-  { id: 'trade', clip: { capture: 'main', from: from('reply', 20), speed: 0.6 }, lines: [
-    { text: 'Short of something? Trade with the bank: four of a kind for one, or three or two for one at a harbor you have built on.', ring: [{ target: 'tradePlaque', for: 2.6 }, { target: 'harbours', at: 2.8 }] },
-    { text: 'Or offer a trade to another player, up to twice a turn.', ring: 'panels' },
+  { id: 'offer', clip: { capture: 'main', from: from('offer open', 20) }, lines: [
+    { text: 'Short of something? Offer a trade to another player, up to twice a turn.', ring: [{ target: 'tradePlaque', for: 2.6 }, { target: 'panels', at: 2.8 }] },
   ] },
-  { id: 'seven', clip: { capture: 'main', from: from('seven', 60), speed: 0.5 }, lines: [
+  { id: 'trade', clip: { capture: 'main', from: from('bank open', 20) }, lines: [
+    { text: 'Or trade with the bank: four of a kind for one, or three or two for one at a harbor you have built on.', ring: [{ target: 'tradePlaque', for: 2.6 }, { target: 'harbours', at: 2.8 }] },
+  ] },
+  { id: 'seven', clip: { capture: 'main', from: from('seven', 20) }, lines: [
     { text: 'A seven yields nothing. Anyone holding more than seven cards gives back half.', ring: 'rolled' },
     { text: 'Then the roller sails the corsair to a land, which stops yielding, and takes a random card from a player there.', ring: 'island' },
   ] },
-  { id: 'charts', clip: { capture: 'main', from: 5030 }, lines: [
+  { id: 'charts', clip: { capture: 'main', from: from('play', 20) }, lines: [
     { text: 'Charts: privateers move the corsair, causeways lay two free paths, bounties and levies bring cards, and landmarks are worth a point.', ring: 'redCards' },
     { text: 'Play one chart a turn, but never the one you just drew.' },
+  ] },
+  { id: 'town', clip: { capture: 'main', from: from('town', 20) }, lines: [
+    { text: 'A town replaces your hamlet for two salt and three basalt, and yields double.', ring: 'island' },
   ] },
   { id: 'points', clip: { capture: 'main', from: M.over + 60, to: M.over + 120 }, lines: [
     { text: 'Each hamlet scores one point, each town two, and each landmark one.', ring: 'redPanel' },
