@@ -30,8 +30,9 @@ convert -size 2600x760 xc:none -font "$FONT" -pointsize 440 -gravity center \
   -fill "#f7efdc" -stroke "#f7efdc" -strokewidth 4 -annotate +0+0 SMALTI \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 for i in 0 1 2 3; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
-# the cover (from the HUD-free frame): two mosaics of set glass, the name across the top
-convert "$OUT/key-0.png" -crop 960x1440+${COVER_X:-2660}+${COVER_Y:-330} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
+# the cover (from the HUD-free frame): the two left mosaics of set glass, the name across the top over the table
+# above them (clear of the tiles)
+convert "$OUT/key-0.png" -crop 1200x1800+${COVER_X:-230}+${COVER_Y:-0} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 # the background: the table, darkened; the title: the same with the name over a band
 convert "$OUT/key-0.png" -crop 3840x2160+0+0 +repage -resize 1920x1080! -brightness-contrast -20x-5 -quality 90 "$ART/background.jpg"
