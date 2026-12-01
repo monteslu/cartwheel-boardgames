@@ -90,6 +90,9 @@ typedef struct bk_tip_desc {
   cw_font font;                  /* (cw_ui_font_sans) */
   float radius;                  /* a target's half size about its point, canvas px at 1080 high, when describe gives
                                     no bounds; also how near the pointer must rest (48) */
+  bool no_look;                  /* no close look: no look action, and the second button and a finger held still do
+                                    nothing here (a game whose things read at the table camera, or whose second button
+                                    is its own) */
 } bk_tip_desc;
 
 typedef struct bk_tip bk_tip;

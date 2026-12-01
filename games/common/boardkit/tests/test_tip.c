@@ -127,6 +127,11 @@ int main(void) {
   bk_tip_rule_expect(&w, "rack", "2 crew");
   CONTROL(bk_tip_rules_missing() == 1, "a rule the words leave out is counted missing");
   bk_tip_rules_reset();
+  /* no_look: a game without the close look adds no look action (the one above, the control, has one) */
+  CONTROL(!(bk_tip_look_action(tip) < 0), "a tooltip with the close look has no look action");
+  bk_tip *plain = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .no_look = true });
+  CHECK(bk_tip_look_action(plain) < 0 && !bk_tip_looking(plain), "no_look: no look action, never looking");
+  bk_tip_free(plain);
   bk_tip_free(tip);
   return DONE("tip");
 }

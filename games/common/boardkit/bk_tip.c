@@ -134,8 +134,11 @@ bk_tip *bk_tip_new(const bk_tip_desc *d) {
       for (int k = 0; k < t->nkinds; k++) known |= !strcmp(t->d.face_kinds[i], t->d.kinds[k]);
       if (!known) CW_FATAL("bk_tip_new: face kind \"%s\" is not in kinds", t->d.face_kinds[i]);
     }
-  t->look = cw_action_add("look", 0.5f);
-  cw_action_bind_text(t->look, t->d.look_bind ? t->d.look_bind : "pad:west, key:v");
+  if (t->d.no_look) t->look = -1;
+  else {
+    t->look = cw_action_add("look", 0.5f);
+    cw_action_bind_text(t->look, t->d.look_bind ? t->d.look_bind : "pad:west, key:v");
+  }
   t->last_pad = -2;
   t->focus = -1, t->shown_thing = -1;
   t->kinds = t->nkinds;
@@ -441,8 +444,10 @@ void bk_tip_draw(bk_tip *t, bk_select *sel, int seat, float dt) {
   ease(&t->alpha, show ? 1 : 0, 18, dt);
   /* the close look: the action held, the pointer's second button, or a finger held still */
   bool held = false;
-  if (seat >= 0) held = cw_action_pressed(seat, t->look);
-  else for (int p = 0; p < 4; p++) held |= cw_action_pressed(p, t->look);
+  if (t->look >= 0) {
+    if (seat >= 0) held = cw_action_pressed(seat, t->look);
+    else for (int p = 0; p < 4; p++) held |= cw_action_pressed(p, t->look);
+  }
   held |= pt.present && !pt.touch && pt.secondary;
   const char *lk = cw_test_env("BK_TIP_LOOK"); /* screenshots: the close look held */
   held |= lk && strcmp(lk, "0");
@@ -452,7 +457,7 @@ void bk_tip_draw(bk_tip *t, bk_select *sel, int seat, float dt) {
     else t->hold_t += dt;
     held |= t->hold_t >= 0.45f;
   } else t->hold_t = 0;
-  bool look = held && show && !sw;
+  bool look = held && show && !sw && !t->d.no_look;
   if (look && !t->looking) t->looks++;
   t->looking = look;
   ease(&t->look_a, look ? 1 : 0, 16, dt);

@@ -164,7 +164,8 @@ pointer's second button, or a finger held still) enlarges it in the middle of th
   fades gently, sits beside the thing with a little pointer toward it, flips side to stay on screen, never covers
   the thing and keeps off the keep-outs where it can. Its ink is 13:1 or better on its paper.
 - `bk_tip_new` adds the action `look` (`pad:west, key:v` unless `look_bind` names another button, for a game
-  whose west button is taken). Prompts name it as `{look}`.
+  whose west button is taken). Prompts name it as `{look}`. A game whose things read at the table camera (or whose
+  second button is its own) sets `no_look`: no look action, and the second button and a held finger do nothing.
 - The check: a gate on the game's self-playing cart with `BK_TIP_SWEEP=1` describes every target and region every
   frame, checks the pointer can rest on each, and publishes `bk.tip_ok` (1: no thing without words, no face kind
   without its close-up, every kind of the inventory seen). Controls: `BK_TIP_DROP=<kind>` removes a kind's words
