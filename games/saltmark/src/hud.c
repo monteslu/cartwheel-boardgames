@@ -62,17 +62,23 @@ void sm_paint_face(int face, cw_vec2 px) {
 
 /* ── panels ─────────────────────────────────────────────────────────── */
 /* The panels share the strip above the map: four side by side at the size they always had; at fewer seats
- * bk_seat_areas tries a wider form with the traders line beside the name, so a strip that cannot get taller still
- * shows the abilities, points and traders bigger. */
+ * bk_seat_areas tries two other forms of the same content, so a strip that cannot get taller still shows the
+ * abilities, points and traders bigger: a close form (the four-seat rows with the room between them taken in, a
+ * little wider: three seats share the room four had) and a wide form (the traders line beside the name: two seats). */
 #define SM_PANEL_WIDE_W 4.3f /* the wide form in units of the four-seat panel height */
 #define SM_PANEL_WIDE_H 0.74f
+#define SM_PANEL_CLOSE_W 3.1f /* the close form, in the same units */
+#define SM_PANEL_CLOSE_H 0.85f
+enum { FORM_FOUR, FORM_WIDE, FORM_CLOSE };
+#define CLOSE_UP 0.05f /* the close form: the abilities row this much higher (content units), the traders line 0.09 */
+#define CLOSE_TRADERS_UP 0.09f
 static bk_seat_area PANEL[SM_MAX_P];
 float sm_seat_scale, sm_seat_cover;
 static void layout_panels(void) {
   cw_vec2 sz = cw_r2d_canvas_size();
   float gap = sz.x * 0.008f, w = (sz.x * 0.976f - gap * 3) / 4, h = sz.y * 0.152f;
   bk_seat_layout L = { .space = { sz.x * 0.012f, sz.y * 0.008f, sz.x * 0.976f, h }, .w = w, .h = h, .gap = gap, .arrange = BK_SEATS_ROW,
-                       .nshapes = 1, .shape = { { SM_PANEL_WIDE_W * h, SM_PANEL_WIDE_H * h } } };
+                       .nshapes = 2, .shape = { { SM_PANEL_WIDE_W * h, SM_PANEL_WIDE_H * h }, { SM_PANEL_CLOSE_W * h, SM_PANEL_CLOSE_H * h } } };
   int n = sm_game_state(SV.g)->players;
   sm_seat_scale = bk_seat_areas(&L, n, PANEL);
   float cover = 0;
@@ -84,7 +90,10 @@ static cw_rect panel_rect(int seat) {
   return cw_rect_make(b->x, b->y, b->w, b->h);
 }
 /* the content unit: the four-seat panel height times the seat's scale */
-static float panel_unit(int seat) { return PANEL[seat].shape ? PANEL[seat].r.h / SM_PANEL_WIDE_H : PANEL[seat].r.h; }
+static float panel_unit(int seat) {
+  int f = PANEL[seat].shape;
+  return PANEL[seat].r.h / (f == FORM_WIDE ? SM_PANEL_WIDE_H : f == FORM_CLOSE ? SM_PANEL_CLOSE_H : 1.0f);
+}
 cw_rect sm_hud_panel_rect(int seat) {
   layout_panels();
   return panel_rect(seat);
@@ -92,12 +101,14 @@ cw_rect sm_hud_panel_rect(int seat) {
 cw_rect sm_hud_part_rect(int seat, int part) {
   layout_panels();
   cw_rect r = panel_rect(seat);
-  bool wide = PANEL[seat].shape != 0;
-  float u = panel_unit(seat), ay = wide ? u * 0.02f : 0, cw = (r.w - u * 0.17f) / 5.0f;
-  if (part < SM_ABILITIES) return cw_rect_make(r.x + u * 0.13f + cw * (float)part, r.y + ay + u * 0.28f, cw, u * 0.4f);
-  if (!wide) /* traders under the abilities: ready and at home, then offices */
-    return part == SM_ABILITIES ? cw_rect_make(r.x + u * 0.12f, r.y + u * 0.7f, r.w * 0.58f - u * 0.12f, u * 0.28f)
-                                : cw_rect_make(r.x + r.w * 0.58f, r.y + u * 0.7f, r.w * 0.42f, u * 0.28f);
+  bool wide = PANEL[seat].shape == FORM_WIDE, close = PANEL[seat].shape == FORM_CLOSE;
+  float u = panel_unit(seat), ay = wide ? u * 0.02f : close ? -u * CLOSE_UP : 0, cw = (r.w - u * 0.17f) / 5.0f;
+  if (part < SM_ABILITIES) return cw_rect_make(r.x + u * 0.13f + cw * (float)part, r.y + ay + u * 0.28f, cw, u * (close ? 0.38f : 0.4f));
+  if (!wide) { /* traders under the abilities: ready and at home, then offices */
+    float ty = r.y + u * (0.7f - (close ? CLOSE_TRADERS_UP : 0)), th = r.y + r.h - u * 0.02f - ty;
+    return part == SM_ABILITIES ? cw_rect_make(r.x + u * 0.12f, ty, r.w * 0.58f - u * 0.12f, th)
+                                : cw_rect_make(r.x + r.w * 0.58f, ty, r.w * 0.42f, th);
+  }
   /* the wide form: beside the name, between it and the points (draw_panels shrinks the words to that room) */
   float left = r.x + u * 1.47f, right = r.x + r.w - u * 0.75f, mid = left + (right - left) * 0.68f;
   return part == SM_ABILITIES ? cw_rect_make(left, r.y + u * 0.03f, mid - left, u * 0.22f) : cw_rect_make(mid, r.y + u * 0.03f, right - mid, u * 0.22f);
@@ -105,7 +116,7 @@ cw_rect sm_hud_part_rect(int seat, int part) {
 cw_vec2 sm_hud_panel_point(int seat) {
   layout_panels();
   cw_rect r = panel_rect(seat);
-  if (PANEL[seat].shape) return cw_v2(r.x + r.w - panel_unit(seat) * 0.3f, r.y + r.h + panel_unit(seat) * 0.12f);
+  if (PANEL[seat].shape == FORM_WIDE) return cw_v2(r.x + r.w - panel_unit(seat) * 0.3f, r.y + r.h + panel_unit(seat) * 0.12f);
   return cw_v2(r.x + r.w * 0.86f, r.y + r.h * 1.12f);
 }
 
@@ -115,7 +126,7 @@ static void draw_panels(const char *const *names) {
   layout_panels();
   for (int p = 0; p < s->players; p++) {
     cw_rect r = panel_rect(p);
-    bool wide = PANEL[p].shape != 0;
+    bool wide = PANEL[p].shape == FORM_WIDE, close = PANEL[p].shape == FORM_CLOSE;
     float u = panel_unit(p);
     /* no word smaller than 22 px at 1080p (0.135 of the four-seat panel height) */
     float small = u * 0.135f;
@@ -135,7 +146,7 @@ static void draw_panels(const char *const *names) {
     float pw = text(r.x + r.w - u * 0.06f, r.y - u * 0.01f, u * 0.25f, cw_hex(0xf6e6b8ff), line, 2, 0);
     sm_hud_icon(7, cw_v2(r.x + r.w - u * 0.06f - pw - u * 0.12f, r.y + u * 0.15f), u * 0.18f, CW_WHITE);
     /* abilities: five columns, each an emblem and its value over its name */
-    float ay = wide ? u * 0.02f : 0; /* the wide form's row sits a little lower under the name line */
+    float ay = wide ? u * 0.02f : close ? -u * CLOSE_UP : 0; /* the wide form's row sits a little lower under the name line */
     float cw = (r.w - u * 0.17f) / 5.0f;
     for (int a = 0; a < SM_ABILITIES; a++) {
       float cx = r.x + u * 0.13f + cw * ((float)a + 0.5f);
@@ -157,7 +168,7 @@ static void draw_panels(const char *const *names) {
     snprintf(l1, sizeof l1, "%d ready", pl->supply);
     snprintf(l2, sizeof l2, "%d at home", pl->reserve);
     snprintf(l3, sizeof l3, "%d office%s", sm_offices(s, p), sm_offices(s, p) == 1 ? "" : "s");
-    float x = r.x + u * 0.33f, y = r.y + u * 0.75f;
+    float x = r.x + u * 0.33f, y = r.y + u * (0.75f - (close ? CLOSE_TRADERS_UP : 0));
     if (wide) { /* between the name and the points, shrunk to the room it has */
       float left = r.x + u * 0.15f + u * 1.2f + u * 0.12f, right = r.x + r.w - u * 0.06f - pw - u * 0.3f;
       float need = small * 0.8f + measure(small, l1) + u * 0.14f + measure(small, l2) + u * 0.3f + small * 0.8f + measure(small, l3);
