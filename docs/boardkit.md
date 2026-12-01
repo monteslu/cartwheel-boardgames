@@ -231,7 +231,7 @@ from the middle of the screen, where the menu stood; opened as a match begins, f
 lines sit. It closes back into the rules glyph when one is on screen, else into where it came from. Between the two
 calls a fill over the whole canvas is the game's dim (eased with the card: it swells and fades, never blinks), the
 first other fill is the card's panel (`bk_rules_card` names the rect when it is not), and the rest is its contents,
-which join once the card is about 60% open. At rest the card is drawn exactly as the game draws it, words at full
+which join once the card is about 70% open (words too small for the text floor at the scale of the moment wait until it is big enough). At rest the card is drawn exactly as the game draws it, words at full
 size. `bk_rules_whole` says the card is open and at rest (a game may skip what it covers). Debug fields:
 `bk.rules_from` (1 the hint, 2 the pause menu, 3 the start), `bk.rules_opens` and `bk.rules` (origin, the last
 glyph, the card, t); `tests/rules-grow.mjs` checks the glyph rects against the pixels and each game's card against

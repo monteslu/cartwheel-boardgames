@@ -27,7 +27,7 @@
  * its alpha eased with the card: it swells and fades, never blinks), the first other fill is the card's panel (its
  * rect is the card's rect unless bk_rules_card named one), and everything after is the card's contents. While the
  * card moves, the panel and contents are drawn through a 2D transform from the card's rect to the growing rect, the
- * panel fading in as it leaves the icon and the contents fading in from about 60% open.
+ * panel fading in as it leaves the icon and the contents fading in from about 70% open.
  *
  * Debug fields: bk.rules_from (the last opening's source, 0 before any), bk.rules_opens, and bk.rules (f32 x 20):
  * from, t (0 closed .. 1 open), origin x y w h, the last rules glyph x y w h, card x y w h, the frames since that
@@ -88,6 +88,7 @@ extern bool bk__rules_drawing;  /* between a moving card's bk_rules_begin and bk
 extern bool bk__rules_inside;   /* between bk_rules_begin and bk_rules_end, moving or at rest */
 float bk__rules_shape(cw_rect bounds, bool *dim); /* the alpha for a fill or stroke with these bounds; *dim: draw it untransformed */
 float bk__rules_text_alpha(void);
+bool bk__rules_text_fits(float size);            /* text of this em size, scaled with the card now, stays over the engine's floor */
 void bk__rules_untransformed(bool on);           /* around a dim's draw */
 void bk__rules_prompt(cw_font f, const char *text, int player, cw_vec2 pos, float size, cw_color color, cw_text_align align);
 void bk__rules_pass(bool window);                /* every 2D pass begins */

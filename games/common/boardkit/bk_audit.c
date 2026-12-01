@@ -507,7 +507,7 @@ cw_text_metrics bk__audit_text(const char *file, int line, cw_font f, const char
         faded.outline_color.a == 0)
       faded.outline_color = (cw_color){ 0, 0, 0, 1 };
     faded.color.a *= k, faded.outline_color.a *= k, faded.shadow_color.a *= k;
-    if (faded.color.a <= 0) return cw_font_measure(f, s, st); /* nothing to draw yet */
+    if (faded.color.a <= 0 || (!faded.fixed_size && !bk__rules_text_fits(faded.size))) return cw_font_measure(f, s, st); /* nothing to draw yet */
     st = &faded;
   }
   cw_text_style fixed;
@@ -577,7 +577,7 @@ cw_vec2 bk__audit_prompt_text(const char *file, int line, cw_font f, const char 
   if (bk__rules_drawing) {
     if (color.r == 0 && color.g == 0 && color.b == 0 && color.a == 0) color = CW_WHITE; /* (zero is white) */
     color.a *= bk__rules_text_alpha();
-    if (color.a <= 0) return cw_prompt_text_size(f, text, player, size);
+    if (color.a <= 0 || !bk__rules_text_fits(size)) return cw_prompt_text_size(f, text, player, size);
   }
   /* prompt words have the engine's dark outline: readable on it */
   if (color.a > 0) {

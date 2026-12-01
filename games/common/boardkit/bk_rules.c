@@ -40,6 +40,7 @@ static struct {
   /* while it moves */
   float panel_a, content_a, dim_k;
   cw_xform2d prev, anim;
+  float scale; /* the moving card's smaller scale (1: none yet) */
   bool prev_has, xf_on;
   /* debug */
   int32_t f_from, f_opens;
@@ -89,7 +90,7 @@ void bk_rules_alphas(float t, float *panel, float *content, float *dim) {
   t = clamp01(t);
   float e = bk_rules_ease(t);
   if (panel) *panel = smooth(0, 0.2f, t);        /* the panel fades in as it leaves the icon */
-  if (content) *content = smooth(0.6f, 0.95f, e); /* the words join once it is mostly open */
+  if (content) *content = smooth(0.7f, 0.97f, e); /* the words join once it is mostly open */
   if (dim) *dim = smooth(0, 1, t);                 /* the dim swells and fades with the card */
 }
 
@@ -285,7 +286,7 @@ bool bk_rules_begin(bool open) {
   bk__rules_inside = true;
   if (R.t >= 1) return true; /* at rest: drawn as the game draws it */
   bk_rules_alphas(R.t, &R.panel_a, &R.content_a, &R.dim_k);
-  R.card_given = R.card_found = false, R.xf_on = false;
+  R.card_given = R.card_found = false, R.xf_on = false, R.scale = 1;
   R.prev_has = bk__audit_transform(&R.prev);
   bk__rules_drawing = true;
   return true;
@@ -297,6 +298,7 @@ static void set_card(cw_rect c) {
   if (c.w <= 0 || c.h <= 0) return;
   cw_rect a = bk_rules_rect_at(R.origin, c, R.t);
   float sx = a.w / c.w, sy = a.h / c.h;
+  R.scale = fminf(sx, sy);
   cw_xform2d m = { sx, 0, 0, sy, a.x - c.x * sx, a.y - c.y * sy };
   R.anim = R.prev_has ? cw_xform2d_mul(&R.prev, &m) : m;
   bk__audit_raw_transform(&R.anim);
@@ -327,6 +329,12 @@ float bk__rules_shape(cw_rect b, bool *dim) {
   return R.content_a;
 }
 float bk__rules_text_alpha(void) { return bk__rules_drawing ? R.content_a : 1; }
+/* words too small for the engine's floor (CW_TEXT_FLOOR_MIN of the canvas height) at the card's present scale wait
+ * until it is big enough: the floor holds on every frame, mid-way too */
+bool bk__rules_text_fits(float size) {
+  if (!bk__rules_drawing || size <= 0) return true;
+  return size * R.scale >= cw_r2d_canvas_size().y * CW_TEXT_FLOOR_MIN * 1.05f;
+}
 
 void bk__rules_untransformed(bool on) {
   if (!R.xf_on) return;

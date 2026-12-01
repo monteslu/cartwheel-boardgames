@@ -5,7 +5,7 @@
  * before it on its line (glyphs before it counted as glyphs), for left, centred and right lines and on the second line
  * of two; {{how_to_play}} (a literal brace) and a line without the token give none.
  * The animation: the eased share runs 0 to 1 and never back; the growing rect starts at the origin and ends at the
- * card; the words stay out while the card is under 60% open and are in at rest; the dim swells without a jump
+ * card; the words stay out while the card is under 70% open and are in at rest; the dim swells without a jump
  * (at 60 frames a second no frame moves it more than a tenth) and is full at rest; closing runs the same path back.
  *
  * CONTROLS that must fail: the text before the token measured as plain characters (markup and all) puts the rect
@@ -87,9 +87,9 @@ int main(void) {
   for (int i = 0; i <= 100; i++) {
     float t = (float)i / 100;
     bk_rules_alphas(t, &p, &k, &d);
-    if (bk_rules_ease(t) < 0.6f) early_out &= k == 0;
+    if (bk_rules_ease(t) < 0.7f) early_out &= k == 0;
   }
-  CHECK(early_out, "the words stay out while the card is under 60% open");
+  CHECK(early_out, "the words stay out while the card is under 70% open");
   bk_rules_alphas(1, &p, &k, &d);
   CHECK(p == 1 && k == 1 && d == 1, "at rest: panel, words and dim are whole");
   bk_rules_alphas(0, &p, &k, &d);
