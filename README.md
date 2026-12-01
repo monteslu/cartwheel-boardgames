@@ -75,7 +75,7 @@ played, discs score 15, 10 or 5 by ring and the higher side scores the differenc
 
 ### First Hearth
 
-![Four villages mid season: kin hunting in the meadow and gathering at the quarry, lore cards on the ledge, huts on the building yards and each village's goods on its hide mat](docs/screenshots/firsthearth.jpg)
+![Four villages mid season: a roll at the hunting grounds worked out in the banner, huts on the building yards, and each village's goods on its hide mat with its cards in front](docs/screenshots/firsthearth.jpg)
 Each round, take turns sending your kin to hunt, to gather wood, clay, stone or gold, to grow the village, to make
 tools, or to claim a lore card or a building. Every kin at a gathering place rolls a die and the pips decide the
 haul; then every kin must eat. When the cards run out or a building pile is empty, the most points wins.
