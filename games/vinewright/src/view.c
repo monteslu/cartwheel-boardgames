@@ -1517,8 +1517,9 @@ static void tip_body(bk_tip_text *t, const char *body) {
   char *p = buf;
   while (*p && t->nlines < BK_TIP_LINES) {
     size_t n = strlen(p);
-    if (n <= 60) { bk_tip_line(t, "%s", p); break; }
-    size_t cut = 60;
+    if (n <= 100) { bk_tip_line(t, "%s", p); break; }
+    size_t cut = 100; /* a sentence a line where it can: the box wraps a long line itself */
+    for (size_t k = 30; k < 100; k++) if (p[k] == '.' && p[k + 1] == ' ') cut = k + 1;
     while (cut > 20 && p[cut] != ' ') cut--;
     p[cut] = 0;
     bk_tip_line(t, "%s", p);
