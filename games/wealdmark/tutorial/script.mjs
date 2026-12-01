@@ -199,33 +199,41 @@ export const captures = {
       await play.mark('end');
     },
   },
-  // The same table played to the end with short waits: the person confirms what the cursor offers every few frames (the
-  // square nearest the middle, its first way round) and, in the warden step, stands a warden on the first place offered
-  // while three or more are at home (else keeps them home); the computer plays its own way; the last tile is laid, the
-  // unfinished lanes, towns, chapels and the meadows score, and the results card shows.
+  // The same table played to the end with short waits, against an Easy computer: the person confirms the square the
+  // cursor offers (its first way round) and, in the warden step, stands a warden on the first place offered while two or
+  // more are at home (else keeps them home); the last tile is laid, the unfinished lanes, towns, chapels and the meadows
+  // score, and the results card shows (Alder 36, Briar 65: the meadows decide it).
   ending: {
     app: 'wealdmark',
     seed: 1,
-    env: { WEALDMARK_SEATS: 'p,c1', WEALDMARK_SEED: '5', WEALDMARK_FAST: '1' },
+    env: { WEALDMARK_SEATS: 'p,c0', WEALDMARK_SEED: '5', WEALDMARK_FAST: '1' },
     log: LOG,
     frames: 7200,
-    pad: [[8, 'south'], [23, 'south'], [38, 'south'], [53, 'south'], [68, 'south'], [83, 'south'], [98, 'south'], [113, 'south'], [128, 'south'], [143, 'south'], [158, 'south'], [173, 'south'], [188, 'south'], [203, 'south'], [218, 'south'], [233, 'south'], [248, 'south'], [263, 'south'], [278, 'south'], [293, 'south'], [308, 'south'], [323, 'south'], [338, 'south'], [353, 'south'], [368, 'south'], [383, 'south'], [398, 'south'], [413, 'south'], [428, 'south'], [443, 'south'], [458, 'south'], [473, 'south'], [488, 'south'], [503, 'south'], [518, 'south'], [533, 'south'], [548, 'south'], [563, 'south'], [578, 'south'], [593, 'south'], [608, 'south'], [623, 'south'], [638, 'south'], [653, 'south'], [668, 'south'], [683, 'south'], [698, 'south'], [713, 'south'], [728, 'south'], [743, 'south'], [758, 'south'], [773, 'south'], [788, 'south'], [803, 'south'], [818, 'south'], [833, 'south'], [848, 'south'], [863, 'south'], [878, 'south'], [893, 'south'], [908, 'south'], [923, 'south'], [938, 'south'], [953, 'south'], [968, 'south'], [983, 'south'], [998, 'south'], [1013, 'south'], [1028, 'south'], [1043, 'south'], [1058, 'south'], [1073, 'south'], [1088, 'south'], [1103, 'south'], [1118, 'south'], [1133, 'south'], [1148, 'south'], [1163, 'south'], [1178, 'south'], [1193, 'south'], [1208, 'south'], [1223, 'south'], [1238, 'south'], [1253, 'south'], [1268, 'south'], [1283, 'south'], [1298, 'south'], [1313, 'south'], [1328, 'south'], [1343, 'south'], [1358, 'south'], [1373, 'south'], [1388, 'south'], [1403, 'south'], [1418, 'south'], [1433, 'south'], [1448, 'south'], [1463, 'south'], [1478, 'south'], [1493, 'south'], [1508, 'south'], [1523, 'south'], [1538, 'south'], [1553, 'south'], [1568, 'south'], [1583, 'south'], [1598, 'south'], [1613, 'south'], [1628, 'south'], [1643, 'south'], [1658, 'south'], [1673, 'south'], [1688, 'south'], [1703, 'south'], [1718, 'south'], [1733, 'south'], [1748, 'south'], [1763, 'south'], [1778, 'south'], [1793, 'south'], [1808, 'south'], [1823, 'south'], [1838, 'south'], [1853, 'south'], [1868, 'south'], [1883, 'south'], [1898, 'south'], [1913, 'south'], [1928, 'south'], [1943, 'south'], [1958, 'south'], [1973, 'south'], [1988, 'south'], [2003, 'south'], [2018, 'south'], [2033, 'south'], [2048, 'south'], [2063, 'south'], [2078, 'south'], [2093, 'south'], [2108, 'south'], [2123, 'south'], [2138, 'south'], [2153, 'south'], [2168, 'south'], [2183, 'south'], [2198, 'south'], [2213, 'south'], [2228, 'south'], [2243, 'south'], [2258, 'south'], [2273, 'south'], [2288, 'south'], [2303, 'south'], [2318, 'south'], [2333, 'south'], [2348, 'south'], [2363, 'south'], [2378, 'south'], [2393, 'south'], [2408, 'south'], [2423, 'south'], [2438, 'south'], [2453, 'south'], [2468, 'south'], [2483, 'south'], [2498, 'south'], [2513, 'south'], [2528, 'south'], [2543, 'south'], [2558, 'south'], [2573, 'south'], [2588, 'south'], [2603, 'south'], [2618, 'south'], [2633, 'south'], [2648, 'south'], [2663, 'south'], [2678, 'south'], [2693, 'south'], [2708, 'south'], [2723, 'south'], [2738, 'south'], [2753, 'south'], [2768, 'south'], [2783, 'south'], [2798, 'south'], [2813, 'south'], [2828, 'south'], [2843, 'south'], [2858, 'south'], [2873, 'south'], [2888, 'south'], [2903, 'south'], [2918, 'south'], [2933, 'south'], [2948, 'south'], [2963, 'south'], [2978, 'south'], [2993, 'south'], [3008, 'south'], [3023, 'south'], [3038, 'south'], [3053, 'south']],
+    pad: [[24, 'south'], [37, 'south'], [50, 'left'], [66, 'south'], [127, 'south'], [140, 'south'], [153, 'left'], [167, 'left'], [183, 'south'], [238, 'south'], [251, 'south'], [264, 'left'], [278, 'left'], [294, 'south'], [370, 'south'], [383, 'left'], [399, 'south'], [457, 'south'], [470, 'left'], [484, 'right'], [500, 'south'], [561, 'south'], [574, 'left'], [590, 'south'], [648, 'south'], [663, 'south'], [742, 'south'], [755, 'left'], [771, 'south'], [826, 'south'], [839, 'south'], [854, 'south'], [912, 'south'], [927, 'south'], [979, 'south'], [994, 'south'], [1067, 'south'], [1080, 'left'], [1096, 'south'], [1151, 'south'], [1164, 'south'], [1179, 'south'], [1231, 'south'], [1246, 'south'], [1304, 'south'], [1317, 'south'], [1332, 'south'], [1408, 'south'], [1421, 'left'], [1435, 'down'], [1451, 'south'], [1506, 'south'], [1521, 'south'], [1573, 'south'], [1588, 'south'], [1679, 'south'], [1694, 'south'], [1752, 'south'], [1767, 'south'], [1822, 'south'], [1837, 'south'], [1895, 'south'], [1910, 'south'], [1959, 'south'], [1974, 'south'], [2035, 'south'], [2050, 'south'], [2135, 'south'], [2148, 'south'], [2163, 'south'], [2227, 'south'], [2242, 'south'], [2297, 'south'], [2312, 'south'], [2370, 'south'], [2385, 'south'], [2437, 'south'], [2452, 'south'], [2510, 'south'], [2525, 'south'], [2586, 'south'], [2599, 'south'], [2614, 'south'], [2672, 'south'], [2687, 'south'], [2751, 'south'], [2766, 'south'], [2821, 'south'], [2836, 'south'], [2900, 'south'], [2915, 'south'], [2973, 'south'], [2986, 'south'], [3001, 'south']],
     expect: [
       { frame: 7200, state: { 'game.over': 1, 'game.nplaced': (v) => v >= 60, 'game.winners': (v) => v > 0 }, why: 'every tile laid, the game scored and over' },
+      { frame: 7200, state: { 'game.person_kinds': (v) => v[2] >= 4, 'game.score': (v) => v[0] > 0 }, why: 'Alder stood wardens and scored' },
     ],
     shots: [2600, 2900, 3100, 3300, 3600, 4400],
     async build(play) {
       for (;;) {
-        const f = await play.now();
         const w = await play.state();
-        if (w['game.turn'] === 0 && w['game.phase'] === 2 && !w['game.busy'] && w['game.plen'] === 0 && w['game.hand'][0] >= 3) {
+        if (w['game.over']) break;
+        if (w['cw.frame'] > 6600) throw new Error('build: the game did not end');
+        // wait for the person's turn to settle (a tile still moving, the computer's turn)
+        if (w['game.turn'] !== 0 || w['game.busy'] || w['game.help'] || !(w['game.ntargets'] > 0)) { await play.wait(3); continue; }
+        if (w['game.phase'] === 2 && w['game.plen'] === 0) {
+          // the warden step: stand one on the first place offered while two or more are at home, else keep them home
+          // (the target list follows the phase a frame or so later: wait until it offers the home spot)
+          if (!ofKind(w, HOME).length) { await play.wait(2); continue; }
           const segs = ofKind(w, SEG);
-          if (segs.length && w['game.cursor'] !== w['game.target_code'][segs[0]]) { try { await walkTo(play, segs[0]); } catch {} }
+          if (segs.length && w['game.hand'][0] >= 2 && w['game.cursor'] !== w['game.target_code'][segs[0]]) { try { await walkTo(play, segs[0]); } catch {} }
+          else if (!(segs.length && w['game.hand'][0] >= 2)) {
+            const home = ofKind(w, HOME);
+            if (home.length && w['game.cursor'] !== w['game.target_code'][home[0]]) { try { await walkTo(play, home[0]); } catch {} }
+          }
         }
-        await play.tapAt((await play.now()) + 6, 'south', { settle: 6 });
-        const s = await play.state();
-        if (s['game.over']) break;
-        if (f > 6600) throw new Error('build: the game did not end');
+        await play.tapAt((await play.now()) + 4, 'south', { settle: 6 });
       }
       await play.mark('over');
       await play.wait(420);
@@ -304,7 +312,7 @@ export const scenes = [
     { text: 'Whoever has the most wardens on it takes the points, and a tie shares them.', ring: 'plates' },
   ] },
   // the last tiles, then the results card: from about 300 frames before the ending capture's 'over' mark
-  { id: 'ending', clip: { capture: 'ending', from: 2760 }, lines: [
+  { id: 'ending', clip: { capture: 'ending', from: 2737 }, lines: [
     { text: 'When the last tile is laid, the game ends, and what is unfinished scores too, for less.', ring: { target: 'tilesLeft', at: 0.6, for: 2.4 } },
     { text: 'An open lane still gives one a tile, an open town one a tile and one a banner, and a chapel one, plus one for each tile around it.' },
     { text: 'Meadows score only now: three points for every closed town they touch, to whoever leads the meadow.' },
