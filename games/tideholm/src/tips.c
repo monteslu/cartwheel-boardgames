@@ -131,8 +131,12 @@ static void choice_lines(const th_state *s, bk_move m, bk_tip_text *t) {
   if (me < 0 || m == BK_MOVE_NONE) return;
   char l1[256], l2[256];
   th_choice_words(s, me, m, l1, l2, sizeof l1);
-  if (l1[0]) bk_tip_line(t, "%s", l1);
-  if (l2[0]) bk_tip_line(t, "%s", l2);
+  const char *ls[2] = { l1, l2 };
+  for (int j = 0; j < 2; j++) { /* the choice's words, less any line the box already says */
+    bool dup = !ls[j][0];
+    for (int i = 0; i < t->nlines && !dup; i++) dup = !strncmp(t->lines[i], ls[j], sizeof t->lines[i] - 1);
+    if (!dup) bk_tip_line(t, "%s", ls[j]);
+  }
 }
 static void say_land(const th_state *s, int c, bk_tip_text *t, bk_move m) {
   int k = s->terrain[c];
@@ -392,7 +396,7 @@ void th_tips_draw(float dt, bool covered) {
     if (!th_land(s, c)) continue;
     float x, z;
     th_cell_xz(c, &x, &z);
-    bk_tip_region(TIP, R_LAND0 + c, box_of((t3_vec3){ x, 0.1f, z }, 0.62f));
+    bk_tip_region(TIP, R_LAND0 + c, box_of((t3_vec3){ x, 0.1f, z }, 0.84f)); /* half the spacing: no gap between lands */
   }
   for (int c = 0; c < TH_CELLS; c++) {
     if (!th_land(s, c) || !s->number[c]) continue;
