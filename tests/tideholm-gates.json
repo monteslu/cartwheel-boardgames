@@ -159,14 +159,16 @@
       "TIDEHOLM_SEATS": "c1,c2,c0,c1",
       "TIDEHOLM_SEED": "5",
       "TIDEHOLM_MAP": "wild",
-      "BK_TIP_SWEEP": "1"
+      "BK_TIP_SWEEP": "1",
+      "CW_RUN_TIMEOUT_MS": "600000"
     },
     "controlEnv": {
       "TIDEHOLM_SEATS": "c1,c2,c0,c1",
       "TIDEHOLM_SEED": "5",
       "TIDEHOLM_MAP": "wild",
       "BK_TIP_SWEEP": "1",
-      "BK_TIP_DROP": "harbour"
+      "BK_TIP_DROP": "harbour",
+      "CW_RUN_TIMEOUT_MS": "600000"
     },
     "hosts": [
       "romdev"
@@ -183,7 +185,7 @@
     "expect": {
       "bk.tip_ok": 1
     },
-    "note": "tooltips (bk_tip.h): through a four-seat CPU game every land, number token, harbour, corner and side on offer, path, hamlet, town, the corsair, every plaque and every seat panel part (each kind of card in the open hands, each chart held, the points, the run and the fleet) has words every frame, the tokens, harbours, plaques, cards and charts show their faces close up, the pointer can rest on each, and every kind of the inventory is seen. Control: the harbours lose their words, which must fail"
+    "note": "tooltips (bk_tip.h): through a four-seat CPU game every land, number token, harbour, corner and side on offer, path, hamlet, town, the corsair, every plaque and every seat panel part (each kind of card in the open hands, each chart held, the points, the run and the fleet) has words every frame, the tokens, harbours, plaques, cards and charts show their faces close up, the pointer can rest on each, and every kind of the inventory is seen. Control: the harbours lose their words, which must fail. CW_RUN_TIMEOUT_MS gives the native run of the WebGPU leg ten minutes in place of the runner's two: the 3000-frame sweep of four seats takes longer than two minutes there and was stopped mid-run"
   },
   {
     "name": "tideholm-tips-zoom",
@@ -436,14 +438,16 @@
       "TIDEHOLM_SEATS": "c1,c2,c0,c1",
       "TIDEHOLM_SEED": "5",
       "TIDEHOLM_MAP": "cross",
-      "BK_TIP_SWEEP": "1"
+      "BK_TIP_SWEEP": "1",
+      "CW_RUN_TIMEOUT_MS": "600000"
     },
     "controlEnv": {
       "TIDEHOLM_SEATS": "c1,c2,c0,c1",
       "TIDEHOLM_SEED": "5",
       "TIDEHOLM_MAP": "cross",
       "BK_TIP_SWEEP": "1",
-      "BK_TIP_DROP": "ship"
+      "BK_TIP_DROP": "ship",
+      "CW_RUN_TIMEOUT_MS": "600000"
     },
     "hosts": [
       "romdev"
@@ -460,7 +464,7 @@
     "expect": {
       "bk.tip_ok": 1
     },
-    "note": "tooltips on the Crosswater sea map through a four-seat CPU game: besides everything the island has, every sea cell, every ship (whose, its line, whether it may sail and why not), every place offered for a ship and the pirate have words every frame, the pointer can rest on each, and every kind of the sea inventory is seen. Control: the ships lose their words, which must fail"
+    "note": "tooltips on the Crosswater sea map through a four-seat CPU game: besides everything the island has, every sea cell, every ship (whose, its line, whether it may sail and why not), every place offered for a ship and the pirate have words every frame, the pointer can rest on each, and every kind of the sea inventory is seen. Control: the ships lose their words, which must fail. CW_RUN_TIMEOUT_MS gives the native run of the WebGPU leg ten minutes in place of the runner's two: the 3000-frame sweep of four seats takes longer than two minutes there and was stopped mid-run"
   },
   {
     "name": "tideholm-tips-rules-sea",
