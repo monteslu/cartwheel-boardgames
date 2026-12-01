@@ -208,6 +208,7 @@ const GROUND = [[0, 0xd2cc8e], [40, 0xc6c684], [120, 0xbfbf7e], [200, 0xbfb67e],
 // the board was laid out by hand from the real places (gen-map.mjs): each place sits where it is pushed to, and the
 // land between is pulled along with them (each place's shift, weighted by nearness, as the rivers are moved). The map
 // under a board point is the real ground at that point less the shift there.
+const BONUS_LEN = { money: 16, develop: 22, points: 17, income: 17 }; // the letters in each market's bonus line
 const SHIFTED = MAP.places.filter((p) => p.kind !== 'm');
 function realAt(x, z) {
   let sx = 0, sz = 0, sw = 0;
@@ -249,9 +250,19 @@ function board() {
   const blocks = MAP.places.map((p) => {
     const lw = Math.max(p.w, p.name.length * 0.155 + 0.1);
     return { p, b: [wx(p.x) - (p.w * KX) / 2 - 10, wz(p.z) - (p.h * KZ) / 2 - 10, wx(p.x) + (p.w * KX) / 2 + 10, wz(p.z) + (p.h * KZ) / 2 + 10],
-      label: [wx(p.x) - (lw * KX) / 2, wz(p.z) - (p.h * KZ) / 2 - 0.46 * KZ, wx(p.x) + (lw * KX) / 2, wz(p.z) - (p.h * KZ) / 2 + 4] };
+      label: [wx(p.x) - (lw * KX) / 2, wz(p.z) - (p.h * KZ) / 2 - 0.46 * KZ, wx(p.x) + (lw * KX) / 2, wz(p.z) - (p.h * KZ) / 2 + 4],
+      // a market's bonus line under its block (src/hud.c draw_labels: about 0.165 board units a letter)
+      below: p.kind === 'm' ? [wx(p.x) - (BONUS_LEN[p.bonus[0]] * 0.165 * KX) / 2, wz(p.z) + (p.h * KZ) / 2 + 4, wx(p.x) + (BONUS_LEN[p.bonus[0]] * 0.165 * KX) / 2, wz(p.z) + (p.h / 2 + 0.5) * KZ] : null };
   });
   const boxD = (x, y, b) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3]));
+  // the paper left pale under every name and market line, as engravers kept the ground clear under lettering
+  const labelD = new Float32Array(BW * BH).fill(1e9);
+  for (let y = 0; y < BH; y++)
+    for (let x = 0; x < BW; x++)
+      for (const { label, below } of blocks) {
+        labelD[y * BW + x] = Math.min(labelD[y * BW + x], boxD(x, y, label));
+        if (below) labelD[y * BW + x] = Math.min(labelD[y * BW + x], boxD(x, y, below));
+      }
   for (let y = 0; y < BH; y++)
     for (let x = 0; x < BW; x++) {
       const i = y * BW + x;
@@ -331,6 +342,7 @@ function board() {
       const k = 1 + Math.max(-0.3, Math.min(0.2, (lit[i] - 1) * 1.6)) * (1 - 0.6 * quiet);
       col = shade(col, k);
       col = mix(col, hex(0xefe6c8), quiet * 0.38);
+      if (labelD[i] < 24) col = mix(col, hex(0xf0e8cc), 0.5 * Math.min(1, ((24 - labelD[i]) / 20) ** 1.5));
       const e = Math.min(x, y, BW - 1 - x, BH - 1 - y) / 150, v = e < 1 ? 0.9 + 0.1 * e : 1;
       img.px[i * 4] = col[0] * paper * v, img.px[i * 4 + 1] = col[1] * paper * v, img.px[i * 4 + 2] = col[2] * paper * v, img.px[i * 4 + 3] = 1;
     }
@@ -430,15 +442,6 @@ function board() {
         });
       }
     });
-  }
-  // under each market's bonus line (light words on a dark outline, src/hud.c draw_labels, about 0.165 board units a
-  // letter) a soft dark ribbon, so the pale vale never washes those words out
-  const BONUS_LEN = { money: 16, develop: 22, points: 17, income: 17 };
-  for (const p of MAP.places) {
-    if (p.kind !== 'm') continue;
-    const hw = ((BONUS_LEN[p.bonus[0]] * 0.165) / 2 + 0.2) * KX, cx = Math.max(30 + hw, Math.min(BW - 30 - hw, wx(p.x)));
-    const cy = wz(p.z + p.h / 2 + 0.27);
-    rbox(img, cx, cy, hw, 0.2 * KZ, 14, hex(0x4a3a2c, 0.42), 14);
   }
   // the frame: a ruled edge round a band of moorland green, a square at each corner
   const band = hex(0x4f5a3c), rule = hex(0x3a2a18);
