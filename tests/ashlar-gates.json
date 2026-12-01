@@ -290,23 +290,59 @@
     "frames": 300,
     "env": {
       "ASHLAR_SEED": "5",
-      "BK_TIP_SWEEP": "1"
+      "BK_TIP_RULES": "1"
     },
     "controlEnv": {
       "ASHLAR_SEED": "5",
-      "BK_TIP_SWEEP": "1",
-      "ASHLAR_TIP_DROP_RULE": "1"
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "card0"
     },
     "hosts": [
       "romdev"
     ],
     "webgpu": true,
     "fields": [
-      "as.tip_rule_missing"
+      "bk.tip_rules_ok",
+      "bk.tip_rules",
+      "bk.tip_rules_missing"
     ],
     "expect": {
-      "as.tip_rule_missing": 0
+      "bk.tip_rules_ok": 1
     },
     "note": "every card of the game (all instances, the societies too) says its effect in words in its tooltip, from the same card data the rules read, with every number. Control: one card loses its effect words, which must fail"
+  },
+  {
+    "name": "ashlar-tips-2p",
+    "app": "ashlar_auto",
+    "frames": 800,
+    "env": {
+      "ASHLAR_SEATS": "c1,c2",
+      "ASHLAR_SEED": "5",
+      "ASHLAR_ONE_MATCH": "1",
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "ASHLAR_SEATS": "c1,c2",
+      "ASHLAR_SEED": "5",
+      "ASHLAR_ONE_MATCH": "1",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "wonder"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "tooltips in the two-player game: the neutral city (its face-up pile, its city, wonder, coins and panel) and both players have words for every thing through a whole game, faces close up, the pointer can rest on each, every kind seen. Control: the wonders lose their words, which must fail"
   }
 ]

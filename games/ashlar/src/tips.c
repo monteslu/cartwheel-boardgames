@@ -36,22 +36,17 @@ static struct {
 } T;
 
 
-/* the rule-words check (the sweep): every face with a rule says it in words, from the rules' own data; the control
- * ASHLAR_TIP_DROP_RULE=1 empties one rule's words, which must fail */
-static int32_t RULE_MISSING = -1;
-static bool drop_rule(int id) {
-  const char *d = cw_test_env("ASHLAR_TIP_DROP_RULE");
-  return d && d[0] == '1' && id == 0;
+/* the rules in words (bk_tip_rule_expect): every face with a rule says it in words, from the rules' own data; the
+ * kit's control BK_TIP_DROP_RULE=<item> leaves one item's rule words out, which must fail */
+static const char *rule_item(int id) {
+  static char b[16];
+  snprintf(b, sizeof b, "card%d", id);
+  return b;
 }
-static bool says(const bk_tip_text *t, const char *w) {
-  if (!w[0]) return true;
-  for (int i = 0; i < t->nlines; i++)
-    if (strstr(t->lines[i], w)) return true;
-  return false;
-}
+static bool drop_rule(int id) { return bk_tip_rule_dropped(rule_item(id)); }
 
 static int turn_seat(void) { return AV.g->match && !bk_match_over(AV.g->match) ? bk_match_turn(AV.g->match) : -1; }
-static cw_color seat_rgb(int p) { return cw_hex((AS_SEAT_RGB[p] << 8) | 0xff); }
+static cw_color seat_rgb(int p) { return cw_hex((as_city_rgb(p) << 8) | 0xff); }
 
 /* a box in the world (centre, half extents, turned by q) on the canvas: the bounding box of its corners */
 static cw_rect box3(t3_vec3 c, t3_vec3 half, t3_quat q) {
@@ -116,14 +111,17 @@ static void say_card(const as_state *s, int inst, bk_tip_text *t) {
   if (leads[0]) bk_tip_line(t, "Makes free later: %s", leads);
   if (seat >= 0) t->accent = seat_rgb(seat);
   switch (at) {
-  case 0: bk_tip_line(t, "In %s's hand", as_civ_name(s, seat)); break;
+  case 0:
+    if (seat == s->neutral) bk_tip_line(t, "In the neutral city's face-up pile (%s)", as_civ_name(s, seat));
+    else bk_tip_line(t, "In %s's hand", as_civ_name(s, seat));
+    break;
   case 1: bk_tip_line(t, "Built in %s's city", as_civ_name(s, seat)); break;
   case 2: bk_tip_line(t, "Set under %s's wonder", as_civ_name(s, seat)); break;
   case 3: bk_tip_line(t, "On the discard pile"); break;
   default: break;
   }
   if (at == 0 && me >= 0 && seat == me && (s->phase == AS_PH_PICK || s->phase == AS_PH_ACT)) {
-    as_build_words(s, me, card, w, sizeof w);
+    as_build_words(s, s->cur, card, w, sizeof w); /* the city it would go to (the neutral city's, on its pick) */
     bk_tip_line(t, "%s", w);
   }
   bk_tip_card(t, card);
@@ -138,17 +136,16 @@ static void say_action(const as_state *s, int k, bk_tip_text *t) {
   if (me >= 0 && s->phase == AS_PH_ACT && s->slot >= 0 && s->slot < s->p[me].hand_n) {
     int card = as_type(s->p[me].hand[s->slot]);
     t->accent = seat_rgb(me);
+    int city = s->cur;
+    const char *whose = as_neutral_turn(s) ? "the neutral city's" : "your";
     if (k == 0) {
-      bk_tip_line(t, "Put %s into your city", AS_CARDS[card].name);
-      as_build_words(s, me, card, w, sizeof w);
+      bk_tip_line(t, "Put %s into %s city", AS_CARDS[card].name, whose);
+      as_build_words(s, city, card, w, sizeof w);
     } else if (k == 1) {
-      bk_tip_line(t, "Set %s face down under your wonder", AS_CARDS[card].name);
-      as_stage_words(s, me, w, sizeof w);
+      bk_tip_line(t, "Set %s face down under %s wonder", AS_CARDS[card].name, whose);
+      as_stage_words(s, city, w, sizeof w);
       if (!w[0]) snprintf(w, sizeof w, "Every stage is raised already");
-    } else {
-      bk_tip_line(t, "%s goes to the discard pile", AS_CARDS[card].name);
-      snprintf(w, sizeof w, "You take 3 coins");
-    }
+    } else as_sell_words(s, w, sizeof w);
     bk_tip_line(t, "%s", w);
   }
   bk_tip_card(t, AV.plaque_face[k]);
@@ -188,8 +185,9 @@ static void say_part(const as_state *s, int p, int part, bk_tip_text *t) {
   case AS_PART_PANEL: {
     const bk_seat *st = &AV.g->seat[p];
     t->kind = "seat";
-    bk_tip_title(t, "%s%s", who, turn_seat() == p ? ", choosing" : "");
-    bk_tip_line(t, "%s: %s", AS_SEAT_NAMES[p], st->kind == BK_SEAT_CPU ? LEVELS[st->level < 0 ? 0 : st->level > 2 ? 2 : st->level] : "a person");
+    bk_tip_title(t, "%s%s", who, s->cur == p && s->phase != AS_PH_OVER ? ", choosing" : "");
+    if (p == s->neutral) bk_tip_line(t, "The neutral city: the player holding its marker picks its card; it cannot win");
+    else bk_tip_line(t, "%s: %s", AS_SEAT_NAMES[p], st->kind == BK_SEAT_CPU ? LEVELS[st->level < 0 ? 0 : st->level > 2 ? 2 : st->level] : "a person");
     bk_tip_line(t, "Left neighbour %s, right neighbour %s", as_civ_name(s, as_left(s, p)), as_civ_name(s, as_right(s, p)));
     bk_tip_line(t, "Cards built: %d; wonder stages: %d of 3", pl->city_n, pl->stages);
     bk_tip_line(t, "If it ended now: %d points", b.total);
@@ -329,12 +327,11 @@ static void region(thing x, cw_rect r) {
 
 void as_tips_init(void) {
   T.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .face_kinds = FACES, .radius = 40 });
-  cw_debug_i32("as.tip_rule_missing", &RULE_MISSING);
 }
 
 /* every card of the game, as its tooltip shows it: its effect in the rules' words */
 static void audit_rules(const as_state *s) {
-  int miss = 0;
+  bk_tip_rules_reset();
   for (int i = 0; i < AS_INSTANCES; i++) {
     int card = as_type(i);
     if (card <= 0) continue;
@@ -343,9 +340,8 @@ static void audit_rules(const as_state *s) {
     memset(&t, 0, sizeof t);
     say_card(s, i, &t);
     as_card_words(card, w, sizeof w);
-    if (!says(&t, w)) miss++;
+    bk_tip_rule_expect(&t, rule_item(card - 1), w);
   }
-  RULE_MISSING = miss;
 }
 
 static void card_region(thing x, int inst) {
@@ -360,15 +356,17 @@ void as_tips_draw(float dt, bool covered) {
   const as_state *s = as_game_state(AV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
   int turn = turn_seat();
-  if (cw_test_env("BK_TIP_SWEEP")) audit_rules(s);
+  if (bk_tip_rules_on()) audit_rules(s);
   /* the table: wonders and their coins, the discard pile, then the cards in each city (oldest first: a later card
    * lies over the one before) and the hands, the lifted hand and the plaques last (later wins under the pointer) */
   for (int p = 0; p < s->players; p++) {
     t3_vec3 w = ly_wonder(p);
-    region((thing){ TH_WONDER, (int16_t)p, 0 }, box3((t3_vec3){ w.x, 0.9f, w.z }, (t3_vec3){ 1.25f, 0.9f, 0.9f }, FLAT));
-    if (s->p[p].coins > 0) {
+    float k = ly_s(p);
+    region((thing){ TH_WONDER, (int16_t)p, 0 }, box3((t3_vec3){ w.x, 0.9f * k, w.z }, (t3_vec3){ 1.25f * k, 0.9f * k, 0.9f * k }, FLAT));
+    if (s->p[p].coins > 0) { /* the coin stacks beside the wonder (view.c coin_at) */
       float side = ly_west(p) ? 1.0f : -1.0f;
-      region((thing){ TH_PART, (int16_t)p, AS_PART_COINS }, box3((t3_vec3){ w.x + side * 0.38f, 0.15f, w.z + 1.93f }, (t3_vec3){ 0.36f, 0.15f, 0.36f }, FLAT));
+      t3_vec3 c = LY_F[p].wide ? (t3_vec3){ w.x + 1.79f * k, 0.15f * k, w.z - 0.07f * k } : (t3_vec3){ w.x + side * 0.38f * k, 0.15f * k, w.z + 1.93f * k };
+      region((thing){ TH_PART, (int16_t)p, AS_PART_COINS }, box3(c, (t3_vec3){ 0.36f * k, 0.15f * k, 0.36f * k }, FLAT));
     }
   }
   if (s->discard_n > 0) region((thing){ TH_DISCARD, 0, 0 }, box3(ly_discard(0), (t3_vec3){ LY_CARD_W * 0.6f, 0.05f, LY_CARD_H * 0.55f }, FLAT));
