@@ -1,4 +1,4 @@
-/* Tramontane: the game. Two fleets on a chart table, five wind cards between them; sink the other flagship or sail
+/* Tramontane: the game. Two fleets on a chart table, five wind cards between them; sink the other lead boat or sail
  * yours into the other harbour.
  *
  * The shell (cartwheel/shell.h) runs the title, join, settings and pause screens; seats are people on pads, people
@@ -11,6 +11,7 @@
  *                          seat, c0..c2 a CPU at that level (the self-playing build starts c2:c1 by itself)
  *   TRAMONTANE_SEED=n      the match seed (default 2026)
  *   TRAMONTANE_NEWCOMER=1  a test player on Crimson's pad who uses only what the screen shows (=lost: the control)
+ *   TRAMONTANE_TEST_NO_SHIPS=1  the ships hidden (the lead boat outline check takes the frame with and without them)
  * Debug state: game.* fields (turn, ply, result, phase, picks, wins, cpu_moves, stray, state_hash, ...). */
 #include <math.h>
 #include <stdio.h>
@@ -42,7 +43,7 @@
 #define TRAMONTANE_AUTO 0
 #endif
 
-#define SHIPS 10       /* 0 Crimson's flagship, 1..4 its cutters, 5 Cobalt's flagship, 6..9 its cutters */
+#define SHIPS 10       /* 0 Crimson's lead boat, 1..4 its boats, 5 Cobalt's lead boat, 6..9 its boats */
 #define TABLE_Y (-0.05f) /* the table top (the chart stands on it, its sea at y 0) */
 #define CARD_Y (TABLE_Y + 0.016f) /* a card lying on the table */
 #define SHIP_Y 0.0f    /* a ship standing on the chart */
@@ -528,10 +529,10 @@ static void say_move(const tm_state *s, tm_move m, char *buf, size_t cap) {
     return;
   }
   int from = tm_move_from(m), to = tm_move_to(m);
-  const char *what = tm_is_flag(s->cell[from]) ? "flagship" : "cutter";
+  const char *what = tm_is_flag(s->cell[from]) ? "lead boat" : "boat";
   int victim = s->cell[to];
-  if (victim) snprintf(buf, cap, "%s's %s sailed on %s and sank a %s %s", SIDE_NAME[side], what, wind, SIDE_NAME[side ^ 1], tm_is_flag(victim) ? "flagship" : "cutter");
-  else if (tm_is_flag(s->cell[from]) && to == tm_harbour(side ^ 1)) snprintf(buf, cap, "%s's flagship sailed on %s into %s's harbour", SIDE_NAME[side], wind, SIDE_NAME[side ^ 1]);
+  if (victim) snprintf(buf, cap, "%s's %s sailed on %s and sank %s's %s", SIDE_NAME[side], what, wind, SIDE_NAME[side ^ 1], tm_is_flag(victim) ? "lead boat" : "boat");
+  else if (tm_is_flag(s->cell[from]) && to == tm_harbour(side ^ 1)) snprintf(buf, cap, "%s's lead boat sailed on %s into %s's harbour", SIDE_NAME[side], wind, SIDE_NAME[side ^ 1]);
   else snprintf(buf, cap, "%s's %s sailed on %s", SIDE_NAME[side], what, wind);
 }
 
@@ -638,6 +639,9 @@ static void update_view(float dt) {
     if (G.m.phase == PH_SHIP) lifted = G.node_at[p[G.m.cursor].cell];
     else if (G.m.phase == PH_TARGET && G.m.from >= 0) lifted = G.node_at[G.m.from];
   }
+  /* the test switch for the lead boat's outline check (tests/tramontane-lead.mjs): the same frame without the ships */
+  const char *no_ships = cw_test_env("TRAMONTANE_TEST_NO_SHIPS");
+  bool ships_shown = !(no_ships && *no_ships == '1');
   for (int i = 0; i < SHIPS; i++) {
     t3_vec3 at = G.shown[i];
     if (i == lifted && !(G.an.on && G.an.ship == i)) at.y += G.m.phase == PH_TARGET ? 0.12f : 0.04f + 0.03f * bob;
@@ -646,7 +650,7 @@ static void update_view(float dt) {
     cw_node3d_set_rotation(G.ship[i], (t3_vec3){ 0, yaw, roll });
     float sc = 1 - 0.25f * G.tip[i];
     cw_node3d_set_scale(G.ship[i], (t3_vec3){ sc, sc, sc });
-    set_visible(G.ship[i], true);
+    set_visible(G.ship[i], ships_shown);
   }
   /* the cards */
   for (int c = 0; c < TM_CARDS; c++) {
@@ -768,6 +772,11 @@ static void ship_icon(float x, float y, float s, cw_color c, bool flag, bool afl
   if (flag) {
     cw_vec2 sail2[3] = { { x - s * 0.2f, y - s * 0.95f }, { x - s * 0.2f, y - s * 0.12f }, { x - s * 0.75f, y - s * 0.12f } };
     cw_r2d_polygon(sail2, 3, col);
+    /* the lead boat flies a gold flag at its masthead, as on the chart */
+    cw_vec2 mast[4] = { { x - s * 0.09f, y - s * 1.75f }, { x - s * 0.01f, y - s * 1.75f }, { x - s * 0.01f, y - s * 1.3f }, { x - s * 0.09f, y - s * 1.3f } };
+    cw_r2d_polygon(mast, 4, col);
+    cw_vec2 pen[3] = { { x - s * 0.01f, y - s * 1.78f }, { x + s * 0.75f, y - s * 1.62f }, { x - s * 0.01f, y - s * 1.46f } };
+    cw_r2d_polygon(pen, 3, afloat ? rgba(0.98f, 0.80f, 0.32f, 1) : col);
   }
 }
 
@@ -780,7 +789,7 @@ static void draw_panel(int side, float x, float y, float w, float s) {
   cw_color fleet = rgba(fminf(1, fc[0] * 1.5f + 0.1f), fminf(1, fc[1] * 1.5f + 0.1f), fminf(1, fc[2] * 1.4f + 0.12f), 1);
   if (turn) cw_r2d_round_rect_lines((cw_rect){ x, y, w, h }, s * 0.5f, s * 0.12f, 8, rgba(0.95f, 0.80f, 0.45f, 0.95f));
   text(seat_label(side), x + s * 0.7f, y + s * 0.45f, s * 1.0f, rgba(0.97f, 0.95f, 0.90f, 1), CW_ALIGN_LEFT);
-  /* the fleet: the flagship first, then the four cutters, faded when sunk */
+  /* the fleet: the lead boat first, then the four boats, faded when sunk */
   int afloat = tm_ships(st, side) - (tm_flag_at(st, side) >= 0 ? 1 : 0);
   ship_icon(x + s * 1.5f, y + s * 3.25f, s * 0.75f, fleet, true, tm_flag_at(st, side) >= 0);
   for (int k = 0; k < 4; k++) ship_icon(x + s * 3.6f + (float)k * s * 1.75f, y + s * 3.25f, s * 0.6f, fleet, false, k < afloat);
@@ -790,18 +799,18 @@ static void draw_panel(int side, float x, float y, float w, float s) {
 }
 
 static const char *HOW_TO[2] = {
-  "Sink the other flagship, or sail your own flagship into the\n"
-  "other fleet's harbour (its marked square), to win.\n"
-  "Each turn: choose one of your two winds, then a ship, then where it sails.\n"
-  "A wind card shows a ship in the middle and the squares it can reach.\n"
-  "Sail onto an enemy ship to sink it. Your own ships block you.\n"
+  "Sink the other lead boat (the tall three-master with the gold flag),\n"
+  "or sail your own lead boat into the other fleet's harbour, to win.\n"
+  "Each turn: choose one of your two winds, then a boat, then where it sails.\n"
+  "A wind card shows a boat in the middle and the squares it can reach.\n"
+  "Sail onto an enemy boat to sink it. Your own boats block you.\n"
   "The wind you used goes to the other fleet; you take the waiting one.",
   "Crimson's winds lie on the left, Cobalt's on the right.\n"
   "Every card is drawn the way it works for the fleet holding it.\n"
   "The waiting wind lies beside the fleet that takes it next.\n"
   "Its pennant at the start says which fleet sails first.\n"
   "With no legal sail you still give one wind away.\n"
-  "Legal choices glow; red squares sink a ship. A ghost shows the ship first.",
+  "Legal choices glow; red squares sink a ship. A ghost shows the boat first.",
 };
 
 static void draw_help(cw_vec2 sz, bool in_play) {
@@ -846,8 +855,8 @@ static void draw_hud(void) {
   if (G.m.phase == PH_OVER) {
     int why = tm_end_reason(st);
     const char *w = st->result == TM_DRAW ? (why == 3 ? "A draw: the same position came up three times" : "A draw: the voyage ran its full length")
-                    : st->result == TM_WIN0 ? (why == 1 ? "Crimson wins: the Cobalt flagship is sunk" : "Crimson wins: its flagship took the Cobalt harbour")
-                                           : (why == 1 ? "Cobalt wins: the Crimson flagship is sunk" : "Cobalt wins: its flagship took the Crimson harbour");
+                    : st->result == TM_WIN0 ? (why == 1 ? "Crimson wins: the Cobalt lead boat is sunk" : "Crimson wins: its lead boat took the Cobalt harbour")
+                                           : (why == 1 ? "Cobalt wins: the Crimson lead boat is sunk" : "Cobalt wins: its lead boat took the Crimson harbour");
     float a = fminf(G.banner_t / 0.6f, 1);
     cw_r2d_round_rect((cw_rect){ sz.x * 0.2f, sz.y * 0.40f, sz.x * 0.6f, s * 4.6f }, s * 0.6f, 8, rgba(0.04f, 0.05f, 0.06f, 0.86f * a));
     text(w, sz.x * 0.5f, sz.y * 0.40f + s * 0.8f, s * 1.4f, rgba(0.98f, 0.86f, 0.55f, a), CW_ALIGN_CENTER);
@@ -861,15 +870,20 @@ static void draw_hud(void) {
   bool pass = n > 0 && G.m.phase == PH_WIND && p[0].move != BK_MOVE_NONE;
   if (!human) snprintf(line, sizeof line, "%s is reading the wind", SIDE_NAME[side]);
   else if (G.m.phase == PH_WIND) snprintf(line, sizeof line, pass ? "%s cannot sail: give one wind away" : "%s to sail: choose a wind", SIDE_NAME[side]);
-  else if (G.m.phase == PH_SHIP) snprintf(line, sizeof line, "%s on %s: choose a ship", SIDE_NAME[side], tm_wind_def(G.m.card)->name);
-  else snprintf(line, sizeof line, "%s on %s: where does it sail?", SIDE_NAME[side], tm_wind_def(G.m.card)->name);
+  else if (G.m.phase == PH_SHIP) {
+    /* the boat under the cursor named when it is the lead boat */
+    bool lead = n > 0 && G.m.cursor < n && tm_is_flag(st->cell[p[G.m.cursor].cell]);
+    snprintf(line, sizeof line, lead ? "%s on %s: choose a boat (this is your lead boat)" : "%s on %s: choose a boat", SIDE_NAME[side], tm_wind_def(G.m.card)->name);
+  } else
+    snprintf(line, sizeof line, tm_is_flag(st->cell[G.m.from]) ? "%s on %s: where does the lead boat sail?" : "%s on %s: where does the boat sail?", SIDE_NAME[side],
+             tm_wind_def(G.m.card)->name);
   text(line, sz.x * 0.5f, s * 0.9f, s * 1.15f, rgba(0.98f, 0.95f, 0.88f, 1), CW_ALIGN_CENTER);
   if (G.last_label[0]) text(G.last_label, sz.x * 0.5f, s * 2.55f, s * 0.9f, rgba(0.92f, 0.92f, 0.88f, 0.95f), CW_ALIGN_CENTER);
   if (human && !G.m.help) {
     const char *prompt = pass ? "{left|right} {up|down} choose a wind    {confirm} give it away"
                          : G.m.phase == PH_WIND ? "{up|down} choose a wind    {confirm} take it    {help} rules"
-                         : G.m.phase == PH_SHIP ? "{left|right} {up|down} choose a ship    {confirm} take it    {back} another wind"
-                                                : "{left|right} {up|down} choose a square    {confirm} sail    {back} another ship";
+                         : G.m.phase == PH_SHIP ? "{left|right} {up|down} choose a boat    {confirm} take it    {back} another wind"
+                                                : "{left|right} {up|down} choose a square    {confirm} sail    {back} another boat";
     cw_r2d_round_rect((cw_rect){ sz.x * 0.18f, sz.y - s * 3.0f, sz.x * 0.64f, s * 1.9f }, s * 0.5f, 8, rgba(0.03f, 0.04f, 0.05f, 0.6f));
     cw_prompt_text(cw_ui_font_sans(), prompt, match_seat_of_side(&G.m, side), (cw_vec2){ sz.x * 0.5f, sz.y - s * 2.55f }, s * 0.95f, rgba(1, 1, 1, 0.95f), CW_ALIGN_CENTER);
   }
@@ -1028,9 +1042,10 @@ static void build_scene(void) {
   set_visible(G.cursor_ring, false);
   set_visible(G.last_ring, false);
   t3_release(ring), t3_release(fat), t3_release(dot), t3_release(frame);
-  /* the camera: fixed over the chart, the cards on both sides in view */
-  cw_node3d_set_position(G.cam, (t3_vec3){ 0, 13.6f, 8.15f });
-  cw_node3d_look_at(G.cam, (t3_vec3){ 0, 0, 0.35f }, (t3_vec3){ 0, 1, 0 });
+  /* the camera: fixed over the chart and close, the chart taking the middle of the frame and the winds on both sides
+   * filling it out to the edges (the chart is 1.4 times the share of the frame it had at 13.6 / 8.15) */
+  cw_node3d_set_position(G.cam, (t3_vec3){ 0, 12.6f, 5.6f });
+  cw_node3d_look_at(G.cam, (t3_vec3){ 0, 0, -0.9f }, (t3_vec3){ 0, 1, 0 });
 }
 
 static void init(void *user) {

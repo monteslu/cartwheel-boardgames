@@ -2,7 +2,9 @@
  *
  * A ship is a game piece with weight: a round enamelled plinth in its fleet's colour with a brass rim, and on it a
  * small carved hull (lofted cross-sections, varnished wood with a fleet-colour stripe), masts and billowing sails
- * in the fleet's colour. A flagship is longer, carries two masts and a gold pennant. Faces are wound outward by
+ * in the fleet's colour. The lead boat (the one whose loss or arrival decides the game) is built to read by its outline
+ * alone: a bigger plinth and hull, a raised stern castle and forecastle, three masts with the mainmast half again as
+ * tall as a boat's and two sails stacked on it, and a long gold flag at the masthead. Faces are wound outward by
  * checking each triangle against a point inside its part, so the lighting is right whatever order the corners
  * come in. */
 #include "art.h"
@@ -167,14 +169,10 @@ static void sail(mesh_buf *b, float z, float y_top, float y_bot, float half_top,
     }
 }
 
-t3_geometry *art_ship_geometry(int side, bool flag) {
-  mesh_buf b = { 0 };
+/* the hull: lofted sections, bow at -z; returns the deck height */
+static float hull(mesh_buf *b, int side, bool lead, float y0, float L, float W, float deck_h) {
   const float *fc = FLEET[side];
-  float base_r = flag ? 0.44f : 0.40f, base_h = 0.075f;
-  plinth(&b, side, base_r, base_h);
-  /* the hull: lofted sections, bow at -z */
-  const float L = flag ? 0.92f : 0.78f, W = flag ? 0.22f : 0.19f;
-  const float y0 = base_h, deck = y0 + (flag ? 0.20f : 0.17f), keel = y0 + 0.01f;
+  const float deck = y0 + deck_h, keel = y0 + 0.01f;
   enum { NS = 14 };
   float sec[NS + 1][5][3]; /* per section: deck right, bilge right, keel, bilge left, deck left */
   for (int i = 0; i <= NS; i++) {
@@ -189,50 +187,143 @@ t3_geometry *art_ship_geometry(int side, bool flag) {
   for (int i = 0; i < NS; i++) {
     float zin = (sec[i][2][2] + sec[i + 1][2][2]) * 0.5f;
     float inside[3] = { 0, (deck + keel) * 0.5f, zin };
-    /* the upper strake (the fleet's stripe, gold on a flagship) and the lower hull */
+    /* the upper strake (the fleet's stripe, gold on the lead boat) and the lower hull */
     for (int k = 0; k < 4; k++) {
-      const float *col = k == 0 || k == 3 ? (flag ? gold : stripe) : wood;
-      float grain = 0.9f + 0.2f * hash2(i, k, side + (flag ? 5 : 0));
+      const float *col = k == 0 || k == 3 ? (lead ? gold : stripe) : wood;
+      float grain = 0.9f + 0.2f * hash2(i, k, side + (lead ? 5 : 0));
       float c[3] = { col[0] * grain, col[1] * grain, col[2] * grain };
-      quad_out(&b, sec[i][k], sec[i + 1][k], sec[i + 1][k + 1], sec[i][k + 1], c, inside);
+      quad_out(b, sec[i][k], sec[i + 1][k], sec[i + 1][k + 1], sec[i][k + 1], c, inside);
     }
     /* the deck */
     float below[3] = { 0, keel, zin };
     float plank = 0.92f + 0.12f * (float)(i & 1);
     float dc[3] = { deckc[0] * plank, deckc[1] * plank, deckc[2] * plank };
-    quad_out(&b, sec[i][0], sec[i + 1][0], sec[i + 1][4], sec[i][4], dc, below);
+    quad_out(b, sec[i][0], sec[i + 1][0], sec[i + 1][4], sec[i][4], dc, below);
   }
   /* the transom (the flat stern) */
-  {
-    float inside[3] = { 0, (deck + keel) * 0.5f, 0 };
-    float *s = sec[NS][0];
-    (void)s;
-    tri_out(&b, sec[NS][0], sec[NS][1], sec[NS][2], wood, inside);
-    tri_out(&b, sec[NS][0], sec[NS][2], sec[NS][4], wood, inside);
-    tri_out(&b, sec[NS][4], sec[NS][2], sec[NS][3], wood, inside);
-  }
-  /* masts, yards and sails */
+  float inside[3] = { 0, (deck + keel) * 0.5f, 0 };
+  tri_out(b, sec[NS][0], sec[NS][1], sec[NS][2], wood, inside);
+  tri_out(b, sec[NS][0], sec[NS][2], sec[NS][4], wood, inside);
+  tri_out(b, sec[NS][4], sec[NS][2], sec[NS][3], wood, inside);
+  return deck;
+}
+
+static void sail_colour(int side, float out[3]) {
+  if (side == 0) out[0] = 0.80f, out[1] = 0.17f, out[2] = 0.12f;
+  else out[0] = 0.16f, out[1] = 0.36f, out[2] = 0.84f;
+}
+
+/* a boat: one mast and one sail on a small hull */
+static void boat(mesh_buf *b, int side) {
+  float base_r = 0.40f, base_h = 0.075f;
+  plinth(b, side, base_r, base_h);
+  float deck = hull(b, side, false, base_h, 0.78f, 0.19f, 0.17f);
+  float mast[3] = { 0.38f, 0.25f, 0.13f }, sailc[3];
+  sail_colour(side, sailc);
+  float mz = -0.04f, top = deck + 0.60f, half = 0.23f;
+  box(b, 0, (deck + top) * 0.5f, mz, 0.014f, (top - deck) * 0.5f, 0.014f, mast);
+  box(b, 0, top - 0.04f, mz - 0.012f, half + 0.03f, 0.01f, 0.01f, mast);
+  sail(b, mz - 0.02f, top - 0.04f, deck + 0.09f, half, half * 1.12f, 0.08f, sailc);
+}
+
+/* a mast with its yards and sails: `n` sails stacked from the deck up, each narrower than the one below */
+static void rigged_mast(mesh_buf *b, float mz, float deck, float top, float half, int n, const float sailc[3]) {
   float mast[3] = { 0.38f, 0.25f, 0.13f };
-  float sailc[3] = { 0.55f + fc[0] * 0.45f, 0.52f + fc[1] * 0.45f, 0.50f + fc[2] * 0.45f };
-  if (side == 0) sailc[0] = 0.80f, sailc[1] = 0.17f, sailc[2] = 0.12f;
-  else sailc[0] = 0.16f, sailc[1] = 0.36f, sailc[2] = 0.84f;
-  int masts = flag ? 2 : 1;
-  for (int k = 0; k < masts; k++) {
-    float mz = masts == 1 ? -0.04f : (k == 0 ? -0.17f : 0.17f);
-    float top = deck + (flag ? (k == 0 ? 0.74f : 0.60f) : 0.60f);
-    box(&b, 0, (deck + top) * 0.5f, mz, 0.014f, (top - deck) * 0.5f, 0.014f, mast);
-    float half = flag ? 0.25f : 0.23f;
-    box(&b, 0, top - 0.04f, mz - 0.012f, half + 0.03f, 0.01f, 0.01f, mast);
-    sail(&b, mz - 0.02f, top - 0.04f, deck + 0.09f, half, half * 1.12f, 0.08f, sailc);
-    if (flag && k == 0) { /* the gold pennant at the masthead */
-      float p0[3] = { 0, top + 0.01f, mz }, p1[3] = { 0, top - 0.07f, mz }, p2[3] = { 0.0f, top - 0.03f, mz + 0.20f };
-      float p3[3] = { 0, top - 0.035f, mz + 0.19f };
-      quad_both(&b, p0, p2, p3, p1, gold);
-    }
+  box(b, 0, (deck + top) * 0.5f, mz, 0.018f, (top - deck) * 0.5f, 0.018f, mast);
+  float lo = deck + 0.09f, span = (top - 0.06f - lo) / (float)n;
+  for (int k = 0; k < n; k++) {
+    float y_bot = lo + span * (float)k + (k ? 0.03f : 0), y_top = lo + span * (float)(k + 1);
+    float h = half * (1.0f - 0.22f * (float)k);
+    box(b, 0, y_top, mz - 0.014f, h + 0.035f, 0.011f, 0.011f, mast);
+    sail(b, mz - 0.024f, y_top, y_bot, h, h * 1.1f, 0.07f, sailc);
   }
-  if (flag) { /* a gold crown finial on the plinth's front edge, so the flagship reads from any side */
-    box(&b, 0, base_h + 0.02f, -base_r + 0.07f, 0.05f, 0.02f, 0.02f, gold);
+}
+
+/* a flat brass compass star under the lead boat's plinth: eight points reaching past the plinth's rim */
+static void compass_star(mesh_buf *b, float r_in, float r_out, float h) {
+  float brass[3] = { 0.82f, 0.63f, 0.28f }, edge[3] = { 0.55f, 0.40f, 0.17f };
+  float down[3] = { 0, -1, 0 }, mid[3] = { 0, h * 0.5f, 0 };
+  for (int k = 0; k < 16; k++) {
+    float a0 = 6.2831853f * (float)k / 16, a1 = 6.2831853f * (float)(k + 1) / 16;
+    float r0 = k & 1 ? r_in : r_out, r1 = k & 1 ? r_out : r_in;
+    float p0[3] = { r0 * sinf(a0), h, r0 * cosf(a0) }, p1[3] = { r1 * sinf(a1), h, r1 * cosf(a1) }, c[3] = { 0, h, 0 };
+    float q0[3] = { p0[0], 0, p0[2] }, q1[3] = { p1[0], 0, p1[2] };
+    tri_out(b, p0, p1, c, brass, down);
+    quad_out(b, q0, q1, p1, p0, edge, mid);
   }
+}
+
+/* a flag streaming from (0, y, z) toward -z, its cloth turned `roll` radians off the vertical so it shows from above as
+   well as from the side; swallow-tailed, gold with a fleet-colour stripe */
+static void flag(mesh_buf *b, float y, float z, float len, float hh, float roll, const float gold[3], const float band[3]) {
+  float ux = sinf(roll), uy = cosf(roll);
+  float a0[3] = { hh * ux, y + hh * uy, z }, a1[3] = { -hh * ux, y - hh * uy, z };
+  float m0[3] = { hh * 0.9f * ux, y + hh * 0.9f * uy, z - len }, m1[3] = { -hh * 0.9f * ux, y - hh * 0.9f * uy, z - len };
+  float notch[3] = { 0, y, z - len * 0.74f };
+  quad_both(b, a0, m0, notch, a1, gold);
+  quad_both(b, a1, notch, m1, m1, gold);
+  /* the stripe sits a hair off the cloth on both faces */
+  for (int sgn = -1; sgn <= 1; sgn += 2) {
+    float nx = uy * 0.004f * (float)sgn, ny = -ux * 0.004f * (float)sgn, w = hh * 0.28f;
+    float s0[3] = { w * ux + nx, y + w * uy + ny, z - 0.02f }, s1[3] = { -w * ux + nx, y - w * uy + ny, z - 0.02f };
+    float s2[3] = { -w * ux + nx, y - w * uy + ny, z - len * 0.6f }, s3[3] = { w * ux + nx, y + w * uy + ny, z - len * 0.6f };
+    quad_both(b, s0, s3, s2, s1, band);
+  }
+}
+
+/* the lead boat: bigger, on a brass compass star, castled, three-masted and twice a boat's sail, the tallest mast
+   flying a long gold flag */
+static void lead_boat(mesh_buf *b, int side) {
+  const float *fc = FLEET[side];
+  float base_r = 0.465f, base_h = 0.095f, star_h = 0.025f;
+  compass_star(b, 0.40f, 0.50f, star_h);
+  plinth(b, side, base_r, base_h);
+  const float L = 1.0f, W = 0.25f;
+  float deck = hull(b, side, true, base_h, L, W, 0.22f);
+  float wood[3] = { 0.34f, 0.19f, 0.09f }, gold[3] = { 0.92f, 0.72f, 0.28f };
+  float band[3] = { fc[0] * 0.95f, fc[1] * 0.95f, fc[2] * 0.95f };
+  /* the stern castle: a raised cabin over the after third, a fleet-colour band and a gold rail on it */
+  float cz0 = L * 0.14f, cz1 = L * 0.5f - 0.015f, cw = W * 0.78f, ch = 0.15f;
+  box(b, 0, deck + ch * 0.5f, (cz0 + cz1) * 0.5f, cw, ch * 0.5f, (cz1 - cz0) * 0.5f, wood);
+  box(b, 0, deck + ch * 0.62f, (cz0 + cz1) * 0.5f, cw + 0.006f, ch * 0.12f, (cz1 - cz0) * 0.5f + 0.006f, band);
+  {
+    float roof[3] = { 0.42f, 0.27f, 0.13f }, zc = (cz0 + cz1) * 0.5f, hz = (cz1 - cz0) * 0.5f, ry = deck + ch + 0.008f;
+    box(b, 0, ry, zc, cw + 0.006f, 0.008f, hz + 0.006f, roof);
+    /* the gold rail round the castle roof */
+    box(b, cw, ry + 0.02f, zc, 0.012f, 0.02f, hz + 0.006f, gold);
+    box(b, -cw, ry + 0.02f, zc, 0.012f, 0.02f, hz + 0.006f, gold);
+    box(b, 0, ry + 0.02f, cz1, cw + 0.006f, 0.02f, 0.012f, gold);
+  }
+  /* the forecastle: a lower deck house at the bow, and a bowsprit reaching forward past the plinth */
+  float fz0 = -L * 0.42f, fz1 = -L * 0.22f;
+  box(b, 0, deck + 0.05f, (fz0 + fz1) * 0.5f, W * 0.55f, 0.05f, (fz1 - fz0) * 0.5f, wood);
+  box(b, 0, deck + 0.108f, (fz0 + fz1) * 0.5f, W * 0.55f + 0.008f, 0.012f, (fz1 - fz0) * 0.5f + 0.008f, gold);
+  box(b, 0, deck + 0.10f, -L * 0.5f - 0.06f, 0.014f, 0.014f, 0.11f, wood);
+  /* three masts: the foremast (two sails), the mainmast (twice a boat's mast, three sails), the mizzen on the castle */
+  float sailc[3];
+  sail_colour(side, sailc);
+  float main_top = deck + 1.22f, fore_top = deck + 0.86f, miz_top = deck + ch + 0.56f;
+  rigged_mast(b, -0.26f, deck, fore_top, 0.27f, 2, sailc);
+  rigged_mast(b, 0.02f, deck, main_top, 0.36f, 3, sailc);
+  rigged_mast(b, 0.29f, deck + ch, miz_top, 0.17f, 1, sailc);
+  /* a gold emblem on the main course, toward the bow */
+  {
+    float cy = deck + 0.30f, z = 0.02f - 0.024f - 0.07f, r = 0.08f;
+    float p0[3] = { 0, cy + r, z }, p1[3] = { r * 0.8f, cy, z }, p2[3] = { 0, cy - r, z }, p3[3] = { -r * 0.8f, cy, z };
+    quad_both(b, p0, p1, p2, p3, gold);
+  }
+  /* the big flag at the main masthead (on a short pole), streaming forward */
+  box(b, 0, main_top + 0.07f, 0.02f, 0.012f, 0.08f, 0.012f, wood);
+  flag(b, main_top + 0.08f, 0.02f, 0.46f, 0.11f, 0.95f, gold, band);
+  /* gold pennants at the fore and mizzen mastheads */
+  flag(b, fore_top - 0.02f, -0.26f, 0.22f, 0.04f, 0.95f, gold, gold);
+  flag(b, miz_top - 0.02f, 0.29f, 0.20f, 0.04f, 0.95f, gold, gold);
+}
+
+t3_geometry *art_ship_geometry(int side, bool lead) {
+  mesh_buf b = { 0 };
+  if (lead) lead_boat(&b, side);
+  else boat(&b, side);
   return finish(&b);
 }
 

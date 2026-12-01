@@ -33,7 +33,7 @@ const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (
 const tap = (frame, button, len = 3) => ({ frame, buttons: [button], until: frame + len });
 
 const SAIL = 0, SINK = 1, HARBOUR = 2, PASS = 3;
-const KINDS = ['sail onto open water', 'sink an enemy ship', 'flagship into the other harbour', 'give a wind away'];
+const KINDS = ['sail onto open water', 'sink an enemy ship', 'lead boat into the other harbour', 'give a wind away'];
 const TRAMONTANE = 0, ZEPHYR = 13;
 const SQ = (x, y) => y * 5 + x;
 // what each kind needs: the wind, the ship's square (none for a pass), the square's kind

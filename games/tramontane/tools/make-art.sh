@@ -32,13 +32,13 @@ convert -size 4200x760 xc:none -font "$FONT" -pointsize 420 -gravity center -ker
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 for i in 0 1 2 3; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
 # the cover: a portrait of the chart and its fleets, the name across the top
-convert "$OUT/key-0.png" -crop ${COVER_W:-1300}x1950+${COVER_X:-1270}+${COVER_Y:-150} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
+convert "$OUT/key-0.png" -crop ${COVER_W:-1440}x2160+${COVER_X:-1200}+${COVER_Y:-0} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -20x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -30x-5 -fill "rgba(0,0,0,0.55)" \
   -draw "rectangle 0,380 1920,700" \( "$ART/logo.png" -resize 1500x \) -gravity center -composite -quality 92 "$ART/title.jpg"
-# the icon: a flagship on its plinth, close
-convert "$OUT/key-0.png" -crop ${ICON_S:-460}x${ICON_S:-460}+${ICON_X:-1690}+${ICON_Y:-1120} +repage -resize 512x512! "$ART/icon.png"
+# the icon: Crimson's lead boat on its plinth, close
+convert "$OUT/key-0.png" -crop ${ICON_S:-440}x${ICON_S:-440}+${ICON_X:-1700}+${ICON_Y:-1500} +repage -resize 512x512! "$ART/icon.png"
 # the README screenshot: a mid-game frame with its HUD
 mkdir -p "$ROOT/docs/screenshots"
 convert "$OUT/play-2.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/tramontane.jpg"

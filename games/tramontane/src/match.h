@@ -70,8 +70,8 @@ int match_picks(const tm_match *m, tm_pick *out, int cap);
 #define TM_CELL_SIZE 1.0f
 void match_cell_world(int cell, float *x, float *z);
 /* where a wind card lies: in a fleet's hand (slot 0 or 1), or waiting beside the fleet that takes it next */
-#define CARD_W 2.05f
-#define CARD_H 2.7f
+#define CARD_W 1.64f
+#define CARD_H 2.16f
 void match_hand_world(int side, int slot, float *x, float *z);
 void match_wait_world(int side, float *x, float *z);
 /* where card c lies in state s, and which fleet's view it is drawn for */

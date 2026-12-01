@@ -193,7 +193,7 @@ win together; eight outbreaks, an empty cube supply or an empty deck lose it.
 ![Tramontane mid-game: Crimson and Cobalt ships on a teal five by five chart, two wind cards beside each fleet and a waiting wind further out, a see-through ghost showing where the chosen ship will sail](docs/screenshots/tramontane.jpg)
 Two fleets face each other across a five by five chart, with five wind cards between them. On your turn you pick one
 of your two winds and sail a ship along one of its arrows, onto open water or onto an enemy ship to sink it; the wind
-you used then goes to the other fleet. Sink the other flagship, or sail your own flagship into the other fleet's
+you used then goes to the other fleet. Sink the other lead boat (the tall three-master with the gold flag), or sail your own lead boat into the other fleet's
 harbour, to win.
 
 - **Players:** 2, or 1 against the computer

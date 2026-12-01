@@ -47,11 +47,11 @@ void match_cell_world(int cell, float *x, float *z) {
 /* Crimson's winds on the left of the chart, Cobalt's on the right, one above the other; the waiting wind further
  * out, beside the fleet that takes it next */
 void match_hand_world(int side, int slot, float *x, float *z) {
-  *x = side == 0 ? -4.25f : 4.25f;
-  *z = slot == 0 ? -1.45f : 1.45f;
+  *x = side == 0 ? -3.89f : 3.89f;
+  *z = slot == 0 ? -1.24f : 1.24f;
 }
 void match_wait_world(int side, float *x, float *z) {
-  *x = side == 0 ? -6.65f : 6.65f;
+  *x = side == 0 ? -5.95f : 5.95f;
   *z = 0;
 }
 

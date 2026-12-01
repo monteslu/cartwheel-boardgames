@@ -6,8 +6,8 @@
 
 /* the fleets' enamel (rgb 0..1): 0 Crimson, 1 Cobalt */
 const float *art_fleet_color(int side);
-/* a ship model of that fleet on its round plinth, base at y 0, bow toward -z, vertex colours; flag: the flagship */
-t3_geometry *art_ship_geometry(int side, bool flag);
+/* a ship model of that fleet on its round plinth, base at y 0, bow toward -z, vertex colours; lead: the lead boat */
+t3_geometry *art_ship_geometry(int side, bool lead);
 /* the chart: a five by five sea of squares (one metre each) centred at the origin, facing up at y 0, with both
  * harbours marked */
 t3_geometry *art_chart_geometry(void);
