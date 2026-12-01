@@ -127,7 +127,7 @@ function separation(rowM) {
 
 const table = (ms) => ms.map((x) => `${NAMES[x.kind]} ${x.w}x${x.h} px, area ${x.area}`).join('; ');
 
-for (const gpu of gpusArg(argv)) {
+for (const gpu of gpusArg(process.argv)) {
   const f = (name) => join(OUT, `${gpu}-${name}.png`);
   const bare = await frameOf(gpu, 'SEVENFOLDVALE_LINEUP=4', HOLD, f('lineup-bare'));
   const st = await frameOf(gpu, 'SEVENFOLDVALE_LINEUP=3', HOLD, f('lineup-noshadow'));

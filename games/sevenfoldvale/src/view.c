@@ -462,7 +462,7 @@ static void sync_buildings(float dt) {
     bool town = b && s->town[h] && !SV.lineup;
     if (town && !cw_node_valid(SV.town_flag[h])) {
       if (!town_rang) sv_sound_play(SV_SND_TOWN, sv_hex_at(h, 0).x / 8.0f, 1), town_rang = true; /* once for the whole town */
-      SV.town_flag[h] = prim(SV.world, "Town", "CYLINDER", (t3_vec3){ 0.72f, 0.02f, 0.72f }, 0xe8c25a, 0.35f);
+      SV.town_flag[h] = prim(SV.world, "Town", "CYLINDER", (t3_vec3){ 0.62f, 0.02f, 0.62f }, 0xe8c25a, 0.35f);
       cw_node_set(SV.town_flag[h], "metalness", cw_val_float(0.6f));
       cw_node_set(SV.town_flag[h], "cast_shadow", cw_val_bool(false));
     }
