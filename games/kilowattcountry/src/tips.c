@@ -303,7 +303,7 @@ void tips_draw(const kg_game *g, float dt) {
   int seat = g->turn;
   bool person = seat >= 0 && !kg_seat_cpu(g, seat);
   if (person) bk_tip_keepout(TIP, view_hud_panel(seat, s->players));
-  bk_tip_keepout(TIP, cw_rect_make(sz.x * 0.5f - 500 * u, 100 * u, 1000 * u, 30 * u)); /* the choice line */
+  if (view_choice_rect().w > 0) bk_tip_keepout(TIP, view_choice_rect()); /* the choice line */
   bk_tip_keepout(TIP, cw_rect_make(0, sz.y - 44 * u, sz.x, 44 * u));                  /* the prompt */
   bk_tip_draw(TIP, g->sel, person ? seat : -1, dt);
 }

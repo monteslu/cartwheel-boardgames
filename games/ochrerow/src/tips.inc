@@ -277,7 +277,7 @@ static void tips_draw(const or_state *st, float dt, bool covered) {
     t3_vec3 m = or_mat_pos(st->players, s);
     cw_vec2 tl = screen_of((t3_vec3){m.x - OR_MAT_W * 0.5f + 0.08f, 0, m.z - h * 0.5f + 0.06f});
     cw_vec2 tr = screen_of((t3_vec3){m.x + OR_MAT_W * 0.5f - 0.08f, 0, m.z - h * 0.5f + 0.06f});
-    bk_tip_region(TIP, R_SEAT0 + s, cw_rect_make(tl.x, tl.y, tr.x - tl.x, 34 * u));
+    bk_tip_region(TIP, R_SEAT0 + s, cw_rect_make(tl.x, tl.y, tr.x - tl.x, 34 * u * or_mat_k(st->players)));
   }
   if (!or_game_over(&V.g)) {
     uint8_t list[OR_CARDS];

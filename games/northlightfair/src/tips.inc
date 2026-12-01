@@ -211,9 +211,9 @@ static void tips_draw(const nf_state *s, float dt, bool covered) {
   for (int p = 0; p < s->players; p++) {
     /* the ledger icons, where hud_mats draws them */
     t3_vec3 m = nf_mat_pos(s->players, p);
-    float y0 = 0.07f;
-    cw_vec2 l0 = screen_of(v3(m.x - NF_MAT_W * 0.475f, y0, m.z - NF_MAT_D * 0.5f + NF_MAT_D * 0.48f));
-    cw_vec2 l1 = screen_of(v3(m.x + NF_MAT_W * 0.475f, y0, m.z - NF_MAT_D * 0.5f + NF_MAT_D * 0.86f));
+    float y0 = 0.07f, mk = nf_mat_scale(s->players, p), MW = NF_MAT_W * mk, MD = NF_MAT_D * mk;
+    cw_vec2 l0 = screen_of(v3(m.x - MW * 0.475f, y0, m.z - MD * 0.5f + MD * 0.48f));
+    cw_vec2 l1 = screen_of(v3(m.x + MW * 0.475f, y0, m.z - MD * 0.5f + MD * 0.86f));
     float lw = l1.x - l0.x, lh = l1.y - l0.y;
     for (int row = 0; row < 2; row++) {
       int n = row == 0 ? 9 : 8;
@@ -224,23 +224,25 @@ static void tips_draw(const nf_state *s, float dt, bool covered) {
         bk_tip_region(TIP, R_LEDGER0 + p * NF_KINDS + k, cw_rect_make(cx - ir, cy - ir, 2 * ir, 2 * ir));
       }
     }
-    cw_vec2 tl = screen_of(v3(m.x - NF_MAT_W * 0.5f, y0, m.z - NF_MAT_D * 0.5f));
-    cw_vec2 tr = screen_of(v3(m.x + NF_MAT_W * 0.5f, y0, m.z - NF_MAT_D * 0.5f));
-    float ph = 50 * u;
-    bk_tip_region(TIP, R_SEAT0 + p, cw_rect_make(tl.x, tl.y - ph - 4 * u, tr.x - tl.x, ph));
+    cw_vec2 tl = screen_of(v3(m.x - MW * 0.5f, y0, m.z - MD * 0.5f));
+    cw_vec2 tr = screen_of(v3(m.x + MW * 0.5f, y0, m.z - MD * 0.5f));
+    float pu = u * fminf(mk, 1.15f), ph = 50 * pu; /* the plate grows with the mat, as hud_mats draws it */
+    bk_tip_region(TIP, R_SEAT0 + p, cw_rect_make(tl.x, tl.y - ph - 4 * pu, tr.x - tl.x, ph));
   }
   for (int v = 1; v <= 13; v++) {
     bk_pose to;
     bool shown;
     stone_target(s, v, &to, &shown);
-    if (shown) bk_tip_region(TIP, R_STONE0 + v, proj(V.stone_pose[v].pos, 0.32f, 0.32f));
+    float sk = nf_scale_at(s->players, V.stone_pose[v].pos);
+    if (shown) bk_tip_region(TIP, R_STONE0 + v, proj(V.stone_pose[v].pos, 0.32f * sk, 0.32f * sk));
   }
   int turn = tip_turn();
   bool person = turn >= 0 && !nf_game_is_cpu(&V.g, turn);
   if (person) { /* the person's own mat: name plate, stones and ledger stay in view */
     t3_vec3 m = nf_mat_pos(s->players, turn);
-    cw_rect r = proj(m, NF_MAT_W * 0.5f, NF_MAT_D * 0.5f);
-    bk_tip_keepout(TIP, cw_rect_make(r.x, r.y - 56 * u, r.w, r.h + 56 * u));
+    float mk = nf_mat_scale(s->players, turn);
+    cw_rect r = proj(m, NF_MAT_W * 0.5f * mk, NF_MAT_D * 0.5f * mk);
+    bk_tip_keepout(TIP, cw_rect_make(r.x, r.y - 60 * u * fminf(mk, 1.15f), r.w, r.h + 60 * u * fminf(mk, 1.15f)));
   }
   if (tip_lot.w > 0) bk_tip_keepout(TIP, tip_lot);
   bk_tip_keepout(TIP, cw_rect_make(cs.x * 0.15f, 100 * u, cs.x * 0.7f, 60 * u)); /* the line of whose move it is */

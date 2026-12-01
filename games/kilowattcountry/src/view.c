@@ -718,9 +718,10 @@ static cw_vec2 to_screen(t3_vec3 p) {
   return cw_camera3d_world_to_screen(V.camera, (cw_rect){ 0, 0, sz.x, sz.y }, p, NULL);
 }
 cw_vec2 view_to_screen(t3_vec3 p) { return to_screen(p); }
-static cw_rect round_r, focus_r; /* the round line and the auction's focus card as drawn this frame */
+static cw_rect round_r, focus_r, choice_r; /* the round line and the auction's focus card as drawn this frame */
 cw_rect view_round_rect(void) { return round_r; }
 cw_rect view_focus_rect(void) { return focus_r; }
+cw_rect view_choice_rect(void) { return choice_r; }
 t3_vec3 view_card_at(int plant) { return V.card_g[plant].pos; }
 /* a company's panel along the top of the HUD (canvas units) */
 /* four fill the width; fewer grow (bk_seat_areas) into the room down to the lines under them, text and all */
@@ -1668,7 +1669,7 @@ void view_hud(const kg_game *g, float dt) {
         text(line, p.x, p.y - 10 * u, 15 * u, V.link_lit[l] ? rgba(0xffd080ff) : rgba(0xa8c4e4ff), CW_ALIGN_CENTER);
       }
   }
-  round_r = focus_r = (cw_rect){ 0 };
+  round_r = focus_r = choice_r = (cw_rect){ 0 };
   view_stage = 12;
   /* the status block under the companies: the auction, what the cursor offers, the round */
   if (!g->help && !g->over) {
@@ -1786,6 +1787,7 @@ void view_hud(const kg_game *g, float dt) {
     if (t >= 0 && t < g->ntargets) target_line(g, &g->target[t], info, sizeof info);
     snprintf(line, sizeof line, "%s%s %s", kg_seat_name(g->turn), human ? ", your turn:" : " is choosing:", info);
     float drop = hud_drop(g->players, sz); /* under the seat panels however tall they are */
+    choice_r = (cw_rect){ sz.x * 0.5f - 500 * u, 100 * u + drop, 1000 * u, 30 * u };
     panel(sz.x * 0.5f - 500 * u, 100 * u + drop, 1000 * u, 30 * u, 1);
     cw_r2d_round_rect_lines((cw_rect){ sz.x * 0.5f - 500 * u, 100 * u + drop, 1000 * u, 30 * u }, 5 * u, 2 * u, 6, rgba(SEAT_RGBA[g->turn]));
     text(line, sz.x * 0.5f, 104 * u + drop, 17 * u, rgba(0xf0f4faff), CW_ALIGN_CENTER);
