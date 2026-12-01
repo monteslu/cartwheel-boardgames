@@ -1,6 +1,6 @@
 /* boardkit: cards (bk_card.h). Faces: one 2D render target each, painted by the game's painter from the update of a
- * BkCardPainter node (pause mode ALWAYS: it runs on the title too), worn by a three.c material through
- * cw_target_texture3d. Slabs: one shared procedural geometry per card shape (front,
+ * BkCardPainter node (pause mode ALWAYS: it runs on the title too), worn by a three.c material through a mipmapped
+ * copy (below). Slabs: one shared procedural geometry per card shape (front,
  * back and edge as three material groups) on a MeshInstance3D. */
 #include "bk_card.h"
 
@@ -10,6 +10,9 @@
 #include <string.h>
 
 #include "bk_game.h"
+#include "cartwheel/debug.h"
+#include "cartwheel/gl.h"
+#include "cartwheel/gpu.h"
 #include "cartwheel/render3d.h"
 
 static struct {
@@ -17,7 +20,14 @@ static struct {
   cw_tree *tree;
   bk_card_paint_fn paint;
   void *user;
-  struct { int face; cw_texture target; t3_material *mat, *ghost; bool dirty; } faces[BK_CARD_FACES_MAX];
+  struct { int face; cw_texture target; t3_material *mat, *ghost; t3_render_target *mips; bool dirty, copy; } faces[BK_CARD_FACES_MAX];
+  /* the copy pass: one quad wearing a face's flat 3D texture, drawn into its mipmapped target */
+  t3_scene *copy_scene;
+  t3_camera *copy_cam;
+  t3_material *copy_mat;
+  bool mipmapped;     /* bk_cards_mipmapped: the game opted in */
+  bool flat;          /* not mipmapped, or BK_TEST_FACE_FLAT=1: faces worn flat (the copy's control) */
+  int32_t copies;     /* bk.face_mip_copies */
   cw_node painter;
   int nfaces;
   struct { cw_node node; t3_mesh *mesh; bk_card_desc d; } cards[1024];
@@ -26,23 +36,120 @@ static struct {
   int nshapes;
 } K;
 
+/* A face on a card lies tilted and smaller than its pixels. cw_target_texture3d's texture has one level, which
+ * three.c minifies with plain bilinear: on a tile seen at the table camera four face rows fall on one screen row, so
+ * the picture aliases and its icons and digits break up. So each face is worn through a copy of its own: a three.c
+ * render target with a mip chain (rebuilt after every copy) and anisotropic filtering, drawn from the flat texture by
+ * one quad after each paint. Until the first copy (the renderer exists from the first draw) the face wears the flat
+ * texture. A game opts in (bk_cards_mipmapped), since the quad's program state (basic+map) must be in its table. */
+static void face_maps(int i, t3_texture *map) {
+  t3_material *ms[2] = { K.faces[i].mat, K.faces[i].ghost };
+  for (int k = 0; k < 2; k++)
+    if (ms[k] && ms[k]->map != map) {
+      t3_material_set_texture(ms[k], T3_MAP, map);
+      ms[k]->version++;
+    }
+}
+static bool copy_face(int i) {
+  if (!K.faces[i].mat) return true; /* worn nowhere yet: copied when a card wears it */
+  t3_renderer *r = cw_render3d_renderer(K.tree);
+  if (!r) return false;
+  t3_texture *flat = cw_target_texture3d(K.faces[i].target);
+  if (!flat) return false;
+  int w = 0, h = 0;
+  cw_texture_size(K.faces[i].target, &w, &h);
+  if (K.faces[i].mips && (K.faces[i].mips->width != w || K.faces[i].mips->height != h)) t3_release(K.faces[i].mips), K.faces[i].mips = NULL;
+  if (!K.faces[i].mips) {
+    t3_render_target_options o = t3_render_target_options_default();
+    o.color_space = T3_SRGB_COLOR_SPACE; /* 8-bit sRGB storage: renderable and filterable everywhere, no banding;
+                                          * the quad writes linear light, the format encodes it */
+    o.depth_buffer = false;
+    o.generate_mipmaps = true;
+    o.min_filter = T3_LINEAR_MIPMAP_LINEAR;
+    o.mag_filter = T3_LINEAR;
+    o.anisotropy = 8;
+    K.faces[i].mips = t3_render_target_new(w, h, &o);
+    if (!K.faces[i].mips) CW_FATAL("bk_card: face %d: no mipmapped render target (%dx%d)", K.faces[i].face, w, h);
+  }
+  if (!K.copy_scene) {
+    K.copy_scene = t3_scene_new();
+    K.copy_mat = t3_mesh_basic_material_new(0xffffff);
+    K.copy_mat->tone_mapped = false, K.copy_mat->depth_test = false, K.copy_mat->depth_write = false;
+    t3_geometry *g = t3_plane_geometry_new(2, 2, 1, 1);
+    { /* a render target's texture is sampled flipped (r187's isRenderTargetTexture), the flat one is not: draw it the
+       * other way up (both backends) */
+      t3_attribute *uv = g->attributes[T3_ATTR_UV];
+      float *f = (float *)uv->array;
+      for (int k = 0; k < uv->count; k++) f[k * 2 + 1] = 1 - f[k * 2 + 1];
+    }
+    t3_mesh *q = t3_mesh_new(g, K.copy_mat);
+    ((t3_object *)q)->frustum_culled = false;
+    t3_object_add((t3_object *)K.copy_scene, q);
+    t3_release(q), t3_release(g);
+    K.copy_cam = t3_orthographic_camera_new(-1, 1, 1, -1, 0, 2);
+    t3_object_set_position(K.copy_cam, 0, 0, 1);
+    t3_camera_update_projection_matrix(K.copy_cam);
+  }
+  t3_material_set_texture(K.copy_mat, T3_MAP, flat);
+  K.copy_mat->version++;
+  /* (on WebGPU the renderer still holds the last frame's finished encoder, set by the engine's passes: the copy
+   * records on an encoder of the renderer's own, submitted when the render ends; the frame's passes set theirs again) */
+  t3_renderer_set_external_encoder(r, 0);
+  /* (on GL the 2D passes of this update changed state behind three.c's cache) */
+  t3_renderer_reset_state(r);
+  t3_render_target *prev = t3_renderer_get_render_target(r);
+  t3_renderer_set_render_target(r, K.faces[i].mips);
+  t3_renderer_render(r, K.copy_scene, K.copy_cam);
+  t3_renderer_set_render_target(r, prev);
+  if (cw_gpu_backend() != CW_GPU_WEBGPU) {
+    /* GL: build the chain here. three.c's own glGenerateMipmap after the render binds through its texture unit cache,
+     * which the 2D passes of this update made stale even after t3_renderer_reset_state, so it built another texture's
+     * chain and the copy sampled as black (measured on the GL host). */
+    unsigned name = t3_texture_gl_name(K.faces[i].mips->texture);
+    glBindTexture(GL_TEXTURE_2D, name);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, 0);
+  }
+  t3_renderer_reset_state(r);
+  K.copies++;
+  return true;
+}
+
 static void paint_pending(cw_node n, void *data, double dt) {
   (void)n, (void)data, (void)dt;
+  bool flat = !K.mipmapped || cw_test_env("BK_TEST_FACE_FLAT") != NULL;
+  if (flat != K.flat) {
+    K.flat = flat;
+    for (int i = 0; i < K.nfaces; i++) K.faces[i].copy = true;
+  }
   for (int i = 0; i < K.nfaces; i++) {
-    if (!K.faces[i].dirty) continue;
-    K.faces[i].dirty = false;
-    cw_r2d_begin(&(cw_r2d_pass_desc){ .target = K.faces[i].target, .clear = true, .clear_color = CW_WHITE });
-    if (K.paint) K.paint(K.faces[i].face, cw_r2d_canvas_size(), K.user);
-    cw_r2d_end(); /* the 3D copy follows (cw_target_texture3d) */
+    if (K.faces[i].dirty) {
+      K.faces[i].dirty = false;
+      cw_r2d_begin(&(cw_r2d_pass_desc){ .target = K.faces[i].target, .clear = true, .clear_color = CW_WHITE });
+      if (K.paint) K.paint(K.faces[i].face, cw_r2d_canvas_size(), K.user);
+      cw_r2d_end(); /* the flat 3D texture follows (cw_target_texture3d) */
+      K.faces[i].copy = true;
+    }
+    if (!K.faces[i].copy) continue;
+    if (K.flat) {
+      if (K.faces[i].mat) face_maps(i, cw_target_texture3d(K.faces[i].target));
+      K.faces[i].copy = false;
+    } else if (copy_face(i)) {
+      if (K.faces[i].mips) face_maps(i, K.faces[i].mips->texture);
+      K.faces[i].copy = false;
+    }
   }
 }
 static cw_node_type painter_type = { .name = "BkCardPainter", .parent = "Node", .update = paint_pending,
                                      .doc = "boardkit: paints the card faces waiting for their picture (bk_card.h)" };
 
+void bk_cards_mipmapped(bool on) { K.mipmapped = on; }
+
 void bk_cards_init(cw_tree *tree, bk_card_paint_fn paint, void *user) {
   if (!K.ready) {
     cw_node_type_register(&painter_type);
     K.ready = true;
+    cw_debug_i32("bk.face_mip_copies", &K.copies);
   }
   if (K.tree != tree || !cw_node_valid(K.painter)) {
     K.painter = cw_node_new("BkCardPainter", "BkCardPainter");
@@ -70,7 +177,10 @@ cw_texture bk_card_face(int face, int px_w, int px_h) {
   K.faces[K.nfaces].face = face;
   K.faces[K.nfaces].target = t;
   K.faces[K.nfaces].mat = NULL;
+  K.faces[K.nfaces].ghost = NULL;
+  K.faces[K.nfaces].mips = NULL;
   K.faces[K.nfaces].dirty = true;
+  K.faces[K.nfaces].copy = false;
   return K.faces[K.nfaces++].target;
 }
 
@@ -91,8 +201,9 @@ static t3_material *face_material(int face, const bk_card_desc *d) {
     m->roughness = 0.62f;
     t3_texture *tx = cw_target_texture3d(target);
     if (!tx) CW_FATAL("bk_card: face %d: the engine gave its render target no 3D texture", face);
-    t3_material_set_texture(m, T3_MAP, tx);
+    t3_material_set_texture(m, T3_MAP, K.faces[i].mips && !K.flat ? K.faces[i].mips->texture : tx);
     K.faces[i].mat = m;
+    K.faces[i].copy = true; /* (a face painted before any card wore it) */
   }
   return K.faces[i].mat;
 }

@@ -1,10 +1,10 @@
-// Layout pictures: many games' shots in ONE run (one pool job), each at 1920x1080 on its own host, frames stepped in
+// Layout pictures: many games' shots in ONE run (one pool job), each at 1920x1080 (or its size) on its own host, frames stepped in
 // ranges, never a call a frame. Pictures to look at, not a gate.
 //
 //   node tests/layout-shots.mjs <spec.json> [--out out/layout-shots]
 // spec.json: [{ "file": "vw-4p", "game": "vinewright", "gpu": "gl", "env": "VINEWRIGHT_SEATS=c0:c0:c0:c0 VINEWRIGHT_SEED=7",
 //               "at": 1800, "shots": [[1800, "a"], [2400, "b"]], "input": [["south", 4], [null, 30]], "cartDir": "build/before",
-//               "fields": ["vw.turn"] }]   (fields: debug fields printed with each shot)
+//               "fields": ["vw.turn"], "size": [3840, 2160] }]   (fields: debug fields printed with each shot; size: the window, 1920x1080 when left out)
 // Each entry loads the cart (cartDir: another build's carts), sets env, steps to each shot's frame and writes
 // <out>/<file>[-<suffix>].png; "input" (button, frames) pairs run after env and before the first step.
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -28,7 +28,7 @@ for (const s of spec) {
   let h;
   try {
     if (s.cartDir) process.env.BG_CART_DIR = s.cartDir; else if (base) process.env.BG_CART_DIR = base; else delete process.env.BG_CART_DIR;
-    h = await openCart(s.game, { gpu: s.gpu || 'gl', seed: null, tag: `ls-${s.file}`, load: { preferredSize: { width: 1920, height: 1080 } } });
+    h = await openCart(s.game, { gpu: s.gpu || 'gl', seed: null, tag: `ls-${s.file}`, load: { preferredSize: { width: (s.size || [1920])[0], height: (s.size || [0, 1080])[1] } } });
     if (s.env) await h.command(`env ${s.env}`);
     if (s.input) {
       await call('input', { op: 'sequence', steps: s.input.map(([b, n]) => ({ input: { ports: [b ? { [b]: true } : {}] }, frames: n })) }, h.session);

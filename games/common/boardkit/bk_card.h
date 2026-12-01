@@ -40,6 +40,10 @@ typedef struct bk_card_desc {
 
 /* Once, in init: the painter for every face. Registers the face node type. */
 void bk_cards_init(cw_tree *tree, bk_card_paint_fn paint, void *user); /* tree: where the kit's painter node lives */
+/* Wear every face through a mipmapped, anisotropically filtered copy (bk_card.c), so faces on cards seen at a slant
+ * stay sharp instead of aliasing (the plain face texture has one level). Call after bk_cards_init; the app's program
+ * table needs the copy quad's state, basic+map. Test switch BK_TEST_FACE_FLAT=1: the faces flat again (a control). */
+void bk_cards_mipmapped(bool on);
 /* A card lying face up in the XZ plane (front toward +Y, its top edge toward -Z), centred on its node. */
 cw_node bk_card_new(cw_node parent, const char *name, const bk_card_desc *d);
 /* Show another front (the face drawn on first use); a ghosted card (bk_ghost_apply) stays see-through. */
