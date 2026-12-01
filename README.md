@@ -46,7 +46,7 @@ and open one in any wasmcart player.
 | [Ashlar](#ashlar) | 1-4 | draft cards from open hands over three ages, build a city-state and raise its wonder (two players share a neutral city) | playable |
 | [Ochre Row](#ochre-row) | 1-4 | refine and swap pigments with your trade cards and paint commissions for points | playable |
 | [Worsted](#worsted) | 1-4 | build mills, works and pits across the West Riding, join them by canal then railway, and sell to the markets | playable |
-| [Lampline](#lampline) | 1-4 | lay rail between real cities on six maps, every hand and ticket face up | playable |
+| [Lampline](#lampline) | 1-4 | lay rail between real cities on seven maps, every hand and ticket face up | playable |
 | [Kitamae](#kitamae) | 1-4 | play cards to send porters and boats across Edo-period Japan and build in real towns | playable |
 | [Hoardwake](#hoardwake) | 1-4 | sneak into a dragon's warren, build a deck of thieves, grab a treasure and get out | playable |
 | [Atlas March](#atlas-march) | 1-4 | raise armies, roll the dice and take the world region by region | playable |
@@ -375,8 +375,9 @@ city. Most points wins once a company runs down to its last two trains.
 
 - **Players:** 2-4 companies, any mix of people and computer opponents at Easy, Normal or Hard; one person picks one
   to three computer rivals
-- **Maps:** Europe, North America, The Alps, The Danube, Anatolia, The Ganges Plain (city data from GeoNames, CC BY
-  4.0; land, rivers and mountain ranges from Natural Earth)
+- **Maps:** Europe, North America, The Alps, The Danube, Anatolia, The Ganges Plain, The Southwest (city data from
+  GeoNames, CC BY 4.0; land, rivers, deserts, state lines and mountain ranges from Natural Earth; the Southwest's
+  relief from NOAA's ETOPO 2022, public domain)
 - **Folder:** `games/lampline`
 - **Credits:** inspired by Ticket to Ride and Ticket to Ride: Europe
 ### Kitamae

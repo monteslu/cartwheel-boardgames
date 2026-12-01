@@ -1,6 +1,7 @@
 /* Lampline CPU bench: CPU levels against each other over seeded games (native only).
  *   lampline_cpu_bench <games> <players> <level seat 0> <level seat 1> [...]   (levels 0 Easy, 1 Normal, 2 Hard)
  *   lampline_cpu_bench seat <players> <seed> [map]   the seat that opens a game of that seed (for tests' seeds)
+ * LAMPLINE_BENCH_MAP=<n> plays every game on that map (default: the maps in turn).
  * Seats rotate through the levels game by game so no level always moves first; prints each level's wins and the
  * mean scores. */
 #include <stdio.h>
@@ -23,10 +24,13 @@ int main(int argc, char **argv) {
   bk_game planner[3], rules;
   for (int l = 0; l < 3; l++) ll_search_game(&planner[l], players, l);
   ll_game(&rules, players);
+  const char *bm = getenv("LAMPLINE_BENCH_MAP");
+  int only = bm && *bm ? atoi(bm) : -1;
+  if (only >= LL_NMAPS) { fprintf(stderr, "no map %d\n", only); return 2; }
   int wins[3] = { 0 }, seats[3] = { 0 };
   double pts[3] = { 0 };
   for (int g = 0; g < games; g++) {
-    int map = g % LL_NMAPS, level[LL_MAX_P];
+    int map = only >= 0 ? only : g % LL_NMAPS, level[LL_MAX_P];
     for (int p = 0; p < players; p++) level[p] = lv[(p + g) % players];
     ll_state s;
     ll_init(&s, players, map, 7000 + (uint64_t)g);

@@ -92,6 +92,37 @@
     "note": "three CPUs (Normal, Hard, Easy) on The Ganges Plain: a full three-player game ends with a winner and both GPU hosts agree. Control: another seed plays another game, which must end differently"
   },
   {
+    "name": "lampline-cpu-game-southwest",
+    "app": "lampline",
+    "frames": 12000,
+    "env": {
+      "LAMPLINE_SEATS": "c1,c2,c0,c1",
+      "LAMPLINE_MAP": "6",
+      "LAMPLINE_SEED": "5",
+      "LAMPLINE_FAST": "1"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "lampline.done_once",
+      "lampline.cpu_moves",
+      "lampline.decisions",
+      "lampline.winner",
+      "lampline.score",
+      "lampline.map",
+      "lampline.hash"
+    ],
+    "expect": {
+      "lampline.done_once": 1,
+      "lampline.map": 6
+    },
+    "note": "four CPUs (Normal, Hard, Easy, Normal) on The Southwest: a full four-player game ends with a winner inside the frame budget and both GPU hosts agree. Control: the same run stopped at frame 4000, mid-game, where no game has ended",
+    "controlFrames": 4000
+  },
+  {
     "name": "lampline-idle-seat",
     "app": "lampline",
     "frames": 900,

@@ -2,7 +2,7 @@
  *
  * Test switches (cw_test_env):
  *   LAMPLINE_SEATS=c1,p,...  skip the menus: p a person on a pad, h a hot seat, c0..c2 a CPU (read in the menu tick, bk_title)
- *   LAMPLINE_MAP=0..5        the map (LL_MAPS order: Europe first), and with a person: no setup card
+ *   LAMPLINE_MAP=0..6        the map (LL_MAPS order: Europe first), and with a person: no setup card
  *   LAMPLINE_RIVALS=1..3     CPU rivals for one person alone (the setup card's default); LAMPLINE_LEVEL=0..2 their level
  *   LAMPLINE_SEED=<n>        the match's seed (default from the frame the match began)
  *   LAMPLINE_FAST=1          short beats (a self-playing run)
@@ -57,9 +57,10 @@ static struct {
 
 static const char *const CREDIT_LINES[] = {
   "Game design, code and art: Luis Montes, made with cartwheel-engine and three.c (MIT).",
-  "The maps: city names and places from GeoNames (geonames.org, CC BY 4.0); coasts, borders, rivers, lakes and",
-  "mountain ranges from Natural Earth (public domain). The game's own scripts pick the cities, lay the routes and",
-  "paint the boards and cards. Sounds are made in code. Font: the engine's built-in sans.",
+  "The maps: city names and places from GeoNames (geonames.org, CC BY 4.0); coasts, borders, rivers, lakes,",
+  "deserts and mountain ranges from Natural Earth (public domain); the Southwest's relief from ETOPO 2022",
+  "(NOAA, public domain). The game's own scripts pick the cities, lay the routes and paint the boards and cards.",
+  "Sounds are made in code. Font: the engine's built-in sans.",
   NULL,
 };
 static const bk_credits CREDITS = { .title = "Lampline", .inspired_by = "Inspired by Ticket to Ride and Ticket to Ride: Europe (Alan R. Moon)", .lines = CREDIT_LINES };

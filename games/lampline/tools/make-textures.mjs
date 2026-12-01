@@ -10,12 +10,16 @@
 //                  (the board x -13..13, z -7..7 on 2184 x 1176 pixels; src/layout.h uses the same numbers and the
 //                  same slot rule: slots start 0.36 from each city's centre, gaps of 0.08, a double's tracks 0.19
 //                  either side of the line)
+//                  The Southwest, a map of one country, is drawn by its ground instead: the land tinted by its height
+//                  (ETOPO 2022, public domain, NOAA NCEI) from pale low desert to the tan plateaus and the high ranges,
+//                  lit from the north-west, Natural Earth's deserts stippled with sand and the state lines dashed
 // table.png        the pale oak of the table
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { edgeDistance, fillPolygons, lineDistance, lines, loadData, seedDistance } from '../../common/geo/geo.mjs';
+import { edgeDistance, fillPolygons, lineDistance, lines, loadData, loadRelief, seedDistance } from '../../common/geo/geo.mjs';
+import { blurGrid, hillshade } from '../../common/geo/mapart.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, '..', 'assets', 'textures');
@@ -137,6 +141,37 @@ export function slots(m, r, i) {
   return out;
 }
 
+/* the maps drawn by their ground (relief, deserts, state lines) instead of by country */
+const GROUND = {
+  southwest: { relief: { lon: [-124, -100], lat: [30.2, 40.75], stride: 4, sha: 'a04c369a408f2f3cbce1e62c0605de749348420cd853edbb96bc5295c74df04d' } },
+};
+/* height bands (metres) and their tints: low desert, high desert, plateau, mountains */
+const HEIGHT = [[0, 0xf1e0b6], [700, 0xeedaa8], [1500, 0xe3cb98], [2300, 0xd6c19a], [3200, 0xc9bca6]].map(([h, c]) => [h, hex(c)]);
+const SAND = hex(0xc4955a), STATE = hex(0x8a6a50);
+function heightTint(h) {
+  if (h <= HEIGHT[0][0]) return HEIGHT[0][1];
+  for (let i = 1; i < HEIGHT.length; i++) if (h < HEIGHT[i][0]) return mix(HEIGHT[i - 1][1], HEIGHT[i][1], (h - HEIGHT[i - 1][0]) / (HEIGHT[i][0] - HEIGHT[i - 1][0]));
+  return HEIGHT[HEIGHT.length - 1][1];
+}
+/* a ground map's extra layers on the board's pixels: height (metres), light, deserts and the state lines' distance */
+function groundLayers(m, g, W, H, toPx) {
+  const { lonm, latm, k, deg = 0, scale, cx, cy } = m.proj;
+  if (deg) throw new Error(`${m.key}: a ground map is not turned`);
+  const lonAt = (x) => ((x / PX - 13) / scale + cx) / k + lonm, latAt = (y) => -((y / PX - 7) / scale + cy) + latm;
+  const relief = loadRelief(g.relief);
+  let Z = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) { const la = latAt(y + 0.5); for (let x = 0; x < W; x++) Z[y * W + x] = relief.at(lonAt(x + 0.5), la); }
+  Z = blurGrid(W, H, Z, 1, 2);
+  const mx = (y) => (111320 * Math.cos((latAt(y) * Math.PI) / 180)) / (PX * scale * k), my = 110540 / (PX * scale);
+  const lit = hillshade(W, H, Z, mx, my, 5);
+  const regions = loadData('regions50');
+  const desert = fillPolygons(W, H, { ...regions, features: regions.features.filter((f) => /Desert/.test(f.properties.FEATURECLA || f.properties.featurecla || '')) }, toPx, () => 1);
+  const states = loadData('states50');
+  const statePx = lines(states, (f) => /USA|MEX/.test(f.properties.adm0_a3 || f.properties.ADM0_A3 || '')).map((l) => l.map(([lon, lat]) => toPx(lon, lat)));
+  const stateD = lineDistance(W, H, statePx, 4);
+  return { Z, lit, desert, stateD };
+}
+
 let LAYERS = null;
 function layers() {
   if (LAYERS) return LAYERS;
@@ -161,6 +196,7 @@ function board(m) {
   const border = edgeDistance(W, H, nation, 6, (a, b) => a >= 0 && b >= 0);
   const riverPx = lines(L.rivers).map((l) => l.map(([lon, lat]) => toPx(lon, lat)));
   const riverD = lineDistance(W, H, riverPx, 4);
+  const G = GROUND[m.key] ? groundLayers(m, GROUND[m.key], W, H, toPx) : null;
   const img = image(W, H, SEA);
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
@@ -170,7 +206,18 @@ function board(m) {
       if (isLand[i]) {
         const f = nation[i] >= 0 ? L.countries.features[nation[i]] : null;
         c = f ? TINTS[tint(f)] : LAND_OTHER;
-        c = mix(c, [c[0] * 0.86, c[1] * 0.84, c[2] * 0.8], (n - 0.35) * 0.8);
+        if (G) { /* the ground: its height's tint, lit, a sand stipple on the deserts */
+          c = heightTint(G.Z[i]);
+          if (G.desert[i] >= 0) {
+            c = mix(c, hex(0xf3dcaa), 0.35);
+            const gx = Math.floor(x / 9), gy = Math.floor(y / 9), jx = hash2(gx, gy, 41) * 6 + 1.5, jy = hash2(gx, gy, 43) * 6 + 1.5;
+            const dd = Math.hypot(x - (gx * 9 + jx), y - (gy * 9 + jy));
+            if (dd < 1.6) c = mix(c, SAND, 0.4 * Math.min(1, 1.6 - dd));
+          }
+          const l = Math.max(0.8, Math.min(1.1, 1 + (G.lit[i] - 1) * 0.4));
+          c = [c[0] * l, c[1] * l, c[2] * l];
+        }
+        c = mix(c, [c[0] * 0.86, c[1] * 0.84, c[2] * 0.8], (n - 0.35) * (G ? 0.4 : 0.8));
         /* a soft inner shade along the coast, the coastline itself */
         const e = fromSea[i];
         if (e < 14) c = mix(c, [c[0] * 0.82, c[1] * 0.84, c[2] * 0.86], (14 - e) / 14 * 0.5);
@@ -178,6 +225,7 @@ function board(m) {
           const hv = ((x + y * 0.5) % 9 + 9) % 9;
           if (hv < 1.6) c = mix(c, HATCH, 0.38);
         }
+        if (G && G.stateD[i] < 1.3 && border[i] > 3) c = mix(c, STATE, 0.5 * (1.3 - G.stateD[i]) / 1.3 * ((x + y) % 14 < 8 ? 1 : 0));
         if (border[i] < 1.4) c = mix(c, BORDER, 0.55 * (1.4 - border[i]) / 1.4 * ((x + y) % 10 < 6 ? 1 : 0.25));
         if (riverD[i] < 1.6) c = mix(c, RIVER, Math.min(1, (1.6 - riverD[i]) / 1.2));
         if (e < 1.6) c = mix(c, COAST, (1.6 - e) / 1.6 * 0.9);

@@ -3,6 +3,8 @@
 // (GeoNames for the cities, Natural Earth for the coasts and the mountain ranges), never from any other game's board.
 //
 //   node games/lampline/tools/gen-maps.mjs --extract   rewrite data/places.tsv from GeoNames cities15000
+//   node games/lampline/tools/gen-maps.mjs --extract-picks   rewrite data/places-picked.tsv (the picked maps' towns) from
+//                                                      GeoNames cities1000
 //   node games/lampline/tools/gen-maps.mjs             write src/lampline_maps.h and data/maps.json
 //   node games/lampline/tools/gen-maps.mjs --check     the files match what the data and the rules make, and every map
 //                                                      holds its rules (below)
@@ -39,6 +41,51 @@ const GAME = join(HERE, '..');
 export const BOARD_W = 26, BOARD_D = 14;
 const FIT_W = 23.2, FIT_D = 11.4; // the cities' area inside the board's frame
 const MAX_CITY = 44, MAX_ROUTE = 128, MAX_TICKET = 48, NCOLOUR = 8;
+/* The Southwest's cities: [name on the board, GeoNames name, state], the most wanted first */
+const SOUTHWEST_PICKS = [
+  ['Los Angeles', 'Los Angeles', 'CA'], ['Phoenix', 'Phoenix', 'AZ'], ['Las Vegas', 'Las Vegas', 'NV'], ['El Paso', 'El Paso', 'TX'],
+  ['San Diego', 'San Diego', 'CA'], ['Albuquerque', 'Albuquerque', 'NM'], ['Tucson', 'Tucson', 'AZ'], ['Fresno', 'Fresno', 'CA'],
+  ['Bakersfield', 'Bakersfield', 'CA'], ['Reno', 'Reno', 'NV'], ['Flagstaff', 'Flagstaff', 'AZ'], ['Yuma', 'Yuma', 'AZ'],
+  ['St. George', 'Saint George', 'UT'], ['Grand Junction', 'Grand Junction', 'CO'], ['Durango', 'Durango', 'CO'], ['Pueblo', 'Pueblo', 'CO'],
+  ['Barstow', 'Barstow', 'CA'], ['Kingman', 'Kingman', 'AZ'], ['Gallup', 'Gallup', 'NM'], ['Roswell', 'Roswell', 'NM'],
+  ['Page', 'Page', 'AZ'], ['Holbrook', 'Holbrook', 'AZ'], ['Alamosa', 'Alamosa', 'CO'], ['Silver City', 'Silver City', 'NM'],
+  ['Raton', 'Raton', 'NM'], ['Tonopah', 'Tonopah', 'NV'], ['Ely', 'Ely', 'NV'], ['Bishop', 'Bishop', 'CA'],
+  ['San Luis Obispo', 'San Luis Obispo', 'CA'], ['Richfield', 'Richfield', 'UT'], ['Palm Springs', 'Palm Springs', 'CA'], ['Santa Barbara', 'Santa Barbara', 'CA'],
+  ['Santa Fe', 'Santa Fe', 'NM'], ['Farmington', 'Farmington', 'NM'], ['Moab', 'Moab', 'UT'], ['Cedar City', 'Cedar City', 'UT'],
+  ['Prescott', 'Prescott', 'AZ'], ['Nogales', 'Nogales', 'AZ'], ['Montrose', 'Montrose', 'CO'], ['Needles', 'Needles', 'CA'],
+  ['El Centro', 'El Centro', 'CA'], ['Las Cruces', 'Las Cruces', 'NM'], ['Colorado Springs', 'Colorado Springs', 'CO'], ['Carson City', 'Carson City', 'NV'],
+  ['Indio', 'Indio', 'CA'], ['Tucumcari', 'Tucumcari', 'NM'], ['Hobbs', 'Hobbs', 'NM'], ['Alamogordo', 'Alamogordo', 'NM'],
+  ['Douglas', 'Douglas', 'AZ'], ['Hawthorne', 'Hawthorne', 'NV'], ['Ajo', 'Ajo', 'AZ'], ['Lamar', 'Lamar', 'CO'],
+  ['Price', 'Price', 'UT'], ['Show Low', 'Show Low', 'AZ'],
+];
+/* its routes, along the real rail lines and highways between those towns (by Sacramento, Holbrook, Moab, ...) */
+const SOUTHWEST_CORRIDORS = [
+  ['Reno', 'Hawthorne'], ['Reno', 'Fresno'], ['Reno', 'Ely'],
+  ['Hawthorne', 'Tonopah'], ['Hawthorne', 'Bishop'], ['Bishop', 'Tonopah'],
+  ['Bishop', 'Bakersfield'], ['Bishop', 'Barstow'], ['Tonopah', 'Las Vegas'],
+  ['Tonopah', 'Ely'], ['Fresno', 'Bakersfield'], ['Bakersfield', 'Los Angeles'],
+  ['Bakersfield', 'Barstow'], ['Los Angeles', 'Barstow'], ['Los Angeles', 'San Diego'],
+  ['Los Angeles', 'Indio'], ['San Diego', 'Yuma'], ['Indio', 'Yuma'],
+  ['Barstow', 'Las Vegas'], ['Barstow', 'Kingman'], ['Las Vegas', 'Kingman'],
+  ['Las Vegas', 'St. George'], ['Las Vegas', 'Ely'], ['Ely', 'Richfield'],
+  ['St. George', 'Richfield'], ['St. George', 'Page'], ['Richfield', 'Page'],
+  ['Richfield', 'Price'], ['Richfield', 'Grand Junction'], ['Price', 'Grand Junction'],
+  ['Page', 'Flagstaff'], ['Page', 'Durango'], ['Page', 'Grand Junction'],
+  ['Kingman', 'Flagstaff'], ['Kingman', 'Phoenix'], ['Flagstaff', 'Phoenix'],
+  ['Flagstaff', 'Gallup'], ['Flagstaff', 'Show Low'], ['Phoenix', 'Yuma'],
+  ['Ajo', 'Phoenix'], ['Ajo', 'Tucson'], ['Phoenix', 'Tucson'],
+  ['Phoenix', 'Show Low'], ['Show Low', 'Gallup'], ['Show Low', 'Silver City'],
+  ['Tucson', 'Douglas'], ['Tucson', 'Silver City'], ['Douglas', 'El Paso'],
+  ['Silver City', 'El Paso'], ['El Paso', 'Alamogordo'], ['El Paso', 'Albuquerque'],
+  ['El Paso', 'Hobbs'], ['Alamogordo', 'Roswell'], ['Tucson', 'El Paso'],
+  ['Roswell', 'Hobbs'], ['Roswell', 'Tucumcari'], ['Hobbs', 'Tucumcari'],
+  ['Albuquerque', 'Tucumcari'], ['Albuquerque', 'Gallup'], ['Albuquerque', 'Alamosa'],
+  ['Albuquerque', 'Durango'], ['Gallup', 'Durango'], ['Durango', 'Alamosa'],
+  ['Durango', 'Grand Junction'], ['Alamosa', 'Pueblo'], ['Albuquerque', 'Raton'],
+  ['Raton', 'Pueblo'], ['Raton', 'Lamar'], ['Kingman', 'Yuma'],
+  ['Alamogordo', 'Albuquerque'], ['Ely', 'St. George'],
+  ['Pueblo', 'Lamar'], ['Lamar', 'Tucumcari'], ['Grand Junction', 'Pueblo'],
+];
 export const MAPS = [
   { key: 'europe', title: 'Europe', lon: [-11, 52], lat: [35.8, 60.5], n: 42, skipCc: ['DZ', 'TN', 'MA', 'LY', 'SY', 'IQ', 'IR', 'GE', 'AM', 'AZ', 'LB', 'IL', 'JO', 'CY', 'PS', 'KZ'] },
   { key: 'namerica', title: 'North America', lon: [-124.5, -67], lat: [25, 50.5], n: 38, cc: ['US', 'CA', 'MX'] },
@@ -46,6 +93,9 @@ export const MAPS = [
   { key: 'danube', fitBox: true, title: 'The Danube', lon: [8, 30.5], lat: [42.2, 50.2], n: 38, cc: ['DE', 'AT', 'CZ', 'SK', 'HU', 'HR', 'RS', 'RO', 'BG', 'SI', 'BA', 'MD', 'UA'] },
   { key: 'anatolia', fitBox: true, title: 'Anatolia', lon: [25.5, 45], lat: [35.8, 42.2], n: 36, cc: ['TR'] },
   { key: 'ganges', fitBox: true, title: 'The Ganges Plain', lon: [68.5, 92.5], lat: [20.8, 32.2], n: 38, cc: ['IN', 'NP', 'BD', 'PK', 'BT'] },
+  /* a picked map: its cities named (in the order they are kept, each still kept only far enough from the others),
+   * placed from data/places-picked.tsv, and its routes laid along the real rail and highway corridors between them */
+  { key: 'southwest', fitBox: true, title: 'The Southwest', lon: [-122.4, -101.4], lat: [31.25, 39.7], n: 40, minSpace: 1.5, maxName: 15, picks: SOUTHWEST_PICKS, corridors: SOUTHWEST_CORRIDORS },
 ];
 const inMap = (m, p) => p.lon >= m.lon[0] && p.lon <= m.lon[1] && p.lat >= m.lat[0] && p.lat <= m.lat[1] &&
   (!m.cc || m.cc.includes(p.cc)) && (!m.skipCc || !m.skipCc.includes(p.cc));
@@ -78,42 +128,54 @@ const boxHit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3
 /* a small seeded hash (a route's grey pick, the ticket order) */
 const h32 = (s) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
 
-export function makeMap(m, places, rings, ranges) {
-  const cand = places.filter((p) => inMap(m, p)).sort((a, b) => b.pop - a.pop || a.name.localeCompare(b.name));
+export function makeMap(m, places, rings, ranges, picked = []) {
+  const cand = m.picks ? m.picks.map(([name, gname, st]) => {
+    const p = picked.find((q) => q.name === gname && q.cc === `US-${st}`);
+    if (!p) throw new Error(`${m.key}: ${gname} (${st}) is not in data/places-picked.tsv: run tools/gen-maps.mjs --extract-picks`);
+    return { ...p, name };
+  }) : places.filter((p) => inMap(m, p)).sort((a, b) => b.pop - a.pop || a.name.localeCompare(b.name));
   const proj0 = projection(m);
   const proj = m.fitBox ? proj0 : projection(m, cand.slice(0, m.fitN || Math.max(m.n * 3, 60)).map((p) => proj0.raw(p.lon, p.lat)));
-  const cities = [];
+  let cities = [];
+  const dropped = [];
   for (const p of cand) {
     if (cities.length >= m.n) break;
-    if (!/^[A-Za-z .'-]+$/.test(p.name) || p.name.length > 11) continue;
+    if (!/^[A-Za-z .'-]+$/.test(p.name) || p.name.length > (m.maxName || 11)) { dropped.push(p.name); continue; }
     const [x, z] = proj.fwd(p.lon, p.lat);
-    if (Math.abs(x) > BOARD_W / 2 - 1.0 || z < -BOARD_D / 2 + 0.7 || z > BOARD_D / 2 - 1.2) continue;
+    if (Math.abs(x) > BOARD_W / 2 - 1.0 || z < -BOARD_D / 2 + 0.7 || z > BOARD_D / 2 - 1.2) { dropped.push(p.name); continue; }
     const c = { name: p.name, x: +x.toFixed(2), z: +z.toFixed(2), lon: p.lon, lat: p.lat, pop: p.pop };
-    if (cities.some((o) => o.name === c.name || Math.hypot(o.x - c.x, o.z - c.z) < MIN_SPACE)) continue;
+    if (cities.some((o) => o.name === c.name || Math.hypot(o.x - c.x, o.z - c.z) < (m.minSpace || MIN_SPACE))) { dropped.push(p.name); continue; }
     const lb = labelBox(c);
-    if (Math.abs(lb[0]) > BOARD_W / 2 - 0.3 || Math.abs(lb[2]) > BOARD_W / 2 - 0.3) continue;
-    if (cities.some((o) => boxHit(lb, labelBox(o)) || boxHit(lb, dotBox(o)) || boxHit(labelBox(o), dotBox(c)))) continue;
+    if (Math.abs(lb[0]) > BOARD_W / 2 - 0.3 || Math.abs(lb[2]) > BOARD_W / 2 - 0.3) { dropped.push(p.name); continue; }
+    if (cities.some((o) => boxHit(lb, labelBox(o)) || boxHit(lb, dotBox(o)) || boxHit(labelBox(o), dotBox(c)))) { dropped.push(p.name); continue; }
     cities.push(c);
   }
+  /* a picked map's cities go in population order too (the doubles below rank by it) */
+  if (m.picks) cities = cities.sort((a, b) => b.pop - a.pop || a.name.localeCompare(b.name));
   const n = cities.length;
   const P = cities.map((c) => [c.x, c.z]);
   const dEdges = new Map();
-  for (const t of delaunay(P)) for (const [a, b] of [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]]) dEdges.set(a < b ? `${a}-${b}` : `${b}-${a}`, [Math.min(a, b), Math.max(a, b)]);
+  if (m.corridors) {
+    const at = (nm) => { const k = cities.findIndex((c) => c.name === nm); if (k < 0) throw new Error(`${m.key}: corridor city ${nm} is not on the map (dropped: ${dropped.join(', ')})`); return k; };
+    for (const [x, y] of m.corridors) { const a = at(x), b = at(y); dEdges.set(a < b ? `${a}-${b}` : `${b}-${a}`, [Math.min(a, b), Math.max(a, b)]); }
+  } else for (const t of delaunay(P)) for (const [a, b] of [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]]) dEdges.set(a < b ? `${a}-${b}` : `${b}-${a}`, [Math.min(a, b), Math.max(a, b)]);
   const len = ([a, b]) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]);
   const sample = ([a, b], f) => {
     let k = 0;
     for (let i = 1; i < 12; i++) { const t = i / 12; if (f(...proj.inv(P[a][0] + (P[b][0] - P[a][0]) * t, P[a][1] + (P[b][1] - P[a][1]) * t))) k++; }
     return k / 11;
   };
-  const all = [...dEdges.values()].map((e) => ({ a: e[0], b: e[1], d: len(e), sea: sample(e, (lon, lat) => !onLand(rings, lon, lat)) > 0.5,
+  /* a picked map's corridors all run on land (the coast line hugs the shore its straight line cuts across) */
+  const all = [...dEdges.values()].map((e) => ({ a: e[0], b: e[1], d: len(e), sea: !m.corridors && sample(e, (lon, lat) => !onLand(rings, lon, lat)) > 0.5,
     hill: sample(e, (lon, lat) => onLand(ranges, lon, lat)) }));
   const gabriel = (e) => {
     const mx = (P[e.a][0] + P[e.b][0]) / 2, mz = (P[e.a][1] + P[e.b][1]) / 2, r = e.d / 2;
     return !P.some((p, k) => k !== e.a && k !== e.b && Math.hypot(p[0] - mx, p[1] - mz) < r - 1e-6);
   };
-  const landLens = all.filter((e) => !e.sea && gabriel(e)).map((e) => e.d).sort((x, y) => x - y);
+  const landLens = all.filter((e) => !e.sea && (m.corridors || gabriel(e))).map((e) => e.d).sort((x, y) => x - y);
   const median = landLens.length ? landLens[Math.floor(landLens.length / 2)] : 2.5;
-  let keep = all.filter((e) => gabriel(e) && e.d <= (e.sea ? 1.6 : 2.1) * median);
+  /* a picked map keeps every corridor it names */
+  let keep = m.corridors ? all.slice() : all.filter((e) => gabriel(e) && e.d <= (e.sea ? 1.6 : 2.1) * median);
   const deg = () => { const d = Array(n).fill(0); for (const e of keep) d[e.a]++, d[e.b]++; return d; };
   const comps = () => {
     const id = Array(n).fill(-1);
@@ -216,7 +278,7 @@ export function makeMap(m, places, rings, ranges) {
   const total = routes.reduce((s, r, i) => s + (r.twin >= 0 && r.twin < i ? 0 : r.len), 0);
   const trains = Math.max(30, Math.min(45, Math.round(total * 0.17)));
   return {
-    key: m.key, title: m.title, proj: proj.params, trains,
+    key: m.key, title: m.title, proj: proj.params, trains, ...(m.picks ? { dropped } : {}),
     cities: cities.map((c) => ({ name: c.name, x: c.x, z: c.z, lon: c.lon, lat: c.lat, pop: c.pop })),
     routes: routes.map((r) => ({ a: r.a, b: r.b, len: r.len, colour: r.colour, kind: r.kind, engines: r.engines, twin: r.twin })),
     tickets: tickets.map((t) => ({ a: t.a, b: t.b, value: t.v, long: 0 })).concat(longs.map((t) => ({ a: t.a, b: t.b, value: t.v, long: 1 }))),
@@ -249,6 +311,15 @@ export function checkMap(m) {
       if (a.a === b.a || a.a === b.b || a.b === b.a || a.b === b.b) continue;
       if (segCross(P(a.a), P(a.b), P(b.a), P(b.b))) out.push(`${m.key}: ${m.cities[a.a].name}-${m.cities[a.b].name} crosses ${m.cities[b.a].name}-${m.cities[b.b].name}`);
     }
+  /* no route runs past another city's dot (a player would read it as stopping there) */
+  m.routes.forEach((r) => {
+    const A = m.cities[r.a], B = m.cities[r.b], dx = B.x - A.x, dz = B.z - A.z;
+    m.cities.forEach((C, k) => {
+      if (k === r.a || k === r.b) return;
+      const t = Math.max(0, Math.min(1, ((C.x - A.x) * dx + (C.z - A.z) * dz) / (dx * dx + dz * dz)));
+      if (Math.hypot(A.x + dx * t - C.x, A.z + dz * t - C.z) < 0.9) out.push(`${m.key}: ${A.name}-${B.name} runs past ${C.name}`);
+    });
+  });
   for (let i = 0; i < n; i++)
     for (let j = i + 1; j < n; j++) if (boxHit(labelBox(m.cities[i]), labelBox(m.cities[j]))) out.push(`${m.key}: labels of ${m.cities[i].name} and ${m.cities[j].name} overlap`);
   const nl = m.tickets.filter((t) => t.long).length, nn = m.tickets.length - nl;
@@ -310,7 +381,7 @@ function extract() {
   const rows = [];
   for (const p of dump) {
     if (!keepCodes.has(p.fcode) || p.pop < 30000) continue;
-    if (!MAPS.some((m) => inMap(m, p))) continue;
+    if (!MAPS.some((m) => !m.picks && inMap(m, p))) continue;
     if (!/^[A-Za-z .'-]+$/.test(p.name) || p.name.length > 11) continue;
     rows.push([p.name, p.lat.toFixed(4), p.lon.toFixed(4), p.cc, p.pop]);
   }
@@ -320,17 +391,45 @@ function extract() {
     rows.map((r) => r.join('\t')).join('\n') + '\n');
   console.log(`wrote ${rows.length} places`);
 }
+/* a picked map's towns can be small (a desert junction of a few thousand people), so they come from GeoNames
+ * cities1000, by name and state: data/places-picked.tsv, committed like places.tsv */
+const PICKED = join(GAME, 'data', 'places-picked.tsv');
+function extractPicks() {
+  const dir = join(ROOT, 'out', 'geonames-cache'), zip = join(dir, 'cities1000.zip');
+  if (!existsSync(zip)) { mkdirSync(dir, { recursive: true }); execFileSync('curl', ['-sfL', '-o', zip, 'https://download.geonames.org/export/dump/cities1000.zip']); }
+  const sha = createHash('sha256').update(readFileSync(zip)).digest('hex');
+  const txt = execFileSync('unzip', ['-p', zip, 'cities1000.txt'], { maxBuffer: 1 << 28 }).toString('utf8');
+  const best = new Map();
+  for (const line of txt.split('\n')) {
+    const f = line.split('\t');
+    if (f.length < 15 || f[8] !== 'US' || !/^PPL/.test(f[7])) continue;
+    const key = `${f[2]}|${f[10]}`, pop = +f[14];
+    if (!best.has(key) || best.get(key).pop < pop) best.set(key, { name: f[2], st: f[10], lat: +f[4], lon: +f[5], pop });
+  }
+  const rows = [];
+  for (const m of MAPS.filter((x) => x.picks))
+    for (const [, gname, st] of m.picks) {
+      const p = best.get(`${gname}|${st}`);
+      if (!p) throw new Error(`${m.key}: no ${gname} in ${st} in cities1000`);
+      if (!rows.some((r) => r[0] === gname && r[3] === `US-${st}`)) rows.push([gname, p.lat.toFixed(4), p.lon.toFixed(4), `US-${st}`, p.pop]);
+    }
+  writeFileSync(PICKED, '# name\tlat\tlon\tcountry-state\tpopulation: from GeoNames cities1000 (CC BY 4.0, geonames.org), the towns the picked maps name; cities1000.zip sha256 ' + sha + '\n' +
+    rows.map((r) => r.join('\t')).join('\n') + '\n');
+  console.log(`wrote ${rows.length} picked places`);
+}
+const readPlaces = (file) => readFileSync(file, 'utf8').split('\n').filter((l) => l && !l.startsWith('#')).map((l) => { const [name, lat, lon, cc, pop] = l.split('\t'); return { name, lat: +lat, lon: +lon, cc, pop: +pop }; });
 export function buildAll() {
-  const places = readFileSync(PLACES, 'utf8').split('\n').filter((l) => l && !l.startsWith('#')).map((l) => { const [name, lat, lon, cc, pop] = l.split('\t'); return { name, lat: +lat, lon: +lon, cc, pop: +pop }; });
+  const places = readPlaces(PLACES), picked = readPlaces(PICKED);
   const land = landRings(loadData('land50'));
   const ranges = landRings(loadData('regions50'), (f) => /Range\/mtn/.test(f.properties.FEATURECLA || f.properties.featurecla || ''));
-  return MAPS.map((m) => makeMap(m, places, land, ranges));
+  return MAPS.map((m) => makeMap(m, places, land, ranges, picked));
 }
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
   const arg = process.argv[2];
   if (arg === '--extract') { extract(); process.exit(0); }
+  if (arg === '--extract-picks') { extractPicks(); process.exit(0); }
   const HDR = join(GAME, 'src', 'lampline_maps.h'), JSONF = join(GAME, 'data', 'maps.json');
   if (arg === '--control') { /* the first map with one route moved to cross another must fail the check */
     const maps = buildAll();
@@ -341,6 +440,14 @@ if (isMain) {
     const p = checkMap(m);
     if (!p.length) { console.log('control NOT caught: a route across the map passed'); process.exit(1); }
     console.log(`control caught: ${p[0]}`);
+    /* and a picked map with a route laid straight past a third city's dot must fail too */
+    const sw = maps.find((x) => x.key === 'southwest');
+    const r2 = sw.routes.find((x) => x.twin < 0 && x.len >= 4), mid = sw.cities.findIndex((c, k) => k !== r2.a && k !== r2.b);
+    const c = sw.cities[mid], A = sw.cities[r2.a], B = sw.cities[r2.b];
+    sw.cities[mid] = { ...c, x: (A.x + B.x) / 2 + 0.3, z: (A.z + B.z) / 2 };
+    const p2 = checkMap(sw).filter((x) => /runs past/.test(x));
+    if (!p2.length) { console.log('control NOT caught: a route past a city passed'); process.exit(1); }
+    console.log(`control caught: ${p2[0]}`);
     process.exit(0);
   }
   const maps = buildAll();

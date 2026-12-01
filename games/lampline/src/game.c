@@ -116,9 +116,12 @@ static void build_targets(tg_game *g) {
   g->ntargets = 0;
   int keep = 0;
   if (g->mode == UI_SETUP) {
+    /* the maps in two rows: three and three, or four over three (a wider step for the four) */
+    int first = LL_NMAPS > 6 ? LL_NMAPS - 3 : 3;
     for (int m = 0; m < LL_NMAPS; m++) {
-      int row = m / 3, col = m % 3;
-      add_target(g, (tg_target){ TG_SETUP, m, SU_MAP, BK_MOVE_NONE, { ((float)col - 1.0f) * 6.4f, 1.0f, -3.4f + 1.5f * (float)row } });
+      int row = m < first ? 0 : 1, col = row ? m - first : m, in_row = row ? LL_NMAPS - first : first;
+      float step = in_row > 3 ? 7.1f : 6.4f, x = ((float)col - (float)(in_row - 1) * 0.5f) * step;
+      add_target(g, (tg_target){ TG_SETUP, m, SU_MAP, BK_MOVE_NONE, { x, 1.0f, -3.4f + 1.5f * (float)row } });
     }
     if (g->seats == 1) {
       for (int r = 1; r <= 3; r++) add_target(g, (tg_target){ TG_SETUP, r, SU_RIVALS, BK_MOVE_NONE, { ((float)r - 2.0f) * 6.4f, 1.0f, 0.4f } });

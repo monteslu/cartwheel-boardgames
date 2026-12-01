@@ -1,11 +1,11 @@
-# lampline (title: Lampline): rail companies race to join real cities, every card and ticket face up (six maps).
+# lampline (title: Lampline): rail companies race to join real cities, every card and ticket face up (seven maps).
 #   lampline              the game
 #   lampline_auto         the self-playing cart (four Normal CPUs, short beats; cart-smoke runs it)
 #   lampline_test_rules   the rules, full games and their controls, headless (native only; tests/lampline-rules.mjs)
 #   lampline_cpu_bench    CPU levels against each other over seeded games: win rates (native only)
 set(LAMPLINE_RULES src/rules.c src/cpu.c)
 set(LAMPLINE_SRC src/main.c src/game.c src/view.c src/tips.c ${LAMPLINE_RULES})
-set(LAMPLINE_META TITLE "Lampline" DESCRIPTION "Lay rail between real cities on six maps, from Europe to the Ganges. Every hand and ticket lies face up: race rivals for routes, block or build a station around a block, and join your tickets before the trains run out. Two to four players, CPUs at three levels." AUTHOR "Luis Montes")
+set(LAMPLINE_META TITLE "Lampline" DESCRIPTION "Lay rail between real cities on seven maps, from Europe to the Ganges and the desert Southwest. Every hand and ticket lies face up: race rivals for routes, block or build a station around a block, and join your tickets before the trains run out. Two to four players, CPUs at three levels." AUTHOR "Luis Montes")
 set(LAMPLINE_ASSETS ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets)
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/art/art.json)
   list(APPEND LAMPLINE_ASSETS ART ${CMAKE_CURRENT_SOURCE_DIR}/art)

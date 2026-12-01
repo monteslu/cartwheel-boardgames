@@ -2,7 +2,9 @@
 // (games/common/boardkit/bk_contrast.h): 4.5:1 against what it sits on, 3:1 for large text (42 px and up at 1080
 // lines: 24 CSS px at the couch).
 //
-//   node tests/contrast.mjs [game ...] [--gpu gl|webgpu] [--frames 600,1800] [--out out/contrast] [--carts DIR] [--expect-fail]
+//   node tests/contrast.mjs [game ...] [--gpu gl|webgpu] [--frames 600,1800] [--out out/contrast] [--carts DIR] [--env K=V,...] [--app APP] [--expect-fail]
+//   (--env: more test switches for the run, with --app the game's own cart, whose menu reads them before its match
+//   starts: --app lampline --env LAMPLINE_MAP=6,LAMPLINE_FAST=1 measures one of a game's maps)
 //   node tests/contrast.mjs --selftest      (the self-test alone: no GPU)
 //
 // Each game's self-playing cart (<game>_auto, else the game's cart) runs with four CPU seats where the game takes
@@ -24,7 +26,7 @@ import { hex, measureFrame, measureText, measureScene, sceneControls, TEXT_CONTR
 import { readImage } from '../deps/cartwheel-engine/tools/lib/png.mjs';
 
 const argv = process.argv.slice(2);
-const VALUED = new Set(['--gpu', '--frames', '--out', '--carts']);
+const VALUED = new Set(['--gpu', '--frames', '--out', '--carts', '--env', '--app']);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const GPU = opt('--gpu', 'gl');
 const FRAMES = opt('--frames', '600,1800').split(',').map(Number);
@@ -105,7 +107,7 @@ function decodeField(v) {
 let failedGames = 0;
 const summary = [];
 for (const game of games.length ? games : ALL) {
-  const app = existsSync(cartPath(`${game}_auto`)) ? `${game}_auto` : game;
+  const app = opt('--app', existsSync(cartPath(`${game}_auto`)) ? `${game}_auto` : game);
   const found = new Map();
   let judged = 0, hidden = 0, minRatio = Infinity, minAt = '', faces = null;
   const scenes = [], sceneBroken = [];
@@ -113,7 +115,8 @@ for (const game of games.length ? games : ALL) {
   try {
     h = await openCart(app, { gpu: GPU, tag: `contrast-${game}` });
     const seats = seatsFor(game);
-    await h.command(`env BK_CONTRAST_AUDIT=1${seats ? ' ' + seats : ''}`);
+    const extra = opt('--env', '').split(',').filter(Boolean).join(' ');
+    await h.command(`env BK_CONTRAST_AUDIT=1${seats ? ' ' + seats : ''}${extra ? ' ' + extra : ''}`);
     for (const f of FRAMES) {
       if (f > h.frame) await h.step(f - h.frame);
       const png = join(OUT, `${GPU}-${game}-f${f}.png`);
