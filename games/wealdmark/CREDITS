@@ -5,7 +5,10 @@ Inspired by Carcassonne.
 Design, code and art: Luis Montes. Every tile's painted top, the oak table, and everything that stands on the tiles
 (town walls and houses, chapels, wells, banners, trees, sheep, hay) are drawn by the game's own code in
 games/wealdmark/src/art.c, from the same shapes the rules score (src/tiles.c). The sounds are synthesised in
-src/view.c. The launcher art is captured from the game by games/wealdmark/tools/make-art.sh.
+src/view.c.
+The wardens are our own models, made in Blender for this game and part of this repository under its MIT licence: the
+source is games/wealdmark/models/wardens.blend and the game draws the export games/wealdmark/assets/models/wardens.glb.
+No third-party models are used. The launcher art is captured from the game by games/wealdmark/tools/make-art.sh.
 
 Built with cartwheel-engine and three.c (MIT; three.js is MIT, Copyright 2010-2026 three.js authors).
 The board-game kit (games/common/boardkit) is part of this repository (MIT).

@@ -29,3 +29,24 @@ physical+trans+shadow+cc+l2001+s100
 physical+trans+shadow+cc+l2001+s100+xplain
 physical+vcol+trans+l2001
 physical+vcol+trans+l2001+xplain
+basic+map+trans+instbig
+basic+map+trans+instbig+icol
+physical+instbig+shadow+bs+icol+l2001+s100
+physical+instbig+shadow+bs+icol+l2001+s100+xplain
+physical+instbig+shadow+bs+l2001+s100
+physical+map+rep+instbig+shadow+icol+l2001+s100
+physical+map+rep+instbig+shadow+icol+l2001+s100+xplain
+physical+map+rep+instbig+shadow+l2001+s100
+physical+trans+l2001
+physical+trans+l2001+xplain
+# closure (tools/programs.mjs): 4 state(s), the surveyed materials in the environments surveyed for their class
+physical+instbig+shadow+bs+l2001+s100+xplain
+physical+map+rep+instbig+shadow+l2001+s100+xplain
+physical+trans+shadow+l2001+s100
+physical+trans+shadow+l2001+s100+xplain
+basic+instbig+bs+icol
+basic+instbig+icol
+physical+instbig+shadow+icol+cc+l2001+s100
+basic+instbig+bs
+# closure (tools/programs.mjs): 1 state(s), the surveyed materials in the environments surveyed for their class
+physical+instbig+shadow+icol+cc+l2001+s100+xplain

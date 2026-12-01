@@ -9,6 +9,12 @@
 #include "game.h"
 
 void view_init(cw_tree *t);
+/* a seat's colour (the HUD's and the wardens'; Wealdmark's own palette, see view.c) */
+cw_color wm_seat_color(int seat);
+/* the lineup (test switch WEALDMARK_LINEUP=<seat 1..4>, read by main.c): every tile kind in a block, that seat's warden
+ * on each segment, at the table camera, in place of the match's view. Its debug fields (wealdmark.lineup_*) say where
+ * each warden is on the canvas. Returns false when the switch is off */
+bool view_lineup(float dt);
 /* a new match on the table */
 void view_start(const mg_game *g);
 /* per rendered frame: follow the match, animate (dt seconds) */

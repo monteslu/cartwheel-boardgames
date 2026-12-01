@@ -10,10 +10,12 @@
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/audio.h"
+#include "cartwheel/debug.h"
 #include "cartwheel/pick3d.h"
 #include "cartwheel/platform.h"
 #include "cartwheel/prompt.h"
 #include "cartwheel/render3d.h"
+#include "cartwheel/resource.h"
 #include "cartwheel/shell.h"
 #include "cartwheel/ui.h"
 #include "three.h"
@@ -28,11 +30,24 @@ typedef struct tile_view {
   bool live;
 } tile_view;
 
+/* the wardens' two poses: standing (lanes, towns, chapels) and lying on its back (a meadow) */
+enum { POSE_STAND = 0, POSE_LIE, POSES };
+#define FIG_CAP 160 /* instances a pose: the table's 28, or the lineup's every segment of every kind */
+#define LINEUP_CAP FIG_CAP
+
+/* one warden drawn this frame */
+typedef struct fig_inst {
+  t3_vec3 at;      /* its foot on the land */
+  float yaw, scale;
+  int seat, pose;
+  bool settled;    /* standing still on a tile that has landed (the grounding check reads these) */
+} fig_inst;
+
 /* a warden figure: at home (hidden), stepping down onto a tile, standing, or going home */
 enum { FIG_HOME = 0, FIG_DROP, FIG_STAND, FIG_LEAVE };
 typedef struct fig_view {
-  cw_node node;
   int mode;
+  int pose;     /* POSE_STAND, or POSE_LIE on a meadow */
   int tile, seg;
   float t;
   t3_vec3 at;
@@ -43,14 +58,27 @@ static struct {
   cw_node world, camera, logic, sun, root;
   t3_material *top_mat[WM_KINDS];
   cw_texture top2d[WM_KINDS];
-  t3_material *side_mat, *prop_mat, *warden_mat[BK_MAX_SEATS];
-  t3_geometry *top_geo, *side_geo, *warden_geo;
+  t3_material *side_mat, *prop_mat;
+  t3_geometry *top_geo, *side_geo;
+  /* the wardens (models/wardens.glb): instanced, a mesh a pose for the bodies and one for their dark outlines (the
+   * shell's back faces), and one for the soft shadows under them */
+  t3_geometry *fig_geo[POSES], *rim_geo[POSES], *old_geo;
+  t3_instanced_mesh *fig_im[POSES], *rim_im[POSES], *blob_im;
+  t3_material *fig_mat, *old_mat, *mask_mat, *mask_rim_mat, *rim_mat, *blob_mat, *ghost_mat[BK_MAX_SEATS];
+  fig_inst figs[FIG_CAP];
+  int nfigs, mode_now;
+  float lift;
+  /* the lineup (WEALDMARK_LINEUP=<seat 1..4>): every tile kind, a warden on each of its segments */
+  int lineup;
+  wm_state lineup_state;
+  int32_t lineup_n, lineup_kind[LINEUP_CAP], lineup_type[LINEUP_CAP], lineup_box[LINEUP_CAP * 4], canvas[2];
+  int32_t grounded_checked, ground_gap_um, floating, fig_tris[POSES];
   tile_view tile[WM_TILE_TOTAL];
   cw_node ghost;
   int ghost_kind, ghost_seed;
   int ghosts_shown;
   fig_view fig[BK_MAX_SEATS][WM_WARDENS];
-  cw_node ghost_fig[BK_MAX_SEATS];
+  cw_node ghost_fig[BK_MAX_SEATS][POSES];
   wm_state prev;
   bool have_prev;
   struct { t3_vec3 at; int value; cw_color col; float age; bool live; } pop[24]; /* score popups, anchored on the land */
@@ -86,6 +114,14 @@ static t3_material *physical(uint32_t rgb, float rough, float metal) {
   m->metalness = metal;
   return m;
 }
+
+/* Wealdmark's seat colours (the HUD's and the wardens'): saturated and bright enough to stand off green meadow, brown
+ * lanes and grey towns, and apart from each other under the common colour blindnesses (tests/wealdmark-pawns.mjs
+ * measures both): scarlet, cornflower blue, rose, sunflower. The kit's palette (bk_seat_color) put its green on the
+ * meadow's green and its red and green together for a red-green blind eye; a mint in its place still sat too near the
+ * meadow once lit. */
+static const uint32_t SEAT_RGB[BK_MAX_SEATS] = { 0xe0301e, 0x2f6ff0, 0xff7ad0, 0xffd21a };
+cw_color wm_seat_color(int seat) { return cw_hex(SEAT_RGB[((seat % 4) + 4) % 4] << 8 | 0xff); }
 
 static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 static float ease(float t) { t = clampf(t, 0, 1); return t * t * (3 - 2 * t); }
@@ -166,9 +202,226 @@ static void pop_add(t3_vec3 at, int value, cw_color col) {
 
 static uint32_t tile_seed(int t, int k) { return (uint32_t)t * 7919u + (uint32_t)k * 104729u + 17u; }
 
+/* ── the wardens ─────────────────────────────────────────────────────── */
+
+/* The figures are modelled in Blender (models/wardens.blend) and drawn from assets/models/wardens.glb: a chunky cut-wood
+ * figure (a hooded head, broad shoulders, short arms, feet planted apart), bevelled all round, in two poses, standing and
+ * lying on its back (a farmer in a meadow), each with a shell a hair outside it whose back faces draw a thin dark
+ * outline, so a warden never melts into a tile of its own tone. Painted in the seat's colour over light grain, matte,
+ * with a soft round shadow under it. One instanced mesh a pose for the bodies, one for the outlines, one for all the
+ * shadows: a handful of draws however many wardens stand. */
+static const char *const FIG_NAMES[POSES] = { "warden_stand", "warden_lie" };
+static const char *const RIM_NAMES[POSES] = { "warden_stand_rim", "warden_lie_rim" };
+
+static void take_fig(t3_object *o, void *user) {
+  (void)user;
+  if (o->type != T3_MESH) return;
+  const char *name = NULL;
+  for (t3_object *p = o; p && !name; p = p->parent)
+    for (int k = 0; k < POSES && !name; k++)
+      if (p->name && (strcmp(p->name, FIG_NAMES[k]) == 0 || strcmp(p->name, RIM_NAMES[k]) == 0)) name = p->name;
+  if (!name) CW_FATAL("wealdmark: wardens.glb has a mesh '%s' that is no warden part", o->name ? o->name : "?");
+  t3_geometry *g = ((t3_mesh *)o)->geometry;
+  for (int k = 0; k < POSES; k++) {
+    t3_geometry **slot = strcmp(name, FIG_NAMES[k]) == 0 ? &V.fig_geo[k] : strcmp(name, RIM_NAMES[k]) == 0 ? &V.rim_geo[k] : NULL;
+    if (!slot) continue;
+    if (*slot) CW_FATAL("wealdmark: wardens.glb has two %s meshes", name);
+    t3_retain(g);
+    if (!g->has_bounding_box) t3_geometry_compute_bounding_box(g);
+    *slot = g;
+  }
+}
+
+static t3_color lin_color(cw_color c) {
+  float v[3] = { c.r, c.g, c.b };
+  for (int i = 0; i < 3; i++) v[i] = v[i] <= 0.04045f ? v[i] / 12.92f : powf((v[i] + 0.055f) / 1.055f, 2.4f);
+  return (t3_color){ v[0], v[1], v[2] };
+}
+
+static t3_instanced_mesh *fig_mesh(const char *name, t3_geometry *g, t3_material *m, bool cast) {
+  t3_instanced_mesh *im = t3_instanced_mesh_new(g, m, FIG_CAP);
+  im->count = 0;
+  im->mesh.base.cast_shadow = cast;
+  im->mesh.base.receive_shadow = true;
+  im->mesh.base.frustum_culled = false; /* the instances move every frame: never culled as a whole */
+  cw_node n = cw_node_new("MeshInstance3D", name);
+  cw_node_add_child(V.root, n);
+  if (!cw_mesh3d_set_procedural(n, &im->mesh)) CW_FATAL("wealdmark: could not attach the %s instances", name);
+  t3_release(im); /* the node holds it */
+  return im;
+}
+
+static void build_wardens(void) {
+  cw_res r = cw_res_load("models/wardens.glb", CW_RES_GLTF);
+  const cw_gltf *gl = cw_res_gltf(r);
+  if (!gl) CW_FATAL("wealdmark: models/wardens.glb did not load");
+  t3_object_traverse(gl->gltf->scene, take_fig, NULL);
+  for (int k = 0; k < POSES; k++) {
+    if (!V.fig_geo[k] || !V.rim_geo[k]) CW_FATAL("wealdmark: wardens.glb lacks %s or its outline", FIG_NAMES[k]);
+    if (!V.fig_geo[k]->attributes[T3_ATTR_UV]) CW_FATAL("wealdmark: wardens.glb: %s has no uvs (the grain)", FIG_NAMES[k]);
+    t3_attribute *ix = V.fig_geo[k]->index;
+    V.fig_tris[k] = (ix ? ix->count : V.fig_geo[k]->attributes[T3_ATTR_POSITION]->count) / 3;
+  }
+  /* painted wood: white under the instance's seat colour, light grain, matte */
+  uint8_t *px = malloc(128 * 128 * 4);
+  art_grain(128, px);
+  t3_texture *grain = t3_texture_new(128, 128, px);
+  grain->wrap_s = grain->wrap_t = T3_REPEAT;
+  V.fig_mat = physical(0xffffff, 0.66f, 0);
+  t3_material_set_map(V.fig_mat, grain);
+  t3_release(grain);
+  V.rim_mat = physical(0x1a120c, 0.95f, 0);
+  V.rim_mat->side = T3_BACK_SIDE;
+  art_blob(64, px);
+  t3_texture *blob = t3_texture_new(64, 64, px);
+  free(px);
+  V.blob_mat = t3_mesh_basic_material_new(0x000000);
+  t3_material_set_map(V.blob_mat, blob);
+  t3_release(blob);
+  V.blob_mat->transparent = true;
+  V.blob_mat->opacity = 0.5f;
+  V.blob_mat->depth_write = false;
+  /* the controls' looks: the old figure as it was (WEALDMARK_TEST_OLD_PAWNS), and a flat magenta silhouette
+   * (WEALDMARK_TEST_MASK) that tells the check which pixels are a warden */
+  V.old_mat = physical(0xffffff, 0.5f, 0);
+  V.old_mat->clearcoat = 0.35f;
+  V.old_mat->clearcoat_roughness = 0.4f;
+  V.mask_mat = t3_mesh_basic_material_new(0xff00ff);
+  V.mask_mat->tone_mapped = false;
+  V.mask_mat->fog = false;
+  V.mask_rim_mat = t3_material_clone(V.mask_mat);
+  V.mask_rim_mat->side = T3_BACK_SIDE;
+  V.old_geo = art_warden();
+  for (int k = 0; k < POSES; k++) {
+    V.fig_im[k] = fig_mesh(FIG_NAMES[k], V.fig_geo[k], V.fig_mat, true);
+    V.rim_im[k] = fig_mesh(RIM_NAMES[k], V.rim_geo[k], V.rim_mat, false);
+  }
+  t3_geometry *plane = t3_plane_geometry_new(1, 1, 1, 1);
+  V.blob_im = fig_mesh("warden_shadows", plane, V.blob_mat, false);
+  V.blob_im->mesh.base.receive_shadow = false;
+  t3_release(plane);
+  /* ghosts (the spot a person's choice would stand on): one a seat and pose */
+  for (int s = 0; s < BK_MAX_SEATS; s++) {
+    V.ghost_mat[s] = physical(0xffffff, 0.66f, 0);
+    V.ghost_mat[s]->color = lin_color(wm_seat_color(s));
+    for (int k = 0; k < POSES; k++) {
+      V.ghost_fig[s][k] = mesh_node(V.root, "GhostWarden", V.fig_geo[k], V.ghost_mat[s], false, false);
+      if (bk_ghost_set(V.ghost_fig[s][k], 0.8f) != 1) CW_FATAL("wealdmark: the ghost warden has not its one mesh");
+      show(V.ghost_fig[s][k], false);
+    }
+  }
+}
+
+static void use_material(t3_mesh *m, t3_material *mat) {
+  if (m->materials[0] == mat) return;
+  t3_retain(mat);
+  t3_release(m->materials[0]);
+  m->materials[0] = mat;
+}
+
+static void use_geometry(t3_mesh *m, t3_geometry *g) {
+  if (m->geometry == g) return;
+  t3_retain(g);
+  t3_release(m->geometry);
+  m->geometry = g;
+}
+
+/* the test switches, bits: OLD the old figures (WEALDMARK_TEST_OLD_PAWNS=1), MASK flat magenta silhouettes
+ * (WEALDMARK_TEST_MASK=1), NONE no wardens at all (WEALDMARK_TEST_NO_PAWNS=1); WEALDMARK_TEST_LIFT=<tiles> lifts them */
+enum { FIG_OLD = 1, FIG_MASK = 2, FIG_NONE = 4 };
+static bool on_env(const char *name) {
+  const char *e = cw_test_env(name);
+  return e && *e == '1';
+}
+static int fig_mode(void) {
+  const char *e = cw_test_env("WEALDMARK_TEST_LIFT");
+  V.lift = e && *e ? (float)atof(e) : 0;
+  return (on_env("WEALDMARK_TEST_OLD_PAWNS") ? FIG_OLD : 0) | (on_env("WEALDMARK_TEST_MASK") ? FIG_MASK : 0) |
+         (on_env("WEALDMARK_TEST_NO_PAWNS") ? FIG_NONE : 0);
+}
+
+/* the instances of V.figs: matrices, colours, the shadows; and the grounding measurement */
+static void draw_figs(void) {
+  int mode = fig_mode();
+  if (mode != V.mode_now) {
+    V.mode_now = mode;
+    for (int k = 0; k < POSES; k++) {
+      use_material(&V.fig_im[k]->mesh, mode & FIG_MASK ? V.mask_mat : mode & FIG_OLD ? V.old_mat : V.fig_mat);
+      use_geometry(&V.fig_im[k]->mesh, mode & FIG_OLD ? V.old_geo : V.fig_geo[k]);
+      use_material(&V.rim_im[k]->mesh, mode & FIG_MASK ? V.mask_rim_mat : V.rim_mat);
+      V.fig_im[k]->mesh.base.cast_shadow = !(mode & FIG_MASK);
+    }
+  }
+  float tile_top = V.top_geo->bounding_box.max.y;
+  int n[POSES] = { 0 }, nb = 0;
+  int32_t worst = 0, floating = 0, checked = 0;
+  for (int i = 0; i < V.nfigs && !(mode & FIG_NONE); i++) {
+    const fig_inst *f = &V.figs[i];
+    int k = f->pose;
+    t3_mat4 m;
+    bool old = mode & FIG_OLD;
+    float sc = old ? 2.0f * f->scale : f->scale;
+    t3_vec3 at = { f->at.x, f->at.y + V.lift, f->at.z };
+    t3_mat4_compose(&m, at, yaw_q(old ? 0.4f * (float)(i % WM_WARDENS) : f->yaw), (t3_vec3){ sc, sc, sc });
+    int j = n[k]++;
+    t3_instanced_mesh_set_matrix_at(V.fig_im[k], j, &m);
+    cw_color oc = bk_seat_color(f->seat); /* the old figures took the kit's colours as they were */
+    t3_color col = mode & FIG_MASK ? (t3_color){ 1, 1, 1 } : old ? (t3_color){ oc.r, oc.g, oc.b } : lin_color(wm_seat_color(f->seat));
+    t3_instanced_mesh_set_color_at(V.fig_im[k], j, col);
+    if (!old) {
+      t3_instanced_mesh_set_matrix_at(V.rim_im[k], j, &m);
+      t3_instanced_mesh_set_color_at(V.rim_im[k], j, (t3_color){ 1, 1, 1 });
+    }
+    if (!old && !(mode & FIG_MASK)) { /* the soft shadow: a disc under a standing figure, a longer one under a lying one */
+      t3_mat4 b;
+      t3_quat q = t3_quat_multiply(yaw_q(f->yaw), t3_quat_from_axis_angle((t3_vec3){ 1, 0, 0 }, -1.5707963f));
+      float bw = (k == POSE_LIE ? 0.36f : 0.34f) * f->scale, bh = (k == POSE_LIE ? 0.42f : 0.24f) * f->scale;
+      t3_mat4_compose(&b, (t3_vec3){ f->at.x, tile_top + 0.003f, f->at.z }, q, (t3_vec3){ bw, bh, 1 });
+      t3_instanced_mesh_set_matrix_at(V.blob_im, nb, &b);
+      t3_instanced_mesh_set_color_at(V.blob_im, nb++, (t3_color){ 1, 1, 1 });
+    }
+    if (f->settled) { /* how far the figure's lowest point is off the tile's top, in millionths of a tile */
+      const t3_geometry *g = V.fig_im[k]->mesh.geometry;
+      float low = 1e9f;
+      for (int c = 0; c < 8; c++) {
+        t3_vec3 p = { c & 1 ? g->bounding_box.max.x : g->bounding_box.min.x, c & 2 ? g->bounding_box.max.y : g->bounding_box.min.y,
+                      c & 4 ? g->bounding_box.max.z : g->bounding_box.min.z };
+        p = t3_vec3_apply_mat4(p, &m);
+        if (p.y < low) low = p.y;
+      }
+      int32_t gap = (int32_t)lroundf((low - tile_top) * 1e6f);
+      if (abs(gap) > abs(worst)) worst = gap;
+      floating += gap > 2000; /* above a five-hundredth of a tile: floating */
+      checked++;
+    }
+  }
+  for (int k = 0; k < POSES; k++) {
+    V.fig_im[k]->count = n[k];
+    V.rim_im[k]->count = mode & FIG_OLD ? 0 : n[k];
+    for (t3_instanced_mesh *im = V.fig_im[k];; im = V.rim_im[k]) {
+      im->instance_matrix->version++;
+      if (im->instance_color) im->instance_color->version++;
+      if (im == V.rim_im[k]) break;
+    }
+  }
+  V.blob_im->count = nb;
+  V.blob_im->instance_matrix->version++;
+  if (V.blob_im->instance_color) V.blob_im->instance_color->version++;
+  V.grounded_checked = checked, V.ground_gap_um = worst, V.floating = floating;
+}
+
 void view_init(cw_tree *t) {
   memset(&V, 0, sizeof V);
   wm_tiles_init();
+  cw_debug_i32("wealdmark.lineup_n", &V.lineup_n);
+  cw_debug_field("wealdmark.lineup_kind", V.lineup_kind, CW_DBG_I32, LINEUP_CAP);
+  cw_debug_field("wealdmark.lineup_type", V.lineup_type, CW_DBG_I32, LINEUP_CAP);
+  cw_debug_field("wealdmark.lineup_box", V.lineup_box, CW_DBG_I32, LINEUP_CAP * 4);
+  cw_debug_field("wealdmark.canvas", V.canvas, CW_DBG_I32, 2);
+  cw_debug_i32("wealdmark.grounded_checked", &V.grounded_checked);
+  cw_debug_i32("wealdmark.ground_gap_um", &V.ground_gap_um);
+  cw_debug_i32("wealdmark.floating", &V.floating);
+  cw_debug_field("wealdmark.fig_tris", V.fig_tris, CW_DBG_I32, POSES);
   V.tree = t;
   V.world = cw_node_get(cw_tree_root(t), "World");
   if (!cw_node_valid(V.world)) V.world = cw_tree_root(t);
@@ -217,29 +470,13 @@ void view_init(cw_tree *t) {
   }
   free(px);
   art_slab(HALF, MG_TILE_H, &V.top_geo, &V.side_geo);
+  if (!V.top_geo->has_bounding_box) t3_geometry_compute_bounding_box(V.top_geo);
   V.side_mat = physical(0xffffff, 0.95f, 0);
   V.side_mat->vertex_colors = true;
   V.prop_mat = physical(0xffffff, 0.86f, 0);
   V.prop_mat->vertex_colors = true;
 
-  /* wardens: painted wood in each seat's colour */
-  V.warden_geo = art_warden();
-  for (int s = 0; s < BK_MAX_SEATS; s++) {
-    cw_color c = bk_seat_color(s);
-    V.warden_mat[s] = physical(0xffffff, 0.5f, 0);
-    V.warden_mat[s]->color = (t3_color){ c.r, c.g, c.b };
-    V.warden_mat[s]->clearcoat = 0.35f;
-    V.warden_mat[s]->clearcoat_roughness = 0.4f;
-    for (int i = 0; i < WM_WARDENS; i++) {
-      V.fig[s][i].node = mesh_node(V.root, "Warden", V.warden_geo, V.warden_mat[s], true, true);
-      cw_node3d_set_scale(V.fig[s][i].node, (t3_vec3){ 2.0f, 2.0f, 2.0f });
-      show(V.fig[s][i].node, false);
-    }
-    V.ghost_fig[s] = mesh_node(V.root, "GhostWarden", V.warden_geo, V.warden_mat[s], false, false);
-    cw_node3d_set_scale(V.ghost_fig[s], (t3_vec3){ 2.0f, 2.0f, 2.0f });
-    if (bk_ghost_set(V.ghost_fig[s], 0.8f) != 1) CW_FATAL("wealdmark: the ghost warden has not its one mesh");
-    show(V.ghost_fig[s], false);
-  }
+  build_wardens();
   V.ghost_kind = -1;
   V.snd_thunk = synth(0);
   V.snd_click = synth(1);
@@ -255,10 +492,8 @@ static void clear_tiles(void) {
     memset(&V.tile[i], 0, sizeof V.tile[i]);
   }
   for (int s = 0; s < BK_MAX_SEATS; s++)
-    for (int i = 0; i < WM_WARDENS; i++) {
-      V.fig[s][i].mode = FIG_HOME;
-      show(V.fig[s][i].node, false);
-    }
+    for (int i = 0; i < WM_WARDENS; i++) V.fig[s][i].mode = FIG_HOME;
+  V.nfigs = 0;
 }
 
 /* tile views follow the tiles laid: new ones drop in, taken-back ones go */
@@ -317,7 +552,7 @@ static void follow_wardens(const mg_game *g, const wm_state *s, bool animate) {
     for (int i = 0; i < WM_WARDENS; i++) {
       fig_view *f = &V.fig[o][i];
       if (used[o][i] || (f->mode != FIG_STAND && f->mode != FIG_DROP)) continue;
-      if (!animate || f->tile >= s->nplaced || !V.have_prev) { f->mode = FIG_HOME; show(f->node, false); continue; }
+      if (!animate || f->tile >= s->nplaced || !V.have_prev) { f->mode = FIG_HOME; continue; }
       f->mode = FIG_LEAVE, f->t = 0;
       scored_any = true;
       wm_feature ft;
@@ -334,7 +569,7 @@ static void follow_wardens(const mg_game *g, const wm_state *s, bool animate) {
       }
       if (dup) continue;
       accounted[o] += ft.value;
-      pop_add((t3_vec3){ f->at.x, f->at.y + 0.45f, f->at.z }, ft.value, bk_seat_color(o));
+      pop_add((t3_vec3){ f->at.x, f->at.y + 0.45f, f->at.z }, ft.value, wm_seat_color(o));
     }
   /* points no standing figure carried (a warden laid on what its own tile finished): from the tile just laid */
   if (animate && V.have_prev && V.prev.last != 0xff)
@@ -342,7 +577,7 @@ static void follow_wardens(const mg_game *g, const wm_state *s, bool animate) {
       int left = s->score[o] - V.prev.score[o] - accounted[o];
       if (left <= 0) continue;
       t3_vec3 p = mg_table((float)V.prev.tx[V.prev.last] + 0.5f, (float)V.prev.ty[V.prev.last] + 0.5f, MG_TILE_H + 0.45f);
-      pop_add(p, left, bk_seat_color(o));
+      pop_add(p, left, wm_seat_color(o));
       scored_any = true;
     }
   if (scored_any) play(V.snd_chime, 0.5f, 1.0f);
@@ -357,24 +592,32 @@ static void follow_wardens(const mg_game *g, const wm_state *s, bool animate) {
       f->mode = animate ? FIG_DROP : FIG_STAND;
       f->t = 0;
       f->tile = s->wk[w], f->seg = s->ws[w];
+      f->pose = wm_tile_seg(s, f->tile, f->seg)->type == WM_SEG_MEADOW ? POSE_LIE : POSE_STAND;
       float x, y;
       wm_seg_point(s, f->tile, f->seg, &x, &y);
       f->at = mg_table(x, y, MG_TILE_H);
-      show(f->node, true);
       if (animate) play(V.snd_click, 0.7f, 1.0f);
       break;
     }
   }
 }
 
-static void pose_wardens(float dt) {
+/* the facing of warden i: a standing one toward the table camera, each a little turned (a flat figure seen edge on
+ * would vanish); a lying one across the view, head to the east or the west, so it reads as lying down */
+static float fig_yaw(int i, int pose) {
+  if (pose == POSE_LIE) return (i % 2 ? 1.5707963f : -1.5707963f) + 0.15f * (float)((i % 3) - 1);
+  return 0.2f * (float)((i % 3) - 1);
+}
+
+static void pose_wardens(const wm_state *s, float dt) {
   V.figs_shown = 0;
+  V.nfigs = 0;
   for (int o = 0; o < BK_MAX_SEATS; o++)
     for (int i = 0; i < WM_WARDENS; i++) {
       fig_view *f = &V.fig[o][i];
       if (f->mode == FIG_HOME) continue;
       f->t += dt;
-      float sc = 2.0f, lift = 0;
+      float sc = 1.0f, lift = 0;
       if (f->mode == FIG_DROP) {
         float u = f->t / 0.3f;
         lift = 0.5f * (1 - ease(u));
@@ -383,15 +626,16 @@ static void pose_wardens(float dt) {
       } else if (f->mode == FIG_LEAVE) {
         float u = f->t / 0.9f;
         lift = 0.9f * ease(u);
-        sc = 2.0f * (1 - ease((u - 0.4f) / 0.6f));
-        if (u >= 1) { f->mode = FIG_HOME; show(f->node, false); continue; }
+        sc = 1 - ease((u - 0.4f) / 0.6f);
+        if (u >= 1) { f->mode = FIG_HOME; continue; }
         V.moving++;
       }
       V.figs_shown++;
-      cw_node3d_set_position(f->node, (t3_vec3){ f->at.x, f->at.y + lift, f->at.z });
-      cw_node3d_set_scale(f->node, (t3_vec3){ sc, sc, sc });
-      cw_node3d_set_quaternion(f->node, yaw_q(0.4f * (float)i));
+      bool landed = s && f->tile < s->nplaced && V.tile[f->tile].live && V.tile[f->tile].drop >= 1;
+      V.figs[V.nfigs++] = (fig_inst){ { f->at.x, f->at.y + lift, f->at.z }, fig_yaw(i, f->pose), sc, o, f->pose,
+                                      f->mode == FIG_STAND && landed };
     }
+  draw_figs();
 }
 
 void view_start(const mg_game *g) {
@@ -447,15 +691,18 @@ static void ghost_follow(const mg_game *g, const wm_state *s) {
     }
   }
   int seg = mg_ghost_seg(g);
-  for (int o = 0; o < BK_MAX_SEATS; o++) {
-    bool vis = seg >= 0 && o == g->turn;
-    show(V.ghost_fig[o], vis);
-    if (!vis) continue;
-    float fx, fy;
-    wm_seg_point(s, s->last, seg, &fx, &fy);
-    cw_node3d_set_position(V.ghost_fig[o], mg_table(fx, fy, MG_TILE_H + 0.03f + 0.02f * sinf(V.time * 3)));
-    V.ghosts_shown++;
-  }
+  int gpose = seg >= 0 && s->last < s->nplaced && wm_tile_seg(s, s->last, seg)->type == WM_SEG_MEADOW ? POSE_LIE : POSE_STAND;
+  for (int o = 0; o < BK_MAX_SEATS; o++)
+    for (int p = 0; p < POSES; p++) {
+      bool vis = seg >= 0 && o == g->turn && p == gpose;
+      show(V.ghost_fig[o][p], vis);
+      if (!vis) continue;
+      float fx, fy;
+      wm_seg_point(s, s->last, seg, &fx, &fy);
+      cw_node3d_set_position(V.ghost_fig[o][p], mg_table(fx, fy, MG_TILE_H + 0.03f + 0.02f * sinf(V.time * 3)));
+      cw_node3d_set_quaternion(V.ghost_fig[o][p], yaw_q(fig_yaw(0, p)));
+      V.ghosts_shown++;
+    }
 }
 
 void view_frame(const mg_game *g, float dt) {
@@ -465,7 +712,7 @@ void view_frame(const mg_game *g, float dt) {
   pose_tiles(dt);
   /* the wardens change on a warden decision (or the game's end); remember the turn before for the deltas */
   follow_wardens(g, s, true);
-  pose_wardens(dt);
+  pose_wardens(s, dt);
   if (s->phase == WM_PHASE_WARDEN || s->phase == WM_PHASE_PLACE) V.prev = *s, V.have_prev = true;
   if (s->phase == WM_PHASE_PLACE && s->cur != V.last_draw_cur) play(V.snd_draw, 0.35f, 1.0f);
   V.last_draw_cur = s->phase == WM_PHASE_PLACE ? s->cur : -1;
@@ -621,7 +868,7 @@ static void draw_results(const mg_game *g, cw_vec2 sz) {
       if (s->score[order[j]] > s->score[order[i]]) { int t = order[i]; order[i] = order[j]; order[j] = t; }
   for (int k = 0; k < s->players; k++) {
     int p = order[k];
-    cw_r2d_circle((cw_vec2){ r.x + 46 * u, y + 15 * u }, 11 * u, 20, bk_seat_color(p));
+    cw_r2d_circle((cw_vec2){ r.x + 46 * u, y + 15 * u }, 11 * u, 20, wm_seat_color(p));
     snprintf(line, sizeof line, "%s%s", mg_seat_name(p), mg_seat_is_cpu(g, p) ? " (computer)" : "");
     put_text(line, (cw_vec2){ r.x + 68 * u, y }, (cw_text_style){ .size = 25 * u, .color = ink });
     for (int c = 0; c < 4; c++) {
@@ -653,7 +900,7 @@ static void draw_plates(const mg_game *g, const wm_state *s, float u0) {
   for (int p = 0; p < s->players; p++) {
     float u = u0 * A[p].scale, pw = A[p].r.w;
     bool turn = !g->over && p == g->turn;
-    cw_color sc = bk_seat_color(p);
+    cw_color sc = wm_seat_color(p);
     cw_rect r = whole((cw_rect){ A[p].r.x, A[p].r.y, A[p].r.w, A[p].r.h });
     cw_r2d_round_rect(r, 14 * u, 8, cw_rgba(0.07f, 0.06f, 0.04f, turn ? 0.92f : 0.78f));
     if (turn) cw_r2d_round_rect_lines(r, 14 * u, 3 * u, 8, sc);
@@ -730,7 +977,7 @@ static void draw_finish_preview(const wm_state *after, float u) {
     dark_chip(r, u);
     int k = 0;
     for (int s = 0; s < BK_MAX_SEATS; s++)
-      if (f[i].leaders >> s & 1) cw_r2d_rect(whole((cw_rect){ r.x + 8 * u + (float)k * 7 * u, r.y + 6 * u, 5 * u, 24 * u }), bk_seat_color(s)), k++;
+      if (f[i].leaders >> s & 1) cw_r2d_rect(whole((cw_rect){ r.x + 8 * u + (float)k * 7 * u, r.y + 6 * u, 5 * u, 24 * u }), wm_seat_color(s)), k++;
     text(line, (cw_vec2){ q.x + (float)k * 3 * u, r.y + 5 * u }, 24 * u, cw_rgba(1, 0.95f, 0.8f, 1), CW_ALIGN_CENTER);
   }
 }
@@ -761,7 +1008,7 @@ void view_hud(const mg_game *g, float dt) {
   char line[220];
   bool person = !mg_seat_is_cpu(g, g->turn);
   bool choosing = !mg_busy(g) && !g->over && !g->help;
-  cw_color sc = bk_seat_color(g->turn);
+  cw_color sc = wm_seat_color(g->turn);
   /* the lit squares: every spot the tile fits, the cursor's one bold */
   if (choosing && s->phase == WM_PHASE_PLACE) {
     int cur = mg_cursor_id(g);
@@ -914,14 +1161,78 @@ void view_attract(float dt) {
   }
   const wm_state *s = &V.attract_state;
   pose_tiles(dt);
-  pose_wardens(dt);
+  pose_wardens(s, dt);
   t3_vec3 eye, at;
   mg_frame_pose(s, 0, 0, 0, 0, &eye, &at);
   float a = V.time * 0.05f, dist = sqrtf((eye.y - at.y) * (eye.y - at.y) + (eye.z - at.z) * (eye.z - at.z)) * 0.8f;
   cw_node3d_set_position(V.camera, (t3_vec3){ at.x + sinf(a) * dist * 0.55f, at.y + dist * 0.75f, at.z + cosf(a) * dist * 0.55f });
   cw_node3d_look_at(V.camera, at, (t3_vec3){ 0, 1, 0 });
   if (cw_node_valid(V.ghost)) show(V.ghost, false);
-  for (int o2 = 0; o2 < BK_MAX_SEATS; o2++) show(V.ghost_fig[o2], false);
+  for (int o2 = 0; o2 < BK_MAX_SEATS; o2++)
+    for (int p = 0; p < POSES; p++) show(V.ghost_fig[o2][p], false);
+}
+
+/* ── the lineup: every tile kind with a warden on each of its segments (the pawn contrast check) ── */
+
+bool view_lineup(float dt) {
+  const char *e = cw_test_env("WEALDMARK_LINEUP");
+  int seat = e ? atoi(e) - 1 : -1;
+  if (seat < 0 || seat >= BK_MAX_SEATS) return false;
+  V.time += dt;
+  wm_state *s = &V.lineup_state;
+  if (V.lineup != seat + 1) {
+    clear_tiles();
+    wm_init(s, BK_MAX_SEATS);
+    memset(s->grid, 0, sizeof s->grid);
+    s->nplaced = WM_KINDS, s->nwarden = 0, s->phase = WM_PHASE_OVER;
+    for (int t = 0; t < WM_KINDS; t++) {
+      s->tk[t] = (uint8_t)t, s->tr[t] = 0, s->tx[t] = (uint8_t)(13 + t % 5), s->ty[t] = (uint8_t)(13 + t / 5);
+      s->grid[s->ty[t] * WM_GW + s->tx[t]] = (uint8_t)(t + 1);
+    }
+    s->minx = s->miny = 13, s->maxx = s->maxy = 17;
+    follow_tiles(s, false);
+    V.lineup = seat + 1;
+  }
+  pose_tiles(dt);
+  V.nfigs = 0;
+  for (int t = 0; t < WM_KINDS; t++)
+    for (int g = 0; g < wm_kinds[t].nseg && V.nfigs < LINEUP_CAP; g++) {
+      float x, y;
+      wm_seg_point(s, t, g, &x, &y);
+      int pose = wm_kinds[t].seg[g].type == WM_SEG_MEADOW ? POSE_LIE : POSE_STAND;
+      V.lineup_kind[V.nfigs] = t, V.lineup_type[V.nfigs] = wm_kinds[t].seg[g].type;
+      V.figs[V.nfigs] = (fig_inst){ mg_table(x, y, MG_TILE_H), fig_yaw(V.nfigs, pose), 1.0f, seat, pose, true };
+      V.nfigs++;
+    }
+  draw_figs();
+  V.lineup_n = V.nfigs;
+  /* the table camera, framed on the block */
+  t3_vec3 eye, at;
+  mg_frame_pose(s, 0, 0, 0, 0, &eye, &at);
+  cw_node3d_set_position(V.camera, eye);
+  cw_node3d_look_at(V.camera, at, (t3_vec3){ 0, 1, 0 });
+  if (cw_node_valid(V.ghost)) show(V.ghost, false);
+  for (int o = 0; o < BK_MAX_SEATS; o++)
+    for (int p = 0; p < POSES; p++) show(V.ghost_fig[o][p], false);
+  /* where each warden is on the canvas: the box round its outline's corners */
+  cw_vec2 sz = cw_r2d_canvas_size();
+  V.canvas[0] = (int32_t)lroundf(sz.x), V.canvas[1] = (int32_t)lroundf(sz.y);
+  for (int i = 0; i < V.nfigs; i++) {
+    const fig_inst *f = &V.figs[i];
+    const t3_geometry *g = V.rim_geo[f->pose];
+    t3_mat4 m;
+    t3_mat4_compose(&m, f->at, yaw_q(f->yaw), (t3_vec3){ 1, 1, 1 });
+    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+    for (int c = 0; c < 8; c++) {
+      t3_vec3 p = { c & 1 ? g->bounding_box.max.x : g->bounding_box.min.x, c & 2 ? g->bounding_box.max.y : g->bounding_box.min.y,
+                    c & 4 ? g->bounding_box.max.z : g->bounding_box.min.z };
+      cw_vec2 q = view_project(t3_vec3_apply_mat4(p, &m));
+      x0 = fminf(x0, q.x), y0 = fminf(y0, q.y), x1 = fmaxf(x1, q.x), y1 = fmaxf(y1, q.y);
+    }
+    int32_t *b = V.lineup_box + 4 * i;
+    b[0] = (int32_t)floorf(x0), b[1] = (int32_t)floorf(y0), b[2] = (int32_t)ceilf(x1), b[3] = (int32_t)ceilf(y1);
+  }
+  return true;
 }
 
 void view_help_page(cw_vec2 canvas) { draw_help(canvas, false); }

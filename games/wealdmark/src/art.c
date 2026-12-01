@@ -149,6 +149,34 @@ void art_oak(int size, uint8_t *rgba) {
     }
 }
 
+void art_grain(int size, uint8_t *rgba) {
+  for (int y = 0; y < size; y++)
+    for (int x = 0; x < size; x++) {
+      float u = (float)x / (float)size, v = (float)y / (float)size;
+      /* fine growth lines along v, gently wavering, a few darker late-wood streaks; never darker than 0.84 so the
+       * seat's colour stays bright */
+      float warp = vnoise_p(u * 2, v * 3, 2, 3, 41) * 1.6f;
+      float ring = 0.5f + 0.5f * sinf((u * 14 + warp) * 6.2831853f);
+      float late = sstep(0.82f, 0.97f, ring);
+      float fleck = vnoise_p(u * 24, v * 6, 24, 6, 9);
+      float g = 1.0f - 0.09f * late - 0.05f * fleck;
+      uint8_t k = (uint8_t)(clampf(g, 0, 1) * 255);
+      uint8_t *p = rgba + 4 * (y * size + x);
+      p[0] = p[1] = p[2] = k, p[3] = 255;
+    }
+}
+
+void art_blob(int size, uint8_t *rgba) {
+  for (int y = 0; y < size; y++)
+    for (int x = 0; x < size; x++) {
+      float dx = ((float)x + 0.5f) / (float)size * 2 - 1, dy = ((float)y + 0.5f) / (float)size * 2 - 1;
+      float r = sqrtf(dx * dx + dy * dy);
+      float a = 1 - sstep(0.25f, 1.0f, r);
+      uint8_t *p = rgba + 4 * (y * size + x);
+      p[0] = p[1] = p[2] = 0, p[3] = (uint8_t)(clampf(a, 0, 1) * 255);
+    }
+}
+
 /* ── the geometry builder (positions, normals, colours) ─────────────── */
 
 void ab_free(ab *b) {

@@ -167,7 +167,8 @@ static void cmd_replay(int argc, const char **argv, cw_reply *r) {
 
 static const char *const SEAT_NAMES[BK_MAX_SEATS] = { "Alder", "Briar", "Corrie", "Delph" };
 
-static const char *const CREDIT_LINES[] = { "Design, code and art: Luis Montes", "Every tile, town, tree and warden is drawn by the game's own code",
+static const char *const CREDIT_LINES[] = { "Design, code and art: Luis Montes", "Every tile, town and tree is drawn by the game's own code",
+                                            "The wardens are our own models, made in Blender (games/wealdmark/models/wardens.blend)",
                                             "Made with cartwheel-engine and three.c (MIT)", NULL };
 static const bk_credits CREDITS = { .title = "Wealdmark", .inspired_by = "Inspired by Carcassonne", .lines = CREDIT_LINES };
 
@@ -202,7 +203,9 @@ static const bk_title TITLE = { .test_env = "WEALDMARK_SEATS", .credits = &CREDI
 static void init(void *user) {
   (void)user;
   cw_shell_desc d = { 0 };
-  bk_lobby_desc(&d, BK_MAX_SEATS, SEAT_NAMES, NULL);
+  cw_color seat_colors[BK_MAX_SEATS];
+  for (int s = 0; s < BK_MAX_SEATS; s++) seat_colors[s] = wm_seat_color(s);
+  bk_lobby_desc(&d, BK_MAX_SEATS, SEAT_NAMES, seat_colors);
   d.title = "Wealdmark";
   d.subtitle = "a landscape, tile by tile";
   d.start = start;
@@ -407,8 +410,9 @@ static void render(void *user, double alpha) {
   (void)user, (void)alpha;
   /* animation steps a fixed sixtieth a frame, never the wall clock: every host draws the same frame N */
   float dt = 1.0f / 60.0f;
-  if (!M.in_match || !M.g.match) view_attract(dt);
-  if (M.in_match && M.g.match) {
+  bool lineup = view_lineup(dt); /* (a test switch: every tile kind with wardens, in place of the view) */
+  if (!lineup && (!M.in_match || !M.g.match)) view_attract(dt);
+  if (!lineup && M.in_match && M.g.match) {
     if (cw_shell_screen_now() == CW_SHELL_PLAY) mg_pointer(&M.g, cw_scene_app_tree());
     view_frame(&M.g, dt);
     M.tiles_moving = view_tiles_moving();
