@@ -651,7 +651,7 @@ void as_view_hud(float dt, bool help) {
   bk_deltas_draw(&AV.deltas, cw_ui_font_sans(), sz.y * 0.04f);
   draw_battles();
   if (bk_match_over(AV.g->match)) draw_results();
-  as_tips_draw(dt, help || AV.banner_t > 0);
+  as_tips_draw(dt, help);
   if (help) draw_help(sz, true);
   as_text_ground(0, NULL, 0);
 }

@@ -398,5 +398,7 @@ void as_tips_draw(float dt, bool covered) {
   bool person = turn >= 0 && !as_game_is_cpu(AV.g, turn);
   if (person) bk_tip_keepout(T.tip, as_hud_part(turn, AS_PART_PANEL));
   bk_tip_keepout(T.tip, cw_rect_make(0, sz.y * 0.842f, sz.x, sz.y * 0.158f)); /* the band: the card, the choice and the prompt */
+  if (AV.banner_t > 0) /* the battles after an age (hud.c draw_battles) */
+    bk_tip_keepout(T.tip, cw_rect_make(sz.x * 0.28f, sz.y * 0.13f, sz.x * 0.44f, sz.y * (0.125f + 0.055f * (float)s->players)));
   bk_tip_draw(T.tip, AV.g->sel, person ? turn : -1, dt);
 }
