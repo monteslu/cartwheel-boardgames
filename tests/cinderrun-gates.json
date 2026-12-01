@@ -49,6 +49,8 @@
   },
   { "name": "cinderrun-play", "script": "tests/cinderrun-play.mjs",
     "note": "romdev, GL and WebGPU: every kind of move through the pad and the pointer with the rules state checked after each, an undo, the match replayed from its recording; and a newcomer's whole race on the pad from what the screen offers, every kind of move used. Control: holding fire left off the table is never played." },
+  { "name": "cinderrun-cars", "script": "tests/cinderrun-cars.mjs",
+    "note": "romdev, GL and WebGPU, at 1920x1080: each car kind parked in every lane, live and wrecked; per lane the Hammer covers at least 1.3 times the Sting's pixels and the Sting 1.3 times the Dart's, and each kind's outline differs from the others'. Control: the Dart's frames standing in for all three kinds must fail." },
   { "name": "cinderrun-flash", "script": "tests/cinderrun-flash.mjs",
     "note": "romdev, GL and WebGPU: a stretch of CPU racing with blasts, fires and shots checked frame by frame against the photosensitive flash rules (the engine's flash-check), whose 8 Hz strobe control must fail." },
   {

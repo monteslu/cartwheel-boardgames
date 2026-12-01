@@ -7,7 +7,8 @@
  *
  * Test switches (cw_test_env): CINDERRUN_SEATS=p,c1 (bk_lobby_test_start: p a pad, h a hot seat, c0..c2 a CPU),
  * CINDERRUN_SEED=<n>, CINDERRUN_FAST=1 (short beats), CINDERRUN_IDLE=<seconds> (a person's turn left alone this long
- * is played by a stand-in CPU; 0 never; default 45), CINDERRUN_TEST_HIDE=<kind> (a control: that kind of move is never
+ * is played by a stand-in CPU; 0 never; default 45), CINDERRUN_TEST_LINEUP and CINDERRUN_TEST_CLOSE (view.c: the car
+ * checks and close-ups), CINDERRUN_TEST_HIDE=<kind> (a control: that kind of move is never
  * offered: die car straight veer fire hold rock pass), BK_NO_HUD=1 (art frames). Debug command `replay`: replay the
  * match so far from its own input recording and compare the state (cr.replay_match) and the input hash. */
 #include <math.h>
@@ -33,6 +34,10 @@ static float seat_scale, seat_cover;
 
 static const char *const SEAT_NAMES[CR_MAX_TEAMS] = { "Ember", "Tide", "Sage", "Brass" };
 static const char *const KIND_NAME[3] = { "Dart", "Hammer", "Sting" };
+/* each kind's role in a word under its name below the crew panels' icons (the tooltips name it in full: tips.c) */
+static const char *const KIND_ROLE_SHORT[3] = { "fast", "ram", "gun" };
+/* how big each kind's icon is drawn against the panel's slot: size tells them apart after shape */
+static const float ICON_K[3] = { 0.72f, 1.0f, 0.86f };
 static const char *const KIND_WORD[CR_K_COUNT] = { "", "die", "car", "straight", "veer", "fire", "hold", "rock", "pass" };
 
 static struct {
@@ -356,36 +361,49 @@ static const char *seat_label(int t) {
   return buf[t];
 }
 
-/* a car in profile, facing right, w wide at (x, y) the top-left: the Dart low with a wing, the Hammer a tall cab behind a
- * plough, the Sting a buggy with a gun on top */
+/* a car in profile, facing right, w wide at (x, y) the top-left (h = w / 2 tall), shaped as its model: the Dart a low
+ * wedge with a rear wing on a fat rear wheel, the Hammer a tall cab and an armoured box on three axles behind a ram
+ * plough, the Sting a pickup with a twin gun on a turret in its bed */
 void cr_car_icon(int kind, float x, float y, float w, cw_color body, cw_color dark) {
-  float h = w * 0.5f, wr = w * 0.12f;
+  float h = w * 0.5f;
+#define P(px, py) cw_v2(x + w * (px), y + h * (py))
   if (kind == CR_DART) {
-    cw_r2d_rect(cw_rect_make(x, y + h * 0.42f, w, h * 0.32f), body);
-    cw_r2d_rect(cw_rect_make(x + w * 0.3f, y + h * 0.22f, w * 0.32f, h * 0.24f), dark);
-    cw_r2d_rect(cw_rect_make(x, y + h * 0.12f, w * 0.18f, h * 0.1f), body);
-    cw_r2d_rect(cw_rect_make(x + w * 0.06f, y + h * 0.18f, w * 0.04f, h * 0.26f), dark);
+    cw_vec2 wedge[5] = { P(0.02f, 0.42f), P(0.5f, 0.5f), P(1.0f, 0.74f), P(0.98f, 0.84f), P(0.02f, 0.84f) };
+    cw_r2d_polygon(wedge, 5, body);
+    cw_r2d_circle(P(0.46f, 0.47f), w * 0.09f, 16, dark);                         /* the canopy */
+    cw_r2d_rect(cw_rect_make(x, y + h * 0.18f, w * 0.26f, h * 0.1f), body);      /* the wing */
+    cw_r2d_rect(cw_rect_make(x + w * 0.09f, y + h * 0.24f, w * 0.04f, h * 0.22f), dark);
+    cw_r2d_circle(P(0.2f, 0.8f), w * 0.15f, 18, dark);
+    cw_r2d_circle(P(0.8f, 0.84f), w * 0.11f, 18, dark);
   } else if (kind == CR_HAMMER) {
-    cw_r2d_rect(cw_rect_make(x, y + h * 0.38f, w * 0.82f, h * 0.36f), body);
-    cw_r2d_rect(cw_rect_make(x + w * 0.38f, y + h * 0.04f, w * 0.34f, h * 0.38f), body);
-    cw_r2d_rect(cw_rect_make(x + w * 0.56f, y + h * 0.1f, w * 0.12f, h * 0.18f), dark);
-    cw_vec2 pl[3] = { { x + w * 0.82f, y + h * 0.3f }, { x + w, y + h * 0.78f }, { x + w * 0.82f, y + h * 0.78f } };
-    cw_r2d_polygon(pl, 3, dark);
+    cw_r2d_rect(cw_rect_make(x, y + h * 0.2f, w * 0.4f, h * 0.56f), body);       /* the armoured box */
+    cw_r2d_rect(cw_rect_make(x + w * 0.4f, y + h * 0.04f, w * 0.2f, h * 0.72f), body); /* the cab */
+    cw_r2d_rect(cw_rect_make(x + w * 0.47f, y + h * 0.14f, w * 0.1f, h * 0.12f), dark);
+    cw_r2d_rect(cw_rect_make(x + w * 0.6f, y + h * 0.34f, w * 0.24f, h * 0.42f), body); /* the nose */
+    cw_r2d_rect(cw_rect_make(x + w * 0.385f, y - h * 0.08f, w * 0.03f, h * 0.4f), dark); /* the stack */
+    cw_vec2 ram[4] = { P(0.84f, 0.3f), P(0.9f, 0.3f), P(1.0f, 0.9f), P(0.84f, 0.9f) };
+    cw_r2d_polygon(ram, 4, dark);
+    for (int i = 0; i < 3; i++) cw_r2d_circle(P(i == 2 ? 0.7f : 0.11f + 0.19f * (float)i, 0.8f), w * 0.11f, 18, dark);
   } else {
-    cw_r2d_rect(cw_rect_make(x, y + h * 0.42f, w, h * 0.3f), body);
-    cw_r2d_rect_lines(cw_rect_make(x + w * 0.2f, y + h * 0.12f, w * 0.48f, h * 0.32f), w * 0.04f, dark);
-    cw_r2d_rect(cw_rect_make(x + w * 0.34f, y, w * 0.2f, h * 0.14f), body);
-    cw_r2d_rect(cw_rect_make(x + w * 0.5f, y + h * 0.03f, w * 0.34f, h * 0.06f), dark);
+    cw_r2d_rect(cw_rect_make(x, y + h * 0.44f, w, h * 0.32f), body);             /* the bed and the hood */
+    cw_vec2 cab[4] = { P(0.48f, 0.44f), P(0.52f, 0.16f), P(0.72f, 0.16f), P(0.78f, 0.44f) };
+    cw_r2d_polygon(cab, 4, body);
+    cw_r2d_rect(cw_rect_make(x + w * 0.56f, y + h * 0.22f, w * 0.12f, h * 0.14f), dark);
+    cw_r2d_rect(cw_rect_make(x + w * 0.16f, y + h * 0.06f, w * 0.2f, h * 0.3f), body); /* the turret */
+    cw_r2d_rect(cw_rect_make(x + w * 0.22f, y + h * 0.36f, w * 0.08f, h * 0.1f), dark);
+    cw_r2d_rect(cw_rect_make(x + w * 0.34f, y + h * 0.1f, w * 0.52f, h * 0.06f), dark); /* the guns */
+    cw_r2d_rect(cw_rect_make(x + w * 0.34f, y + h * 0.2f, w * 0.48f, h * 0.05f), dark);
+    cw_r2d_circle(P(0.2f, 0.8f), w * 0.12f, 18, dark);
+    cw_r2d_circle(P(0.8f, 0.8f), w * 0.12f, 18, dark);
   }
-  cw_r2d_circle(cw_v2(x + w * 0.2f, y + h * 0.8f), wr, 16, dark);
-  cw_r2d_circle(cw_v2(x + w * 0.78f, y + h * 0.8f), wr, 16, dark);
+#undef P
 }
 
 /* The crew panels share the strip above the road (down to the event banner): four side by side at the size they
  * always had; fewer crews grow into the strip's height (bk_seat_areas), names, points and cars with them. */
 static float crew_areas(int n, cw_vec2 sz, bk_seat_area A[CR_MAX_TEAMS]) {
   float u0 = sz.y / 54.0f, pw0 = sz.x * 0.205f, gap = sz.x * 0.01f, top = u0 * 0.5f;
-  bk_seat_layout L = { .space = { (sz.x - (4 * pw0 + 3 * gap)) * 0.5f, top, 4 * pw0 + 3 * gap, sz.y * 0.18f - top }, .w = pw0, .h = u0 * 5.6f,
+  bk_seat_layout L = { .space = { (sz.x - (4 * pw0 + 3 * gap)) * 0.5f, top, 4 * pw0 + 3 * gap, sz.y * 0.18f - top }, .w = pw0, .h = u0 * 7.1f, /* the icons, their names and roles under them */
                        .gap = gap, .arrange = BK_SEATS_ROW, .align_x = 0.5f };
   return bk_seat_areas(&L, n, A);
 }
@@ -425,7 +443,13 @@ static void crew_panels(cw_vec2 sz, float u0, int turn) {
       cw_color body = c, dark = cw_rgba(0.08f, 0.06f, 0.05f, 1);
       if (car->state == CR_WRECKED) body = cw_rgba(0.22f, 0.2f, 0.19f, 1);
       if (car->state == CR_LOST) body = cw_rgba(c.r, c.g, c.b, 0.3f), dark = cw_rgba(0.08f, 0.06f, 0.05f, 0.3f);
-      cr_car_icon(k, cx, cy, iw, body, dark);
+      float kw = iw * ICON_K[k];
+      cr_car_icon(k, cx + iw - kw, cy + (iw - kw) * 0.5f, kw, body, dark);
+      { /* its name, and its role under that */
+        float a = car->state == CR_LOST ? 0.5f : 1;
+        text_l(f, KIND_NAME[k], cx, cy + u * 1.5f, u * 1.1f, cw_rgba(0.93f, 0.9f, 0.84f, a));
+        text_l(f, KIND_ROLE_SHORT[k], cx, cy + u * 2.55f, u * 1.1f, cw_rgba(0.78f, 0.74f, 0.68f, a));
+      }
       float tx = cx + iw + u * 0.25f;
       if (car->state == CR_RUN) {
         char hp[8];

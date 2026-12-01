@@ -25,6 +25,8 @@ static const char *const TIP_KINDS[] = { "car", "die", "way", "token", "lane", "
 static const char *const TIP_FACES[] = { "car", NULL };
 static const char *const CREW[CR_MAX_TEAMS] = { "Ember", "Tide", "Sage", "Brass" };
 static const char *const KIND_NAME[3] = { "Dart", "Hammer", "Sting" };
+/* each kind's role, named with it in every car's tooltip */
+static const char *const KIND_ROLE[3] = { "the fast car", "the rammer", "the gunner" };
 
 enum { TH_TARGET, TH_CAR, TH_HAZARD, TH_CINDER, TH_FINISH, TH_CREW, TH_ROUND };
 typedef struct thing { int8_t what, a, b; } thing;
@@ -122,7 +124,7 @@ static void car_words(const cr_state *s, int c, bk_tip_text *t) {
   const cr_car *car = &s->car[c];
   t->kind = "car";
   t->accent = bk_seat_color(car->team);
-  bk_tip_title(t, "%s's %s", CREW[car->team], KIND_NAME[car->kind]);
+  bk_tip_title(t, "%s's %s, %s", CREW[car->team], KIND_NAME[car->kind], KIND_ROLE[car->kind]);
   bk_tip_line(t, "Hull %d of %d", car->hull, cr_hull_max(car->kind));
   kind_rules(car->kind, t);
   if (car->moved && car->team == s->team) bk_tip_line(t, "Has driven this turn");
@@ -238,7 +240,7 @@ static bool thing_words(thing x, bk_tip_text *t) {
     for (int k = 0; k < CR_CARS_PER; k++) {
       const cr_car *car = &s->car[c * CR_CARS_PER + k];
       char one[40];
-      if (car->state == CR_RUN) snprintf(one, sizeof one, "%s hull %d", KIND_NAME[k], car->hull);
+      if (car->state == CR_RUN) snprintf(one, sizeof one, "%s (%s) hull %d", KIND_NAME[k], k == CR_DART ? "fast" : k == CR_HAMMER ? "ram" : "gun", car->hull);
       else snprintf(one, sizeof one, "%s %s", KIND_NAME[k], car->state == CR_WRECKED ? "wrecked" : car->state == CR_LOST ? "lost" : "home");
       size_t l = strlen(cars);
       snprintf(cars + l, sizeof cars - l, "%s%s", k ? ", " : "", one);

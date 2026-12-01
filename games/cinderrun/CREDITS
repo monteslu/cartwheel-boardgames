@@ -4,8 +4,10 @@ Cinder Run
 Inspired by Thunder Road: Vendetta. The rules in the game are restated in our own words; the theme, the crews, the
 cars, the road and every name are this game's own.
 
-Game, code, rules, art and sound: Luis Montes (MIT, see LICENSE). The road, the cars, the hazards, every texture and
-every sound are made in code at load (games/cinderrun/src/art.c, src/view.c, src/sound.c); the particle sheets in
+Game, code, rules, art and sound: Luis Montes (MIT, see LICENSE). The road, the hazards, every texture and every
+sound are made in code at load (games/cinderrun/src/art.c, src/view.c, src/sound.c). The three cars (the Dart, the
+Hammer, the Sting and its turret) are this game's own models, built in Blender: the sources are
+games/cinderrun/models/*.blend, exported with their baked wear maps to assets/models/*.glb. The particle sheets in
 assets/fx are drawn by games/cinderrun/tools/make-fx-textures.mjs, and the launcher art is composed from the game's
 own frames by games/cinderrun/tools/make-art.sh.
 

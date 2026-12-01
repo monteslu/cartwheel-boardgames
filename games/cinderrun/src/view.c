@@ -12,6 +12,7 @@
 #include "cartwheel/pick3d.h"
 #include "cartwheel/prompt.h"
 #include "cartwheel/render3d.h"
+#include "cartwheel/resource.h"
 #include "cartwheel/ui.h"
 #include "fx.h"
 #include "geo.h"
@@ -51,7 +52,9 @@ static struct {
   int slab_kind[CR_SECS + 1];
   cw_node rock[POOL_ROCK], slick[POOL_FLAT], vent[POOL_FLAT], cinder[POOL_FLAT];
   /* the cars */
-  cw_node car[CR_MAX_CARS], car_live[CR_MAX_CARS], car_char[CR_MAX_CARS], turret[CR_MAX_CARS];
+  cw_node car[CR_MAX_CARS], car_live[CR_MAX_CARS], car_char[CR_MAX_CARS], turret[CR_MAX_CARS], glow[CR_MAX_CARS];
+  bool test_cam, test_lineup;
+  t3_vec3 cam0;
   cw_node ring[CR_TARGETS], ghost[3], ghost_boulder, trail[CR_PATH_MAX];
   t3_material *ring_mat[CR_TARGETS];
   float car_yaw[CR_MAX_CARS], turret_yaw[CR_MAX_CARS], fire_t[CR_MAX_CARS];
@@ -137,25 +140,18 @@ static t3_geometry *flat_plane(float w, float d) {
   return g;
 }
 
-/* the crews' paint: the kit's seat colours, a little dusty */
-static t3_material *paint[CR_MAX_TEAMS], *underglow[CR_MAX_TEAMS], *m_metal, *m_tyre, *m_glass, *m_light, *m_char, *m_stripe, *m_rust, *m_ember;
+/* the crews' glow under their cars, and the burnt and ghost looks (the crews' paint is on the models: load_models) */
+static t3_material *underglow[CR_MAX_TEAMS], *m_metal, *m_tyre, *m_char, *m_stripe, *m_rust, *m_ember;
 
 static void build_materials(void) {
   for (int t = 0; t < CR_MAX_TEAMS; t++) {
     cw_color c = bk_seat_color(t);
-    t3_material *m = t3_mesh_physical_material_new(0xffffff);
-    m->color = (t3_color){ c.r, c.g, c.b };
-    m->roughness = 0.4f, m->metalness = 0.25f, m->clearcoat = 0.7f, m->clearcoat_roughness = 0.25f;
     t3_material *glow = std_mat(c.r * 0.5f, c.g * 0.5f, c.b * 0.5f, 0.9f, 0);
     glow->emissive = (t3_color){ c.r, c.g, c.b }, glow->emissive_intensity = 3.0f;
     underglow[t] = glow;
-    paint[t] = m;
   }
   m_metal = std_mat(0.11f, 0.11f, 0.12f, 0.38f, 0.85f);
   m_tyre = std_mat(0.025f, 0.024f, 0.023f, 0.9f, 0);
-  m_glass = std_mat(0.015f, 0.02f, 0.03f, 0.08f, 0.3f);
-  m_light = std_mat(1, 0.9f, 0.7f, 0.3f, 0);
-  m_light->emissive = (t3_color){ 1, 0.8f, 0.5f }, m_light->emissive_intensity = 6.0f;
   m_char = std_mat(0.03f, 0.027f, 0.025f, 0.96f, 0.1f);
   m_stripe = std_mat(0.72f, 0.67f, 0.56f, 0.6f, 0.1f);
   m_rust = std_mat(0.24f, 0.11f, 0.05f, 0.8f, 0.4f);
@@ -163,136 +159,131 @@ static void build_materials(void) {
   m_ember->emissive = (t3_color){ 1, 0.32f, 0.06f }, m_ember->emissive_intensity = 1.4f;
 }
 
-/* a car's parts by material: paint, metal, tyres, glass, lights, stripe */
-enum { P_PAINT, P_METAL, P_TYRE, P_GLASS, P_LIGHT, P_STRIPE, P_COUNT };
+/* ── the cars: three models from Blender (games/cinderrun/models, exported to assets/models) ──
+ * The Dart a small low wedge on fat rear tyres, the Hammer a six-wheeled armoured rig behind a steel ram plough, the
+ * Sting a mid-size gun truck with a twin-gun turret in its bed (a model of its own: it turns). Every model's parts are
+ * named by material: Paint (the crew's colour times a baked wear map), Metal, Rust, Dark, Rubber, Glass, Light,
+ * Tail, Stripe. A wreck is the same model burnt: paint charred, metal rusted, lamps embers. */
+enum { MD_DART, MD_HAMMER, MD_STING, MD_TURRET, MD_COUNT };
+_Static_assert(MD_DART == CR_DART && MD_HAMMER == CR_HAMMER && MD_STING == CR_STING, "a car kind is its model");
+static const char *const MODEL_FILE[MD_COUNT] = { "models/dart.glb", "models/hammer.glb", "models/sting.glb", "models/sting_turret.glb" };
+/* where the turret's ring sits on the Sting (the model's own space, y up) */
+static const t3_vec3 TURRET_AT = { -0.235f, 0.262f, 0 };
+/* each kind's size on the road: the underglow's length and width, the badge's height over the road */
+static const float GLOW_L[3] = { 0.78f, 1.22f, 1.0f }, GLOW_W[3] = { 0.5f, 0.86f, 0.66f }, BADGE_Y[3] = { 0.5f, 0.86f, 0.7f };
 
-static void wheel4(gb *t, gb *m, float xf, float xr, float rf, float rr, float half_w, float width) {
-  float xs[4] = { xf, xf, xr, xr }, rs[4] = { rf, rf, rr, rr }, zs[4] = { half_w, -half_w, half_w, -half_w };
-  for (int i = 0; i < 4; i++) {
-    float z0 = zs[i] > 0 ? zs[i] - width : zs[i], z1 = zs[i] > 0 ? zs[i] : zs[i] + width;
-    gb_wheel(t, xs[i], rs[i], rs[i], z0, z1, 14);
-    float hz = zs[i] > 0 ? z1 + 0.004f : z0 - 0.004f;
-    gb_wheel(m, xs[i], rs[i], rs[i] * 0.45f, zs[i] > 0 ? z1 - 0.01f : hz, zs[i] > 0 ? hz : z0 + 0.01f, 8);
+#define MD_PARTS 16
+typedef struct { t3_geometry *g; t3_material *m; const char *name; } md_part;
+static struct { md_part p[MD_PARTS]; int n; t3_material *paint[CR_MAX_TEAMS], *wreck_paint; } MD[MD_COUNT];
+
+static bool identity_pose(const t3_object *o) {
+  return fabsf(o->position.x) + fabsf(o->position.y) + fabsf(o->position.z) < 1e-5f &&
+         fabsf(o->scale.x - 1) + fabsf(o->scale.y - 1) + fabsf(o->scale.z - 1) < 1e-5f &&
+         fabsf(o->quaternion.x) + fabsf(o->quaternion.y) + fabsf(o->quaternion.z) < 1e-5f;
+}
+static void collect_parts(int md, t3_object *o) {
+  if (!identity_pose(o)) CW_FATAL("cinderrun: %s has a moved node (%s): export it with its transforms applied", MODEL_FILE[md], o->name ? o->name : "?");
+  if (o->type == T3_MESH) {
+    t3_mesh *mesh = (t3_mesh *)o;
+    if (mesh->material_count != 1 || !mesh->materials[0] || !mesh->materials[0]->name) CW_FATAL("cinderrun: %s has a part with no named material", MODEL_FILE[md]);
+    if (MD[md].n >= MD_PARTS) CW_FATAL("cinderrun: %s has more than %d parts", MODEL_FILE[md], MD_PARTS);
+    MD[md].p[MD[md].n++] = (md_part){ mesh->geometry, mesh->materials[0], mesh->materials[0]->name };
+  }
+  for (int i = 0; i < o->child_count; i++) collect_parts(md, o->children[i]);
+}
+static bool named(const md_part *p, const char *n) { return strncmp(p->name, n, strlen(n)) == 0; }
+
+static void load_models(void) {
+  for (int md = 0; md < MD_COUNT; md++) {
+    cw_res r = cw_res_load(MODEL_FILE[md], CW_RES_GLTF);
+    const cw_gltf *g = cw_res_gltf(r);
+    if (!g || !g->gltf || !g->gltf->scene) CW_FATAL("cinderrun: %s did not load", MODEL_FILE[md]);
+    collect_parts(md, g->gltf->scene); /* the resource stays loaded: it owns the parts and their names */
+    const t3_material *paint = NULL;
+    for (int i = 0; i < MD[md].n; i++)
+      if (named(&MD[md].p[i], "Paint")) paint = MD[md].p[i].m;
+    if (!paint || !paint->map) CW_FATAL("cinderrun: %s has no painted part with its wear map", MODEL_FILE[md]);
+    for (int t = 0; t < CR_MAX_TEAMS; t++) { /* the crew's colour through the wear map: matte, dusty, chipped */
+      cw_color c = bk_seat_color(t);
+      t3_material *m = t3_material_clone(paint);
+      m->color = (t3_color){ c.r, c.g, c.b };
+      m->version++;
+      MD[md].paint[t] = m;
+    }
+    t3_material *w = t3_material_clone(paint);
+    w->color = (t3_color){ 0.07f, 0.06f, 0.055f }, w->roughness = 0.97f, w->metalness = 0;
+    w->version++;
+    MD[md].wreck_paint = w;
   }
 }
 
-static void build_car_parts(int kind, gb *p) {
-  memset(p, 0, sizeof(gb) * P_COUNT);
-  if (kind == CR_DART) { /* a low wedge: fast, light, a big wing */
-    const float body[][2] = { { -0.39f, 0.07f }, { 0.41f, 0.07f }, { 0.42f, 0.11f }, { 0.12f, 0.17f }, { -0.06f, 0.2f }, { -0.39f, 0.2f } };
-    gb_side(&p[P_PAINT], body, 6, -0.17f, 0.17f);
-    const float pod[][2] = { { -0.3f, 0.06f }, { 0.22f, 0.06f }, { 0.18f, 0.13f }, { -0.3f, 0.15f } };
-    gb_side(&p[P_PAINT], pod, 4, 0.17f, 0.21f), gb_side(&p[P_PAINT], pod, 4, -0.21f, -0.17f);
-    const float canopy[][2] = { { -0.16f, 0.18f }, { 0.1f, 0.165f }, { -0.02f, 0.27f }, { -0.14f, 0.27f } };
-    gb_side(&p[P_GLASS], canopy, 4, -0.12f, 0.12f);
-    gb_box(&p[P_PAINT], -0.35f, 0.33f, 0, 0.055f, 0.012f, 0.23f, 0);            /* the wing */
-    gb_box(&p[P_METAL], -0.35f, 0.26f, 0.12f, 0.015f, 0.06f, 0.012f, 0);
-    gb_box(&p[P_METAL], -0.35f, 0.26f, -0.12f, 0.015f, 0.06f, 0.012f, 0);
-    gb_box(&p[P_STRIPE], 0.05f, 0.16f, 0, 0.32f, 0.012f, 0.035f, 0);
-    gb_wheel(&p[P_METAL], -0.38f, 0.14f, 0.025f, 0.08f, 0.16f, 8);              /* exhausts */
-    gb_wheel(&p[P_METAL], -0.38f, 0.14f, 0.025f, -0.16f, -0.08f, 8);
-    gb_box(&p[P_LIGHT], 0.4f, 0.1f, 0.12f, 0.012f, 0.015f, 0.03f, 0);
-    gb_box(&p[P_LIGHT], 0.4f, 0.1f, -0.12f, 0.012f, 0.015f, 0.03f, 0);
-    wheel4(&p[P_TYRE], &p[P_METAL], 0.26f, -0.25f, 0.075f, 0.095f, 0.235f, 0.075f);
-  } else if (kind == CR_HAMMER) { /* a heavy ram truck: a steel plough on the nose, a tall cab */
-    gb_box(&p[P_METAL], 0, 0.11f, 0, 0.36f, 0.04f, 0.2f, 0);                    /* the frame */
-    const float cab[][2] = { { -0.05f, 0.14f }, { 0.3f, 0.14f }, { 0.3f, 0.25f }, { 0.18f, 0.37f }, { -0.05f, 0.37f } };
-    gb_side(&p[P_PAINT], cab, 5, -0.2f, 0.2f);
-    const float win[][2] = { { 0.2f, 0.26f }, { 0.29f, 0.255f }, { 0.185f, 0.355f }, { 0.12f, 0.355f } };
-    gb_side(&p[P_GLASS], win, 4, -0.17f, 0.17f);
-    gb_box(&p[P_PAINT], -0.22f, 0.19f, 0, 0.17f, 0.05f, 0.2f, 0);              /* the bed */
-    gb_wheel(&p[P_TYRE], -0.26f, 0.29f, 0.075f, -0.05f, 0.05f, 12);            /* a spare on the bed */
-    const float plough[][2] = { { 0.33f, 0.03f }, { 0.5f, 0.05f }, { 0.47f, 0.22f }, { 0.34f, 0.25f } };
-    gb_side(&p[P_METAL], plough, 4, -0.25f, 0.25f);
-    for (int i = -2; i <= 2; i++) gb_box(&p[P_STRIPE], 0.48f, 0.13f, (float)i * 0.09f, 0.012f, 0.07f, 0.012f, 0); /* plough ribs */
-    gb_box(&p[P_METAL], 0.1f, 0.395f, 0, 0.025f, 0.02f, 0.17f, 0);             /* the light bar */
-    for (int i = -1; i <= 1; i++) gb_box(&p[P_LIGHT], 0.13f, 0.4f, (float)i * 0.1f, 0.006f, 0.016f, 0.03f, 0);
-    gb_box(&p[P_STRIPE], 0.12f, 0.372f, 0, 0.14f, 0.005f, 0.04f, 0);
-    wheel4(&p[P_TYRE], &p[P_METAL], 0.21f, -0.24f, 0.11f, 0.11f, 0.255f, 0.09f);
-  } else { /* the Sting: an open buggy in a roll cage, a twin gun turret on top (built apart: it turns) */
-    const float tub[][2] = { { -0.34f, 0.08f }, { 0.36f, 0.08f }, { 0.38f, 0.14f }, { 0.12f, 0.18f }, { -0.34f, 0.18f } };
-    gb_side(&p[P_PAINT], tub, 5, -0.16f, 0.16f);
-    const float cage[][3] = { { -0.22f, 0.17f, 0.15f }, { -0.18f, 0.36f, 0.13f }, { 0.12f, 0.33f, 0.13f }, { 0.2f, 0.17f, 0.15f } };
-    const float cage2[][3] = { { -0.22f, 0.17f, -0.15f }, { -0.18f, 0.36f, -0.13f }, { 0.12f, 0.33f, -0.13f }, { 0.2f, 0.17f, -0.15f } };
-    gb_tube(&p[P_METAL], cage, 4, 0.014f, 6), gb_tube(&p[P_METAL], cage2, 4, 0.014f, 6);
-    const float bar[][3] = { { -0.18f, 0.36f, 0.13f }, { -0.18f, 0.36f, -0.13f } };
-    const float bar2[][3] = { { 0.12f, 0.33f, 0.13f }, { 0.12f, 0.33f, -0.13f } };
-    gb_tube(&p[P_METAL], bar, 2, 0.014f, 6), gb_tube(&p[P_METAL], bar2, 2, 0.014f, 6);
-    gb_box(&p[P_STRIPE], 0.22f, 0.165f, 0, 0.13f, 0.01f, 0.04f, 0);
-    gb_box(&p[P_LIGHT], 0.37f, 0.12f, 0.1f, 0.01f, 0.015f, 0.025f, 0);
-    gb_box(&p[P_LIGHT], 0.37f, 0.12f, -0.1f, 0.01f, 0.015f, 0.025f, 0);
-    wheel4(&p[P_TYRE], &p[P_METAL], 0.25f, -0.24f, 0.095f, 0.1f, 0.25f, 0.08f);
-  }
+/* a part's material on a live car (the crew's paint), a wreck (burnt) or a ghost (pale) */
+enum { LOOK_LIVE, LOOK_WRECK, LOOK_GHOST };
+static t3_material *part_mat(int md, const md_part *p, int team, int look) {
+  bool paint = named(p, "Paint");
+  if (look == LOOK_LIVE) return paint ? MD[md].paint[team] : p->m;
+  if (look == LOOK_GHOST) return paint || named(p, "Stripe") ? m_stripe : p->m;
+  if (paint) return MD[md].wreck_paint;
+  if (named(p, "Metal") || named(p, "Rust")) return m_rust;
+  if (named(p, "Light") || named(p, "Tail")) return m_ember;
+  if (named(p, "Rubber")) return m_tyre;
+  return m_char; /* glass, trim, stripes */
 }
 
-static void build_turret(gb *paint_b, gb *metal) {
-  gb_cyl(paint_b, 0, 0, 0, 0.06f, 0.09f, 14, true);
-  gb_box(paint_b, 0.02f, 0.085f, 0, 0.07f, 0.03f, 0.06f, 0);
-  gb_wheel(metal, 0.2f, 0.09f, 0.015f, 0.025f, 0.045f, 8), gb_wheel(metal, 0.2f, 0.09f, 0.015f, -0.045f, -0.025f, 8);
-}
-/* the turret's barrels point along +x; gb_wheel makes cylinders along z, so barrels are thin boxes */
-static void build_barrels(gb *metal) {
-  gb_box(metal, 0.17f, 0.09f, 0.035f, 0.12f, 0.011f, 0.011f, 0);
-  gb_box(metal, 0.17f, 0.09f, -0.035f, 0.12f, 0.011f, 0.011f, 0);
-}
-
-static cw_node car_group(cw_node parent, const char *name, int kind, t3_material *body, bool wreck, bool ghost) {
+static cw_node car_group(cw_node parent, const char *name, int md, int team, int look) {
   cw_node n = holder(parent, name);
-  t3_object *grp = ghost ? NULL : group_of(n);
-  gb p[P_COUNT];
-  build_car_parts(kind, p);
-  t3_material *mats[P_COUNT] = { body, m_metal, m_tyre, m_glass, wreck ? m_ember : m_light, wreck ? m_char : m_stripe };
-  if (wreck) mats[P_METAL] = m_rust, mats[P_GLASS] = m_char;
-  for (int i = 0; i < P_COUNT; i++)
-    if (p[i].nv) {
-      t3_geometry *g = gb_geometry(&p[i]);
-      if (ghost) mesh_node(n, "Part", g, mats[i], false, false);
-      else add_mesh(grp, g, mats[i], true, true);
-      t3_release(g);
-    } else gb_free(&p[i]);
+  t3_object *grp = look == LOOK_GHOST ? NULL : group_of(n);
+  for (int i = 0; i < MD[md].n; i++) {
+    const md_part *p = &MD[md].p[i];
+    t3_material *m = part_mat(md, p, team, look);
+    if (look == LOOK_GHOST) mesh_node(n, "Part", p->g, m, false, false);
+    else add_mesh(grp, p->g, m, true, true);
+  }
   return n;
+}
+/* the Sting's turret on its ring, under a car (or ghost) group */
+static cw_node turret_group(cw_node parent, int team, int look) {
+  cw_node t = holder(parent, "Turret");
+  cw_node3d_set_position(t, TURRET_AT);
+  cw_node gun = car_group(t, "Gun", MD_TURRET, team, look);
+  (void)gun;
+  return t;
 }
 
 static void build_cars(void) {
+  load_models();
   for (int c = 0; c < CR_MAX_CARS; c++) {
     char nm[24];
     int team = c / CR_CARS_PER, kind = c % CR_CARS_PER;
     snprintf(nm, sizeof nm, "Car%d", c);
     V.car[c] = holder(V.road, nm);
-    V.car_live[c] = car_group(V.car[c], "Live", kind, paint[team], false, false);
-    V.car_char[c] = car_group(V.car[c], "Wreck", kind, m_char, true, false);
-    cw_node3d_set_rotation(V.car_char[c], (t3_vec3){ 0.12f, 0.3f, 0.08f });
-    cw_node3d_set_position(V.car_char[c], (t3_vec3){ 0, -0.03f, 0 });
+    V.car_live[c] = car_group(V.car[c], "Live", kind, team, LOOK_LIVE);
+    V.car_char[c] = car_group(V.car[c], "Wreck", kind, team, LOOK_WRECK);
+    cw_node3d_set_rotation(V.car_char[c], (t3_vec3){ 0.06f, 0.3f, 0.04f }); /* slewed and slumped on a burst tyre */
+    cw_node3d_set_position(V.car_char[c], (t3_vec3){ 0, -0.012f, 0 });
     cw_node_set(V.car_char[c], "visible", cw_val_bool(false));
     if (kind == CR_STING) {
-      V.turret[c] = holder(V.car_live[c], "Turret");
-      cw_node3d_set_position(V.turret[c], (t3_vec3){ -0.04f, 0.37f, 0 });
-      t3_object *grp = group_of(V.turret[c]);
-      gb pb = { 0 }, mb = { 0 };
-      build_turret(&pb, &mb);
-      build_barrels(&mb);
-      t3_geometry *g1 = gb_geometry(&pb), *g2 = gb_geometry(&mb);
-      add_mesh(grp, g1, paint[team], true, true), add_mesh(grp, g2, m_metal, true, true);
-      t3_release(g1), t3_release(g2);
+      V.turret[c] = turret_group(V.car_live[c], team, LOOK_LIVE);
+      cw_node wt = turret_group(V.car_char[c], team, LOOK_WRECK); /* the wreck keeps its gun, knocked askew */
+      cw_node3d_set_rotation(wt, (t3_vec3){ 0, 0.9f, 0.12f });
     }
     { /* the crew's colour glowing on the road under the car: who it is, from across the room */
       t3_geometry *disc = t3_circle_geometry_new(0.5f, 32);
       t3_mat4 rx = { { 1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1 } };
       t3_geometry_apply_matrix4(disc, &rx);
       t3_retain(underglow[team]);
-      cw_node ug = piece(V.car_live[c], "Underglow", disc, underglow[team], false, false);
+      cw_node ug = V.glow[c] = piece(V.car_live[c], "Underglow", disc, underglow[team], false, false);
       cw_node3d_set_position(ug, (t3_vec3){ 0, 0.012f, 0 });
-      cw_node3d_set_scale(ug, (t3_vec3){ 1.05f, 1, 0.72f });
+      cw_node3d_set_scale(ug, (t3_vec3){ GLOW_L[kind], 1, GLOW_W[kind] });
     }
-    cw_node3d_set_scale(V.car[c], (t3_vec3){ 1.32f, 1.32f, 1.32f });
     cw_node_set(V.car[c], "visible", cw_val_bool(false));
   }
   /* the ghosts: a see-through car of each kind at the end of the way under the cursor */
   for (int k = 0; k < 3; k++) {
     char nm[24];
     snprintf(nm, sizeof nm, "Ghost%d", k);
-    V.ghost[k] = car_group(V.road, nm, k, m_stripe, false, true);
-    cw_node3d_set_scale(V.ghost[k], (t3_vec3){ 1.32f, 1.32f, 1.32f });
+    V.ghost[k] = car_group(V.road, nm, k, 0, LOOK_GHOST);
+    if (k == CR_STING) turret_group(V.ghost[k], 0, LOOK_GHOST);
     if (!bk_ghost_set(V.ghost[k], 0.6f)) CW_FATAL("cinderrun: the ghost car has no mesh");
     cw_node_set(V.ghost[k], "visible", cw_val_bool(false));
   }
@@ -1220,6 +1211,65 @@ static void survey(void) {
   }
 }
 
+/* test switches for the car checks (tests/cinderrun-cars.mjs) and close-ups:
+ * CINDERRUN_TEST_LINEUP=<three letters, or none>[crew]: d h s a Dart, Hammer or Sting (D H S its wreck) of crews 1, 2
+ * and 3 (or all of the crew named after them) side by side across the middle row, square to the road, with no glow and
+ * no shadow; every other car, the road's hazards and their smoke hidden.
+ * CINDERRUN_TEST_CLOSE=<crew 1 to 4>: the camera close on that crew's cars (on the lineup when there is one), from the
+ * table camera's side. */
+static void no_cast(t3_object *o) {
+  o->cast_shadow = false;
+  for (int i = 0; i < o->child_count; i++) no_cast(o->children[i]);
+}
+static void test_views(void) {
+  const char *lu = cw_test_env("CINDERRUN_TEST_LINEUP"), *cl = cw_test_env("CINDERRUN_TEST_CLOSE");
+  if (lu && *lu) {
+    size_t len = strlen(lu);
+    int crew = len == 4 ? lu[3] - '1' : -1;
+    if (strcmp(lu, "none") && len != 3 && !(len == 4 && crew >= 0 && crew < CR_MAX_TEAMS))
+      CW_FATAL("CINDERRUN_TEST_LINEUP=%s: three of d h s D H S and a crew 1 to %d if one, or none", lu, CR_MAX_TEAMS);
+    for (int c = 0; c < CR_MAX_CARS; c++) cw_node_set(V.car[c], "visible", cw_val_bool(false)), fx_dust(c, false, (t3_vec3){ 0 }, 0);
+    for (int i = 0; i < POOL_ROCK; i++) cw_node_set(V.rock[i], "visible", cw_val_bool(false));
+    for (int i = 0; i < POOL_FLAT; i++)
+      cw_node_set(V.slick[i], "visible", cw_val_bool(false)), cw_node_set(V.vent[i], "visible", cw_val_bool(false)), cw_node_set(V.cinder[i], "visible", cw_val_bool(false));
+    for (int i = 0; i < CR_FX_VENTS; i++) fx_vent(i, false, (t3_vec3){ 0 });
+    for (int i = 0; strcmp(lu, "none") && i < 3; i++) {
+      const char *k = strchr("dhsDHS", lu[i]);
+      if (!k) CW_FATAL("CINDERRUN_TEST_LINEUP=%s: three of d h s D H S, or none", lu);
+      int kind = (int)(k - "dhsDHS") % 3, c = (crew >= 0 ? crew : i) * CR_CARS_PER + kind;
+      bool wreck = k - "dhsDHS" >= 3;
+      fx_fire(c, false, (t3_vec3){ 0 });
+      cw_node_set(V.car[c], "visible", cw_val_bool(true));
+      cw_node3d_set_position(V.car[c], cell((CR_ROWS - 1) * 0.5f, 2 + 2 * i));
+      cw_node3d_set_quaternion(V.car[c], (t3_quat){ 0, 0, 0, 1 });
+      cw_node_set(V.car_live[c], "visible", cw_val_bool(!wreck));
+      cw_node_set(V.car_char[c], "visible", cw_val_bool(wreck));
+      cw_node_set(V.glow[c], "visible", cw_val_bool(false));
+      if (!V.test_lineup) no_cast(cw_node3d_object(V.car[c])); /* the session is a test: its cars stay shadowless */
+      if (cw_node_valid(V.turret[c])) cw_node3d_set_rotation(V.turret[c], (t3_vec3){ 0, 0, 0 });
+    }
+    V.test_lineup = true;
+  }
+  if (cl && *cl) {
+    int team = atoi(cl) - 1;
+    if (team < 0 || team >= CR_MAX_TEAMS) CW_FATAL("CINDERRUN_TEST_CLOSE=%s: a crew 1 to %d", cl, CR_MAX_TEAMS);
+    if (!V.test_cam) V.cam0 = cw_node3d_position(V.cam), V.test_cam = true;
+    t3_vec3 at = { 0 };
+    int n = 0;
+    for (int c = 0; c < CR_MAX_CARS; c++) {
+      if ((!V.test_lineup && c / CR_CARS_PER != team) || !cw_node_visible_in_tree(V.car[c])) continue;
+      t3_vec3 p = cw_node3d_position(V.car[c]);
+      at.x += p.x, at.y += p.y, at.z += p.z, n++;
+    }
+    if (n) {
+      at.x /= (float)n, at.y /= (float)n, at.z /= (float)n;
+      const float k = 0.3f;
+      cw_node3d_set_position(V.cam, (t3_vec3){ at.x + (V.cam0.x) * k, at.y + V.cam0.y * k, at.z + (V.cam0.z - 0.2f) * k });
+      cw_node3d_look_at(V.cam, (t3_vec3){ at.x, at.y + 0.18f, at.z }, (t3_vec3){ 0, 1, 0 });
+    }
+  }
+}
+
 void view_frame(const cr_game *g, float dt) {
   if (!V.have || !g->match) return;
   V.frame_dt = dt;
@@ -1230,6 +1280,7 @@ void view_frame(const cr_game *g, float dt) {
   const char *sv = cw_test_env("CINDERRUN_SURVEY");
   V.survey = sv && strcmp(sv, "0");
   if (V.survey) survey();
+  test_views();
   bk_deltas_update(&V.deltas, dt);
 }
 
@@ -1264,7 +1315,7 @@ void view_hud(const cr_game *g, cw_vec2 sz, float dt) {
     pose p = car_pose(c);
     const cr_state *s = V.qn ? &V.q[0].before : &V.shown;
     if (!p.shown || p.wreck || s->car[c].state != CR_RUN) continue;
-    cw_vec2 q = cw_camera3d_world_to_screen(V.cam, vp, (t3_vec3){ p.at.x, 0.75f, p.at.z }, NULL);
+    cw_vec2 q = cw_camera3d_world_to_screen(V.cam, vp, (t3_vec3){ p.at.x, BADGE_Y[s->car[c].kind], p.at.z }, NULL);
     int turn = g->busy || bk_match_over(g->match) ? -1 : bk_match_turn(g->match);
     float alpha = turn < 0 || c / CR_CARS_PER == turn ? 1.0f : 0.7f;
     badge(q, s->car[c].hull, cr_hull_max(s->car[c].kind), bk_seat_color(c / CR_CARS_PER), u, alpha);
