@@ -162,7 +162,31 @@ static cw_rect panel_rect(int seat) {
   const bk_rect *b = &PANEL[seat].r;
   return cw_rect_make(b->x, b->y, b->w, b->h);
 }
-cw_rect rl_hud_panel_rect(int seat) { return panel_rect(seat); }
+cw_rect rl_hud_panel_rect(int seat) {
+  layout_panels();
+  return panel_rect(seat);
+}
+cw_rect rl_hud_part_rect(int seat, int part) {
+  cw_rect r = rl_hud_panel_rect(seat);
+  float h = r.h;
+  if (!PANEL[seat].shape) { /* the four-seat form: name and shares, money and points, income and engine */
+    switch (part) {
+    case 0: return cw_rect_make(r.x + h * 0.2f, r.y + h * 0.33f, r.w * 0.53f - h * 0.2f, h * 0.36f);
+    case 1: return cw_rect_make(r.x + r.w * 0.53f, r.y + h * 0.33f, r.w * 0.45f, h * 0.36f);
+    case 2: return cw_rect_make(r.x + h * 0.2f, r.y + h * 0.69f, r.w * 0.5f - h * 0.2f, h * 0.29f);
+    case 3: return cw_rect_make(r.x + r.w * 0.55f, r.y + h * 0.69f, r.w * 0.43f, h * 0.29f);
+    default: return cw_rect_make(r.x + r.w * 0.62f, r.y + h * 0.04f, r.w * 0.36f, h * 0.26f);
+    }
+  }
+  float q = h / RL_PANEL_WIDE_H; /* the wide form (draw_panels): name, shares, income; then money, points, engine */
+  switch (part) {
+  case 0: return cw_rect_make(r.x + q * 0.2f, r.y + q * 0.27f, q * 0.85f, q * 0.4f);
+  case 1: return cw_rect_make(r.x + q * 1.05f, r.y + q * 0.27f, q * 1.0f, q * 0.4f);
+  case 2: return cw_rect_make(r.x + r.w - q * 1.3f, r.y + q * 0.04f, q * 1.2f, q * 0.24f);
+  case 3: return cw_rect_make(r.x + r.w - q * 1.5f, r.y + q * 0.33f, q * 1.4f, q * 0.3f);
+  default: return cw_rect_make(r.x + q * 1.9f, r.y + q * 0.04f, q * 0.8f, q * 0.24f);
+  }
+}
 cw_vec2 rl_hud_panel_point(int seat, int which) {
   layout_panels();
   cw_rect r = panel_rect(seat);

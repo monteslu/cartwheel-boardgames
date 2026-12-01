@@ -375,14 +375,9 @@ void rl_tips_draw(float dt, bool covered, const char *const *names) {
     }
   /* the panels: the whole panel first, then its parts (the later wins under the pointer) */
   for (int p = 0; p < s->players; p++) {
-    cw_rect r = rl_hud_panel_rect(p);
-    float h = r.h;
-    region((thing){ TH_SEAT, (int16_t)p, F_PANEL }, r);
-    region((thing){ TH_SEAT, (int16_t)p, F_MONEY }, cw_rect_make(r.x + h * 0.2f, r.y + h * 0.33f, r.w * 0.53f - h * 0.2f, h * 0.36f));
-    region((thing){ TH_SEAT, (int16_t)p, F_POINTS }, cw_rect_make(r.x + r.w * 0.53f, r.y + h * 0.33f, r.w * 0.45f, h * 0.36f));
-    region((thing){ TH_SEAT, (int16_t)p, F_INCOME }, cw_rect_make(r.x + h * 0.2f, r.y + h * 0.69f, r.w * 0.5f - h * 0.2f, h * 0.29f));
-    region((thing){ TH_SEAT, (int16_t)p, F_ENGINE }, cw_rect_make(r.x + r.w * 0.55f, r.y + h * 0.69f, r.w * 0.43f, h * 0.29f));
-    region((thing){ TH_SEAT, (int16_t)p, F_SHARES }, cw_rect_make(r.x + r.w * 0.62f, r.y + h * 0.04f, r.w * 0.36f, h * 0.26f));
+    region((thing){ TH_SEAT, (int16_t)p, F_PANEL }, rl_hud_panel_rect(p));
+    static const int PART[5] = { F_MONEY, F_POINTS, F_INCOME, F_ENGINE, F_SHARES };
+    for (int k = 0; k < 5; k++) region((thing){ TH_SEAT, (int16_t)p, PART[k] }, rl_hud_part_rect(p, k)); /* in either form of the panel */
   }
   region((thing){ TH_ROUND, 0, 0 }, cw_rect_make(sz.x * 0.8f, sz.y * 0.015f, sz.x * 0.19f, sz.y * 0.077f));
   region((thing){ TH_ORDER, 0, 0 }, cw_rect_make(sz.x * 0.985f - sz.y * (0.032f * (float)s->players + 0.1f), sz.y * 0.095f,

@@ -1189,7 +1189,10 @@ static void init(void *user) {
 }
 
 /* ── for the tooltips (tips.c) ──────────────────────────────────────── */
-cw_rect cupola_seat_rect(int seat) { return seat_panel(seat, V.g.players, cw_r2d_canvas_size()); }
+cw_rect cupola_seat_rect(int seat) {
+  layout_seats(V.g.players, cw_r2d_canvas_size()); /* fewer seats: grown panels (bk_seat_areas) */
+  return seat_panel(seat);
+}
 cw_rect cupola_gift_panel_rect(void) { return GIFT_PANEL_R; }
 cw_rect cupola_plate_label_rect(int t) { return PLATE_LABEL_R[t - T_SKIP]; }
 void cupola_gift_icon(int gift, cw_vec2 c, float r) { gift_icon(gift, c, r); }
