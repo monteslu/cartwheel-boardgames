@@ -91,6 +91,8 @@ static struct {
   /* what the person's or computer's line under the map covers: cities (the dot and the name) and stacks; and the stacks
    * that another city's name covers */
   int32_t prompt_hits, stack_cover, stack_cover_at;
+  /* the agents' panels (with the turn ring round the one to move) that the line under the map covers */
+  int32_t prompt_panel_hits;
   /* 2D */
   cw_texture art;
   int roles;
@@ -571,6 +573,7 @@ void view_init(cw_tree *t) {
   cw_debug_field("feverline.stacks", V.stack_px, CW_DBG_F32, FV_NCITY * FV_NCOL * 9);
   cw_debug_i32("feverline.badge_hits", &V.badge_hits);
   cw_debug_i32("feverline.prompt_hits", &V.prompt_hits);
+  cw_debug_i32("feverline.prompt_panel_hits", &V.prompt_panel_hits);
   cw_debug_i32("feverline.stack_cover", &V.stack_cover);
   cw_debug_i32("feverline.stack_cover_at", &V.stack_cover_at); /* the first stack a name covers: city * 4 + fever, -1 none */
   V.snd_tick = synth(0);
@@ -950,7 +953,7 @@ static void seat_areas(int n, float u, bk_seat_area out[4]) {
   }
   cw_vec2 sz = cw_r2d_canvas_size();
   /* the four-agent panel (two columns of cards), and the same panel with four columns or three */
-  bk_seat_layout L = { .space = { 12 * u, sz.y - 168 * u, sz.x - 24 * u, 160 * u }, .w = (sz.x - 24 * u - 30 * u) / 4, .h = 160 * u, .gap = 10 * u,
+  bk_seat_layout L = { .space = { 12 * u, sz.y - 163 * u, sz.x - 24 * u, 160 * u }, .w = (sz.x - 24 * u - 30 * u) / 4, .h = 160 * u, .gap = 10 * u,
                        .arrange = BK_SEATS_ROW, .align_x = 0.5f, .align_y = 1, .nshapes = 2, .shape = { { 466 * u, 120 * u }, { 356 * u, 139 * u } } };
   SEAT_SCALE = bk_seat_areas(&L, n, out);
   SEAT_COVER = 0;
@@ -1225,7 +1228,8 @@ static const char *const HELP[] = {
   "Each agent has a power, listed below. A cured fever is easy to treat; with no cubes left on the map it is gone.",
 };
 
-/* a one-line box for a computer's turn: under the map, on its frame and the panels' top border, never over the map
+/* a one-line box for a turn: under the map, on its frame's outer band and clear of the panels (and the turn ring
+ * round the agent to move) below, never over the map
  * itself (at two agents the taller box covered the map's lower edge); text 15u (22 px at 1080) */
 static cw_rect under_map_box(const tg_game *g, const char *s, float u) {
   cw_vec2 sz = cw_r2d_canvas_size();
@@ -1234,7 +1238,8 @@ static cw_rect under_map_box(const tg_game *g, const char *s, float u) {
   float ptop = sz.y;
   for (int r = 0; r < g->roles; r++) ptop = fminf(ptop, A[r].r.y);
   float edge = view_to_screen(v3(0, LY_BOARD_Y, LY_BOARD_D * 0.5f)).y;
-  float tw = fminf(text_w(s, 15 * u) + 36 * u, sz.x - 40 * u), bh = 22 * u, by = fminf(edge + 1 * u, ptop + 11 * u - bh);
+  float tw = fminf(text_w(s, 15 * u) + 36 * u, sz.x - 40 * u), bh = 19 * u, by = fminf(edge + 1 * u, ptop - 5 * u - bh);
+  if (cw_test_env("FEVERLINE_TEST_BAR_ON_PANELS")) bh = 22 * u, by = fminf(edge + 1 * u, ptop + 11 * u - bh); /* the control: as before, on the panels' top border */
   return (cw_rect){ 2 * roundf((sz.x * 0.5f - tw * 0.5f) * 0.5f), 2 * roundf(by * 0.5f), 2 * roundf(tw * 0.5f), 2 * roundf(bh * 0.5f) };
 }
 
@@ -1251,7 +1256,7 @@ static void under_line_draw(const tg_game *g, float u, float dt) {
     UL.w = UL.w <= 0 ? b.w : UL.w + (b.w - UL.w) * fminf(1, dt * 8);
     b.x = 2 * roundf((sz.x * 0.5f - UL.w * 0.5f) * 0.5f), b.w = 2 * roundf(UL.w * 0.5f);
     cw_r2d_round_rect(b, 10 * u, 6, cw_rgba(0.01f, 0.02f, 0.05f, 0.82f * UL.a));
-    text(UL.s, sz.x * 0.5f, b.y + 2.5f * u, 15 * u, with_a(rgba(UL.rgba), UL.a), CW_ALIGN_CENTER);
+    text(UL.s, sz.x * 0.5f, b.y + 1.5f * u, 15 * u, with_a(rgba(UL.rgba), UL.a), CW_ALIGN_CENTER);
   }
   UL.asked = false;
 }
@@ -1365,8 +1370,8 @@ static void hud_choice(const tg_game *g, float u) {
   FV_TIPGEO.choice = b;
   cw_r2d_round_rect(b, 10 * u, 6, cw_rgba(0.01f, 0.02f, 0.05f, 0.86f));
   float x0 = b.x + 18 * u;
-  text(head, x0, b.y + 2.5f * u, fs, rgba(ROLE_RGBA[s->role[g->turn]]), CW_ALIGN_LEFT);
-  cw_prompt_text(font(), pr, seat, cw_v2(x0 + hw + gap, b.y + 2.5f * u), fs, cw_rgba(1, 1, 1, 0.95f), CW_ALIGN_LEFT);
+  text(head, x0, b.y + 1.5f * u, fs, rgba(ROLE_RGBA[s->role[g->turn]]), CW_ALIGN_LEFT);
+  cw_prompt_text(font(), pr, seat, cw_v2(x0 + hw + gap, b.y + 1.5f * u), fs, cw_rgba(1, 1, 1, 0.95f), CW_ALIGN_LEFT);
 }
 
 static void hud_setup(const tg_game *g, float u) {
@@ -1399,7 +1404,7 @@ void view_hud(const tg_game *g, float dt) {
       char who[96];
       snprintf(who, sizeof who, "The %s %s", fv_role_name(s->role[s->cur]), what);
       /* below the map: on its frame and the gap over the agents' panels, never over the map itself (at two agents the
-       * taller panels pushed it up over the map's lower edge); it may sit on the panels' top border, above their words */
+       * taller panels pushed it up over the map's lower edge); clear of the panels' top border */
       under_line(who, ROLE_RGBA[s->role[s->cur]]);
     }
     /* the banner: eased in and out */
@@ -1431,9 +1436,14 @@ void view_hud(const tg_game *g, float dt) {
   }
   if (g->match && !g->over) under_line_draw(g, u, dt);
   /* the measure: what the line under the map covers, what names cover stacks */
-  V.prompt_hits = V.stack_cover = 0, V.stack_cover_at = -1;
+  V.prompt_hits = V.stack_cover = V.prompt_panel_hits = 0, V.stack_cover_at = -1;
   if (g->match && !g->help) {
     cw_rect pb = FV_TIPGEO.choice;
+    for (int r = 0; r < g->roles && pb.w > 0; r++) {
+      cw_rect ar = FV_TIPGEO.agent[r];
+      ar.y -= 4.5f * u, ar.h += 4.5f * u; /* the turn ring: 3u out, 3u wide */
+      if (hits(pb, ar)) V.prompt_panel_hits++;
+    }
     for (int i = 0; i < FV_N; i++) {
       cw_vec2 p = view_to_screen(ly_city(i));
       cw_rect dot = { p.x - 8 * u, p.y - 8 * u, 16 * u, 16 * u };

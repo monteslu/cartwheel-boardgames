@@ -8,7 +8,8 @@
 //   - no badge covers a city's name or another badge (feverline.badge_hits 0: a badge in the way of a name moves beside
 //     its stack's top); no city's name covers a stack (feverline.stack_cover 0); the person's line under the map covers
 //     no city and no stack (feverline.prompt_hits 0; its control, the old four-line stack, FEVERLINE_TEST_TALL_PROMPT=1,
-//     must cover some); the tooltip at the cursor keeps off every stack (a covered stack misreads);
+//     must cover some) and no agent's panel (feverline.prompt_panel_hits 0: the bar placed as before,
+//     FEVERLINE_TEST_BAR_ON_PANELS=1, sits on the panels' top border); the tooltip at the cursor keeps off every stack (a covered stack misreads);
 //   - the cubes themselves: the dark bands across the stack (the spacer and bevels between two cubes) counted along
 //     the stack's axis must give the rules' count too.
 // Where each stack stands on screen comes from the game (feverline.stacks: its foot and top, the badge's box); the
@@ -54,7 +55,7 @@ async function capture(gpu, run) {
     st = await h.state();
     const png = join(OUT, `${gpu}-${run.tag}.png`);
     await h.shot(png);
-    const rec = { frame: h.frame, ncity: st['feverline.ncity'], turn: st['feverline.turn'], cubes: st['feverline.city_cubes'], stacks: st['feverline.stacks'], canvasW: st['feverline.canvas_w'], badgeHits: st['feverline.badge_hits'], promptHits: st['feverline.prompt_hits'], stackCover: st['feverline.stack_cover'], stackCoverAt: st['feverline.stack_cover_at'] };
+    const rec = { frame: h.frame, ncity: st['feverline.ncity'], turn: st['feverline.turn'], cubes: st['feverline.city_cubes'], stacks: st['feverline.stacks'], canvasW: st['feverline.canvas_w'], badgeHits: st['feverline.badge_hits'], promptHits: st['feverline.prompt_hits'], panelHits: st['feverline.prompt_panel_hits'], stackCover: st['feverline.stack_cover'], stackCoverAt: st['feverline.stack_cover_at'] };
     writeFileSync(join(OUT, `${gpu}-${run.tag}.json`), JSON.stringify(rec));
     console.log(`info ${gpu} ${run.tag}: captured frame ${h.frame} (turn ${rec.turn})`);
   } finally {
@@ -212,7 +213,7 @@ function analyze(gpu, run) {
       }
   });
   writePng(join(OUT, `${gpu}-${run.tag}-crops.png`), cols * CW, rows * CH, sheet);
-  return { total, multi, wrongBadge, wrongCubes, minRatio, minH, lines, badgeHits: rec.badgeHits, promptHits: rec.promptHits, stackCover: rec.stackCover, stackCoverAt: rec.stackCoverAt };
+  return { total, multi, wrongBadge, wrongCubes, minRatio, minH, lines, badgeHits: rec.badgeHits, promptHits: rec.promptHits, panelHits: rec.panelHits, stackCover: rec.stackCover, stackCoverAt: rec.stackCoverAt };
 }
 
 let failed = 0;
@@ -229,6 +230,7 @@ for (const gpu of gpusArg(argv)) {
   say(a.wrongCubes === 0, `${gpu}: every stack of cubes counts out to the rules count from the picture (${a.total - a.wrongCubes} of ${a.total})`);
   say(a.stackCover === 0, `${gpu}: no city's name covers a stack of cubes (feverline.stack_cover ${a.stackCover}${a.stackCover ? `, first city ${a.stackCoverAt >> 2} fever ${a.stackCoverAt & 3}` : ''})`);
   say(a.promptHits === 0, `${gpu}: the person's line under the map covers no city and no stack (feverline.prompt_hits ${a.promptHits})`);
+  say(a.panelHits === 0, `${gpu}: the person's line under the map keeps off the agents' panels and the turn ring (feverline.prompt_panel_hits ${a.panelHits}; its control, FEVERLINE_TEST_BAR_ON_PANELS=1, is in the final verify shots)`);
   say(k.promptHits > 0, `CONTROL ${gpu}: the old four-line stack over the map (FEVERLINE_TEST_TALL_PROMPT=1) covers cities or stacks (feverline.prompt_hits ${k.promptHits})`);
   const controlFails = k.wrongBadge > 0 && k.wrongCubes > 0;
   say(controlFails, `CONTROL ${gpu}: plain merged cubes with no badge (FEVERLINE_TEST_PLAIN_CUBES=1) misread: badges ${k.wrongBadge} of ${k.total} wrong, cube counts ${k.wrongCubes} of ${k.total} wrong`);
