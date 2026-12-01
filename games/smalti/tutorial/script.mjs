@@ -337,7 +337,7 @@ export const scenes = [
     { text: 'So build your mosaic in connected lines, and the points grow round after round.', ring: 'myScore' },
   ] },
   { id: 'ending', clip: { capture: 'ending', from: fromMark('ending', 'over', 2180, -10) }, lines: [
-    { text: 'The game ends after a round in which someone finishes a whole row across their mosaic.', ring: 'myMosaic' },
+    { text: 'The game ends after a round in which someone finishes a whole row across their mosaic.', ring: 'result' },
     { text: 'Then come bonuses: two points for each full row, seven for each full column, and ten for all five tiles of one color.', ring: 'result' },
     { text: 'The highest score wins.', ring: 'result' },
   ] },
