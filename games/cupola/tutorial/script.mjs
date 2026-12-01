@@ -284,12 +284,12 @@ export const captures = {
 // Boxes [x, y, w, h] in the 1920x1080 frame, measured on the pool job's shots (main 300, 4800, 6400, 6800). The camera
 // stays put through the match.
 export const targets = {
-  help: { box: [276, 156, 1380, 700] },         // the how-to-play card (both pages)
+  help: { box: [258, 160, 1406, 706] },         // the how-to-play card (both pages)
   terrace: { box: [430, 170, 1065, 730] },
   panels: { box: [380, 18, 1160, 148] },        // Coral's and Ink's panels
   panelCoral: { box: [380, 18, 570, 148] },
   status: { box: [680, 182, 565, 58] },         // what the side to play chooses now
-  lastMove: { box: [20, 935, 415, 52] },        // what just happened
+  lastMove: { box: [20, 935, 530, 52] },        // what just happened
   prompt: { box: [233, 1005, 1455, 60] },
   // the tower the computer raises to level 3 (DOMED, space 21) and the cupola on it: its corners projected with the cart's
   // camera (main.c position and look-at, main.cwscene fov 40, the whole frame), which put the old space 8 box within 10 px
