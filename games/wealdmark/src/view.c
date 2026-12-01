@@ -71,7 +71,7 @@ static struct {
   /* the lineup (WEALDMARK_LINEUP=<seat 1..4>): every tile kind, a warden on each of its segments */
   int lineup;
   wm_state lineup_state;
-  int32_t lineup_n, lineup_kind[LINEUP_CAP], lineup_type[LINEUP_CAP], lineup_box[LINEUP_CAP * 4], canvas[2];
+  int32_t lineup_n, lineup_kind[LINEUP_CAP], lineup_type[LINEUP_CAP], lineup_box[LINEUP_CAP * 4], lineup_tile[WM_KINDS * 8], canvas[2];
   int32_t grounded_checked, ground_gap_um, floating, fig_tris[POSES];
   tile_view tile[WM_TILE_TOTAL];
   cw_node ghost;
@@ -417,6 +417,7 @@ void view_init(cw_tree *t) {
   cw_debug_field("wealdmark.lineup_kind", V.lineup_kind, CW_DBG_I32, LINEUP_CAP);
   cw_debug_field("wealdmark.lineup_type", V.lineup_type, CW_DBG_I32, LINEUP_CAP);
   cw_debug_field("wealdmark.lineup_box", V.lineup_box, CW_DBG_I32, LINEUP_CAP * 4);
+  cw_debug_field("wealdmark.lineup_tile", V.lineup_tile, CW_DBG_I32, WM_KINDS * 8);
   cw_debug_field("wealdmark.canvas", V.canvas, CW_DBG_I32, 2);
   cw_debug_i32("wealdmark.grounded_checked", &V.grounded_checked);
   cw_debug_i32("wealdmark.ground_gap_um", &V.ground_gap_um);
@@ -1217,6 +1218,12 @@ bool view_lineup(float dt) {
   /* where each warden is on the canvas: the box round its outline's corners */
   cw_vec2 sz = cw_r2d_canvas_size();
   V.canvas[0] = (int32_t)lroundf(sz.x), V.canvas[1] = (int32_t)lroundf(sz.y);
+  for (int t = 0; t < WM_KINDS; t++) /* each tile's top corners on the canvas (the check samples the land on the tile only) */
+    for (int c = 0; c < 4; c++) {
+      float cx = (float)s->tx[t] + (c == 1 || c == 2 ? 1 : 0), cy = (float)s->ty[t] + (c >= 2 ? 1 : 0);
+      cw_vec2 q = view_project(mg_table(cx, cy, MG_TILE_H));
+      V.lineup_tile[t * 8 + c * 2] = (int32_t)lroundf(q.x), V.lineup_tile[t * 8 + c * 2 + 1] = (int32_t)lroundf(q.y);
+    }
   for (int i = 0; i < V.nfigs; i++) {
     const fig_inst *f = &V.figs[i];
     const t3_geometry *g = V.rim_geo[f->pose];

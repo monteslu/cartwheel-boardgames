@@ -7,7 +7,8 @@
 //             on the canvas: wealdmark.lineup_box) the check takes, in CIE L*a*b*:
 //               body  the median colour of the silhouette's core (eroded past the outline) as drawn
 //               edge  the median colour of the silhouette's outer band (the outline) as drawn
-//               tile  the median colour of the land in a ring round the silhouette, with no wardens drawn
+//               tile  the median colour of the land in a ring round the silhouette, with no wardens drawn, on the
+//                     warden's own tile only (the game reports each tile's corners: wealdmark.lineup_tile)
 //             and needs body vs tile >= BODY_DE and edge vs tile >= EDGE_DE (CIE76 delta E; 2.3 is a just noticeable
 //             difference, 10 a plain one, BODY_DE a strong one at a glance from the couch) for every seat on every tile
 //             kind and feature (lane, town, chapel, meadow).
@@ -116,6 +117,15 @@ function measure(frames, seat) {
   const A = frames[`a${seat}`], K = frames[`k${seat}`], N = frames.none;
   const st = A.st, n = st['wealdmark.lineup_n'], box = st['wealdmark.lineup_box'], kind = st['wealdmark.lineup_kind'], type = st['wealdmark.lineup_type'];
   const sx = A.im.w / st['wealdmark.canvas'][0], sy = A.im.h / st['wealdmark.canvas'][1];
+  const quad = st['wealdmark.lineup_tile'];
+  const onTile = (k, x, y) => { /* inside tile k's quad on the canvas (pixels) */
+    let inside = false;
+    for (let a = 0, b = 3; a < 4; b = a++) {
+      const xa = quad[k * 8 + a * 2] * sx, ya = quad[k * 8 + a * 2 + 1] * sy, xb = quad[k * 8 + b * 2] * sx, yb = quad[k * 8 + b * 2 + 1] * sy;
+      if ((ya > y) !== (yb > y) && x < ((xb - xa) * (y - ya)) / (yb - ya) + xa) inside = !inside;
+    }
+    return inside;
+  };
   const out = [], bodyAll = [];
   for (let i = 0; i < n; i++) {
     const pad = 24;
@@ -141,7 +151,7 @@ function measure(frames, seat) {
         sil++;
         if (inside[k] >= 7) { body.push(lab(A.im.rgba[p], A.im.rgba[p + 1], A.im.rgba[p + 2])); rgbBody.push([LIN[A.im.rgba[p]], LIN[A.im.rgba[p + 1]], LIN[A.im.rgba[p + 2]]]); }
         else if (inside[k] <= 2) edge.push(lab(A.im.rgba[p], A.im.rgba[p + 1], A.im.rgba[p + 2]));
-      } else if (outside[k] >= 4 && outside[k] <= 16) tile.push(lab(N.im.rgba[p], N.im.rgba[p + 1], N.im.rgba[p + 2]));
+      } else if (outside[k] >= 4 && outside[k] <= 16 && onTile(kind[i], x0 + x, y0 + y)) tile.push(lab(N.im.rgba[p], N.im.rgba[p + 1], N.im.rgba[p + 2]));
     }
     if (body.length < 20 || tile.length < 50) { out.push({ i, kind: kind[i], type: type[i], skipped: true }); continue; }
     const t = medLab(tile);
