@@ -49,6 +49,8 @@ static struct {
   int works_for; /* the player count the works were laid for */
   cw_node bulb;
   t3_material *bulb_mat;
+  cw_node belt, belt_rail[2]; /* the market belt: as deep as the rows of tiles on it (belt_rows, easing) */
+  float belt_rows;
   cw_node plate[LY_OPTS];
   t3_material *hint_mat[LY_TARGETS];
   cw_node hint[LY_TARGETS];
@@ -357,6 +359,7 @@ static void build_works(int players) {
   V.works_for = players;
 }
 
+static void belt_place(float rows);
 static void build_table(void) {
   t3_texture *tt = texture("textures/table.png");
   tt->wrap_s = tt->wrap_t = T3_REPEAT;
@@ -370,13 +373,24 @@ static void build_table(void) {
   cw_node3d_set_rotation(tn, v3(-1.5708f, 0, 0));
   t3_release(tg), t3_release(floor);
   bw_gb *b = bw_gb_new();
-  /* the market belt: a long rubber belt with rollers at its ends */
-  float half = (float)LY_MARKET_ROW * 0.5f * LY_MARKET_PITCH + 0.25f, zc = LY_MARKET_Z0 + LY_MARKET_PITCH * 0.5f, mx = LY_MARKET_X;
-  bw_gb_box(b, v3(mx, 0.05f, zc), v3(half, 0.05f, 1.5f), 0, 0x50565e);
-  for (int i = 0; i < 24; i++) /* the belt's slats */
-    bw_gb_box(b, v3(mx - half + (float)i * half / 12.0f + half / 24.0f, 0.101f, zc), v3(0.012f, 0.002f, 1.45f), 0, 0x3e434a);
-  for (int i = 0; i < 2; i++) bw_gb_box(b, v3(mx, 0.08f, zc + (i ? 1.52f : -1.52f)), v3(half + 0.12f, 0.08f, 0.05f), 0, 0xe0b02a);
-  for (int s = -1; s <= 1; s += 2) bw_gb_cyl(b, v3(mx + half * (float)s, 0.1f, zc - 1.5f), v3(mx + half * (float)s, 0.1f, zc + 1.5f), 0.1f, 14, 0x8a949c);
+  /* the market belt: a long rubber belt with rollers at its ends, one row of tiles deep (belt_sync stretches it to the
+   * rows the market holds, so no empty strip of belt shows) */
+  {
+    float half = (float)LY_MARKET_ROW * 0.5f * LY_MARKET_PITCH + 0.25f;
+    bw_gb *bb = bw_gb_new();
+    bw_gb_box(bb, v3(0, 0.05f, 0), v3(half, 0.05f, LY_BELT_HALF), 0, 0x50565e);
+    for (int i = 0; i < 24; i++) /* the belt's slats */
+      bw_gb_box(bb, v3(-half + (float)i * half / 12.0f + half / 24.0f, 0.101f, 0), v3(0.012f, 0.002f, LY_BELT_HALF - 0.05f), 0, 0x3e434a);
+    for (int s = -1; s <= 1; s += 2) bw_gb_cyl(bb, v3(half * (float)s, 0.1f, -LY_BELT_HALF), v3(half * (float)s, 0.1f, LY_BELT_HALF), 0.1f, 14, 0x8a949c);
+    V.belt = geo_node(BV.world, "Belt", bb, VC, false);
+    for (int i = 0; i < 2; i++) {
+      bw_gb *rb = bw_gb_new();
+      bw_gb_box(rb, v3(0, 0.08f, 0), v3(half + 0.12f, 0.08f, 0.05f), 0, 0xe0b02a);
+      V.belt_rail[i] = geo_node(BV.world, "BeltRail", rb, VC, false);
+    }
+    V.belt_rows = 1;
+    belt_place(1);
+  }
   /* the supply shelf */
   float sx0 = LY_SUPPLY_X0 - 0.85f, sx1 = LY_SUPPLY_X0 + (float)(BW_KINDS - 1) * LY_SUPPLY_PITCH + 0.85f;
   bw_gb_box(b, v3((sx0 + sx1) * 0.5f, 0.04f, LY_TOPROW_Z + 0.25f), v3((sx1 - sx0) * 0.5f, 0.04f, 1.25f), 0, 0x4d5560);
@@ -557,7 +571,23 @@ static bool step_piece(piece *p, float dt, float dur, float lift) {
 }
 
 /* where every tile belongs now */
+/* the belt as deep as rows of tiles, row 0 under ly_market(0..LY_MARKET_ROW-1) */
+static void belt_place(float rows) {
+  float halfd = LY_BELT_HALF + 0.5f * LY_MARKET_PITCH * (rows - 1), zc = LY_MARKET_Z0 + 0.5f * LY_MARKET_PITCH * (rows - 1);
+  cw_node3d_set_position(V.belt, v3(LY_MARKET_X, 0, zc));
+  cw_node3d_set_scale(V.belt, v3(1, 1, halfd / LY_BELT_HALF));
+  for (int i = 0; i < 2; i++) cw_node3d_set_position(V.belt_rail[i], v3(LY_MARKET_X, 0, zc + (i ? 1.0f : -1.0f) * (halfd + 0.02f)));
+}
+static void belt_sync(const bw_state *s, float dt) {
+  int rows = s->nmarket <= LY_MARKET_ROW ? 1 : (s->nmarket + LY_MARKET_ROW - 1) / LY_MARKET_ROW;
+  float k = 1.0f - expf(-dt * 6.0f);
+  V.belt_rows += ((float)rows - V.belt_rows) * k;
+  if (fabsf(V.belt_rows - (float)rows) < 0.002f) V.belt_rows = (float)rows;
+  belt_place(V.belt_rows);
+}
+
 static void sync_tiles(const bw_state *s, float dt) {
+  belt_sync(s, dt);
   int n = s->players;
   int knocks = 0;
   /* supply stacks: cheapest on top */
@@ -770,9 +800,9 @@ static void sync_targets(const bw_state *s) {
     }
     float glow = turn >= 0 ? bk_select_glow(g->sel, turn, t) : 0;
     t3_vec3 at = g->tpos[t];
-    at.y += 0.12f * glow;
-    cw_node3d_set_position(V.plate[i], at);
     float sc = 1 + 0.08f * glow;
+    at.y += 0.12f * glow + 0.5f * LY_OPT_D * sc * sinf(0.55f); /* tilted 0.55 up toward the players: its near edge stays above the cloth */
+    cw_node3d_set_position(V.plate[i], at);
     cw_node3d_set_scale(V.plate[i], v3(sc, sc, sc));
     cw_node3d_set_rotation(V.plate[i], v3(0.55f, 0, 0)); /* turned up toward the players */
   }

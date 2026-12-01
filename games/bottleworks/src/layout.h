@@ -20,6 +20,7 @@
 #define LY_MARKET_PITCH 1.42f
 #define LY_MARKET_ROW 12
 #define LY_MARKET_X (-3.2f)  /* the belt's middle */
+#define LY_BELT_HALF 0.78f   /* the belt's half depth under one row of tiles */
 #define LY_OPTS 10
 #define LY_OPT_W 2.95f
 #define LY_OPT_D 1.12f

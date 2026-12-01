@@ -360,7 +360,10 @@ cw_rect bw_hud_panel_rect(int seat, int players) {
 cw_vec2 bw_hud_panel_point(int seat) {
   const bw_state *s = bw_game_state(BV.g);
   cw_rect r = bw_hud_panel_rect(seat, s->players);
-  return cw_v2(r.x + r.w * 0.8f, r.y + r.h * 1.15f);
+  /* under the panel: the number (drawn CANVAS.y * 0.04 high, bk_deltas_draw below) rises CANVAS.y * rise over its life
+   * and its top stays clear of the panel's foot all the way */
+  float size = CANVAS.y * 0.04f, rise = CANVAS.y * BV.deltas.rise;
+  return cw_v2(r.x + r.w * 0.8f, r.y + r.h + 0.08f * size + 0.65f * size + rise);
 }
 
 /* the seat-area check (tests/seat-shots.mjs): the share of the screen the works cover, the smallest works scale, and
