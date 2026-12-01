@@ -47,14 +47,6 @@ const MAIN = {
   env: { LANTERNHARBOR_SEATS: 'p,c1', LANTERNHARBOR_SEED: '3' },
   log: LOG,
   frames: 12140,
-  pad: [
-    [2168, 'south'], [2868, 'south'], [3650, 'south'], [4086, 'south'], [4190, 'right'], [4211, 'right'], [4663, 'south'], [4897, 'left'], [4949, 'south'], [5588, 'south'],
-    [5692, 'left'], [5739, 'south'], [5793, 'left'], [5840, 'south'], [6079, 'right'], [6100, 'right'], [6121, 'right'], [6311, 'south'], [6520, 'right'], [6541, 'right'],
-    [6562, 'right'], [6614, 'south'], [6688, 'right'], [6740, 'south'], [7311, 'left'], [7766, 'south'], [8611, 'south'], [8695, 'south'], [9433, 'south'], [9563, 'south'],
-    [9787, 'left'], [9839, 'south'], [9913, 'right'], [9934, 'right'], [9986, 'south'], [10330, 'right'], [10351, 'right'], [10372, 'right'], [10424, 'south'], [10498, 'right'],
-    [10519, 'right'], [10647, 'south'], [10841, 'left'], [10878, 'south'], [10952, 'right'], [10963, 'south'], [11290, 'south'], [11545, 'south'], [11624, 'south'], [11898, 'south'],
-    [12032, 'south'],
-  ],
   expect: [
     { frame: 93, state: { 'game.round': 1, 'game.moves': 0, 'game.state_hash': 2472962355 }, why: 'scene table' },
     { frame: 1212, state: { 'game.round': 1, 'game.moves': 0, 'game.state_hash': 2472962355 }, why: 'scene turn' },
@@ -179,6 +171,7 @@ const MAIN = {
 export const captures = {
   main: {
     ...MAIN,
+    pad: [[2168, 'south'], [2868, 'south'], [3650, 'south'], [4086, 'south'], [4190, 'right'], [4211, 'right'], [4663, 'south'], [4897, 'left'], [4949, 'south'], [5588, 'south'], [5692, 'left'], [5739, 'south'], [5793, 'left'], [5840, 'south'], [6079, 'right'], [6100, 'right'], [6121, 'right'], [6311, 'south'], [6520, 'right'], [6541, 'right'], [6562, 'right'], [6614, 'south'], [6688, 'right'], [6740, 'south'], [7311, 'left'], [7766, 'south'], [8611, 'south'], [8695, 'south'], [9433, 'south'], [9563, 'south'], [9787, 'left'], [9839, 'south'], [9913, 'right'], [9934, 'right'], [9986, 'south'], [10330, 'right'], [10351, 'right'], [10372, 'right'], [10424, 'south'], [10498, 'right'], [10519, 'right'], [10647, 'south'], [10841, 'left'], [10878, 'south'], [10952, 'right'], [10963, 'south'], [11290, 'south'], [11545, 'south'], [11624, 'south'], [11898, 'south'], [12032, 'south']],
     // the pieces the narration names, boxed by the cart's `screen watch` (capture.mjs) in two windows: round one (from the
     // first scene) and the rest (from the end of the Mason scene). A numbered node is a slot the view hands to whichever
     // piece is nearest its target, so each was picked by where it goes while its scene plays (tools/tutorial/nodes.mjs):
