@@ -465,10 +465,13 @@ static void draw_box(bk_tip *t, bk_select *sel, int seat, float a) {
   float arrow = 14 * s;
   int side;
   cw_rect b = bk_tip_place_among(sz, thing, cw_v2(w + 2 * pad, h), t->keep, t->nkeep, t->other, t->nother, arrow + 6 * s, &side);
-  if (face) { /* a smaller close-up when that hides clearly less (the look closer still shows it big) */
+  if (face) { /* a smaller close-up when that hides clearly less (the look closer still shows it big): 70% or 50% of the
+              * full close-up, never less (each try scales the full size: a box that took 70% and then 50% ended at 35%,
+              * where a card painter's words fell under the text size floor) */
     float cost = place_cost(b, t->keep, t->nkeep, t->other, t->nother);
+    const float fh0 = fh, fw0 = fw, h0 = h;
     for (float k = 0.7f; k > 0.45f && cost > 0.01f; k -= 0.2f) {
-      float fh2 = fh * k, fw2 = fw * k, w2 = fmaxf(fmaxf(text_w, fw2), fmaxf(psz.x, 240 * s)), h2 = h - (fh - fh2);
+      float fh2 = fh0 * k, fw2 = fw0 * k, w2 = fmaxf(fmaxf(text_w, fw2), fmaxf(psz.x, 240 * s)), h2 = h0 - (fh0 - fh2);
       int side2;
       cw_rect b2 = bk_tip_place_among(sz, thing, cw_v2(w2 + 2 * pad, h2), t->keep, t->nkeep, t->other, t->nother, arrow + 6 * s, &side2);
       float c2 = place_cost(b2, t->keep, t->nkeep, t->other, t->nother);

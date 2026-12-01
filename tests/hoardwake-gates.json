@@ -139,7 +139,8 @@
     "expect": {
       "hoardwake.banner_paced": 1
     },
-    "note": "the self-playing cart (short beats, the fastest table): the news banner at the top changes at least six times and never sooner than 1.6 s after its last change, so every line can be read (lines that come faster wait their turn, the newest three kept). Control: HOARDWAKE_TEST_BANNER_RUSH=1 shows every line at once, as before, and the shortest gap falls under 1.6 s"
+    "note": "the self-playing cart (short beats, the fastest table): the news banner at the top changes at least six times and never sooner than 1.6 s after its last change, so every line can be read (lines that come faster wait their turn, the newest three kept). Control: HOARDWAKE_TEST_BANNER_RUSH=1 shows every line at once, as before, and the shortest gap falls under 1.6 s. Frames within 0.2% of pixels: at this frame the dual cart on GL and the native GL build differ only in nine one-pixel rows where a hard HUD edge (a seat's tag pill, a panel border) lies exactly on a pixel centre of the 1.5x stage and float rounding puts the edge on one row or the next (0.109%, the same on every run and lane; the banner state is equal, nothing is mid-fade)",
+    "maxGt16": 0.002
   },
   {
     "name": "hoardwake-look",

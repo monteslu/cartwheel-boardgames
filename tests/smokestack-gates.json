@@ -21,7 +21,10 @@
       "rl.games_done": 1,
       "rl.pad_moves": 0
     },
-    "note": "the self-playing cart: three CPUs (Normal, Hard, Easy) on the large valley, every choice entered by pressing the pad's actions toward the highlighted plaque, card or board site; a full game ends with a legal winner inside the frame budget and both GPU hosts reach the same state hash and scores. Control: the run one frame short differs"
+    "note": "the self-playing cart: three CPUs (Normal, Hard, Easy) on the large valley, every choice entered by pressing the pad's actions toward the highlighted plaque, card or board site; a full game ends with a legal winner inside the frame budget and both GPU hosts reach the same state hash and scores. Control: another seed (9, one frame short) deals another game, whose state hash and scores must differ: one frame short alone ends on the same final table, which the WebGPU check, held to a pixel bound, cannot tell apart",
+    "controlEnv": {
+      "SMOKESTACK_SEED": "9"
+    }
   },
   {
     "name": "smokestack-cpu-game-4p",
@@ -48,7 +51,10 @@
       "rl.games_done": 1,
       "rl.pad_moves": 0
     },
-    "note": "four CPUs (Normal, Hard, Easy, Normal): a full four-player game ends with a legal winner, both GPU hosts agree. Control: the run one frame short differs"
+    "note": "four CPUs (Normal, Hard, Easy, Normal): a full four-player game ends with a legal winner, both GPU hosts agree. Control: another seed (9, one frame short) deals another game, which must differ",
+    "controlEnv": {
+      "SMOKESTACK_SEED": "9"
+    }
   },
   {
     "name": "smokestack-cpu-game-2p",
