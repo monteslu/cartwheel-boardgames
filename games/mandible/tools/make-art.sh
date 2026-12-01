@@ -30,8 +30,8 @@ convert -size 2800x760 xc:none -font "$FONT" -pointsize 520 -gravity center -ker
   -fill "#f3ead8" -stroke "#f3ead8" -strokewidth 3 -annotate +0+0 MANDIBLE \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 for i in 0 1 2 3; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
-# the cover: a portrait of the group of pieces below the score panels, the name across the top
-convert "$OUT/key-0.png" -crop 1180x1770+${COVER_X:-1560}+380 +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
+# the cover: a portrait of the group of pieces, the name across the top over the felt above them
+convert "$OUT/key-0.png" -crop 1180x1770+${COVER_X:-1560}+${COVER_Y:-280} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 convert "$OUT/key-0.png" -crop 3060x1720+390+400 +repage -resize 1920x1080! -brightness-contrast -20x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -crop 3060x1720+390+400 +repage -resize 1920x1080! -brightness-contrast -30x-5 -fill "rgba(0,0,0,0.55)" \
