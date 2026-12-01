@@ -133,5 +133,30 @@
       "bk.tip_zoom_missing": 0
     },
     "note": "every trade card and commission shows its face big in its tooltip. Control: the commissions lose their close-up, which must fail"
+  },
+  {
+    "name": "ochrerow-tips-rules",
+    "app": "ochrerow_auto",
+    "frames": 300,
+    "env": {
+      "OCHREROW_FAST": "1",
+      "OCHREROW_SEED": "5"
+    },
+    "controlEnv": {
+      "OCHREROW_FAST": "1",
+      "OCHREROW_SEED": "5",
+      "OCHREROW_TEST_RULE_WORDS": "drop"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "or.rule_words_missing"
+    ],
+    "expect": {
+      "or.rule_words_missing": 0
+    },
+    "note": "every trade card says its rule in its tooltip and close look in words with the cubes and steps the rules read, and every commission its points and cost. Control: the first card rule left out must fail"
   }
 ]

@@ -104,5 +104,28 @@
       "bk.tip_zoom_missing": 0
     },
     "note": "every plant card shows its face big in its tooltip. Control: the plants lose their close-up, which must fail"
+  },
+  {
+    "name": "kilowattcountry-tips-rules",
+    "app": "kilowattcountry_auto",
+    "frames": 300,
+    "env": {
+      "KILOWATTCOUNTRY_SEED": "5"
+    },
+    "controlEnv": {
+      "KILOWATTCOUNTRY_SEED": "5",
+      "KILOWATTCOUNTRY_TEST_RULE_WORDS": "drop"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "kc.rule_words_missing"
+    ],
+    "expect": {
+      "kc.rule_words_missing": 0
+    },
+    "note": "every plant says in its tooltip and close look what it burns (kind and number) and how many cities it lights, from the plant table the rules read. Control: the first plant rule left out must fail"
   }
 ]

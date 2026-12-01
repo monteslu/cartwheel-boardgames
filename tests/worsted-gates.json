@@ -208,5 +208,28 @@
       "bk.tip_zoom_missing": 0
     },
     "note": "every built tile, market tile, board tile and card shows its face big in its tooltip. Control: the built tiles lose their close-up, which must fail"
+  },
+  {
+    "name": "worsted-tips-rules",
+    "app": "worsted_auto",
+    "frames": 300,
+    "env": {
+      "WORSTED_SEED": "5"
+    },
+    "controlEnv": {
+      "WORSTED_SEED": "5",
+      "WORSTED_TEST_RULE_WORDS": "drop"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "wo.rule_words_missing"
+    ],
+    "expect": {
+      "wo.rule_words_missing": 0
+    },
+    "note": "every industry tile of every level says its rule in its tooltip and close look in words, with the numbers the rules read (cost, coal, iron, points, income, link points, beer, cubes or barrels); every market tile names what it buys and every card what it builds. Control: the level 1 mill rule left out must fail"
   }
 ]

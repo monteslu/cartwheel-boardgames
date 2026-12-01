@@ -54,7 +54,9 @@ static void trade_words(const or_state *st, int c, bk_tip_text *t) {
   const or_trade *tr = or_trade_of(c);
   char a[96], b[96];
   t->kind = "trade card";
-  if (tr->kind == OR_GATHER) {
+  const char *drop = cw_test_env("OCHREROW_TEST_RULE_WORDS"); /* drop: the first card's rule left out (the check's control) */
+  if (drop && !strcmp(drop, "drop") && c == 0) bk_tip_title(t, "Trade card");
+  else if (tr->kind == OR_GATHER) {
     cubes_words(tr->out, a, sizeof a);
     bk_tip_title(t, "Gather card");
     bk_tip_line(t, "Played: add %s to your chest", a);
@@ -211,7 +213,44 @@ static bool describe(int thing, bk_tip_text *t, void *user) {
   return true;
 }
 
-static void tips_init(void) { TIP = bk_tip_new(&(bk_tip_desc){.describe = describe, .kinds = TIP_KINDS, .face_kinds = TIP_FACES}); }
+/* the rule words check (or.rule_words_missing): every trade card says its rule in words with the cubes and steps the
+ * rules read (or_trade_of), and every commission its points and its cost (or_comm_of). Counts the cards that do not. */
+static int32_t rule_missing = -1;
+static bool tip_has(const bk_tip_text *t, const char *needle) {
+  if (strstr(t->title, needle)) return true;
+  for (int i = 0; i < t->nlines; i++)
+    if (strstr(t->lines[i], needle)) return true;
+  return false;
+}
+static int rule_words_check(const or_state *st) {
+  int miss = 0;
+  char a[96], b[96], w[200];
+  for (int c = 0; c < OR_CARDS; c++) {
+    const or_trade *tr = or_trade_of(c);
+    bk_tip_text t;
+    memset(&t, 0, sizeof t);
+    trade_words(st, c, &t);
+    if (tr->kind == OR_GATHER) cubes_words(tr->out, a, sizeof a), snprintf(w, sizeof w, "add %s", a);
+    else if (tr->kind == OR_REFINE) snprintf(w, sizeof w, "raise up to %d cubes", tr->steps);
+    else cubes_words(tr->in, a, sizeof a), cubes_words(tr->out, b, sizeof b), snprintf(w, sizeof w, "pay %s for %s", a, b);
+    miss += !tip_has(&t, w);
+  }
+  for (int k = 0; k < OR_COMMS; k++) {
+    const or_comm *cm = or_comm_of(k);
+    bk_tip_text t;
+    memset(&t, 0, sizeof t);
+    comm_words(st, k, &t);
+    cubes_words(cm->cost, a, sizeof a);
+    snprintf(w, sizeof w, "%d points", cm->points);
+    miss += !tip_has(&t, w) || !tip_has(&t, a);
+  }
+  return miss;
+}
+
+static void tips_init(void) {
+  TIP = bk_tip_new(&(bk_tip_desc){.describe = describe, .kinds = TIP_KINDS, .face_kinds = TIP_FACES});
+  cw_debug_i32("or.rule_words_missing", &rule_missing);
+}
 
 /* a flat table rectangle (centre, half sizes along x and z) on the canvas */
 static cw_rect proj(t3_vec3 c, float hx, float hz) {
@@ -224,6 +263,7 @@ static cw_rect proj(t3_vec3 c, float hx, float hz) {
 }
 
 static void tips_draw(const or_state *st, float dt, bool covered) {
+  if (V.g.match) rule_missing = rule_words_check(st);
   if (covered) {
     bk_tip_hide(TIP, dt);
     return;

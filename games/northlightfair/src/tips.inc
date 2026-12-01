@@ -47,7 +47,8 @@ static void good_words(const nf_state *s, int k, bk_tip_text *t) {
   t->kind = "good";
   t->accent = nf_kind_color(k, 1);
   bk_tip_title(t, "%s", nf_kind_name(k));
-  bk_tip_line(t, "%s", effect_words(k));
+  const char *drop = cw_test_env("NF_TEST_RULE_WORDS"); /* drop: amber's rule left out (the check's control) */
+  if (!(drop && !strcmp(drop, "drop") && k == NF_AMBER)) bk_tip_line(t, "%s", k == NF_LIGHT ? "Starts a sale; the fourth of a season ends it at once" : effect_words(k));
   if (nf_is_hazard(k)) bk_tip_line(t, "A hazard: it strikes whoever wins the row");
   int n = 0;
   for (int i = 0; i < s->track_n; i++) n += s->track[i] == k;
@@ -158,7 +159,31 @@ static bool describe(int thing, bk_tip_text *t, void *user) {
   return true;
 }
 
-static void tips_init(void) { TIP = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = TIP_KINDS, .face_kinds = TIP_FACES }); }
+/* the rule words check (nf.rule_words_missing): every good's tile says its rule in words (what it scores, or what it
+ * strikes), the same words the how-to-play card gives. Counts the goods that do not. */
+static int32_t rule_missing = -1;
+static bool tip_has(const bk_tip_text *t, const char *needle) {
+  if (strstr(t->title, needle)) return true;
+  for (int i = 0; i < t->nlines; i++)
+    if (strstr(t->lines[i], needle)) return true;
+  return false;
+}
+static int rule_words_check(const nf_state *s) {
+  int miss = 0;
+  for (int k = 0; k < NF_KINDS; k++) {
+    bk_tip_text t;
+    memset(&t, 0, sizeof t);
+    good_words(s, k, &t);
+    const char *w = k == NF_LIGHT ? "the fourth of a season ends it" : effect_words(k);
+    miss += !w[0] || !tip_has(&t, w);
+  }
+  return miss;
+}
+
+static void tips_init(void) {
+  TIP = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = TIP_KINDS, .face_kinds = TIP_FACES });
+  cw_debug_i32("nf.rule_words_missing", &rule_missing);
+}
 
 static cw_rect proj(t3_vec3 c, float hx, float hz) {
   float minx = 1e9f, miny = 1e9f, maxx = -1e9f, maxy = -1e9f;
@@ -170,6 +195,7 @@ static cw_rect proj(t3_vec3 c, float hx, float hz) {
 }
 
 static void tips_draw(const nf_state *s, float dt, bool covered) {
+  if (V.g.match) rule_missing = rule_words_check(s);
   if (covered) {
     bk_tip_hide(TIP, dt);
     return;
