@@ -1174,6 +1174,24 @@ static cw_rect under_map_box(const tg_game *g, const char *s, float u) {
   return (cw_rect){ 2 * roundf((sz.x * 0.5f - tw * 0.5f) * 0.5f), 2 * roundf(by * 0.5f), 2 * roundf(tw * 0.5f), 2 * roundf(bh * 0.5f) };
 }
 
+/* the line under the map is asked for each frame (under_line) and drawn once at the end of the HUD with its box
+ * easing in, out and between widths: the computers' beats change it several times a second on a fast table, and a
+ * box popping on and off there read as flashes */
+static struct { char s[260]; uint32_t rgba; bool asked; float a, w; } UL;
+static void under_line(const char *s, uint32_t rgba) { snprintf(UL.s, sizeof UL.s, "%s", s); UL.rgba = rgba, UL.asked = true; }
+static void under_line_draw(const tg_game *g, float u, float dt) {
+  UL.a = UL.asked ? fminf(1, UL.a + dt * 4) : fmaxf(0, UL.a - dt * 3);
+  if (UL.a > 0 && UL.s[0]) {
+    cw_vec2 sz = cw_r2d_canvas_size();
+    cw_rect b = under_map_box(g, UL.s, u);
+    UL.w = UL.w <= 0 ? b.w : UL.w + (b.w - UL.w) * fminf(1, dt * 8);
+    b.x = 2 * roundf((sz.x * 0.5f - UL.w * 0.5f) * 0.5f), b.w = 2 * roundf(UL.w * 0.5f);
+    cw_r2d_round_rect(b, 10 * u, 6, cw_rgba(0.01f, 0.02f, 0.05f, 0.82f * UL.a));
+    text(UL.s, sz.x * 0.5f, b.y + 2.5f * u, 15 * u, with_a(rgba(UL.rgba), UL.a), CW_ALIGN_CENTER);
+  }
+  UL.asked = false;
+}
+
 static void hud_choice(const tg_game *g, float u) {
   const fv_state *s = &g->shown;
   cw_vec2 sz = cw_r2d_canvas_size();
@@ -1230,10 +1248,8 @@ static void hud_choice(const tg_game *g, float u) {
     char who[260];
     if (line[0]) snprintf(who, sizeof who, "The %s is planning: %s", fv_role_name(s->role[g->turn]), line);
     else snprintf(who, sizeof who, "The %s is planning", fv_role_name(s->role[g->turn]));
-    cw_rect b = under_map_box(g, who, u);
-    FV_TIPGEO.choice = b;
-    cw_r2d_round_rect(b, 10 * u, 6, cw_rgba(0.01f, 0.02f, 0.05f, 0.82f));
-    text(who, sz.x * 0.5f, b.y + 2.5f * u, 15 * u, rgba(ROLE_RGBA[s->role[g->turn]]), CW_ALIGN_CENTER);
+    FV_TIPGEO.choice = under_map_box(g, who, u);
+    under_line(who, ROLE_RGBA[s->role[g->turn]]);
     return;
   }
   if (acting) {
@@ -1290,9 +1306,7 @@ void view_hud(const tg_game *g, float dt) {
       snprintf(who, sizeof who, "The %s %s", fv_role_name(s->role[s->cur]), what);
       /* below the map: on its frame and the gap over the agents' panels, never over the map itself (at two agents the
        * taller panels pushed it up over the map's lower edge); it may sit on the panels' top border, above their words */
-      cw_rect bb = under_map_box(g, who, u);
-      cw_r2d_round_rect(bb, 10 * u, 6, cw_rgba(0.01f, 0.02f, 0.05f, 0.82f));
-      text(who, sz.x * 0.5f, bb.y + 2.5f * u, 15 * u, rgba(ROLE_RGBA[s->role[s->cur]]), CW_ALIGN_CENTER);
+      under_line(who, ROLE_RGBA[s->role[s->cur]]);
     }
     /* the banner: eased in and out */
     if (V.banner[0] && V.banner_t < 3.0f && !g->over) {
@@ -1321,6 +1335,8 @@ void view_hud(const tg_game *g, float dt) {
       cw_prompt_text(font(), "{choose} back to the title", -1, cw_v2(sz.x * 0.5f, py + ph - 36 * u), 18 * u, cw_rgba(1, 1, 1, a), CW_ALIGN_CENTER);
     }
   }
+  if (g->match && !g->over) under_line_draw(g, u, dt);
+  else UL.asked = false, UL.a = 0;
   fv_tips_draw(g, dt, g->help || g->mode == UI_SETUP);
   if (g->help) view_help(g, sz, true);
 }

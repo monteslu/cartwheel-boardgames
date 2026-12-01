@@ -21,9 +21,10 @@ let failed = 0;
 for (const gpu of gpusArg(process.argv)) {
   const json = join(OUT, `${gpu}.json`);
   rmSync(json, { force: true });
-  // frames 1500..2760: mid-game, the map well filled with cubes and badges
+  // frames 3600..4860: later in the game, the map well filled with cubes and badges and outbreaks coming (earlier, with
+  // the computers' turns one line under the map, the frames changed too little for the check to prove anything)
   const r = spawnSync(process.execPath, [join(ROOT, 'deps/cartwheel-engine/tools/flash-check.mjs'), '--host', 'romdev', '--app', 'feverline_auto', '--gpu', gpu,
-    '--frames', '2760', '--from', '1500', '--max-flashes', '2', '--json', json, '--label', `feverline (${gpu})`],
+    '--frames', '4860', '--from', '3600', '--max-flashes', '2', '--json', json, '--label', `feverline (${gpu})`],
   { encoding: 'utf8', env: { ...process.env, CW_PROJECT_ROOT: ROOT }, timeout: 900000 });
   console.log(`${r.stdout || ''}${r.stderr || ''}`.trim());
   if (!existsSync(json)) { console.log(`FAIL feverline flash ${gpu}: flash-check wrote no result (exit ${r.status})`); process.exit(r.status === 3 ? 3 : 1); }
