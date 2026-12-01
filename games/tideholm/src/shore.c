@@ -252,7 +252,7 @@ static void waterline_for(wl_obj *o, cw_node node, t3_vec3 at, float radius, flo
 
 /* a harbour: two piers from the coast's two corners (the corners it serves, each marked by a pair of mooring posts) out to
  * a landing with the harbour's token, piles under them, its goods stacked on the piers (crates, sacks, bales or blocks of
- * its good; a mixed pile at an any-good harbour) and a lamp post at the landing. No boats: a harbour is a place. */
+ * its good; a mixed pile at an any-good harbour) and a lamp post at each pier's foot. No boats: a harbour is a place. */
 static void build_harbour(const th_state *s, cw_node parent, int h) {
   const th_geo *G = th_geometry();
   int e = s->harbour_edge[h], c0 = G->e_cell[e][0], land = th_land(s, c0) ? c0 : G->e_cell[e][1];
@@ -275,25 +275,36 @@ static void build_harbour(const th_state *s, cw_node parent, int h) {
       float t = (float)i / 2.0f;
       piles(b, vx + (ex - vx) * t, vz + (ez - vz) * t, top);
     }
-    /* the corner it serves: two dark mooring posts at the pier's foot, just off the shore */
-    for (int q = -1; q <= 1; q += 2) {
-      float ox = vx + (ex - vx) * 0.16f - sinf(ang) * 0.075f * (float)q, oz = vz + (ez - vz) * 0.16f + cosf(ang) * 0.075f * (float)q;
+    /* the corner it serves: a lamp post at the pier's foot (its lantern bright), with a mooring post beside it */
+    {
+      float nl = sqrtf((vx - mx) * (vx - mx) + (vz - mz) * (vz - mz)); /* outward: from the side's middle to this corner */
+      float nx = (vx - mx) / nl, nz = (vz - mz) / nl;
+      float lx = vx + (ex - vx) * 0.14f + nx * 0.085f, lz = vz + (ez - vz) * 0.14f + nz * 0.085f;
+      th_gb_cyl(b, (t3_vec3){ lx, top, lz }, (t3_vec3){ lx, top + 0.3f, lz }, 0.014f, 7, 0x2a2420);
+      th_gb_box(b, (t3_vec3){ lx, top + 0.33f, lz }, (t3_vec3){ 0.03f, 0.035f, 0.03f }, -ang, 0xffd877);
+      th_gb_cone(b, (t3_vec3){ lx, top + 0.365f, lz }, 0.042f, 0.035f, 4, 0x2a2420);
+      float ox = vx + (ex - vx) * 0.26f + nx * 0.08f, oz = vz + (ez - vz) * 0.26f + nz * 0.08f;
       th_gb_cyl(b, (t3_vec3){ ox, top, oz }, (t3_vec3){ ox, top + 0.07f, oz }, 0.018f, 7, 0x2a2420);
-      th_gb_cyl(b, (t3_vec3){ ox, top + 0.07f, oz }, (t3_vec3){ ox, top + 0.08f, oz }, 0.024f, 7, 0x3a322a);
+      th_gb_cyl(b, (t3_vec3){ ox, top + 0.07f, oz }, (t3_vec3){ ox, top + 0.085f, oz }, 0.026f, 7, 0x3a322a);
     }
-    /* its goods, part way along the pier */
-    float gx = vx + (ex - vx) * 0.55f, gz = vz + (ez - vz) * 0.55f;
+    /* its goods on the pier, a pile of three (a mixed pile at an any-good harbour) */
+    float gx = vx + (ex - vx) * 0.44f, gz = vz + (ez - vz) * 0.44f;
     int kind = s->harbour_kind[h];
     for (int j = 0; j < 3; j++) {
-      int r = kind >= 2 ? kind - 2 : (h * 2 + k * 3 + j) % TH_RES; /* any good: a mixed pile */
-      float jx = gx + cosf(ang) * 0.06f * (float)(j - 1), jz = gz + sinf(ang) * 0.06f * (float)(j - 1);
+      int r = kind >= 2 ? kind - 2 : (h * 2 + k * 3 + j) % TH_RES;
+      const float G2 = 1.8f; /* the goods' size */
+      float jx = gx + cosf(ang) * 0.1f * (float)(j - 1), jz = gz + sinf(ang) * 0.1f * (float)(j - 1);
       float y0 = top + 0.02f;
       switch (r) {
-      case TH_R_TIMBER: th_gb_cyl(b, (t3_vec3){ jx - sinf(ang) * 0.045f, y0 + 0.02f, jz + cosf(ang) * 0.045f }, (t3_vec3){ jx + sinf(ang) * 0.045f, y0 + 0.02f, jz - cosf(ang) * 0.045f }, 0.02f, 7, 0x7a5230); break;
-      case TH_R_CLAY: th_gb_box(b, (t3_vec3){ jx, y0 + 0.018f, jz }, (t3_vec3){ 0.028f, 0.018f, 0.022f }, -ang, 0xb8583a); break;
-      case TH_R_KELP: th_gb_box(b, (t3_vec3){ jx, y0 + 0.022f, jz }, (t3_vec3){ 0.026f, 0.022f, 0.026f }, -ang + 0.3f, 0x4e7a3a); break;
-      case TH_R_SALT: th_gb_dome(b, (t3_vec3){ jx, y0, jz }, 0.03f, 0.04f, 8, 0xf2ede0); break;
-      default: th_gb_prism(b, (t3_vec3){ jx, 0, jz }, 0.026f, 6, ang, y0, y0 + 0.05f, 0x5f636d, 0x3c3f47); break;
+      case TH_R_TIMBER:
+        for (int l = 0; l < 2; l++)
+          th_gb_cyl(b, (t3_vec3){ jx - sinf(ang) * 0.045f * G2, y0 + 0.02f * G2 * (1 + 1.6f * (float)l), jz + cosf(ang) * 0.045f * G2 },
+                    (t3_vec3){ jx + sinf(ang) * 0.045f * G2, y0 + 0.02f * G2 * (1 + 1.6f * (float)l), jz - cosf(ang) * 0.045f * G2 }, 0.02f * G2, 7, 0x8a5a32);
+        break;
+      case TH_R_CLAY: th_gb_box(b, (t3_vec3){ jx, y0 + 0.018f * G2, jz }, (t3_vec3){ 0.028f * G2, 0.018f * G2, 0.022f * G2 }, -ang, 0xc4603e); break;
+      case TH_R_KELP: th_gb_box(b, (t3_vec3){ jx, y0 + 0.024f * G2, jz }, (t3_vec3){ 0.026f * G2, 0.024f * G2, 0.026f * G2 }, -ang + 0.3f, 0x4f8a3a); break;
+      case TH_R_SALT: th_gb_dome(b, (t3_vec3){ jx, y0, jz }, 0.03f * G2, 0.045f * G2, 8, 0xf6f2e6); break;
+      default: th_gb_prism(b, (t3_vec3){ jx, 0, jz }, 0.026f * G2, 6, ang, y0, y0 + 0.05f * G2, 0x6a6e78, 0x3c3f47); break;
       }
     }
   }
@@ -302,13 +313,6 @@ static void build_harbour(const th_state *s, cw_node parent, int h) {
   for (int i = 0; i < 4; i++) {
     float a = (float)i * 1.5708f + 0.785f;
     piles(b, tx + 0.36f * cosf(a), tz + 0.36f * sinf(a), top);
-  }
-  /* the lamp post on the landing's seaward rim */
-  {
-    float lx = tx + dx * 0.4f, lz = tz + dz * 0.4f;
-    th_gb_cyl(b, (t3_vec3){ lx, top, lz }, (t3_vec3){ lx, top + 0.3f, lz }, 0.012f, 6, 0x2a2420);
-    th_gb_box(b, (t3_vec3){ lx, top + 0.33f, lz }, (t3_vec3){ 0.025f, 0.03f, 0.025f }, 0, 0xf4d58a);
-    th_gb_cone(b, (t3_vec3){ lx, top + 0.36f, lz }, 0.035f, 0.03f, 4, 0x2a2420);
   }
   t3_material *m = own_material(0.85f);
   cw_node pier = th_mesh_node(parent, "Pier", th_gb_geometry(b), &m, 1, true);
