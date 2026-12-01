@@ -138,22 +138,23 @@
     "app": "sunpeaktrail_auto",
     "frames": 600,
     "env": {
-      "BK_TIP_SWEEP": "1"
+      "BK_TIP_RULES": "1"
     },
     "controlEnv": {
-      "BK_TIP_SWEEP": "1",
-      "SUNPEAKTRAIL_TIP_DROP_RULE": "18"
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "card18"
     },
     "hosts": [
       "romdev"
     ],
     "webgpu": true,
     "fields": [
-      "sunpeaktrail.tip_rules_missing",
-      "sunpeaktrail.tip_rules_checked"
+      "bk.tip_rules_ok",
+      "bk.tip_rules",
+      "bk.tip_rules_missing"
     ],
     "expect": {
-      "sunpeaktrail.tip_rules_missing": 0
+      "bk.tip_rules_ok": 1
     },
     "note": "every card type, and every card face on the table (hand, finds, market, reserve, a cave top find), says its rule in words in its tooltip and close look, built from the card table the rules read: the terrain and strength, the coins, or what an action draws, removes or moves, with every number. Control: the Local Guide card loses its rule words, which must fail"
   }

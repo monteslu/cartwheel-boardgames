@@ -219,22 +219,23 @@
     "app": "wealdmark_auto",
     "frames": 600,
     "env": {
-      "BK_TIP_SWEEP": "1"
+      "BK_TIP_RULES": "1"
     },
     "controlEnv": {
-      "BK_TIP_SWEEP": "1",
-      "WEALDMARK_TIP_DROP_RULE": "0"
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "kind0"
     },
     "hosts": [
       "romdev"
     ],
     "webgpu": true,
     "fields": [
-      "wealdmark.tip_rules_missing",
-      "wealdmark.tip_rules_checked"
+      "bk.tip_rules_ok",
+      "bk.tip_rules",
+      "bk.tip_rules_missing"
     ],
     "expect": {
-      "wealdmark.tip_rules_missing": 0
+      "bk.tip_rules_ok": 1
     },
     "note": "every tile kind, every way round, and every tile face on the table (laid tiles, the next tile, lit squares, turn marks), says its rules in words in its tooltip and close look, built from the kind table the rules read: its edges round from the top, whether its town edges are one town, a chapel and a banner with their points. Control: the chapel tile loses its rule words, which must fail"
   }

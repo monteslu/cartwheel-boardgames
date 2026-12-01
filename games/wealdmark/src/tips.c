@@ -106,13 +106,15 @@ static int kind_rule(int k, int rot, char out[3][112]) {
   if (K->banner) snprintf(out[n++], 112, "A banner in its town: 2 more points when the town closes, 1 if it is still open at the end");
   return n;
 }
-/* the rules check's control: WEALDMARK_TIP_DROP_RULE=<kind> leaves that kind's rules out of its tooltips */
-static int drop_rule(void) {
-  const char *v = cw_test_env("WEALDMARK_TIP_DROP_RULE");
-  return v && *v ? atoi(v) : -1;
+/* the rules check's item for a tile kind ("kind0"), and its control: BK_TIP_DROP_RULE=kind<k> leaves that kind's rules
+ * out of its tooltips */
+static const char *rule_item(int k) {
+  static char buf[16];
+  snprintf(buf, sizeof buf, "kind%d", k);
+  return buf;
 }
 static void say_kind_rule(int k, int rot, bk_tip_text *t) {
-  if (k == drop_rule()) return;
+  if (bk_tip_rule_dropped(rule_item(k))) return;
   char lines[3][112];
   int n = kind_rule(k, rot, lines);
   for (int i = 0; i < n; i++) bk_tip_line(t, "%s", lines[i]);
@@ -284,22 +286,15 @@ static bool describe(int thing, bk_tip_text *t, void *user) {
   return true;
 }
 
-/* the rules check (with BK_TIP_SWEEP): every kind's rules in words (kind_rule) sit in its tooltip, every way round, and
- * in every tooltip with a tile face on the table now. wealdmark.tip_rules_missing counts those without them. */
-static int32_t RULES_MISSING, RULES_CHECKED;
-static bool has_line(const bk_tip_text *t, const char *want) {
-  for (int i = 0; i < t->nlines; i++)
-    if (!strcmp(t->lines[i], want)) return true;
-  return false;
-}
+/* the rules check (BK_TIP_RULES=1, bk_tip_rule_expect): every kind's rules in words (kind_rule) sit in its tooltip,
+ * every way round, and in every tooltip with a tile face on the table now (laid tiles, the next tile, squares, turns) */
 static void rules_check(const bk_tip_text *x, int k, int rot) {
   char lines[3][112];
   int n = kind_rule(k, rot, lines);
-  RULES_CHECKED++;
-  for (int i = 0; i < n; i++)
-    if (!has_line(x, lines[i])) { RULES_MISSING++; return; }
+  for (int i = 0; i < n; i++) bk_tip_rule_expect(x, rule_item(k), lines[i]);
 }
 static void rules_audit(void) {
+  bk_tip_rules_reset();
   for (int k = 0; k < WM_KINDS; k++)
     for (int rot = 0; rot < 4; rot++) {
       bk_tip_text x;
@@ -318,8 +313,6 @@ static void rules_audit(void) {
 }
 
 void tips_init(void) {
-  cw_debug_i32("wealdmark.tip_rules_missing", &RULES_MISSING);
-  cw_debug_i32("wealdmark.tip_rules_checked", &RULES_CHECKED);
   /* the west button turns the tile in this game: the look closer action takes the pad's Back button */
   T.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .face_kinds = FACES, .look_bind = "pad:back, key:v", .radius = 36 });
 }
@@ -329,8 +322,7 @@ void tips_draw(const mg_game *g, float dt) {
   T.g = g;
   if (!g->match || g->help || g->over || !cw_shell_hud_shown() || bk_hud_hidden()) { bk_tip_hide(T.tip, dt); return; }
   const wm_state *s = mg_state(g);
-  const char *sw = cw_test_env("BK_TIP_SWEEP");
-  if (sw && strcmp(sw, "0")) rules_audit();
+  if (bk_tip_rules_on()) rules_audit();
   cw_vec2 sz = cw_r2d_canvas_size();
   float u = sz.y / 720.0f;
   /* the target points this frame: a tile whose box holds one gives way to it (the pointer takes the choice) */
