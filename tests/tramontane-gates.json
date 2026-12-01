@@ -101,21 +101,23 @@
     "app": "tramontane_auto",
     "frames": 300,
     "env": {
-      "BK_TIP_SWEEP": "1"
+      "BK_TIP_RULES": "1"
     },
     "controlEnv": {
-      "BK_TIP_SWEEP": "1",
-      "TRAMONTANE_TIP_DROP_RULE": "1"
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "wind0"
     },
     "hosts": [
       "romdev"
     ],
     "webgpu": true,
     "fields": [
-      "game.tip_rule_missing"
+      "bk.tip_rules_ok",
+      "bk.tip_rules",
+      "bk.tip_rules_missing"
     ],
     "expect": {
-      "game.tip_rule_missing": 0
+      "bk.tip_rules_ok": 1
     },
     "note": "every one of the sixteen wind cards has its arrows in words in its tooltip, made from the rules own wind table, so the tooltip and the close look say exactly where it sails a ship. Control: the first wind loses its arrow words, which must fail"
   }

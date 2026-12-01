@@ -44,19 +44,14 @@ static struct {
 } T;
 
 
-/* the rule-words check (the sweep): every face with a rule says it in words, from the rules' own data; the control
- * TRAMONTANE_TIP_DROP_RULE=1 empties one rule's words, which must fail */
-static int32_t RULE_MISSING = -1;
-static bool drop_rule(int id) {
-  const char *d = cw_test_env("TRAMONTANE_TIP_DROP_RULE");
-  return d && d[0] == '1' && id == 0;
+/* the rules in words (bk_tip_rule_expect): every face with a rule says it in words, from the rules' own data; the
+ * kit's control BK_TIP_DROP_RULE=<item> leaves one item's rule words out, which must fail */
+static const char *rule_item(int id) {
+  static char b[16];
+  snprintf(b, sizeof b, "wind%d", id);
+  return b;
 }
-static bool says(const bk_tip_text *t, const char *w) {
-  if (!w[0]) return true;
-  for (int i = 0; i < t->nlines; i++)
-    if (strstr(t->lines[i], w)) return true;
-  return false;
-}
+static bool drop_rule(int id) { return bk_tip_rule_dropped(rule_item(id)); }
 
 static cw_vec2 screen(t3_vec3 p) { return cw_camera3d_world_to_screen(T.v->view.camera, T.v->view.rect, p, NULL); }
 static cw_rect box_of(t3_vec3 c, float hx, float hz) {
@@ -259,20 +254,18 @@ void tm_tips_init(const cw_action act[A_COUNT]) {
   T.sel = bk_select_new(&(bk_select_desc){ .left = act[A_LEFT], .right = act[A_RIGHT], .up = act[A_UP], .down = act[A_DOWN], .confirm = act[A_CONFIRM],
                                            .back = act[A_BACK] });
   T.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .face_kinds = FACES, .radius = 40 });
-  cw_debug_i32("game.tip_rule_missing", &RULE_MISSING);
 }
 
 static void audit_rules(const tm_state *s) {
-  int miss = 0;
+  bk_tip_rules_reset();
   for (int c = 0; c < TM_CARDS; c++) {
     bk_tip_text t;
     char moves[112];
     memset(&t, 0, sizeof t);
     say_wind(s, c, &t);
     wind_moves(c, moves, sizeof moves);
-    if (!says(&t, moves)) miss++;
+    bk_tip_rule_expect(&t, rule_item(c), moves);
   }
-  RULE_MISSING = miss;
 }
 
 void tm_tips_hide(float dt) {
@@ -286,7 +279,7 @@ void tm_tips_draw(const tm_match *m, const tm_tips_view *v, float dt) {
   const tm_state *s = &m->st;
   cw_vec2 sz = cw_r2d_canvas_size();
   T.npicks = match_picks(m, T.picks, MAX_PICKS);
-  if (cw_test_env("BK_TIP_SWEEP")) audit_rules(s);
+  if (bk_tip_rules_on()) audit_rules(s);
   /* the kit's cursor mirrors the match's: the picks at their canvas points */
   t3_vec3 pts[MAX_PICKS];
   for (int i = 0; i < T.npicks; i++) pts[i] = (t3_vec3){ v->pick_px[2 * i], v->pick_px[2 * i + 1], 0 };
