@@ -147,7 +147,7 @@ export const captures = {
     env: { OCHREROW_SEATS: 'p,c1', OCHREROW_SEED: '2', OCHREROW_FAST: '1', OCHREROW_ONE_MATCH: '1' },
     log: LOG,
     frames: 8400,
-    pad: [[1272, 'south'], [3288, 'south'], [3465, 'up'], [3712, 'south'], [4071, 'up'], [4090, 'right'], [4157, 'south'], [4283, 'south'], [4391, 'south'], [4508, 'down'], [4527, 'left'], [4697, 'south'], [4865, 'south'], [4886, 'right'], [5013, 'south'], [5121, 'south'], [5238, 'down'], [5257, 'left'], [5587, 'south'], [6051, 'south'], [6168, 'right'], [6187, 'right'], [6206, 'right'], [6225, 'down'], [6380, 'south']],
+    pad: [[1272, 'south'], [3288, 'south'], [3465, 'up'], [3712, 'south'], [4071, 'up'], [4090, 'right'], [4157, 'south'], [4283, 'south'], [4391, 'south'], [4508, 'down'], [4527, 'left'], [4697, 'south'], [4865, 'south'], [4886, 'right'], [5013, 'south'], [5121, 'south'], [5238, 'down'], [5257, 'left'], [5587, 'south'], [6057, 'south'], [6174, 'right'], [6193, 'right'], [6212, 'right'], [6231, 'down'], [6386, 'south']],
     expect: [
       { frame: 8400, state: { 'or.pad_kinds': (v) => v[MV.gather] >= 1 && v[MV.take] >= 2 && v[MV.rest] >= 1 }, why: 'gather, two takes and a rest played from the pad' },
       { frame: 8400, state: { 'or.pad_kinds': (v) => v[MV.refine] >= 1 }, why: 'the refine played from the pad' },
@@ -382,7 +382,7 @@ export const scenes = [
     { text: 'When a trader claims their sixth commission, the round is played out, so everyone has the same number of turns.', ring: 'amberScore' },
     { text: 'Then add up your commissions, your coins, and one point for each cube that is not ochre. The most points wins!', ring: 'results' },
   ] },
-  { id: 'tips', clip: { capture: 'ending', from: fromMark('ending', 'scene tips', 2378) }, lines: [
+  { id: 'tips', clip: { capture: 'main', from: fromMark('main', 'scene rest', 6062, fr(T.rest.dur)) }, lines: [
     { text: 'A few tips. Take cards that work together, like a gather that feeds a swap.', ring: 'tradeRow' },
     { text: 'Watch the commissions, and grab the ones with coins before your rival does.', ring: ['commissions', 'coins'] },
     { text: 'And near the end, raise your leftover ochre. Only the red, green and blue ones are worth points.', ring: 'amberChest' },
