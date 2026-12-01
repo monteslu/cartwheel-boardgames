@@ -37,9 +37,10 @@ convert -size 3400x720 xc:none -font "$FONT" -pointsize 420 -gravity center \
   -fill "#ffe6c0" -stroke "#ffe6c0" -strokewidth 4 -annotate +0+0 "Hoardwake" \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 for i in 0 1 2 3; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
-# the cover: a portrait slice of the warren with the dragon beyond it, the name across the top
+# the cover: a portrait slice of the warren with the dragon beyond it, the name across the foot (across the top it
+# covered the dragon)
 convert "$OUT/key-0.png" -crop "${COVER_W:-1300}x1950+${COVER_X:-1270}+${COVER_Y:-60}" +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
-"$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
+"$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png" bottom
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -18x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -28x-5 -fill "rgba(0,0,0,0.55)" -draw "rectangle 0,380 1920,700" \
   \( "$ART/logo.png" -resize 1500x \) -gravity center -composite -quality 92 "$ART/title.jpg"
