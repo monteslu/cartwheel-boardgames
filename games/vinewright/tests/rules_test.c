@@ -472,6 +472,7 @@ static void bench(int players, int n, uint64_t seed) {
   }
 }
 
+void test_words(void);
 int main(int argc, char **argv) {
   if (argc >= 2 && !strcmp(argv[1], "trace")) { void vw_trace(int, uint64_t); vw_trace(atoi(argv[2]), strtoull(argv[3], NULL, 10)); return 0; }
   if (argc >= 2 && !strcmp(argv[1], "vsrandom")) { void vw_vsrandom(int); vw_vsrandom(atoi(argv[2])); return 0; }
@@ -482,6 +483,7 @@ int main(int argc, char **argv) {
   }
   test_units();
   test_visitors();
+  test_words();
   test_games();
   test_cpu_games();
   if (argc >= 3 && !strcmp(argv[1], "strength")) strength(atoi(argv[2]));
@@ -572,4 +574,76 @@ void vw_pace(int players, int level, int n, int *median, int *capped, bool print
     static const char *const LV[4] = { "Easy", "Normal", "Hard", "move sense" };
     printf("pace %d seats %s: median year %d (from %d to %d), %d of %d ended on the cap\n", players, LV[level], *median, years[0], years[n - 1], cap, n);
   }
+}
+
+/* rules in words: every visitor option, wine order and structure shows its rule in the tooltip lines, built from the
+ * same data the rules run, with every number. drop >= 0: that visitor's first option's words come back empty (the
+ * control). Returns how many items fail. */
+static int words_failures(int drop) {
+  int bad = 0;
+  char L[8][112], joined[1024], w[400];
+  for (int v = 0; v < VW_VISITORS; v++) {
+    int n = vw_card_lines(2, v, L, 8);
+    joined[0] = 0;
+    for (int i = 0; i < n; i++) { strcat(joined, L[i]); strcat(joined, " "); }
+    for (int o = 0; o < vw_visitor[v].noptions; o++) {
+      vw_option_words(v, o, w, sizeof w);
+      if (v == drop && o == 0) w[0] = 0;
+      /* the words name every number the option uses, and the lines (re-joined) hold the words */
+      bool ok = w[0] != 0;
+      const vw_option *op = &vw_visitor[v].opt[o];
+      char num[16];
+      if (op->pay) { snprintf(num, sizeof num, "pay %d", op->pay); ok &= strstr(w, num) != NULL; }
+      for (int i = 0; i < VW_OPT_STEPS; i++) {
+        if (!op->step[i].op || op->step[i].op == O_HAS_WINE) continue;
+        int k = op->step[i].op == O_BUILD ? op->step[i].arg : op->step[i].op == O_TRAIN ? 4 - op->step[i].arg : op->step[i].op == O_DISC_WINE ? op->step[i].arg : op->step[i].op == O_GRAPE ? op->step[i].arg % 16 : op->step[i].n;
+        if (op->step[i].op == O_BUILD && k == 0) { ok &= strstr(w, "full cost") != NULL; continue; }
+        snprintf(num, sizeof num, "%d", k);
+        ok &= strstr(w, num) != NULL;
+      }
+      char flat[1024];
+      int f = 0;
+      for (const char *p = joined; *p && f < 1023; p++) flat[f++] = *p; /* the lines broke at spaces: compare without them */
+      flat[f] = 0;
+      char a[1024], b[400];
+      int na = 0, nb = 0;
+      for (const char *p = flat; *p; p++) if (*p != ' ') a[na++] = *p;
+      a[na] = 0;
+      for (const char *p = w; *p; p++) if (*p != ' ') b[nb++] = *p;
+      b[nb] = 0;
+      ok &= nb > 0 && strstr(a, b) != NULL;
+      if (!ok) bad++;
+    }
+  }
+  for (int k = 0; k < VW_ORDERS; k++) {
+    int n = vw_card_lines(1, k, L, 8);
+    joined[0] = 0;
+    for (int i = 0; i < n; i++) { strcat(joined, L[i]); strcat(joined, " "); }
+    char want[64];
+    bool ok = true;
+    for (int i = 0; i < vw_order[k].nwine; i++) { snprintf(want, sizeof want, "%s wine %d or more", vw_wine_name[vw_order[k].kind[i]], vw_order[k].min[i]); ok &= strstr(joined, want) != NULL; }
+    snprintf(want, sizeof want, "%d point", vw_order[k].vp);
+    ok &= strstr(joined, want) != NULL;
+    if (vw_order[k].income) { snprintf(want, sizeof want, "income +%d", vw_order[k].income); ok &= strstr(joined, want) != NULL; }
+    if (!ok) bad++;
+  }
+  for (int st = 0; st < VW_STRUCTS; st++) {
+    int n = vw_struct_lines(st, L, 8);
+    joined[0] = 0;
+    for (int i = 0; i < n; i++) { strcat(joined, L[i]); strcat(joined, " "); }
+    char want[32];
+    snprintf(want, sizeof want, "Costs %d coins", vw_struct[st].cost);
+    if (!strstr(joined, want) || !strstr(joined, vw_struct[st].text)) bad++;
+  }
+  return bad;
+}
+
+void test_words(void);
+void test_words(void) {
+  int bad = words_failures(-1);
+  CHECK(bad == 0, "every visitor option, wine order and structure shows its rule in words with its numbers (%d fail)", bad);
+  CONTROL(words_failures(10) > 0, "a visitor option whose words are emptied is caught");
+  char w[400];
+  vw_option_words(10, 0, w, sizeof w);
+  printf("rules in words: %d visitor options, %d orders, %d structures; e.g. Banker: \"%s\"\n", 55, VW_ORDERS, VW_STRUCTS, w);
 }

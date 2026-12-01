@@ -252,5 +252,12 @@ int vw_order_total(const vw_state *s, int kind);
 bool vw_visitor_accounted(const vw_state *s);
 void vw_move_label(const vw_state *s, bk_move m, char *buf, int cap);
 float vw_move_worth(const vw_state *s, bk_move m);
+/* rules in words, from the same data the rules run (tooltips, the close look and the rules-in-words check) */
+int vw_option_words(int visitor, int option, char *buf, int cap);
+int vw_order_words(int order, char *buf, int cap);
+int vw_struct_words(int structure, char *buf, int cap);
+/* a hand card's rule as tooltip lines (cls 0 vine, 1 order, 2 visitor), and a structure's */
+int vw_card_lines(int cls, int kind, char lines[][112], int max);
+int vw_struct_lines(int structure, char lines[][112], int max);
 
 #endif

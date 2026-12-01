@@ -21,5 +21,5 @@ const controls = (out.match(/^CONTROL .* caught$/gm) || []).length;
 if (r.status !== 0) { console.error(`FAIL vinewright rules (exit ${r.status ?? r.signal})\n${out}`); process.exit(1); }
 const want = si >= 0 ? 4 : 3;
 if (controls < want) { console.error(`FAIL vinewright rules: ${controls} controls caught, expected ${want}\n${out}`); process.exit(1); }
-console.log(out.split('\n').filter((l) => /^(strength| {2}(Normal|Hard)|visitors|random games|CPU game|vinewright rules)/.test(l)).join('\n'));
+console.log(out.split('\n').filter((l) => /^(strength| {2}(Normal|Hard)|visitors|rules in words|random games|CPU game|vinewright rules)/.test(l)).join('\n'));
 console.log(`ok   vinewright rules (${controls} controls caught)`);

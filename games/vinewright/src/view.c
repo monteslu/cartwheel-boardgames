@@ -1547,25 +1547,13 @@ static const char *target_kind(const mg_target *t) {
 static void card_words(bk_tip_text *t, int cls, int kind, int seat) {
   t->kind = "card";
   if (seat >= 0) t->accent = bk_seat_color(seat);
-  if (cls == 0) {
-    const vw_vine_info *v = &vw_vine[kind];
-    bk_tip_title(t, "%s vine", v->name);
-    if (v->red && v->white) bk_tip_line(t, "Grows red 1 and white 1 grapes");
-    else bk_tip_line(t, "Grows %s grapes worth %d", v->red ? "red" : "white", v->red + v->white);
-    bk_tip_line(t, "Needs %s", v->needs == 0 ? "no structure" : v->needs == (1u << S_TRELLIS) ? "a trellis" : v->needs == (1u << S_CHANNEL) ? "a water channel" : "a trellis and a water channel");
-    bk_tip_card(t, FACE_VINE + kind);
-  } else if (cls == 1) {
-    const vw_order_info *o = &vw_order[kind];
-    bk_tip_title(t, "Wine order: %d points", o->vp);
-    for (int i = 0; i < o->nwine; i++) bk_tip_line(t, "Wants %s wine %d or more", vw_wine_name[o->kind[i]], o->min[i]);
-    if (o->income) bk_tip_line(t, "Steady income +%d", o->income);
-    bk_tip_card(t, FACE_ORDER + kind);
-  } else {
-    const vw_visitor_info *vi = &vw_visitor[kind];
-    bk_tip_title(t, "%s (%s visitor)", vi->name, kind < VW_SUMMER_VIS ? "summer" : "winter");
-    for (int o = 0; o < vi->noptions; o++) tip_body(t, vi->opt[o].text);
-    bk_tip_card(t, FACE_VIS + kind);
-  }
+  if (cls == 0) bk_tip_title(t, "%s vine", vw_vine[kind].name);
+  else if (cls == 1) bk_tip_title(t, "Wine order: %d points", vw_order[kind].vp);
+  else bk_tip_title(t, "%s (%s visitor)", vw_visitor[kind].name, kind < VW_SUMMER_VIS ? "summer" : "winter");
+  char L[BK_TIP_LINES][112]; /* the rule in words, from the rules' own data */
+  int n = vw_card_lines(cls, kind, L, BK_TIP_LINES - 1);
+  for (int i = 0; i < n; i++) bk_tip_line(t, "%s", L[i]);
+  bk_tip_card(t, cls == 0 ? FACE_VINE + kind : cls == 1 ? FACE_ORDER + kind : FACE_VIS + kind);
   if (seat >= 0) bk_tip_line(t, "In %s's hand", mg_seat_name(seat));
 }
 
@@ -1582,9 +1570,19 @@ static bool describe(int thing, bk_tip_text *t, void *user) {
     if (!title[0]) return false;
     t->kind = target_kind(tg);
     bk_tip_title(t, "%s", title);
-    tip_body(t, body);
-    if (foot[0]) bk_tip_line(t, "%s", foot);
     int ty = tg->kind == TG_MOVE ? vw_mt(tg->move) : -1;
+    /* a card, a structure or a visitor's choice: its rule in words from the rules' data; else the choice's own words */
+    char L[BK_TIP_LINES][112];
+    int nl = -1;
+    if (tg->kind != TG_MOVE) nl = vw_card_lines(0, tg->vine, L, BK_TIP_LINES - 2);
+    else if (ty == M_FILL) nl = vw_card_lines(1, vw_ma(tg->move), L, BK_TIP_LINES - 2);
+    else if (ty == M_VISIT) nl = vw_card_lines(2, vw_ma(tg->move), L, BK_TIP_LINES - 2);
+    else if (ty == M_DISCARD) nl = vw_card_lines(vw_ma(tg->move), vw_mb(tg->move), L, BK_TIP_LINES - 2);
+    else if (ty == M_BUILD) nl = vw_struct_lines(vw_ma(tg->move), L, BK_TIP_LINES - 2);
+    else if (ty == M_OPTION) { char w[300]; vw_option_words(s->vis, vw_ma(tg->move), w, sizeof w); w[0] = (char)(w[0] >= 'a' && w[0] <= 'z' ? w[0] - 32 : w[0]); bk_tip_line(t, "%.110s", w); if (strlen(w) > 110) bk_tip_line(t, "%.110s", w + 110); nl = 0; }
+    if (nl < 0) tip_body(t, body);
+    for (int i = 0; i < nl; i++) bk_tip_line(t, "%s", L[i]);
+    if (foot[0]) bk_tip_line(t, "%s", foot);
     if (tg->kind != TG_MOVE) bk_tip_card(t, FACE_VINE + tg->vine);
     else if (ty == M_FILL) bk_tip_card(t, FACE_ORDER + vw_ma(tg->move));
     else if (ty == M_VISIT) bk_tip_card(t, FACE_VIS + vw_ma(tg->move));
@@ -1610,9 +1608,8 @@ static bool describe(int thing, bk_tip_text *t, void *user) {
     t->kind = "structure";
     t->accent = bk_seat_color(r.seat);
     bk_tip_title(t, "%s%s", vw_struct[r.a].name, (pl->structs >> r.a) & 1u ? "" : " (not built)");
-    tip_body(t, vw_struct[r.a].text);
-    if (!((pl->structs >> r.a) & 1u)) bk_tip_line(t, "Costs %d coins", vw_struct[r.a].cost);
-    else bk_tip_line(t, "Built by %s", mg_seat_name(r.seat));
+    { char L[BK_TIP_LINES][112]; int n = vw_struct_lines(r.a, L, BK_TIP_LINES - 1); for (int i = 0; i < n; i++) bk_tip_line(t, "%s", L[i]); }
+    if ((pl->structs >> r.a) & 1u) bk_tip_line(t, "Built by %s", mg_seat_name(r.seat));
     return true;
   case R_GRAPE:
     t->kind = "grape";

@@ -1385,3 +1385,128 @@ void vw_test_deal(vw_state *s) {
   pl->wine[W_RED] = (1u << 5) | (1u << 2);
   pl->wine[W_WHITE] = 1u << 2;
 }
+
+/* ── rules in words, from the same data the rules run (tooltips, the close look, the rules-in-words check) ── */
+
+#include <stdarg.h>
+static int wcat(char *buf, int cap, int n, const char *fmt, ...) {
+  if (n >= cap) return n;
+  va_list ap;
+  va_start(ap, fmt);
+  int k = vsnprintf(buf + n, (size_t)(cap - n), fmt, ap);
+  va_end(ap);
+  return k < 0 ? n : n + k > cap - 1 ? cap - 1 : n + k;
+}
+#define PL(x) ((x) == 1 ? "" : "s")
+
+int vw_option_words(int v, int o, char *buf, int cap) {
+  const vw_option *op = &vw_visitor[v].opt[o];
+  int n = 0;
+  buf[0] = 0;
+  if (op->pay) n = wcat(buf, cap, n, "pay %d coin%s: ", op->pay, PL(op->pay));
+  bool first = true;
+  for (int i = 0; i < VW_OPT_STEPS; i++) {
+    const vw_step *st = &op->step[i];
+    if (!st->op) continue;
+    if (st->op == O_HAS_WINE) { n = wcat(buf, cap, n, "with any wine in your cellar: "); first = true; continue; }
+    if (!first) n = wcat(buf, cap, n, ", then ");
+    first = false;
+    int k = st->n, a = st->arg;
+    switch (st->op) {
+    case O_COIN: n = wcat(buf, cap, n, "gain %d coin%s", k, PL(k)); break;
+    case O_VP: n = wcat(buf, cap, n, "gain %d point%s", k, PL(k)); break;
+    case O_RES: n = wcat(buf, cap, n, "steady income +%d", k); break;
+    case O_DRAW_VINE: n = wcat(buf, cap, n, "draw %d vine card%s", k, PL(k)); break;
+    case O_DRAW_ORDER: n = wcat(buf, cap, n, "draw %d wine order%s", k, PL(k)); break;
+    case O_DRAW_SV: n = wcat(buf, cap, n, "draw %d summer visitor%s", k, PL(k)); break;
+    case O_DRAW_WV: n = wcat(buf, cap, n, "draw %d winter visitor%s", k, PL(k)); break;
+    case O_PLANT: n = wcat(buf, cap, n, "plant up to %d vine%s", k, PL(k)); break;
+    case O_PLANT_FREE: n = wcat(buf, cap, n, "plant %d vine without the structures it needs", k); break;
+    case O_BUILD: n = a ? wcat(buf, cap, n, "build a structure for %d coin%s less", a, PL(a)) : wcat(buf, cap, n, "build a structure at full cost"); break;
+    case O_HARVEST: n = wcat(buf, cap, n, "harvest up to %d field%s", k, PL(k)); break;
+    case O_MAKE: n = wcat(buf, cap, n, "make up to %d wine%s", k, PL(k)); break;
+    case O_FILL: n = wcat(buf, cap, n, "fill %d wine order", k); break;
+    case O_SELL_GRAPES: n = wcat(buf, cap, n, "sell up to %d grape%s", k, PL(k)); break;
+    case O_TRAIN: n = wcat(buf, cap, n, "train a worker for %d coin%s", 4 - a, PL(4 - a)); break;
+    case O_UPROOT: n = wcat(buf, cap, n, "uproot %d vine back to your hand", k); break;
+    case O_DISC_WINE: n = wcat(buf, cap, n, "pour out a wine worth %d or more", a); break;
+    case O_DISC_VINE: n = wcat(buf, cap, n, "give up %d vine card", k); break;
+    case O_DISC_ORDER: n = wcat(buf, cap, n, "give up %d wine order", k); break;
+    case O_SELL_WINE: n = wcat(buf, cap, n, "sell %d wine for coins equal to its value", k); break;
+    case O_GRAPE: n = wcat(buf, cap, n, "a %s grape worth %d onto your crush pad", a / 16 ? "white" : "red", a % 16); break;
+    case O_AGE: n = wcat(buf, cap, n, "every grape on your crush pad ages by %d", k); break;
+    case O_TEMP: n = wcat(buf, cap, n, "%d extra worker for this year", k); break;
+    case O_OTHERS_COIN: n = wcat(buf, cap, n, "every other player gains %d coin%s", k, PL(k)); break;
+    case O_OTHERS_VP: n = wcat(buf, cap, n, "every other player gains %d point%s", k, PL(k)); break;
+    case O_VP_KINDS: n = wcat(buf, cap, n, "gain %d point for each kind of wine in your cellar", k); break;
+    case O_COIN_STRUCT: n = wcat(buf, cap, n, "gain %d coin for each structure you have built", k); break;
+    default: n = wcat(buf, cap, n, "(step %d)", st->op); break;
+    }
+  }
+  return n;
+}
+
+int vw_order_words(int k, char *buf, int cap) {
+  const vw_order_info *o = &vw_order[k];
+  int n = 0;
+  buf[0] = 0;
+  n = wcat(buf, cap, n, "wants ");
+  for (int i = 0; i < o->nwine; i++) n = wcat(buf, cap, n, "%s%s wine %d or more", i ? " and " : "", vw_wine_name[o->kind[i]], o->min[i]);
+  n = wcat(buf, cap, n, ": %d point%s", o->vp, PL(o->vp));
+  if (o->income) n = wcat(buf, cap, n, ", steady income +%d", o->income);
+  return n;
+}
+
+int vw_struct_words(int st, char *buf, int cap) {
+  return snprintf(buf, (size_t)cap, "%s Costs %d coins.", vw_struct[st].text, vw_struct[st].cost);
+}
+
+/* a long rule into lines of at most 100 characters, broken at spaces */
+static int split_lines(const char *text, char lines[][112], int at, int max) {
+  char buf[512];
+  snprintf(buf, sizeof buf, "%s", text);
+  char *p = buf;
+  while (*p && at < max) {
+    size_t n = strlen(p);
+    if (n <= 100) { snprintf(lines[at++], 112, "%s", p); break; }
+    size_t cut = 100;
+    while (cut > 20 && p[cut] != ' ') cut--;
+    p[cut] = 0;
+    snprintf(lines[at++], 112, "%s", p);
+    p += cut + 1;
+  }
+  return at;
+}
+
+int vw_card_lines(int cls, int kind, char lines[][112], int max) {
+  char w[400];
+  int n = 0;
+  if (cls == 0) {
+    const vw_vine_info *v = &vw_vine[kind];
+    if (v->red && v->white) snprintf(w, sizeof w, "Grows red %d and white %d grapes", v->red, v->white);
+    else snprintf(w, sizeof w, "Grows %s grapes worth %d", v->red ? "red" : "white", v->red + v->white);
+    n = split_lines(w, lines, n, max);
+    snprintf(w, sizeof w, "Needs %s", v->needs == 0 ? "no structure" : v->needs == (1u << S_TRELLIS) ? "a trellis" : v->needs == (1u << S_CHANNEL) ? "a water channel" : "a trellis and a water channel");
+    n = split_lines(w, lines, n, max);
+  } else if (cls == 1) {
+    char o[300];
+    vw_order_words(kind, o, sizeof o);
+    snprintf(w, sizeof w, "Order: %s", o);
+    n = split_lines(w, lines, n, max);
+  } else {
+    const vw_visitor_info *vi = &vw_visitor[kind];
+    for (int o = 0; o < vi->noptions; o++) {
+      char ow[300];
+      vw_option_words(kind, o, ow, sizeof ow);
+      snprintf(w, sizeof w, "%s%s", vi->noptions == 1 ? "" : o == 0 ? "Either: " : "Or: ", ow);
+      n = split_lines(w, lines, n, max);
+    }
+  }
+  return n;
+}
+
+int vw_struct_lines(int st, char lines[][112], int max) {
+  char w[300];
+  vw_struct_words(st, w, sizeof w);
+  return split_lines(w, lines, 0, max);
+}
