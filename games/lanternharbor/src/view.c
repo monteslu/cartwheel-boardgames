@@ -1919,8 +1919,10 @@ void view_hud(const mg_game *g) {
     const hb_player *pl = &s->p[i];
     ly_point o = ly_plate(&V.lay, i);
     float bs = V.lay.scale[i], u0 = u;
-    float u = u0 * bs; /* a grown board's plate and counts grow with it */
     cw_vec2 a = project(v3(o.x, BOARD_TOP, o.z));
+    /* a grown board's plate and counts grow with it, the plate no lower than the band's foot (over the first plots) */
+    float foot = project(v3(o.x, BOARD_TOP, o.z + 2.35f * bs)).y - a.y;
+    float u = fmaxf(u0, fminf(u0 * bs, foot / 66));
     cw_vec2 b = project(v3(o.x + 3.9f * bs, BOARD_TOP, o.z + 2.2f * bs));
     cw_rect plate = { a.x, a.y, b.x - a.x, 66 * u };
     V.plate[i] = plate;
