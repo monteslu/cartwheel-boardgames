@@ -103,6 +103,36 @@
     "note": "two CPUs (Normal, Hard) and the neutral city between them: each round the marker holder draws the pile's top card and picks its own card and then the neutral city's (the search picks both, pressing the pad toward them); a whole two-player game ends with a legal winner (never the neutral city) and both GPU hosts agree. Control: another seed deals another game, which must end differently"
   },
   {
+    "name": "ashlar-hand-clear",
+    "app": "ashlar_auto",
+    "frames": 900,
+    "env": {
+      "ASHLAR_SEATS": "c1,c2,c0,c1",
+      "ASHLAR_SEED": "5",
+      "ASHLAR_ONE_MATCH": "1"
+    },
+    "controlEnv": {
+      "ASHLAR_SEATS": "c1,c2,c0,c1",
+      "ASHLAR_SEED": "5",
+      "ASHLAR_ONE_MATCH": "1",
+      "ASHLAR_TEST_HAND_OLD": "1"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "ashlar.hand_checked",
+      "ashlar.hand_over_px",
+      "ashlar.hand_clear",
+      "ashlar.hand_px_w"
+    ],
+    "expect": {
+      "ashlar.hand_clear": 1
+    },
+    "note": "four seats: every frame of a whole game, no card of a waiting hand runs under any seat panel (each card's corners on screen against the panels' rectangles; the near seats' rows along the foot fit between the panels). Control: the old rows (ASHLAR_TEST_HAND_OLD=1), which ran under the near panels at both ends, must fail. (At three seats no panel stands at the near right and the near seat's hand lies beside its city: the old rows measured 0 px under a panel there too, so that table has no control that could fail and no gate.)"
+  },
+  {
     "name": "ashlar-idle-seat",
     "app": "ashlar",
     "frames": 700,

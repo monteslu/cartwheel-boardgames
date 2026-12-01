@@ -27,53 +27,54 @@ static int count_bits(unsigned m) {
 static void slash(cw_vec2 c, float s, cw_color col) { cw_r2d_line(cw_v2(c.x + s * 0.12f, c.y - s * 0.3f), cw_v2(c.x - s * 0.12f, c.y + s * 0.3f), s * 0.07f, col); }
 
 /* A card face: the top band (what shows in a city column, where each card covers the one before up to its band) holds
- * the effect as icons and big numbers; the body holds the cost, big; the foot a chain mark when an earlier card makes
- * it free, and an arrow when it makes a later one free. No words: the band at the foot of the screen says it all. */
-enum { IT_ICON, IT_NUM, IT_SLASH, IT_CHIP };
+ * the effect as ONE big icon and number where it can (two or three at most): three shields are a shield and 3, a trade
+ * post an arrow, the kind of goods and its price; the full rule is in the card's tooltip and the band at the foot of
+ * the screen. The body holds the cost, big; the foot a chain mark when an earlier card makes it free, and an arrow
+ * when it makes a later one free. */
+enum { IT_ICON, IT_NUM, IT_SLASH, IT_CHIP, IT_BOTH, IT_GRID };
 typedef struct item { uint8_t type, id, n; } item;
-#define AS_ITEMS 24
+#define AS_ITEMS 8
 
 static int effect_items(int card, item *it) {
   const as_card *c = &AS_CARDS[card];
   const as_parsed *pc = as_card_parsed(card);
   int n = 0;
   if (pc->prod_mask) {
-    if (count_bits(pc->prod_mask) == 1)
-      for (int k = 0; k < pc->prod_n && k < 8; k++) it[n++] = (item){ IT_ICON, (uint8_t)(AS_IC_RES0 + __builtin_ctz(pc->prod_mask)), 0 };
-    else
-      for (int r = 0; r < AS_RES; r++)
-        if (pc->prod_mask >> r & 1) {
-          if (n) it[n++] = (item){ IT_SLASH, 0, 0 };
-          it[n++] = (item){ IT_ICON, (uint8_t)(AS_IC_RES0 + r), 0 };
-        }
+    int goods = count_bits(pc->prod_mask);
+    if (goods == 1) {
+      int g = AS_IC_RES0 + __builtin_ctz(pc->prod_mask);
+      it[n++] = pc->prod_n > 1 ? (item){ IT_NUM, (uint8_t)g, pc->prod_n } : (item){ IT_ICON, (uint8_t)g, 0 };
+    } else if (goods == 2)
+      for (int r = 0; r < AS_RES; r++) {
+        if (!(pc->prod_mask >> r & 1)) continue;
+        if (n) it[n++] = (item){ IT_SLASH, 0, 0 };
+        it[n++] = (item){ IT_ICON, (uint8_t)(AS_IC_RES0 + r), 0 };
+      }
+    else it[n++] = (item){ IT_GRID, pc->prod_mask, 0 }; /* one of three or four goods: the goods in a square */
     return n;
   }
   if (c->kind == AS_K_CIVIC) { it[n++] = (item){ IT_NUM, AS_IC_VP, c->vp }; return n; }
-  if (c->kind == AS_K_MIL) {
-    for (int k = 0; k < c->shields && k < 8; k++) it[n++] = (item){ IT_ICON, AS_IC_SHIELD, 0 };
-    return n;
-  }
+  if (c->kind == AS_K_MIL) { it[n++] = (item){ IT_NUM, AS_IC_SHIELD, c->shields }; return n; }
   if (c->kind == AS_K_SCI) { it[n++] = (item){ IT_ICON, (uint8_t)(AS_IC_SYM0 + c->sym - 1), 0 }; return n; }
   if (c->sym_wild) { it[n++] = (item){ IT_ICON, AS_IC_WILD, 0 }; return n; }
-  if (c->trade) {
+  if (c->trade) { /* which way, which goods, the price */
     bool craft = c->trade & AS_TR_CRAFT;
-    if (craft || (c->trade & AS_TR_RAW_L)) it[n++] = (item){ IT_ICON, AS_IC_ARROW_L, 0 };
-    for (int r = craft ? 4 : 0; r < (craft ? 7 : 4); r++) it[n++] = (item){ IT_ICON, (uint8_t)(AS_IC_RES0 + r), 0 };
-    if (craft || (c->trade & AS_TR_RAW_R)) it[n++] = (item){ IT_ICON, AS_IC_ARROW_R, 0 };
+    if (craft) it[n++] = (item){ IT_BOTH, 0, 0 };
+    else it[n++] = (item){ IT_ICON, (c->trade & AS_TR_RAW_L) ? AS_IC_ARROW_L : AS_IC_ARROW_R, 0 };
+    it[n++] = (item){ IT_CHIP, craft ? AS_K_CRAFT : AS_K_RAW, 0 };
     it[n++] = (item){ IT_NUM, AS_IC_COIN, 1 };
     return n;
   }
-  if (c->per_what) {
-    if (c->per_coin) it[n++] = (item){ IT_NUM, AS_IC_COIN, c->per_coin };
+  if (c->per_what) { /* the reward, then what it counts (and whose: both ways when the neighbours' count) */
     if (c->per_vp) it[n++] = (item){ IT_NUM, AS_IC_VP, c->per_vp };
+    if (c->per_coin) it[n++] = (item){ IT_NUM, AS_IC_COIN, c->per_coin };
     it[n++] = (item){ IT_SLASH, 1, 0 };
-    if (c->per_scope & AS_SCOPE_NEIGH) it[n++] = (item){ IT_ICON, AS_IC_ARROW_L, 0 };
     if (c->per_what & AS_W_STAGES) it[n++] = (item){ IT_ICON, AS_IC_STAGE, 0 };
     else if (c->per_what & AS_W_DEFEATS) it[n++] = (item){ IT_ICON, AS_IC_DEFEAT, 0 };
     else
       for (int k = 0; k < AS_KINDS; k++)
         if (c->per_what >> k & 1) it[n++] = (item){ IT_CHIP, (uint8_t)k, 0 };
-    if (c->per_scope & AS_SCOPE_NEIGH) it[n++] = (item){ IT_ICON, AS_IC_ARROW_R, 0 };
+    if (c->per_scope & AS_SCOPE_NEIGH) it[n++] = (item){ IT_BOTH, 0, 0 };
     return n;
   }
   if (c->coins) it[n++] = (item){ IT_NUM, AS_IC_COIN, c->coins };
@@ -82,10 +83,12 @@ static int effect_items(int card, item *it) {
 
 static float item_w(const item *t, float s) {
   switch (t->type) {
-  case IT_SLASH: return s * 0.42f;
-  case IT_CHIP: return s * 0.66f;
-  case IT_ICON: return (t->id == AS_IC_ARROW_L || t->id == AS_IC_ARROW_R) ? s * 0.6f : s * 1.02f;
-  default: return s * 1.06f;
+  case IT_SLASH: return s * (t->id == 1 ? 0.28f : 0.42f);
+  case IT_CHIP: return s * 0.72f;
+  case IT_BOTH: return s * 0.62f;
+  case IT_ICON: return (t->id == AS_IC_ARROW_L || t->id == AS_IC_ARROW_R) ? s * 0.62f : s * 1.02f;
+  case IT_GRID: return s * 1.1f;
+  default: return (t->id == AS_IC_COIN || t->id == AS_IC_VP) ? s * 1.06f : s * 1.62f; /* an icon with its number beside */
   }
 }
 
@@ -93,22 +96,42 @@ static float item_w(const item *t, float s) {
 static void paint_effect(int card, float x0, float x1, float cy, float size) {
   item it[AS_ITEMS];
   int n = effect_items(card, it);
-  if (n == 1) size *= 1.15f; /* one thing (points, a symbol, a good): as big as the band holds */
   float total = 0;
   for (int i = 0; i < n; i++) total += item_w(&it[i], size);
   float s = size * (total > x1 - x0 ? (x1 - x0) / total : 1.0f);
   total = 0;
   for (int i = 0; i < n; i++) total += item_w(&it[i], s);
   float x = (x0 + x1 - total) * 0.5f;
-  cw_color ink = cw_rgba(0.14f, 0.1f, 0.07f, 1);
+  cw_color ink = as_rgb(0x1f1712, 1);
   for (int i = 0; i < n; i++) {
     float w = item_w(&it[i], s);
     cw_vec2 c = cw_v2(x + w * 0.5f, cy);
-    if (it[i].type == IT_ICON) as_icon(it[i].id, c, s * 0.96f, 1);
-    else if (it[i].type == IT_NUM) as_icon_num(it[i].id, it[i].n, c, s * 1.0f, 1);
-    else if (it[i].type == IT_CHIP) as_kind_chip(it[i].id, c, s * 0.9f, 1);
-    else if (it[i].id == 1) cw_r2d_circle(c, s * 0.07f, 10, ink); /* "for each": a dot between the reward and the count */
-    else slash(c, s, ink);
+    switch (it[i].type) {
+    case IT_ICON: as_icon(it[i].id, c, s * 0.96f, 1); break;
+    case IT_NUM:
+      if (it[i].id == AS_IC_COIN || it[i].id == AS_IC_VP) as_icon_num(it[i].id, it[i].n, c, s, 1);
+      else as_icon_num(it[i].id, it[i].n, cw_v2(x + s * 0.5f, cy), s * 0.96f, 1);
+      break;
+    case IT_CHIP: as_kind_chip(it[i].id, c, s * 0.96f, 1); break;
+    case IT_BOTH: /* both neighbours: an arrow each way, one over the other */
+      as_icon(AS_IC_ARROW_L, cw_v2(c.x, cy - s * 0.24f), s * 0.6f, 1);
+      as_icon(AS_IC_ARROW_R, cw_v2(c.x, cy + s * 0.24f), s * 0.6f, 1);
+      break;
+    case IT_GRID: { /* one of these goods a turn: up to four in a square */
+      int k = 0, m = count_bits(it[i].id);
+      for (int r = 0; r < AS_RES; r++) {
+        if (!(it[i].id >> r & 1)) continue;
+        int row = k / 2, col = k % 2;
+        float gx = c.x + (col - 0.5f) * s * 0.52f + (m == 3 && row == 1 ? s * 0.26f : 0), gy = cy + (row - 0.5f) * s * 0.5f;
+        as_icon(AS_IC_RES0 + r, cw_v2(gx, gy), s * 0.48f, 1);
+        k++;
+      }
+      break;
+    }
+    default:
+      if (it[i].id == 1) cw_r2d_circle(c, s * 0.08f, 12, ink); /* "for each": a dot between the reward and the count */
+      else slash(c, s, ink);
+    }
     x += w;
   }
 }
@@ -134,7 +157,7 @@ static void paint_cost(int card, float w, float y0, float y1) {
       if (cnt > 1) {
         char b[4];
         snprintf(b, sizeof b, "%d", cnt);
-        as_text(cx + s * 0.5f, cy - s * 0.42f, s * 0.72f, cw_rgba(0.12f, 0.08f, 0.05f, 1), b, 1, 0);
+        as_text(cx + s * 0.5f, cy - s * 0.46f, s * 0.8f, cw_rgba(0.12f, 0.08f, 0.05f, 1), b, 1, s * 0.03f);
       }
     }
     i++;
@@ -157,7 +180,7 @@ static void paint_card(int card, float w, float h) {
   cw_r2d_round_rect(cw_rect_make(m, m, w - 2 * m, band), w * 0.05f, 6, as_rgb(AS_KIND_RGB[c->kind], 1));
   cw_r2d_rect(cw_rect_make(m, band * 0.5f, w - 2 * m, band * 0.5f + m), as_rgb(AS_KIND_RGB[c->kind], 1));
   cw_r2d_round_rect(cw_rect_make(w * 0.07f, band * 0.14f, w * 0.86f, band * 0.82f), w * 0.05f, 6, as_rgb(0xfbf5e6, 1));
-  paint_effect(card, w * 0.09f, w * 0.91f, band * 0.55f, band * 0.7f); /* as big as the inset holds: it is all a city shows of a card */
+  paint_effect(card, w * 0.09f, w * 0.91f, band * 0.55f, band * 0.8f); /* as big as the inset holds: it is all a city shows of a card */
   /* the body: the cost (empty: free) */
   float y0 = band + h * 0.05f, y1 = h * 0.83f;
   const as_parsed *pc = as_card_parsed(card);
@@ -201,10 +224,13 @@ static void paint_plaque(int k, bool lit, float w, float h) {
 
 void as_paint_face(int face, cw_vec2 px) {
   as_text_ground(0, NULL, 0); /* a card face keeps its own colours */
+  bool dark_ground = face >= AS_FACE_PLAQUE && face < AS_FACE_BACK;
+  as_rim was = dark_ground ? as_icon_rim(0xf2e6c8, 0.07f) : face >= AS_FACE_BACK ? as_icon_rim(0, 0) : as_icon_rim(0x1f1712, 0.06f);
   if (face >= AS_FACE_BACK) paint_back(face - AS_FACE_BACK, px.x, px.y);
   else if (face >= AS_FACE_PLAQUE_DIM) paint_plaque(face - AS_FACE_PLAQUE_DIM, false, px.x, px.y);
   else if (face >= AS_FACE_PLAQUE) paint_plaque(face - AS_FACE_PLAQUE, true, px.x, px.y);
   else if (face > 0 && face < AS_CARD_TYPES) paint_card(face, px.x, px.y);
+  as_icon_rim(was.rgb, was.width);
 }
 
 /* ── words ───────────────────────────────────────────────────────────── */
@@ -343,13 +369,13 @@ cw_rect as_hud_age_rect(int which) {
   float w = sz.x * 0.34f, h = sz.y * 0.098f, x = (sz.x - w) * 0.5f, y = sz.y * 0.008f;
   return which ? cw_rect_make(x + w * 0.33f, y + h * 0.4f, w * 0.66f, h * 0.58f) : cw_rect_make(x, y, w, h);
 }
-static cw_rect panel_rect(int seat) {
-  cw_vec2 sz = cw_r2d_canvas_size();
+cw_rect as_hud_panel_rect(int seat, cw_vec2 sz) {
   float w = sz.x * 0.215f, h = sz.y * 0.118f;
   float x = ly_west(seat) ? sz.x * 0.006f : sz.x * 0.994f - w;
   float y = ly_far(seat) ? sz.y * 0.008f : sz.y * 0.836f - h;
   return cw_rect_make(x, y, w, h);
 }
+static cw_rect panel_rect(int seat) { return as_hud_panel_rect(seat, cw_r2d_canvas_size()); }
 cw_vec2 as_hud_panel_point(int seat) {
   cw_rect r = panel_rect(seat);
   return cw_v2(r.x + r.w * 0.85f, ly_far(seat) ? r.y + r.h * 1.15f : r.y - r.h * 0.2f);
@@ -400,7 +426,7 @@ static void draw_panels(void) {
     PART[p][AS_PART_STAGES] = cw_rect_make(x0, y - is * 0.6f, x - u * 0.09f - x0, is * 1.2f), x0 = x - is * 0.55f;
     for (int k = 0; k < AS_SYMS; k++) {
       int n = as_sym_count(s, p, k);
-      as_icon(AS_IC_SYM0 + k, cw_v2(x, y), is * 0.9f, n ? 1.0f : 0.35f);
+      as_icon(AS_IC_SYM0 + k, cw_v2(x, y), is * 0.9f, n ? 1.0f : 0.6f);
       snprintf(line, sizeof line, "%d", n);
       x += is * 0.55f + as_text(x + is * 0.55f, y - is * 0.48f, u * 0.2f, n ? CW_WHITE : cw_rgba(1, 1, 1, 0.4f), line, 0, 0) + u * 0.1f;
     }
@@ -645,6 +671,7 @@ static void draw_results(void) {
 void as_view_hud(float dt, bool help) {
   if (!AV.g->match) return;
   cw_vec2 sz = cw_r2d_canvas_size();
+  as_rim was = as_icon_rim(0xf2e6c8, 0.06f); /* the HUD's panels are dark: its icons get a light rim */
   draw_panels();
   draw_age_bar();
   draw_foot();
@@ -654,6 +681,7 @@ void as_view_hud(float dt, bool help) {
   as_tips_draw(dt, help);
   if (help) draw_help(sz, true);
   as_text_ground(0, NULL, 0);
+  as_icon_rim(was.rgb, was.width);
 }
 
 void as_view_help_page(cw_vec2 canvas) {

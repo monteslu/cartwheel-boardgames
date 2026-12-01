@@ -61,6 +61,7 @@ uint32_t as_city_rgb(int p); /* a city's colour: its seat's, or the neutral city
 
 void as_paint_face(int face, cw_vec2 px);            /* hud.c */
 cw_vec2 as_hud_panel_point(int seat);                /* hud.c: where a seat's numbers show */
+cw_rect as_hud_panel_rect(int seat, cw_vec2 canvas);  /* hud.c: a seat's panel on a canvas of that size */
 void as_event_words(const as_state *s, char *buf, size_t cap); /* hud.c */
 void as_card_words(int card, char *buf, size_t cap);           /* hud.c: what a card does, in words */
 const char *as_civ_name(const as_state *s, int p);             /* hud.c: a seat's city-state (its seat name before the deal) */

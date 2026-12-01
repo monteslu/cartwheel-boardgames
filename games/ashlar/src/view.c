@@ -102,6 +102,7 @@ static struct {
   int32_t stage_box[AS_MAX_P * 3 * 4], civ_shown[AS_MAX_P], canvas[2];
   int32_t checked, floating, worst_gap_um;
 } WD;
+static struct { int32_t checked, over_px, clear, min_px_w; } HC;
 static void show(cw_node n, bool on) { cw_node_set(n, "visible", cw_val_bool(on)); }
 static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 static float ease(float k, float dt) { return 1.0f - expf(-k * dt); }
@@ -193,6 +194,10 @@ void as_view_init(cw_tree *tree, cw_node world, cw_node cam, as_game *g) {
   cw_debug_i32("ashlar.stages_checked", &WD.checked);
   cw_debug_i32("ashlar.stages_floating", &WD.floating);
   cw_debug_i32("ashlar.stage_gap_um", &WD.worst_gap_um);
+  cw_debug_i32("ashlar.hand_checked", &HC.checked);   /* frames the waiting hands were checked against the seat panels */
+  cw_debug_i32("ashlar.hand_over_px", &HC.over_px);   /* the most any waiting card ran under a panel, canvas px */
+  cw_debug_i32("ashlar.hand_clear", &HC.clear);       /* checked, and never under a panel */
+  cw_debug_i32("ashlar.hand_px_w", &HC.min_px_w);     /* the narrowest waiting card on screen now, canvas px */
   for (int p = 0; p < AS_MAX_P; p++) {
     AV.plinth[p] = as_mesh_node(world, "Plinth", pg, &vc, 1, true);
     show(AV.plinth[p], false);
@@ -292,12 +297,89 @@ void as_view_start(void) {
 /* ── where each card belongs now ── */
 typedef struct card_place { bool shown; t3_vec3 pos; t3_quat rot; float scale; int code; bool up; } card_place;
 
+/* A waiting hand's row keeps clear of the seat panels (tests/ashlar-gates.json, ashlar-hand-clear*): at four seats the
+ * near seats' rows lie along the foot of the table, where the near panels stand, so each row fits between the panel on
+ * its side and the middle of the table, smaller if it must be. The row's ends are found on screen (the panels are
+ * canvas rectangles), at its near and far edges. Test switch ASHLAR_TEST_HAND_OLD=1 (the control): the old rows. */
+typedef struct hand_row { float cx, step, scale; } hand_row;
+
+static float screen_x(const cw_view3d *v, float x, float z) { return cw_camera3d_world_to_screen(v->camera, v->rect, v3(x, 0, z), NULL).x; }
+/* the world x on depth z that shows at canvas x px (screen x grows with world x) */
+static float world_x(const cw_view3d *v, float px, float z) {
+  float lo = -30, hi = 30;
+  for (int k = 0; k < 40; k++) {
+    float m = (lo + hi) * 0.5f;
+    if (screen_x(v, m, z) < px) lo = m;
+    else hi = m;
+  }
+  return (lo + hi) * 0.5f;
+}
+
+static hand_row fit_hand(const as_state *s, int p, int n, const cw_view3d *v) {
+  t3_vec3 a = ly_hand(p, 0, n), b = ly_hand(p, n - 1, n);
+  hand_row r = { (a.x + b.x) * 0.5f, n > 1 ? (b.x - a.x) / (float)(n - 1) : 0, ly_hand_scale(p) };
+  const char *old = cw_test_env("ASHLAR_TEST_HAND_OLD");
+  if (!v || n < 1 || (old && *old == '1')) return r;
+  float hw = LY_CARD_W * 0.5f * r.scale, hd = LY_CARD_H * 0.5f * r.scale, z = a.z;
+  cw_vec2 sz = { v->rect.w, v->rect.h };
+  float y0 = cw_camera3d_world_to_screen(v->camera, v->rect, v3(r.cx, 0, z - hd), NULL).y;
+  float y1 = cw_camera3d_world_to_screen(v->camera, v->rect, v3(r.cx, 0, z + hd), NULL).y;
+  float lpx = -1e9f, rpx = 1e9f, margin = sz.y * 0.008f;
+  for (int q = 0; q < s->players; q++) {
+    cw_rect pr = as_hud_panel_rect(q, sz);
+    pr.x += v->rect.x, pr.y += v->rect.y;
+    if (pr.y > fmaxf(y0, y1) + margin || pr.y + pr.h < fminf(y0, y1) - margin) continue;
+    if (pr.x + pr.w * 0.5f < v->rect.x + sz.x * 0.5f) lpx = fmaxf(lpx, pr.x + pr.w + margin);
+    else rpx = fminf(rpx, pr.x - margin);
+  }
+  float lo = -1e9f, hi = 1e9f;
+  if (lpx > -1e8f) lo = fmaxf(world_x(v, lpx, z - hd), world_x(v, lpx, z + hd));
+  if (rpx < 1e8f) hi = fminf(world_x(v, rpx, z - hd), world_x(v, rpx, z + hd));
+  /* and on its own side of the table's middle (the other near seat's row is across it) */
+  if (!LY_F[p].wide && lpx > -1e8f && rpx < 1e8f) {
+    if (ly_west(p)) hi = fminf(hi, -0.06f);
+    else lo = fmaxf(lo, 0.06f);
+  }
+  float width = r.step * (float)(n - 1) + 2 * hw;
+  if (lo > -1e8f && hi < 1e8f && width > hi - lo) {
+    float f = (hi - lo) / width;
+    r.step *= f, r.scale *= f, width = hi - lo;
+  }
+  if (lo > -1e8f && r.cx - width * 0.5f < lo) r.cx = lo + width * 0.5f;
+  if (hi < 1e8f && r.cx + width * 0.5f > hi) r.cx = hi - width * 0.5f;
+  return r;
+}
+
+/* how far a waiting card at (pos, scale) runs under any seat panel, canvas px (the most of its corners' depth inside) */
+static float under_panels(const as_state *s, const cw_view3d *v, t3_vec3 pos, float scale) {
+  float hw = LY_CARD_W * 0.5f * scale, hd = LY_CARD_H * 0.5f * scale, worst = 0;
+  cw_vec2 sz = { v->rect.w, v->rect.h };
+  float minx = 1e9f, maxx = -1e9f, miny = 1e9f, maxy = -1e9f;
+  for (int k = 0; k < 4; k++) {
+    cw_vec2 c = cw_camera3d_world_to_screen(v->camera, v->rect, v3(pos.x + (k & 1 ? hw : -hw), 0, pos.z + (k & 2 ? hd : -hd)), NULL);
+    minx = fminf(minx, c.x), maxx = fmaxf(maxx, c.x), miny = fminf(miny, c.y), maxy = fmaxf(maxy, c.y);
+  }
+  HC.min_px_w = HC.min_px_w ? (int32_t)fminf((float)HC.min_px_w, maxx - minx) : (int32_t)(maxx - minx);
+  for (int q = 0; q < s->players; q++) {
+    cw_rect pr = as_hud_panel_rect(q, sz);
+    pr.x += v->rect.x, pr.y += v->rect.y;
+    float ox = fminf(maxx, pr.x + pr.w) - fmaxf(minx, pr.x), oy = fminf(maxy, pr.y + pr.h) - fmaxf(miny, pr.y);
+    if (ox > 0 && oy > 0) worst = fmaxf(worst, ox);
+  }
+  return worst;
+}
+
 static void place_cards(const as_state *s, card_place *out) {
   memset(out, 0, sizeof(card_place) * AS_INSTANCES);
   int turn = bk_match_over(AV.g->match) ? -1 : bk_match_turn(AV.g->match);
   int hover = turn >= 0 ? bk_select_target(AV.g->sel, turn) : -1;
+  cw_view3d v3d;
+  const cw_view3d *view = cw_canvas_views3d(AV.tree, &v3d, 1) == 1 && v3d.rect.w > 0 ? &v3d : NULL;
+  HC.min_px_w = 0;
+  float over = 0;
   for (int p = 0; p < s->players; p++) {
     const as_player *pl = &s->p[p];
+    hand_row row = fit_hand(s, p, pl->hand_n, view);
     /* the city: a column per kind, oldest at the top */
     int per_kind[AS_KINDS] = { 0 }, of_kind[AS_KINDS] = { 0 };
     for (int i = 0; i < pl->city_n; i++) of_kind[AS_CARDS[as_type(pl->city[i])].kind]++;
@@ -325,9 +407,18 @@ static void place_cards(const as_state *s, card_place *out) {
         if (s->phase == AS_PH_ACT) at = ly_backed(i - (i > s->slot), pl->hand_n - 1), sc *= 0.72f; /* the rest of the hand drops back */
         else if (hover == LY_T_HAND0 + i) at.y += 0.3f, at.z -= 0.25f, sc *= 1.06f;
         out[inst] = (card_place){ true, at, tilt(0.58f), sc, 4000 + p * 10 + i, true };
-      } else
-        out[inst] = (card_place){ true, ly_hand(p, i, pl->hand_n), FLAT, ly_hand_scale(p), 5000 + p * 10 + i, true };
+      } else {
+        t3_vec3 at = ly_hand(p, i, pl->hand_n);
+        at.x = row.cx + ((float)i - (float)(pl->hand_n - 1) * 0.5f) * row.step;
+        out[inst] = (card_place){ true, at, FLAT, row.scale, 5000 + p * 10 + i, true };
+        if (view) over = fmaxf(over, under_panels(s, view, at, row.scale));
+      }
     }
+  }
+  if (view) {
+    HC.checked++;
+    HC.over_px = (int32_t)fmaxf((float)HC.over_px, ceilf(over));
+    HC.clear = HC.checked > 0 && HC.over_px == 0;
   }
   for (int k = 0; k < s->discard_n; k++) out[s->discard[k]] = (card_place){ true, ly_discard(k), FLAT, 1.0f, 6000 + k, true };
 }

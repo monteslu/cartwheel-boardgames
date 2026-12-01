@@ -11,8 +11,16 @@
 const uint32_t AS_KIND_RGB[7] = { 0x8a5a2b, 0x6f7884, 0x2c66b0, 0xd29a1a, 0xb3302a, 0x2e8a48, 0x7a3f9a };
 const uint32_t AS_RES_RGB[7] = { 0x3f7a35, 0x9a9890, 0xc0613a, 0x4a4e58, 0x5cc4dc, 0xb7a6d8, 0xeadcb0 };
 
+/* the rim drawn round an icon (as_icon_rim): while it is drawn, every colour an icon asks for is the rim's */
+static struct { bool on, drawing; uint32_t rgb; float width; } RIM;
+as_rim as_icon_rim(uint32_t rgb, float width) {
+  as_rim was = { RIM.on ? RIM.rgb : 0, RIM.on ? RIM.width : 0 };
+  RIM.on = width > 0, RIM.rgb = rgb, RIM.width = width;
+  return was;
+}
+
 cw_color as_rgb(uint32_t c, float a) {
-  cw_color k = cw_hex((c << 8) | 0xff);
+  cw_color k = cw_hex(((RIM.drawing ? RIM.rgb : c) << 8) | 0xff);
   k.a = a;
   return k;
 }
@@ -66,31 +74,48 @@ static void gear(cw_vec2 c, float s, cw_color col, cw_color hole) {
   cw_r2d_circle(c, s * 0.13f, 20, hole);
 }
 
+static void icon_shapes(int icon, cw_vec2 c, float s, float a);
+
+/* An icon on a rim of the ground's opposite (as_icon_rim): the icon drawn in the rim's colour eight times around its
+ * place, then itself on top, so every edge of it stands off what it lies on whatever its own colours are. */
 void as_icon(int icon, cw_vec2 c, float s, float a) {
-  cw_color dark = cw_rgba(0.12f, 0.09f, 0.07f, a);
+  if (RIM.on && a > 0) {
+    float r = s * RIM.width;
+    RIM.drawing = true;
+    for (int k = 0; k < 8; k++) {
+      float an = (float)k * 0.7853982f;
+      icon_shapes(icon, cw_v2(c.x + cosf(an) * r, c.y + sinf(an) * r), s, a);
+    }
+    RIM.drawing = false;
+  }
+  icon_shapes(icon, c, s, a);
+}
+
+static void icon_shapes(int icon, cw_vec2 c, float s, float a) {
+  cw_color dark = as_rgb(0x1f1712, a);
   switch (icon) {
   case AS_IC_RES0 + AS_TIMBER: /* a fir tree */
-    cw_r2d_rect(R(c, s, -0.07f, 0.18f, 0.14f, 0.28f), as_rgb(0x6b4221, a));
+    cw_r2d_rect(R(c, s, -0.07f, 0.18f, 0.14f, 0.28f), as_rgb(0x5a3415, a));
     {
       cw_vec2 t1[3] = { P(c, s, 0, -0.48f), P(c, s, 0.3f, -0.05f), P(c, s, -0.3f, -0.05f) };
       cw_vec2 t2[3] = { P(c, s, 0, -0.25f), P(c, s, 0.4f, 0.24f), P(c, s, -0.4f, 0.24f) };
-      cw_r2d_polygon(t2, 3, as_rgb(0x2f6b2c, a));
-      cw_r2d_polygon(t1, 3, as_rgb(0x46943f, a));
+      cw_r2d_polygon(t2, 3, as_rgb(0x1f5e1c, a));
+      cw_r2d_polygon(t1, 3, as_rgb(0x2f8a2a, a));
     }
     break;
   case AS_IC_RES0 + AS_STONE: /* three cut blocks */
-    cw_r2d_rect(R(c, s, -0.44f, 0.02f, 0.42f, 0.36f), as_rgb(0x6d6b66, a));
-    cw_r2d_rect(R(c, s, 0.02f, 0.02f, 0.42f, 0.36f), as_rgb(0x6d6b66, a));
-    cw_r2d_rect(R(c, s, -0.21f, -0.38f, 0.42f, 0.36f), as_rgb(0x6d6b66, a));
-    cw_r2d_rect(R(c, s, -0.40f, 0.06f, 0.34f, 0.28f), as_rgb(0xb4b1a8, a));
-    cw_r2d_rect(R(c, s, 0.06f, 0.06f, 0.34f, 0.28f), as_rgb(0xa6a39b, a));
-    cw_r2d_rect(R(c, s, -0.17f, -0.34f, 0.34f, 0.28f), as_rgb(0xc4c1b8, a));
+    cw_r2d_rect(R(c, s, -0.44f, 0.02f, 0.42f, 0.36f), as_rgb(0x4f5560, a));
+    cw_r2d_rect(R(c, s, 0.02f, 0.02f, 0.42f, 0.36f), as_rgb(0x4f5560, a));
+    cw_r2d_rect(R(c, s, -0.21f, -0.38f, 0.42f, 0.36f), as_rgb(0x4f5560, a));
+    cw_r2d_rect(R(c, s, -0.40f, 0.06f, 0.34f, 0.28f), as_rgb(0x9aa3b2, a));
+    cw_r2d_rect(R(c, s, 0.06f, 0.06f, 0.34f, 0.28f), as_rgb(0x8a93a3, a));
+    cw_r2d_rect(R(c, s, -0.17f, -0.34f, 0.34f, 0.28f), as_rgb(0xaab4c4, a));
     break;
   case AS_IC_RES0 + AS_CLAY: /* two bricks */
-    cw_r2d_round_rect(R(c, s, -0.46f, 0.02f, 0.92f, 0.34f), s * 0.05f, 4, as_rgb(0x8e3f22, a));
-    cw_r2d_round_rect(R(c, s, -0.42f, 0.05f, 0.84f, 0.26f), s * 0.04f, 4, as_rgb(0xc8683e, a));
-    cw_r2d_round_rect(R(c, s, -0.3f, -0.36f, 0.6f, 0.34f), s * 0.05f, 4, as_rgb(0x8e3f22, a));
-    cw_r2d_round_rect(R(c, s, -0.26f, -0.33f, 0.52f, 0.26f), s * 0.04f, 4, as_rgb(0xd9784a, a));
+    cw_r2d_round_rect(R(c, s, -0.46f, 0.02f, 0.92f, 0.34f), s * 0.05f, 4, as_rgb(0x7a2a10, a));
+    cw_r2d_round_rect(R(c, s, -0.42f, 0.05f, 0.84f, 0.26f), s * 0.04f, 4, as_rgb(0xc8501e, a));
+    cw_r2d_round_rect(R(c, s, -0.3f, -0.36f, 0.6f, 0.34f), s * 0.05f, 4, as_rgb(0x7a2a10, a));
+    cw_r2d_round_rect(R(c, s, -0.26f, -0.33f, 0.52f, 0.26f), s * 0.04f, 4, as_rgb(0xe0642a, a));
     break;
   case AS_IC_RES0 + AS_ORE: { /* a dark nugget with copper glints */
     cw_vec2 o[6] = { P(c, s, -0.42f, 0.1f), P(c, s, -0.2f, -0.38f), P(c, s, 0.22f, -0.42f), P(c, s, 0.46f, -0.02f), P(c, s, 0.26f, 0.4f),
@@ -104,28 +129,28 @@ void as_icon(int icon, cw_vec2 c, float s, float a) {
   }
   case AS_IC_RES0 + AS_GLASS: { /* a cut gem of glass */
     cw_vec2 o[5] = { P(c, s, -0.4f, -0.14f), P(c, s, -0.2f, -0.42f), P(c, s, 0.2f, -0.42f), P(c, s, 0.4f, -0.14f), P(c, s, 0, 0.46f) };
-    cw_r2d_polygon(o, 5, as_rgb(0x1f7f9a, a));
+    cw_r2d_polygon(o, 5, as_rgb(0x0f6f8e, a));
     cw_vec2 i[4] = { P(c, s, -0.26f, -0.14f), P(c, s, -0.12f, -0.32f), P(c, s, 0.12f, -0.32f), P(c, s, 0, 0.3f) };
-    cw_r2d_polygon(i, 4, as_rgb(0x8fe2f2, a));
+    cw_r2d_polygon(i, 4, as_rgb(0x5fd0ea, a));
     break;
   }
   case AS_IC_RES0 + AS_LINEN: /* a folded bolt of cloth */
-    cw_r2d_round_rect(R(c, s, -0.44f, -0.3f, 0.88f, 0.6f), s * 0.08f, 4, as_rgb(0x6a5a92, a));
-    cw_r2d_round_rect(R(c, s, -0.4f, -0.26f, 0.8f, 0.52f), s * 0.07f, 4, as_rgb(0xc3b3e6, a));
-    cw_r2d_rect(R(c, s, -0.4f, -0.06f, 0.8f, 0.06f), as_rgb(0x8c7cbc, a));
-    cw_r2d_rect(R(c, s, -0.4f, 0.1f, 0.8f, 0.05f), as_rgb(0x8c7cbc, a));
+    cw_r2d_round_rect(R(c, s, -0.44f, -0.3f, 0.88f, 0.6f), s * 0.08f, 4, as_rgb(0x55408a, a));
+    cw_r2d_round_rect(R(c, s, -0.4f, -0.26f, 0.8f, 0.52f), s * 0.07f, 4, as_rgb(0xa48ad8, a));
+    cw_r2d_rect(R(c, s, -0.4f, -0.06f, 0.8f, 0.06f), as_rgb(0x6f58b0, a));
+    cw_r2d_rect(R(c, s, -0.4f, 0.1f, 0.8f, 0.05f), as_rgb(0x6f58b0, a));
     break;
   case AS_IC_RES0 + AS_PARCHMENT: /* a scroll */
-    cw_r2d_rect(R(c, s, -0.32f, -0.32f, 0.64f, 0.64f), as_rgb(0x9a8256, a));
-    cw_r2d_rect(R(c, s, -0.29f, -0.29f, 0.58f, 0.58f), as_rgb(0xf2e5bd, a));
-    cw_r2d_circle(P(c, s, -0.32f, 0), s * 0.12f, 14, as_rgb(0x9a8256, a));
-    cw_r2d_circle(P(c, s, 0.32f, 0), s * 0.12f, 14, as_rgb(0x9a8256, a));
-    for (int k = 0; k < 3; k++) cw_r2d_rect(R(c, s, -0.18f, -0.16f + 0.14f * (float)k, 0.36f, 0.04f), as_rgb(0x9a8256, a));
+    cw_r2d_rect(R(c, s, -0.32f, -0.32f, 0.64f, 0.64f), as_rgb(0x7a5a28, a));
+    cw_r2d_rect(R(c, s, -0.29f, -0.29f, 0.58f, 0.58f), as_rgb(0xf0d890, a));
+    cw_r2d_circle(P(c, s, -0.32f, 0), s * 0.12f, 14, as_rgb(0x7a5a28, a));
+    cw_r2d_circle(P(c, s, 0.32f, 0), s * 0.12f, 14, as_rgb(0x7a5a28, a));
+    for (int k = 0; k < 3; k++) cw_r2d_rect(R(c, s, -0.18f, -0.16f + 0.14f * (float)k, 0.36f, 0.04f), as_rgb(0x7a5a28, a));
     break;
   case AS_IC_COIN:
-    cw_r2d_circle(c, s * 0.46f, 28, as_rgb(0x9a6a12, a));
-    cw_r2d_circle(c, s * 0.4f, 28, as_rgb(0xf0c040, a));
-    cw_r2d_circle_lines(c, s * 0.3f, s * 0.035f, 28, as_rgb(0xc08a1a, a));
+    cw_r2d_circle(c, s * 0.46f, 28, as_rgb(0x8a5a08, a));
+    cw_r2d_circle(c, s * 0.4f, 28, as_rgb(0xf2b820, a));
+    cw_r2d_circle_lines(c, s * 0.3f, s * 0.035f, 28, as_rgb(0xb07808, a));
     break;
   case AS_IC_VP: { /* a laurel medal: green with a light star */
     cw_r2d_circle(c, s * 0.47f, 28, as_rgb(0x1f5a2a, a));
@@ -175,9 +200,9 @@ void as_icon(int icon, cw_vec2 c, float s, float a) {
     break;
   }
   case AS_IC_STAGE: /* three steps of a monument */
-    cw_r2d_rect(R(c, s, -0.46f, 0.14f, 0.92f, 0.3f), as_rgb(0x8c7a5a, a));
-    cw_r2d_rect(R(c, s, -0.32f, -0.14f, 0.64f, 0.28f), as_rgb(0xb09a72, a));
-    cw_r2d_rect(R(c, s, -0.18f, -0.42f, 0.36f, 0.28f), as_rgb(0xd2bc90, a));
+    cw_r2d_rect(R(c, s, -0.46f, 0.14f, 0.92f, 0.3f), as_rgb(0x7a6236, a));
+    cw_r2d_rect(R(c, s, -0.32f, -0.14f, 0.64f, 0.28f), as_rgb(0xa88850, a));
+    cw_r2d_rect(R(c, s, -0.18f, -0.42f, 0.36f, 0.28f), as_rgb(0xd8b46a, a));
     break;
   default: break;
   }
@@ -187,9 +212,10 @@ void as_icon_num(int icon, int n, cw_vec2 c, float s, float a) {
   as_icon(icon, c, s, a);
   char b[8];
   snprintf(b, sizeof b, "%d", n);
-  if (icon == AS_IC_COIN) as_text(c.x, c.y - s * 0.33f, s * 0.56f, cw_rgba(0.35f, 0.22f, 0.02f, a), b, 1, 0);
-  else if (icon == AS_IC_VP) as_text(c.x, c.y - s * 0.36f, s * 0.6f, cw_rgba(1, 1, 1, a), b, 1, 0);
-  else as_text(c.x + s * 0.55f, c.y - s * 0.36f, s * 0.62f, cw_rgba(0.12f, 0.09f, 0.07f, a), b, 0, 0);
+  /* the numbers drawn heavy (an outline of their own ink) so they read across the room */
+  if (icon == AS_IC_COIN) as_text(c.x, c.y - s * 0.36f, s * 0.62f, cw_rgba(0.3f, 0.17f, 0.0f, a), b, 1, s * 0.025f);
+  else if (icon == AS_IC_VP) as_text(c.x, c.y - s * 0.38f, s * 0.64f, cw_rgba(1, 1, 1, a), b, 1, s * 0.03f);
+  else as_text(c.x + s * 0.55f, c.y - s * 0.46f, s * 0.82f, cw_rgba(0.12f, 0.09f, 0.07f, a), b, 0, s * 0.035f);
 }
 
 void as_kind_chip(int kind, cw_vec2 c, float s, float a) {

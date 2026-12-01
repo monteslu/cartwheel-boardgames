@@ -20,6 +20,10 @@ enum {
   AS_IC_COUNT
 };
 
+/* The rim the next icons get (width a share of each icon's size; 0: none): a card face gives its icons a dark rim, a dark
+ * HUD panel a light one, so each icon stands off the ground it lies on at 4.5:1 or more whatever its own colours. */
+typedef struct as_rim { uint32_t rgb; float width; } as_rim;
+as_rim as_icon_rim(uint32_t rgb, float width); /* returns the rim it replaces (to put back) */
 /* an icon centred on c, `size` across, faded by alpha */
 void as_icon(int icon, cw_vec2 c, float size, float alpha);
 /* an icon with a number on it (points and coins: the number inside; others: beside, to the right) */
