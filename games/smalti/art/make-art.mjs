@@ -190,7 +190,7 @@ const wallColour = (row, col) => (((col - 2 * row) % 5) + 10) % 5;
 function board() {
   const PPU = 96, W = Math.round(BOARD.W * PPU), H = Math.round(BOARD.H * PPU);
   const px = new Float32Array(W * H * 4);
-  const plaster = hex('#cdbfa2'), plasterDeep = hex('#a8977a'), gold = hex('#c99a3a'), goldLite = hex('#f3d27a');
+  const plaster = hex('#ddd1b6'), plasterDeep = hex('#b9a98b'), gold = hex('#c99a3a'), goldLite = hex('#f3d27a'); // light enough that every tile's dark rim stands off it
   const slate = hex('#3c3a3f');
   const m = BOARD.margin, wallX = m + 5 + BOARD.gap;
   const set = (x, y, c, a = 1) => { const o = (y * W + x) * 4; for (let i = 0; i < 3; i++) px[o + i] = mix(px[o + i], c[i], a); };
