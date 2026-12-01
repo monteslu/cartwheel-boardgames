@@ -97,7 +97,7 @@ export const captures = {
     // the pieces the narration names, boxed by the engine every frame (screen.box, 8 numbers a node, in WATCH order)
     commands: [`screen watch ${WATCH.join(' ')}`],
     // built by scenario.mjs build saltmark (out/tutorial/saltmark/main-built.json)
-    pad: [[795,"south"],[3171,"south"],[3411,"south"],[3814,"up"],[3833,"right"],[3852,"up"],[3871,"right"],[3890,"right"],[4232,"south"],[4808,"south"],[5213,"south"],[5321,"south"],[5769,"south"],[6501,"south"],[7329,"left"],[7435,"south"],[7555,"south"],[7675,"south"],[8061,"south"],[8181,"south"],[8286,"south"],[8367,"south"],[8489,"right"],[8583,"south"],[9498,"south"],[9738,"south"]],
+    pad: [[795, 'south'], [3171, 'south'], [3411, 'south'], [3814, 'up'], [3833, 'right'], [3852, 'up'], [3871, 'right'], [3890, 'right'], [4232, 'south'], [4808, 'south'], [5213, 'south'], [5321, 'south'], [5769, 'south'], [6501, 'south'], [7329, 'left'], [7435, 'south'], [7555, 'south'], [7675, 'south'], [8061, 'south'], [8181, 'south'], [8286, 'south'], [8367, 'south'], [8489, 'right'], [8583, 'south'], [9498, 'south'], [9738, 'south']],
     // what each part of the narration shows: Crimson's traders on the board (sm.board), ready (sm.supply), offices, points
     // and abilities, seat 0
     expect: [
@@ -165,14 +165,14 @@ export const captures = {
 // (t13 ... office7) are tracked
 export const targets = {
   board: { box: [96, 176, 1740, 760] },
-  panelCrimson: { box: [24, 10, 456, 162] },
-  abilities: { box: [42, 56, 438, 72] },
-  actions: { box: [44, 56, 86, 72] },
-  income: { box: [130, 56, 86, 72] },
-  rank: { box: [216, 56, 84, 72] },
-  moves: { box: [300, 56, 88, 72] },
-  traders: { box: [44, 128, 248, 36] },
-  points: { box: [408, 8, 70, 52] },
+  panelCrimson: { box: [22, 10, 932, 160] },
+  abilities: { box: [52, 76, 896, 92] },
+  actions: { box: [56, 78, 172, 88] },
+  income: { box: [234, 78, 172, 88] },
+  rank: { box: [412, 78, 172, 88] },
+  moves: { box: [592, 78, 172, 88] },
+  traders: { box: [326, 20, 316, 40] },
+  points: { box: [866, 12, 84, 58] },
   footBand: { box: [400, 944, 1120, 82] },
   prompt: { box: [620, 1028, 690, 46] },
   brugesCologne: { box: [432, 826, 126, 64] },
