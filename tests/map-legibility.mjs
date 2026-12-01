@@ -11,7 +11,8 @@
 // it, the frame without the HUD is the map it sits on. Each word's ink (its darkest or lightest pixels, whichever
 // stands further from the map) is measured against every map pixel under it: the word passes when nine in ten of
 // those pixels give at least 4.5:1 (WCAG text contrast) even before its outline is counted; with --compare (the old
-// carts' run) a word under that must read no worse than it did. A word on a filled chip of its own (a level chip)
+// carts' run) a word under that must read no worse than it did. A light word on a thick dark outline of its own (a
+// market's lines) is held to 4.5:1 against that outline. A word on a filled chip of its own (a level chip)
 // reads against the chip, not the map: it is reported only. The outline is reported too. CONTROL: the same measure on a word
 // repainted in a colour 1.6:1 from its map must fail.
 // Routes: the board texture at its own size, along every route: the route's ink against the map beside it (14 to 22
@@ -90,13 +91,17 @@ export function measureWord(A, B, word) {
   const dark = drawn.slice(0, k).reduce((s, v) => s + v, 0) / k, light = drawn.slice(-k).reduce((s, v) => s + v, 0) / k;
   const ink = ratio(dark, gMed) >= ratio(light, gMed) ? dark : light, other = ink === dark ? light : dark;
   const per = ground.map((g) => ratio(ink, g));
+  // the colour of the darkest drawn pixels: a name's ink is a near-neutral dark brown; a light word's thick outline is
+  // a dark red (a market's lines, src/hud.c)
+  const byL = word.px.map((i) => [L(A, i), i]).sort((a, b) => a[0] - b[0]).slice(0, k);
+  const red = byL.reduce((acc, [, i]) => acc + A.rgba[i * 4] - A.rgba[i * 4 + 1], 0) / k;
   // how much of what was drawn is bright and strongly coloured: a filled chip of a seat's or an industry's colour
   let vivid = 0;
   for (const i of word.px) {
     const r = A.rgba[i * 4], g = A.rgba[i * 4 + 1], b = A.rgba[i * 4 + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
     if (mx > 115 && (mx - mn) / mx > 0.4) vivid++;
   }
-  return { ink, outline: other, ground: gMed, p10: pct(per, 0.1), median: pct(per, 0.5), outlineRatio: ratio(ink, other), vivid: vivid / word.px.length };
+  return { ink, outline: other, ground: gMed, p10: pct(per, 0.1), median: pct(per, 0.5), outlineRatio: ratio(ink, other), vivid: vivid / word.px.length, red };
 }
 /* the control: the same word with its ink repainted 1.6:1 from the map under it */
 function faintCopy(A, B, word) {
@@ -121,7 +126,7 @@ export function judgeWords(A, B, tag) {
     const m = measureWord(A, B, wd);
     // a name: dark ink with a thin pale outline, straight on the map; anything else (light ink on a dark outline, or a
     // word on a filled chip of its own: more than half its box drawn) carries its own ground
-    rows.push({ tag, box: wd.box, ...m, fill: wd.fill, dark: m.ink < m.ground && wd.fill < 0.5 && m.vivid < 0.2, ok: m.p10 >= 4.5 });
+    rows.push({ tag, box: wd.box, ...m, fill: wd.fill, dark: m.ink < m.ground && wd.fill < 0.5 && m.vivid < 0.2 && m.red < 30, ok: m.p10 >= 4.5 });
   }
   return { words, rows };
 }
@@ -199,8 +204,10 @@ function judgeFrame(gpu, f, era = '') {
       const old = BEFORE && BEFORE.words.find((o) => o.tag === r.tag && Math.abs(o.box[0] - r.box[0]) < 6 && Math.abs(o.box[1] - r.box[1]) < 6);
       r.before = old ? old.p10 : null;
       r.chip = r.fill >= 0.5 || r.vivid >= 0.2; // a word on a filled chip of its own reads against its chip, which the map does not touch: reported only
-      r.ok = r.p10 >= 4.5 || r.chip || (BEFORE ? !!old && r.p10 >= old.p10 - 0.1 : !r.dark);
-      if (r.p10 < 4.5) console.log(`     ${gpu} frame ${f}: ${r.dark ? 'a name' : r.chip ? 'a word on its own chip' : 'a word on its own outline'} at ${r.box.join(',')}: ${r.p10.toFixed(2)}:1${BEFORE ? ` (before: ${old ? old.p10.toFixed(2) + ':1' : 'not found'})` : ''}${r.ok ? '' : '  FAIL'}`);
+      // a light word on a thick dark outline of its own reads against that outline: 4.5:1 there (WCAG counts a halo)
+      r.outlined = !r.dark && !r.chip && r.red >= 30;
+      r.ok = r.p10 >= 4.5 || r.chip || (r.outlined ? r.outlineRatio >= 4.5 : BEFORE ? !!old && r.p10 >= old.p10 - 0.1 : !r.dark);
+      if (r.p10 < 4.5) console.log(`     ${gpu} frame ${f}: ${r.dark ? 'a name' : r.chip ? 'a word on its own chip' : 'a word on its own outline'} at ${r.box.join(',')}: ${r.p10.toFixed(2)}:1${r.outlined ? ` to the map, ${r.outlineRatio.toFixed(2)}:1 to its outline` : ''}${BEFORE ? ` (before: ${old ? old.p10.toFixed(2) + ':1' : 'not found'})` : ''}${r.ok ? '' : '  FAIL'}`);
     }
     const dark = rows.filter((r) => r.dark), under = rows.filter((r) => r.p10 < 4.5);
     const bad = rows.filter((r) => !r.ok), worst = dark.length ? dark.reduce((a, b) => (b.p10 < a.p10 ? b : a)) : null;
