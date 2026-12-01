@@ -21,7 +21,7 @@ const T = {
   goal: { dur: 11.21, at: [0.6, 6.48] },
   table: { dur: 24.6, at: [0.6, 5.55, 7.94, 12.33, 16.65] },
   turn: { dur: 22.31, at: [0.6, 3.92, 9.99, 15.94, 19.85] },
-  warden: { dur: 25.22, at: [0.6, 4.72, 11.35, 16.22, 20.51] },
+  warden: { dur: 24.75, at: [0.6, 4.72, 10.88, 15.75, 20.04] },
   cpu: { dur: 7.02, at: [0.6, 3.37] },
   look: { dur: 12.3, at: [0.6, 5.01] },
 };
@@ -113,7 +113,7 @@ export const captures = {
     env: { WEALDMARK_SEATS: 'p,c1', WEALDMARK_SEED: '5' },
     log: LOG,
     frames: FRAMES,
-    pad: [[3074, 'down'], [3465, 'r'], [3549, 'r'], [3658, 'south'], [3748, 'south'], [4121, 'left'], [5055, 'south'], [5985, 'south'], [6014, 'south'], [6049, 'south'], [6102, 'south']],
+    pad: [[3074, 'down'], [3465, 'r'], [3549, 'r'], [3658, 'south'], [3748, 'south'], [4121, 'left'], [5026, 'south'], [5963, 'south'], [5992, 'south'], [6027, 'south']],
     expect: [
       { frame: P.turn, state: { 'game.turn': 0, 'game.moves': 0, 'game.nplaced': 1, 'game.score': [0, 0, 0, 0] }, why: "Alder's first turn, one tile on the table" },
       { frame: P.offer + 30, state: { 'game.plen': 1, 'game.moves': 0, 'game.person_kinds': (v) => v[5] >= 1 }, why: 'turned by the turn button, the ways round offered, nothing laid yet' },
@@ -277,7 +277,7 @@ export const scenes = [
     { text: 'Where it fits more than one way, turn it to try the other ways round.', ring: 'prompt', caption: 'top' },
     { text: 'Pick the way you like, and lay it.', ring: 'prompt', caption: 'top' },
   ] },
-  { id: 'warden', clip: { capture: 'main', from: P.warden, to: 5100 }, lines: [
+  { id: 'warden', clip: { capture: 'main', from: P.warden, to: 5071 }, lines: [
     { text: 'Next, you may stand one of your wardens on the tile you just laid.', ring: 'wardensAlder', caption: 'top' },
     { text: 'Move onto a lane, a town, a chapel or a meadow, and a card says what it is and what it is worth.', ring: { target: 'tooltipWarden', at: 2.6 }, caption: 'top' },
     { text: 'You can only stand where nobody stands yet, counting everything it already joins.', caption: 'top' },
@@ -285,18 +285,18 @@ export const scenes = [
     { text: 'Alder stands a warden there. Or pick no warden, and keep them all at home.', ring: [{ target: 'caption', at: 1.4, for: 2.6 }, { target: 'wardensAlder', at: 4.0 }], caption: 'top' },
   ] },
   // from the 'cpu turn' mark: Briar lays a tile and stands a warden on its lane; the clip holds as Alder's turn comes
-  { id: 'cpu', clip: { capture: 'main', from: 5104, to: 5300 }, lines: [
+  { id: 'cpu', clip: { capture: 'main', from: 5075, to: 5272 }, lines: [
     { text: 'Then the computer takes its turn the same way.', ring: 'plateBriar' },
     { text: 'The line under the plates always says what just happened.', ring: 'caption' },
   ] },
   // from the 'scene look' mark: Alder's second turn waits with the cursor on a square, its card open (a chapel tile)
-  { id: 'look', clip: { capture: 'main', from: 5301 }, lines: [
+  { id: 'look', clip: { capture: 'main', from: 5279 }, lines: [
     { text: 'If a tile fits nowhere at all, it is set aside, and you draw another.', ring: 'nextTile' },
     { text: 'Not sure what something is? Rest the cursor on it, and a card tells you what it is, how big it is, and who holds it.', ring: { target: 'tooltipLook', at: 2.4 } },
   ] },
   // Briar's turn after Alder's second: it lays a tile that closes a small town, stands a warden on it, and the town
-  // scores 4 at once (main frame 6155) and the warden comes home
-  { id: 'score', clip: { capture: 'main', from: 6075 }, lines: [
+  // scores 4 at once (main frame 6153) and the warden comes home
+  { id: 'score', clip: { capture: 'main', from: 6034 }, lines: [
     { text: 'When a lane, a town or a chapel is finished, the points come right away, and its wardens come home to be used again.', ring: { target: 'plates', at: 1.0 } },
     { text: 'A lane is finished when both its ends stop. It gives one point a tile.' },
     { text: 'A town is finished when its wall closes all the way round. It gives two a tile, and two for each banner.' },
