@@ -17,6 +17,10 @@ energy = 2.4
 shadow = true
 shadow_extent = 40
 shadow_far = 180
+; a 2048 map and a little depth and normal bias: flat card and board faces no longer shade themselves in diagonal stripes, and the pawns' shadows still meet their feet
+shadow_size = 2048
+shadow_bias = -0.0002
+shadow_normal_bias = 0.04
 
 [node name="Fill" parent="." type="DirectionalLight3D"]
 rotation = vec3(-1.1, -2.5, 0)
