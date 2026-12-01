@@ -868,6 +868,20 @@ static void hud_player_tall(const tg_game *g, int p, const bk_seat_area *A) {
       }
 }
 
+/* for the tooltips: each explorer's row and its open hand, and the route panel under them (stage units, as drawn) */
+void view_seat_rects(const tg_game *g, cw_rect row[4], cw_rect hand[4], cw_rect *route) {
+  const sp_state *s = &g->shown;
+  bk_seat_area A[4];
+  seat_areas(g->players, A);
+  for (int p = 0; p < g->players && p < 4; p++) {
+    float x = A[p].r.x, ry = A[p].r.y, w = A[p].r.w, k = A[p].scale;
+    if (A[p].shape) row[p] = (cw_rect){ x + 4, ry, w - 8, A[p].r.h - 4 * k }, hand[p] = (cw_rect){ x + 12 * k, ry + 48 * k, w - 52 * k, 28 * k };
+    else row[p] = (cw_rect){ x + 4, ry, w - 8, 58 }, hand[p] = (cw_rect){ x + 44, ry + 24, w - 74 - 26 * (float)s->blocks_won[p], 28 };
+  }
+  float by = rows_bottom(g->players) + 2;
+  *route = (cw_rect){ 10, by, 330, 486 - by };
+}
+
 /* every explorer: its colour, name, hexes to go, barriers, and its open hand */
 static void hud_players(const tg_game *g) {
   const sp_state *s = &g->shown;

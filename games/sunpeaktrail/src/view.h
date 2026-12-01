@@ -22,7 +22,8 @@ const char *view_terrain_word(int kind);
 bool view_under_panel(cw_vec2 stage_point);  /* a stage point (1280 x 720 units) under a HUD panel */
 void view_target_words(const tg_game *g, const tg_target *t, char *line, size_t cap); /* what a confirm on t does */
 void view_card_close(int type, cw_rect canvas_rect, int price, int left); /* a card's face drawn big (canvas px) */
-cw_rect view_line_rect(void);                 /* the line over the hand, as last drawn (stage units) */
+cw_rect view_line_rect(void);
+void view_seat_rects(const tg_game *g, cw_rect row[4], cw_rect hand[4], cw_rect *route); /* the explorers' rows, open hands, the route (stage) */                 /* the line over the hand, as last drawn (stage units) */
 
 /* tips.c: the tooltips (boardkit/bk_tip.h) */
 void tips_init(tg_game *g);                   /* in init, after the game's actions */

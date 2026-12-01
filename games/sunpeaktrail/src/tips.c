@@ -474,16 +474,14 @@ void tips_draw(tg_game *g, float dt) {
   for (int i = 0; i < count && i < R_HAND_N; i++)
     bk_tip_region(T.tip, R_HAND0 + i, stage_rect(ly_hand_x(i, count), LY_HAND_Y - 14, ly_hand_w(count), LY_CARD_H + 14));
   /* the panel on the left: the head, each explorer's row and its open hand, the route */
-  float x = 10, y = 10, w = 330, row = 62;
-  bk_tip_region(T.tip, R_ROUND, stage_rect(x, y, w, 30));
-  for (int p = 0; p < g->players; p++) {
-    float ry = y + 32 + row * (float)p;
-    bk_tip_region(T.tip, R_SEAT0 + p, stage_rect(x + 4, ry, w - 8, row - 4));
-    float hw = w - 74 - 26 * (float)s->blocks_won[p];
-    if (sp_count(s, p, Z_HAND) + sp_count(s, p, Z_TRAY) > 0 && hw > 20) bk_tip_region(T.tip, R_OPEN0 + p, stage_rect(x + 44, ry + 24, hw, 28));
+  bk_tip_region(T.tip, R_ROUND, stage_rect(10, 10, 330, 30));
+  cw_rect row[4], hand[4], route;
+  view_seat_rects(g, row, hand, &route);
+  for (int p = 0; p < g->players && p < SP_MAX_P; p++) {
+    bk_tip_region(T.tip, R_SEAT0 + p, stage_rect(row[p].x, row[p].y, row[p].w, row[p].h));
+    if (sp_count(s, p, Z_HAND) + sp_count(s, p, Z_TRAY) > 0 && hand[p].w > 20) bk_tip_region(T.tip, R_OPEN0 + p, stage_rect(hand[p].x, hand[p].y, hand[p].w, hand[p].h));
   }
-  float by = 44 + 62 * (float)g->players, bh = 486 - by;
-  if (bh >= 120) bk_tip_region(T.tip, R_ROUTE, stage_rect(10, by, 330, bh));
+  if (route.h >= 120) bk_tip_region(T.tip, R_ROUTE, stage_rect(route.x, route.y, route.w, route.h));
   /* the person's own hand and the line over it stay clear */
   bool person = g->turn >= 0 && !tg_cpu(g, g->turn);
   if (person && tg_ready(g)) {
