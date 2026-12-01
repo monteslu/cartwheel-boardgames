@@ -214,7 +214,7 @@ function analyze(gpu, run) {
       }
   });
   writePng(join(OUT, `${gpu}-${run.tag}-crops.png`), cols * CW, rows * CH, sheet);
-  return { total, multi, wrongBadge, wrongCubes, minRatio, minH, lines, badgeHits: rec.badgeHits, promptHits: rec.promptHits, panelHits: rec.panelHits, stackCover: rec.stackCover, stackCoverAt: rec.stackCoverAt };
+  return { total, multi, wrongBadge, wrongCubes, minRatio, minH, lines, badgeHits: rec.badgeHits, labelHits: rec.labelHits, promptHits: rec.promptHits, panelHits: rec.panelHits, stackCover: rec.stackCover, stackCoverAt: rec.stackCoverAt };
 }
 
 let failed = 0;
