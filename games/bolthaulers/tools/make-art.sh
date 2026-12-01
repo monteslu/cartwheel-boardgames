@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Bolt Haulers' launcher art (games/bolthaulers/art) and the README's screenshot, from the cart's own frames through
 # romdev (tools/shot.mjs), cropped and composed with ImageMagick. The logo is the name set in Bungee (tools/fonts).
-#   games/bolthaulers/tools/make-art.sh [--compose-only]     (build the carts first: scripts/build.sh bolthaulers bolthaulers_auto)
+#   games/bolthaulers/tools/make-art.sh [--shots-only | --compose-only]     (build the carts first: scripts/build.sh bolthaulers bolthaulers_auto)
 # The frames come from the self-playing cart at short pacing (BOLTHAULERS_FAST): the same game every run.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -12,8 +12,8 @@ mkdir -p "$OUT" "$ART" "$ROOT/docs/screenshots"
 if [ "${1:-}" != --compose-only ]; then
   # round two's build: three hulls taking shape, the yard full of tiles
   $SHOT bolthaulers_auto "$OUT/play-0.png" --frames 2050 BOLTHAULERS_FAST=1
-  # the last round's flight: a rock on its way in, the route card up (the fourth rock of the game, just before it lands)
-  $SHOT bolthaulers_auto "$OUT/play-1.png" --until 'bh.rocks_shown>12' --after 5 BOLTHAULERS_FAST=1
+  # the last round's flight: a side shower knocking tiles off the hulls, the route card up
+  $SHOT bolthaulers_auto "$OUT/play-1.png" --until 'bh.rocks_shown>26' --after 5 BOLTHAULERS_FAST=1
   # a person's turn: the tile taken from the yard, its see-through copy on the hull where it would go
   $SHOT bolthaulers "$OUT/play-2.png" --press south@200 --frames 260 BOLTHAULERS_SEATS=p:c1 BOLTHAULERS_FAST=1 BOLTHAULERS_SEED=3
   # payday at the end of the game
@@ -21,6 +21,7 @@ if [ "${1:-}" != --compose-only ]; then
   # the key frames: the table alone at 4K, mid-flight with full hulls, and mid-build
   $SHOT bolthaulers_auto "$OUT/key-0.png" --size 3840x2160 --until 'bh.rocks_shown>12' --after 5 BOLTHAULERS_FAST=1 BK_NO_HUD=1
   $SHOT bolthaulers_auto "$OUT/key-1.png" --size 3840x2160 --frames 2050 BOLTHAULERS_FAST=1 BK_NO_HUD=1
+  [ "${1:-}" = --shots-only ] && exit 0 # (the frames only, on a GPU lane; compose them where ImageMagick is)
 fi
 convert -size 2600x700 xc:none -font "$FONT" -pointsize 300 -gravity center \
   -fill "#1a1208" -stroke "#1a1208" -strokewidth 34 -annotate +12+16 "BOLT HAULERS" \

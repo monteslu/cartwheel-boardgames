@@ -12,7 +12,7 @@ CART="$ROOT/build/cart-wgpu/carts/wealdmark_auto.wasc"
 mkdir -p "$OUT" "$ART"
 if [ "${1:-}" = --shots-inner ]; then
   s() { node "$ROOT/scripts/romdev-shot.mjs" "$CART" "$@"; }
-  s ${SHOT0:-900} "$OUT/play-0.png" WEALDMARK_SEED=${SEED:-3}
+  s ${SHOT0:-860} "$OUT/play-0.png" WEALDMARK_SEED=${SEED:-3}
   s ${SHOT1:-1900} "$OUT/play-1.png" WEALDMARK_SEED=${SEED:-3}
   s ${SHOT2:-2700} "$OUT/play-2.png" WEALDMARK_SEED=${SEED:-3}
   s ${SHOT3:-3300} "$OUT/play-3.png" WEALDMARK_SEED=${SEED:-3}
@@ -32,8 +32,9 @@ convert -size 3200x760 xc:none -font "$FONT" -pointsize 400 -gravity center \
 mkdir -p "$ROOT/docs/screenshots"
 convert "$OUT/play-2.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/wealdmark.jpg"
 for i in 0 1 2 3; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
-# the cover: a portrait of the landscape, the name across the top
-convert "$OUT/key-0.png" -crop 1080x1620+${COVER_X:-1380}+${COVER_Y:-270} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
+# the cover: a portrait of the landscape below the towns, the name across the top over a row of meadows, clear of the
+# wardens
+convert "$OUT/key-0.png" -crop ${COVER_W:-900}x${COVER_H:-1350}+${COVER_X:-1140}+${COVER_Y:-800} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
 "$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -20x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -25x-5 -fill "rgba(0,0,0,0.5)" -draw "rectangle 0,380 1920,700" \

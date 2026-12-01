@@ -15,10 +15,11 @@ if [ "${1:-}" != --compose-only ]; then
   # three computer traders mid-game, the table with its HUD
   $SHOT "$CARTS/ochrerow_auto.wasc" "$OUT/play-0.png" OCHREROW_SEED=4 --steps "$(idle 2600)"
   # a person's turn: the refine card chosen, an ochre raised, its ghost in the chest and the words over the rail
-  $SHOT "$CARTS/ochrerow.wasc" "$OUT/play-1.png" OCHREROW_SEATS=p:c1 OCHREROW_SEED=4 \
+  # (BK_TIP_POINTER rests a mouse on the dark corner, so no tooltip covers the chest or the hand)
+  $SHOT "$CARTS/ochrerow.wasc" "$OUT/play-1.png" OCHREROW_SEATS=p:c1 OCHREROW_SEED=4 BK_TIP_POINTER=0.01,0.02 \
     --steps "[{\"input\":{\"ports\":[{}]},\"frames\":120},$(press south 40),$(press right),$(press south),$(press south 50)]"
   # a person's turn: the second trade card chosen, an ochre picked to leave on the first, Take card lit
-  $SHOT "$CARTS/ochrerow.wasc" "$OUT/play-2.png" OCHREROW_SEATS=p:c1 OCHREROW_SEED=4 \
+  $SHOT "$CARTS/ochrerow.wasc" "$OUT/play-2.png" OCHREROW_SEATS=p:c1 OCHREROW_SEED=4 BK_TIP_POINTER=0.01,0.02 \
     --steps "[{\"input\":{\"ports\":[{}]},\"frames\":120},$(press south 40),$(press up),$(press right),$(press south),$(press south 50)]"
   # a finished match
   $SHOT "$CARTS/ochrerow.wasc" "$OUT/play-3.png" OCHREROW_SEATS=c1:c0 OCHREROW_ONE_MATCH=1 OCHREROW_FAST=1 --steps "$(idle 12000)" --stop or.finished=1
