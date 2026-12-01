@@ -241,11 +241,13 @@ export const targets = {
   status: { box: [790, 22, 600, 60] },
   rolled: { box: [1290, 24, 144, 54] },
   dock: { box: [1556, 400, 214, 160] },
-  tradePlaque: { box: [1566, 418, 170, 52] },
+  tradeOffer: { box: [1548, 558, 298, 66] },    // the trade table's offer-to buttons, on the dock once it is open
+  tradeBank: { box: [1566, 638, 150, 60] },     // its trade-with-the-bank button
+  dice: { box: [1680, 790, 180, 110] },         // the two dice on the dock
   harbours: { box: [520, 160, 920, 720] },
   footer: { box: [0, 934, 1920, 146] },
   sea: { box: [0, 0, 1920, 934] },
-  result: { box: [568, 228, 1052, 452] },
+  result: { box: [574, 214, 1060, 466] },
 };
 
 const from = (name, back = 0) => Math.max(1, M[name] - back);
@@ -266,7 +268,7 @@ export const scenes = [
     { text: 'The cursor always starts on a good spot, so you can simply confirm, or move it to choose another.', ring: 'island' },
   ] },
   { id: 'roll', clip: { capture: 'main', from: from('scene roll') }, lines: [
-    { text: 'Each turn starts with a roll of two dice.', ring: 'rolled' },
+    { text: 'Each turn starts with a roll of two dice.', ring: 'dice' },
     { text: 'Every land showing that number yields its card to each hamlet on its corners, and two cards to a town.', ring: [{ target: 'island', for: 3.0 }, { target: 'panels', at: 3.2 }] },
     { text: 'The cards fly to the panels on the left, so everyone can see who got what.', ring: 'panels' },
   ] },
@@ -278,10 +280,10 @@ export const scenes = [
     { text: 'A chart costs kelp, salt and basalt.', ring: 'redCards' },
   ] },
   { id: 'offer', clip: { capture: 'main', from: from('offer open', 20) }, lines: [
-    { text: 'Short of something? Offer a trade to another player, up to twice a turn.', ring: [{ target: 'tradePlaque', for: 2.6 }, { target: 'panels', at: 2.8 }] },
+    { text: 'Short of something? Offer a trade to another player, up to twice a turn.', ring: [{ target: 'tradeOffer', for: 2.6 }, { target: 'panels', at: 2.8 }] },
   ] },
   { id: 'trade', clip: { capture: 'main', from: from('bank open', 20) }, lines: [
-    { text: 'Or trade with the bank: four of a kind for one, or three or two for one at a harbor you have built on.', ring: [{ target: 'tradePlaque', for: 2.6 }, { target: 'harbours', at: 2.8 }] },
+    { text: 'Or trade with the bank: four of a kind for one, or three or two for one at a harbor you have built on.', ring: [{ target: 'tradeBank', for: 2.6 }, { target: 'harbours', at: 2.8 }] },
   ] },
   { id: 'seven', clip: { capture: 'main', from: from('seven', 20) }, lines: [
     { text: 'A seven yields nothing. Anyone holding more than seven cards gives back half.', ring: 'rolled' },
