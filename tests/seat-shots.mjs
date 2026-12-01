@@ -3,8 +3,11 @@
 // One host at a time, frames stepped in ranges, never a call a frame.
 //
 //   node tests/seat-shots.mjs [--games smalti,facet] [--gpu gl,webgpu] [--seats 2,3,4] [--at 1800] [--out out/seat-shots]
-//        [--tag before] [--person] [KEY=VALUE ...]
+//        [--tag before] [--person] [--grow] [KEY=VALUE ...]
 // --person seats a person in the first seat (the rest CPUs): with one person playing, their tableau should be the biggest.
+// --grow checks the sizes (with --seats 2,3,4): the smallest seat's tableau at three seats at least 1.1 times its size at
+// four, and at two seats bigger than at three. The size is bk.seat_share (each tableau's share of the screen, its
+// square root) where a game publishes it, else bk.seat_scale (the content scale).
 // BG_CART_DIR picks another build's carts (a before-and-after pair). Prints the bk.seat_* debug fields where a game
 // publishes them. Writes <out>/<tag>/<game>-<gpu>-<n>p.png.
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -31,6 +34,14 @@ const at = +opt('--at', '1800');
 const person = argv.includes('--person');
 const OUT = resolve(ROOT, opt('--out', 'out/seat-shots'), opt('--tag', 'now'));
 const extra = argv.filter((a) => /^[A-Z_][A-Z0-9_]*=/.test(a));
+const grow = argv.includes('--grow');
+const sizes = {}; /* game/gpu -> seats -> the smallest seat's size */
+const smallest = (o, n) => {
+  const pick = (v) => (Array.isArray(v) ? v.slice(0, n) : [v]).filter((x) => x > 0);
+  const share = o['bk.seat_share'] !== undefined ? pick(o['bk.seat_share']).map(Math.sqrt) : null;
+  const v = share && share.length ? share : pick(o['bk.seat_scale']);
+  return v.length ? Math.min(...v) : NaN;
+};
 mkdirSync(OUT, { recursive: true });
 let bad = 0;
 for (const g of games) for (const gpu of gpus) for (const n of seats) {
@@ -47,6 +58,7 @@ for (const g of games) for (const gpu of gpus) for (const n of seats) {
     const o = {};
     for (const [k, v] of Object.entries(s)) if (k.startsWith('bk.seat')) o[k] = v;
     console.log(`${file}: ${JSON.stringify(o)}`);
+    (sizes[`${g} ${gpu}`] ||= {})[n] = smallest(o, n);
   } catch (e) {
     bad++;
     console.error(`${g} ${gpu} ${n}p: ${e.message}`);
@@ -54,4 +66,11 @@ for (const g of games) for (const gpu of gpus) for (const n of seats) {
     if (h) await h.close();
   }
 }
+if (grow)
+  for (const [k, z] of Object.entries(sizes)) {
+    const r3 = z[3] / z[4], r2 = z[2] / z[3];
+    const ok = r3 >= 1.1 && r2 > 1;
+    if (!ok) bad++;
+    console.log(`${ok ? 'PASS' : 'FAIL'} grow ${k}: smallest seat at 4/3/2 seats ${[4, 3, 2].map((n) => (z[n] ?? NaN).toFixed(3)).join(' / ')}; three over four ${r3.toFixed(3)} (>= 1.1), two over three ${r2.toFixed(3)} (> 1)`);
+  }
 process.exit(bad ? 1 : 0);
