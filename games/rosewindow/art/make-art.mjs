@@ -156,11 +156,11 @@ function pip() {
       for (let x = 0; x < N; x++) {
         const u = (x + 0.5) / N * 2 - 1, v = (y + 0.5) / N * 2 - 1, r = Math.hypot(u, v);
         /* the white: a soft dome, a touch darker toward its edge */
-        let t = 0.97 - 0.07 * smooth(0.2, 0.72, r) + 0.02 * (hash2(x, y, 7) - 0.5);
+        let t = 0.97 - 0.07 * smooth(0.2, 0.6, r) + 0.02 * (hash2(x, y, 7) - 0.5);
         const o = (y * N + x) * 4;
         let rgb = [255 * t, 255 * t * 0.985, 255 * t * 0.95];
-        if (rim) { /* the rim: warm near-black, from 0.7 of the radius out */
-          const k = smooth(0.66, 0.74, r);
+        if (rim) { /* the rim: warm near-black, from 0.6 of the radius out */
+          const k = smooth(0.56, 0.64, r);
           rgb = rgb.map((c, i) => mix(c, [30, 22, 16][i], k));
         }
         px[o] = rgb[0]; px[o + 1] = rgb[1]; px[o + 2] = rgb[2]; px[o + 3] = 255;

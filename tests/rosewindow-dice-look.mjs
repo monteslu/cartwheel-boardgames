@@ -10,8 +10,9 @@
 // screenshot's own pixels inside those faces (native scale, no resize):
 //   - see-through: the top face of each row-two die, its left part (over white) against its right part (over black):
 //     the luminance contrast ratio must be at least SEE_MIN. Solid dice show the same face on both sides (about 1).
-//   - pips: on each row-one die (a 5), the white pip cores against what rings them (the pip's rim and the glass just
-//     beyond): the contrast ratio at least PIP_MIN on every colour. Also reported: pip core against the bare glass.
+//   - pips: on each row-one die (a 5), the white pip cores against what rings them (the outer third of the pip's
+//     radius: the dark rim, or the glass itself next to a pip with no rim): the contrast ratio at least PIP_MIN on every
+//     colour. Also reported: pip core against the bare glass.
 //   - colours: the glass of each row-one die (between the pips), as sRGB, simulated for protanopia, deuteranopia and
 //     tritanopia (Machado, Oliveira and Fernandes 2009, severity 1) and for normal vision; the closest pair's CIEDE2000
 //     difference at least SEP_MIN in all four.
@@ -129,8 +130,8 @@ function region(img, f, keep, n = 96) {
   return { rgb: sum.map((s) => s / k), L: L / k, n: k };
 }
 
-// matches src/view.c: pips at 0.5 of the half size, radius 0.19 (rim included), the white core inside 0.66 of that
-const PIP_AT = 0.5, PIP_R = 0.19;
+// matches src/view.c: pips at 0.5 of the half size, radius 0.23 (rim included), the white core inside 0.56 of that, the rim to the edge
+const PIP_AT = 0.5, PIP_R = 0.23;
 const FIVE = [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]].map(([a, b]) => [a * PIP_AT, b * PIP_AT]);
 const near = (u, v, r0, r1) => FIVE.some(([a, b]) => { const d = Math.hypot(u - a, v - b); return d >= r0 && d < r1; });
 
@@ -156,7 +157,7 @@ async function run(gpu, look) {
       res.see.push(ratio(left.L, right.L));
       // pips: the white cores against their ring (the rim and the glass just past it)
       const core = region(img, fa, (u, v) => near(u, v, 0, PIP_R * 0.4));
-      const ring = region(img, fa, (u, v) => near(u, v, PIP_R * 0.8, PIP_R * 1.5));
+      const ring = region(img, fa, (u, v) => near(u, v, PIP_R * 0.66, PIP_R * 0.94));
       const body = region(img, fa, (u, v) => Math.abs(u) < 0.85 && Math.abs(v) < 0.85 && !near(u, v, 0, PIP_R * 1.6));
       res.pip.push(ratio(core.L, ring.L));
       res.pipBody.push(ratio(core.L, body.L));
