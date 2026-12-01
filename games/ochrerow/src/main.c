@@ -1508,7 +1508,12 @@ static void how_to_play(cw_vec2 canvas, void *user) {
 
 static void menu_update(cw_shell_screen screen, void *user) {
   (void)user;
-  if (screen == CW_SHELL_TITLE && bk_lobby_test_start("OCHREROW_SURVEY")) survey = true;
+  /* set before the start: bk_lobby_test_start starts the match (on_start) inside the call */
+  const char *sv = cw_test_env("OCHREROW_SURVEY");
+  if (screen == CW_SHELL_TITLE && sv && *sv && !bk_lobby_started_by_test()) {
+    survey = true;
+    if (!bk_lobby_test_start("OCHREROW_SURVEY")) survey = false;
+  }
 #ifdef OCHREROW_AUTO
   static bool auto_started;
   static int title_ticks;

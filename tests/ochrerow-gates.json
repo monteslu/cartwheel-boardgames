@@ -140,23 +140,52 @@
     "frames": 300,
     "env": {
       "OCHREROW_FAST": "1",
-      "OCHREROW_SEED": "5"
+      "OCHREROW_SEED": "5",
+      "BK_TIP_RULES": "1"
     },
     "controlEnv": {
       "OCHREROW_FAST": "1",
       "OCHREROW_SEED": "5",
-      "OCHREROW_TEST_RULE_WORDS": "drop"
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "card 0"
     },
     "hosts": [
       "romdev"
     ],
     "webgpu": true,
     "fields": [
-      "or.rule_words_missing"
+      "bk.tip_rules_ok",
+      "bk.tip_rules",
+      "bk.tip_rules_missing"
     ],
     "expect": {
-      "or.rule_words_missing": 0
+      "bk.tip_rules_ok": 1
     },
-    "note": "every trade card says its rule in its tooltip and close look in words with the cubes and steps the rules read, and every commission its points and cost. Control: the first card rule left out must fail"
+    "note": "every trade card says its rule in its tooltip and close look in words with the cubes and steps the rules read, and every commission its points and cost, through the kit's rules check (bk_tip_rule_expect). Control: the first card rule left out must fail"
+  },
+  {
+    "name": "ochrerow-survey-past-howto",
+    "app": "ochrerow",
+    "frames": 120,
+    "env": {
+      "OCHREROW_SURVEY": "p,c1"
+    },
+    "controlEnv": {
+      "OCHREROW_SURVEY": "",
+      "OCHREROW_SEATS": "p,c1"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "or.flow",
+      "or.in_match"
+    ],
+    "expect": {
+      "or.flow": 1,
+      "or.in_match": 1
+    },
+    "note": "the program survey's test switch OCHREROW_SURVEY starts the match with a person seated past the how-to-play card (the person's ghosts and halos show at once). Control: the same seats started by OCHREROW_SEATS show the how-to-play card first, which must fail"
   }
 ]
