@@ -191,8 +191,8 @@ sm_breakdown sm_score_breakdown(const sm_state *s, int seat) {
   sm_breakdown b = { 0 };
   const sm_player *p = &s->p[seat];
   b.points = p->points;
-  for (int a = 0; a < SM_ABILITIES; a++) b.abilities += p->ab[a] == AB_LEVELS[a] - 1 ? 4 : 0;
-  b.towns = 2 * sm_controlled(s, seat);
+  for (int a = 0; a < SM_ABILITIES; a++) b.abilities += p->ab[a] == AB_LEVELS[a] - 1 ? SM_AB_TOP_POINTS : 0;
+  b.towns = SM_TOWN_POINTS * sm_controlled(s, seat);
   b.network = sm_network(s, seat) * AB_VALUES[SM_AB_NETWORK][p->ab[SM_AB_NETWORK]];
   b.total = b.points + b.abilities + b.towns + b.network;
   return b;
@@ -246,7 +246,7 @@ static int gen_moves(const sm_state *s, bk_move *out, int cap, bool canonical) {
       for (int k = 0; k < rt->npost; k++) {
         int post = rt->post0 + k, o = s->post[post];
         if (o < 0 && p->supply >= 1 && !(canonical && placed)) { ADD(sm_mv(SM_MV_PLACE, post)); placed = true; }
-        if (o >= 0 && o != me && p->supply >= 2 && !(canonical && pushed[o])) { ADD(sm_mv(SM_MV_PUSH, post)); pushed[o] = true; }
+        if (o >= 0 && o != me && p->supply >= SM_PUSH_COST && !(canonical && pushed[o])) { ADD(sm_mv(SM_MV_PUSH, post)); pushed[o] = true; }
       }
     }
     bool lifted_route[SM_NROUTE] = { false };
@@ -365,7 +365,7 @@ static void apply(void *st, bk_move m, void *u) {
   case SM_MV_PUSH: {
     int victim = s->post[a];
     s->post[a] = (int8_t)me;
-    p->supply -= 2, p->reserve++;
+    p->supply -= SM_PUSH_COST, p->reserve += SM_PUSH_COST - 1;
     s->last_b = victim;
     /* the pushed trader plus one from the victim's reserve (else supply) as compensation */
     int n = 1;
@@ -396,13 +396,13 @@ static void apply(void *st, bk_move m, void *u) {
     int back = rt->npost;
     if (k == SM_MV_OFFICE) s->slot[sm_town_next_slot(s, a)] = (int8_t)me, back--;
     else if (k == SM_MV_LEARN) p->ab[SM_TOWNS[a].ability]++;
-    else p->points++;
+    else p->points += SM_CLAIM_POINTS;
     for (int i = 0; i < rt->npost; i++) s->post[rt->post0 + i] = -1;
     p->reserve = (int16_t)(p->reserve + back);
     int ends[2] = { rt->a, rt->b };
     for (int e = 0; e < 2; e++) {
       int c = sm_town_controller(s, ends[e]);
-      if (c >= 0) s->p[c].points++;
+      if (c >= 0) s->p[c].points += SM_CLAIM_POINTS;
     }
     s->last_b = s->claim;
     s->claim = -1;

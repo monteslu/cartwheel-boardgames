@@ -44,6 +44,10 @@
 #define SM_WIN_POINTS 20
 #define SM_FULL_TOWNS 10
 #define SM_MAX_ROUTE_POSTS 4
+#define SM_PUSH_COST 2      /* traders from the supply a push costs (one stays, one goes home) */
+#define SM_AB_TOP_POINTS 4  /* an ability at its top step at the end */
+#define SM_TOWN_POINTS 2    /* each town controlled at the end */
+#define SM_CLAIM_POINTS 1   /* a claim: to each end town's controller, and the point plaque's reward */
 
 enum { SM_AB_ACTIONS, SM_AB_INCOME, SM_AB_RANK, SM_AB_MOVES, SM_AB_NETWORK };
 enum {

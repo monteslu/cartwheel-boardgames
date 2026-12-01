@@ -89,5 +89,30 @@
       "bk.tip_ok": 1
     },
     "note": "tooltips (bk_tip.h): through a full CPU game every post, route seal, office square, ability badge, plaque, town name and seat panel part has words every frame, the pointer can rest on each, and every kind of the inventory is seen. Control: the office squares lose their words, which must fail. No card or tile faces here (the plaques are words), so no close-up gate"
+  },
+  {
+    "name": "saltmark-tip-rules",
+    "app": "saltmark_auto",
+    "frames": 200,
+    "env": {
+      "BK_TIP_RULES": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "badge2"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_rules",
+      "bk.tip_rules_missing",
+      "bk.tip_rules_ok"
+    ],
+    "expect": {
+      "bk.tip_rules_ok": 1
+    },
+    "note": "the rules in words: every ability badge and every ability column says what the ability does, every step of its ladder (sm_ab_value) and the top step points; every next office square says the rank it needs (SM_SLOT_RANK); the point plaque says its points; the scoring numbers are named in rules.h and used by the rules and the words alike. Control: one town badge left without its rule words must fail"
   }
 ]

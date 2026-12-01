@@ -86,7 +86,7 @@ static void say_post(const sm_state *s, int k, bk_tip_text *t) {
   } else bk_tip_title(t, "Empty trading post");
   bk_tip_line(t, "On the route between %s and %s (post %d of %d)", SM_TOWNS[d->a].name, SM_TOWNS[d->b].name, k - d->post0 + 1, d->npost);
   if (o < 0) bk_tip_line(t, "Place a trader from your supply here: 1 action");
-  else if (me >= 0 && o != me) bk_tip_line(t, "Push it aside: 1 action and 2 of your traders; %s sets it down nearby and gets 1 more", SM_SEAT_NAMES[o]);
+  else if (me >= 0 && o != me) bk_tip_line(t, "Push it aside: 1 action and %d of your traders; %s sets it down nearby and gets 1 more", SM_PUSH_COST, SM_SEAT_NAMES[o]);
   else bk_tip_line(t, "Move it with a move action, or claim the route once you hold every post");
   route_holders(s, r, h, sizeof h);
   bk_tip_line(t, "Posts on this route: %s", h);
@@ -100,8 +100,8 @@ static void say_route(const sm_state *s, int r, bk_tip_text *t) {
   bk_tip_title(t, "Route %s to %s", SM_TOWNS[d->a].name, SM_TOWNS[d->b].name);
   route_holders(s, r, h, sizeof h);
   bk_tip_line(t, "%d trading posts: %s", d->npost, h);
-  bk_tip_line(t, "Hold every post to claim it: open an office, learn an ability or take 1 point");
-  bk_tip_line(t, "Claiming also scores 1 point in each of its two towns for whoever controls it");
+  bk_tip_line(t, "Hold every post to claim it: open an office, learn an ability or take %d point", SM_CLAIM_POINTS);
+  bk_tip_line(t, "Claiming also scores %d point in each of its two towns for whoever controls it", SM_CLAIM_POINTS);
   if (me >= 0 && sm_route_claimable(s, r, me)) bk_tip_line(t, "%s can claim it now", SM_SEAT_NAMES[me]);
 }
 
@@ -124,7 +124,9 @@ static void say_town(const sm_state *s, int town, bk_tip_text *t, bool square) {
   if (square) {
     t->kind = "office";
     bk_tip_title(t, "Office in %s", d->name);
-    if (next >= 0) {
+    char item[16];
+    snprintf(item, sizeof item, "office%d", town);
+    if (next >= 0 && !bk_tip_rule_dropped(item)) {
       bk_tip_line(t, "This square needs rank %d", SM_SLOT_RANK[next]);
       if (me >= 0) bk_tip_line(t, "%s's rank: %d", SM_SEAT_NAMES[me], sm_ab_value(SM_AB_RANK, s->p[me].ab[SM_AB_RANK]));
       bk_tip_line(t, "One trader from the claimed route stays here for good");
@@ -137,7 +139,7 @@ static void say_town(const sm_state *s, int town, bk_tip_text *t, bool square) {
   }
   town_offices(s, town, h, sizeof h);
   bk_tip_line(t, "Offices %d of %d: %s", filled, d->nslot, h);
-  if (c >= 0) bk_tip_line(t, "Controlled by %s: 1 point here for each claim next to it, 2 at the end", SM_SEAT_NAMES[c]);
+  if (c >= 0) bk_tip_line(t, "Controlled by %s: %d point here for each claim next to it, %d at the end", SM_SEAT_NAMES[c], SM_CLAIM_POINTS, SM_TOWN_POINTS);
   else bk_tip_line(t, "Nobody controls it yet (most offices does)");
   if (!square && d->ability >= 0) bk_tip_line(t, "Teaches %s", SM_AB_NAMES[d->ability]);
 }
@@ -147,9 +149,14 @@ static void say_badge(const sm_state *s, int town, bk_tip_text *t) {
   char lad[64], now[16], nxt[16];
   t->kind = "badge";
   bk_tip_title(t, "%s lesson in %s", SM_AB_NAMES[ab], SM_TOWNS[town].name);
-  bk_tip_line(t, "%s", AB_WHAT[ab]);
-  ladder(ab, lad, sizeof lad);
-  bk_tip_line(t, "Steps: %s", lad);
+  char item[16];
+  snprintf(item, sizeof item, "badge%d", town);
+  if (!bk_tip_rule_dropped(item)) { /* the rules check's control leaves these out */
+    bk_tip_line(t, "%s", AB_WHAT[ab]);
+    ladder(ab, lad, sizeof lad);
+    bk_tip_line(t, "Steps: %s", lad);
+    bk_tip_line(t, "At the top step: %d points at the end", SM_AB_TOP_POINTS);
+  }
   bk_tip_line(t, "Claim a route next to %s and take this instead of an office", SM_TOWNS[town].name);
   if (me >= 0) {
     int lv = s->p[me].ab[ab];
@@ -157,7 +164,7 @@ static void say_badge(const sm_state *s, int town, bk_tip_text *t) {
     if (lv + 1 < sm_ab_levels(ab)) {
       value_words(ab, lv + 1, nxt, sizeof nxt);
       bk_tip_line(t, "%s: %s now, %s after learning", SM_SEAT_NAMES[me], now, nxt);
-    } else bk_tip_line(t, "%s already has it at the top (%s): 4 points at the end", SM_SEAT_NAMES[me], now);
+    } else bk_tip_line(t, "%s already has it at the top (%s): %d points at the end", SM_SEAT_NAMES[me], now, SM_AB_TOP_POINTS);
   }
 }
 
@@ -183,7 +190,7 @@ static void say_plaque(const sm_state *s, int i, bk_tip_text *t) {
     bk_tip_line(t, "Stop moving traders and keep the actions left");
     if (s->phase == SM_PH_MOVEON) bk_tip_line(t, "%d move%s left", s->moves_left, s->moves_left == 1 ? "" : "s");
     break;
-  default: bk_tip_line(t, "A claim's reward: 1 point instead of an office or an ability"); break;
+  default: bk_tip_line(t, "A claim's reward: %d point instead of an office or an ability", SM_CLAIM_POINTS); break;
   }
 }
 
@@ -206,7 +213,8 @@ static void say_seat(const sm_state *s, int p, int field, bk_tip_text *t) {
     t->kind = "ability";
     bk_tip_title(t, "%s's %s: %s", SM_SEAT_NAMES[p], SM_AB_NAMES[ab], now);
     bk_tip_line(t, "%s", AB_WHAT[ab]);
-    bk_tip_line(t, "Steps: %s%s", lad, lv == sm_ab_levels(ab) - 1 ? " (at the top: 4 points at the end)" : "");
+    bk_tip_line(t, "Steps: %s%s", lad, lv == sm_ab_levels(ab) - 1 ? " (at the top)" : "");
+    bk_tip_line(t, "At the top step: %d points at the end", SM_AB_TOP_POINTS);
     for (int town = 0; town < SM_NTOWN; town++)
       if (SM_TOWNS[town].ability == ab) bk_tip_line(t, "Learn it in %s", SM_TOWNS[town].name);
   } else if (field == SM_ABILITIES + 1) {
@@ -218,7 +226,7 @@ static void say_seat(const sm_state *s, int p, int field, bk_tip_text *t) {
   } else {
     t->kind = "offices";
     bk_tip_title(t, "%s's offices: %d", SM_SEAT_NAMES[p], sm_offices(s, p));
-    bk_tip_line(t, "Towns controlled: %d (2 points each at the end)", sm_controlled(s, p));
+    bk_tip_line(t, "Towns controlled: %d (%d points each at the end)", sm_controlled(s, p), SM_TOWN_POINTS);
     bk_tip_line(t, "Largest network: %d town%s, times the Network ability at the end", sm_network(s, p), sm_network(s, p) == 1 ? "" : "s");
   }
 }
@@ -252,6 +260,48 @@ static bool describe(int thing, bk_tip_text *t, void *user) {
   return true;
 }
 
+/* the rules check (BK_TIP_RULES=1): every ability badge and ability column says what the ability does, every step of
+ * its ladder (sm_ab_value) and the top step's points; every next office square says its rank; the point plaque says
+ * its points */
+static void rules_check(const sm_state *s) {
+  bk_tip_rules_reset();
+  char item[16], need[64];
+  bk_tip_text t;
+  for (int town = 0; town < SM_NTOWN; town++) {
+    int ab = SM_TOWNS[town].ability;
+    if (ab >= 0) {
+      memset(&t, 0, sizeof t);
+      say_badge(s, town, &t);
+      snprintf(item, sizeof item, "badge%d", town);
+      bk_tip_rule_expect(&t, item, AB_WHAT[ab]);
+      for (int l = 0; l < sm_ab_levels(ab); l++) {
+        int v = sm_ab_value(ab, l);
+        if (ab == SM_AB_INCOME && v >= 99) snprintf(need, sizeof need, "steps all");
+        else snprintf(need, sizeof need, "steps %d", v);
+        bk_tip_rule_expect(&t, item, need);
+      }
+      snprintf(need, sizeof need, "top %d points", SM_AB_TOP_POINTS), bk_tip_rule_expect(&t, item, need);
+    }
+    int next = sm_town_next_slot(s, town);
+    if (next >= 0) {
+      memset(&t, 0, sizeof t);
+      say_town(s, town, &t, true);
+      snprintf(item, sizeof item, "office%d", town);
+      snprintf(need, sizeof need, "needs rank %d", SM_SLOT_RANK[next]), bk_tip_rule_expect(&t, item, need);
+    }
+  }
+  for (int ab = 0; ab < SM_ABILITIES; ab++) {
+    memset(&t, 0, sizeof t);
+    say_seat(s, 0, 1 + ab, &t);
+    snprintf(item, sizeof item, "ability%d", ab);
+    bk_tip_rule_expect(&t, item, AB_WHAT[ab]);
+    snprintf(need, sizeof need, "top %d points", SM_AB_TOP_POINTS), bk_tip_rule_expect(&t, item, need);
+  }
+  memset(&t, 0, sizeof t);
+  say_plaque(s, LY_BTNS - 1, &t);
+  snprintf(need, sizeof need, "%d point instead", SM_CLAIM_POINTS), bk_tip_rule_expect(&t, "plaque", need);
+}
+
 void sm_tips_init(void) {
   TIP = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .radius = 30 });
 }
@@ -263,6 +313,7 @@ static cw_rect around(t3_vec3 p, float half) {
 
 void sm_tips_draw(float dt, bool covered) {
   if (!TIP) return;
+  if (bk_tip_rules_on() && SV.g->match) rules_check(sm_game_state(SV.g));
   if (covered || !SV.g->match || bk_match_over(SV.g->match)) { bk_tip_hide(TIP, dt); return; }
   cw_vec2 sz = cw_r2d_canvas_size();
   float u = sz.y / 1080.0f;
