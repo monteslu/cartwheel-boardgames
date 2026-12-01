@@ -335,17 +335,24 @@ int sv_option_face(const sv_state *s, bk_move m) {
 
 /* ── the player panels ── */
 /* The panels share the strip above the boons: four side by side at the size they always had; at fewer seats
- * bk_seat_areas tries a wider form with the panel's three rows in two (name, folk and points over the bowls,
- * goods and boats), so a strip that cannot get taller still shows everything bigger. */
+ * bk_seat_areas tries two other forms of the same content, so a strip that cannot get taller still shows everything
+ * bigger: a middle form in three rows (name, folk and points; coins, workers, sages, boats and the step cost; the
+ * bowls, then keys and the CPU level), a little wider than the four-seat one (three seats share the room four had),
+ * and a wide form with the rows in two (name, folk and points over the bowls, goods and boats: two seats). */
 #define SV_PANEL_WIDE_W 3.8f /* the wide form in units of the four-seat panel height */
 #define SV_PANEL_WIDE_H 0.68f
+#define SV_PANEL_MID_W 3.0f /* the middle form, in the same units */
+#define SV_PANEL_MID_H 0.86f
+enum { FORM_FOUR, FORM_WIDE, FORM_MID };
+#define MID_ROW2 0.47f /* the middle form's rows: goods and boats, then the bowls (centres, content units) */
+#define MID_ROW3 0.72f
 static bk_seat_area PANEL[SV_MAX_PLAYERS];
 float sv_seat_scale, sv_seat_cover;
 static void layout_panels(void) {
   cw_vec2 sz = cw_r2d_canvas_size();
   float w = sz.x * 0.232f, gap = sz.x * 0.008f, h = sz.y * 0.158f;
   bk_seat_layout L = { .space = { sz.x * 0.02f, sz.y * 0.01f, 4 * w + 3 * gap, h }, .w = w, .h = h, .gap = gap, .arrange = BK_SEATS_ROW,
-                       .nshapes = 1, .shape = { { SV_PANEL_WIDE_W * h, SV_PANEL_WIDE_H * h } } };
+                       .nshapes = 2, .shape = { { SV_PANEL_WIDE_W * h, SV_PANEL_WIDE_H * h }, { SV_PANEL_MID_W * h, SV_PANEL_MID_H * h } } };
   int n = SV.g->players;
   sv_seat_scale = bk_seat_areas(&L, n, PANEL);
   float cover = 0;
@@ -360,43 +367,55 @@ cw_rect sv_hud_panel_rect(int seat) {
   layout_panels();
   return panel_rect(seat);
 }
-static bool panel_wide(int seat) { return PANEL[seat].shape != 0; }
+static bool panel_wide(int seat) { return PANEL[seat].shape == FORM_WIDE; }
+static bool panel_mid(int seat) { return PANEL[seat].shape == FORM_MID; }
 /* the content unit: the four-seat panel height times the seat's scale */
-static float panel_unit(int seat) { cw_rect r = panel_rect(seat); return panel_wide(seat) ? r.h / SV_PANEL_WIDE_H : r.h; }
+static float panel_unit(int seat) {
+  cw_rect r = panel_rect(seat);
+  return panel_wide(seat) ? r.h / SV_PANEL_WIDE_H : panel_mid(seat) ? r.h / SV_PANEL_MID_H : r.h;
+}
+/* where each of the five goods and boats sits: its icon's centre (coins, workers, sages, shipping, the step cost) */
+static cw_vec2 goods_point(int seat, int k) {
+  cw_rect r = panel_rect(seat);
+  float u = panel_unit(seat);
+  if (panel_wide(seat)) {
+    static const float X[5] = { 1.7f, 2.16f, 2.62f, 3.05f, 3.42f };
+    return cw_v2(r.x + u * X[k], r.y + u * 0.5f);
+  }
+  if (panel_mid(seat)) {
+    static const float X[5] = { 0.3f, 0.8f, 1.3f, 1.82f, 2.25f };
+    return cw_v2(r.x + u * X[k], r.y + u * MID_ROW2);
+  }
+  if (k < 3) return cw_v2(r.x + u * 0.29f + (float)k * r.w * 0.19f, r.y + u * 0.6f);
+  return cw_v2(r.x + r.w * 0.8f, r.y + u * (k == 3 ? 0.6f : 0.85f));
+}
 cw_vec2 sv_hud_vp_point(int seat) {
   layout_panels();
   cw_rect r = panel_rect(seat);
-  if (panel_wide(seat)) return cw_v2(r.x + r.w - panel_unit(seat) * 0.4f, r.y + r.h + panel_unit(seat) * 0.2f);
+  if (panel_wide(seat) || panel_mid(seat)) return cw_v2(r.x + r.w - panel_unit(seat) * 0.4f, r.y + r.h + panel_unit(seat) * 0.2f);
   return cw_v2(r.x + r.w * 0.86f, r.y + r.h * 1.18f);
 }
 cw_vec2 sv_hud_bowl_point(int seat, int bowl) {
   cw_rect r = panel_rect(seat);
-  if (panel_wide(seat)) {
+  if (panel_wide(seat) || panel_mid(seat)) {
     float u = panel_unit(seat);
-    return cw_v2(r.x + u * (0.52f + 0.42f * (float)bowl), r.y + u * 0.5f);
+    return cw_v2(r.x + u * (0.52f + 0.42f * (float)bowl), r.y + u * (panel_mid(seat) ? MID_ROW3 : 0.5f));
   }
   return cw_v2(r.x + r.w * (0.215f + 0.17f * (float)bowl), r.y + r.h * 0.86f);
 }
 cw_rect sv_hud_part_rect(int seat, int part) {
   layout_panels();
   cw_rect r = panel_rect(seat);
-  bool wide = panel_wide(seat);
+  bool small = panel_wide(seat) || panel_mid(seat); /* the wide and middle forms: each part sized by the content unit */
   float u = panel_unit(seat);
-  if (part < 3) { /* coins, workers, sages (as draw_panels sets them) */
-    float cx = wide ? r.x + u * (1.68f + 0.42f * (float)part) : r.x + u * 0.29f + (float)part * r.w * 0.19f, cy = wide ? r.y + u * 0.5f : r.y + u * 0.6f;
-    return cw_rect_make(cx - u * 0.12f, cy - u * 0.13f, wide ? u * 0.4f : r.w * 0.17f, u * 0.26f);
-  }
-  float sx = wide ? r.x + u * 3.42f : r.x + r.w * 0.8f;
-  if (part == 3) { /* shipping */
-    float bx = sx - (wide ? u * 0.37f : 0), by = wide ? r.y + u * 0.5f : r.y + u * 0.6f;
-    return cw_rect_make(bx - u * 0.1f, by - u * 0.13f, wide ? u * 0.34f : r.w * 0.19f, u * 0.24f);
-  }
-  if (part == 4) { /* the workers a reshaping step costs */
-    float ty = wide ? r.y + u * 0.5f : r.y + u * 0.85f;
-    return cw_rect_make(sx - u * 0.1f, ty - u * 0.12f, wide ? u * 0.34f : r.w * 0.19f, u * 0.24f);
+  if (part < 5) {
+    cw_vec2 c = goods_point(seat, part);
+    if (part < 3) return cw_rect_make(c.x - u * 0.12f, c.y - u * 0.13f, small ? u * 0.4f : r.w * 0.17f, u * 0.26f); /* coins, workers, sages */
+    if (part == 3) return cw_rect_make(c.x - u * 0.1f, c.y - u * 0.13f, small ? u * 0.34f : r.w * 0.19f, u * 0.24f); /* shipping */
+    return cw_rect_make(c.x - u * 0.1f, c.y - u * 0.12f, small ? u * 0.34f : r.w * 0.19f, u * 0.24f); /* the workers a reshaping step costs */
   }
   cw_vec2 c = sv_hud_bowl_point(seat, part - 5); /* bowls I to III */
-  float w = wide ? u * 0.32f : r.w * 0.15f;
+  float w = small ? u * 0.32f : r.w * 0.15f;
   return cw_rect_make(c.x - w * 0.5f, c.y - u * 0.1f, w, u * 0.2f);
 }
 /* a power bowl: its numeral (I, II, III) small on the left, the tokens in it big on the right */
@@ -420,7 +439,7 @@ static void draw_panels(const char *const *names) {
   layout_panels();
   for (int p = 0; p < s->players; p++) {
     cw_rect r = panel_rect(p);
-    bool wide = panel_wide(p);
+    bool wide = panel_wide(p), mid = panel_mid(p), row1 = wide || mid; /* row1: folk beside the name */
     float u = panel_unit(p);
     const sv_player *pl = &s->p[p];
     bool now = p == turn && !bk_match_over(SV.g->match);
@@ -431,19 +450,27 @@ static void draw_panels(const char *const *names) {
     char line[96];
     const bk_seat *st = &SV.g->seat[p];
     float x = r.x + u * 0.17f;
-    fit_text(x, r.y + u * 0.03f, u * 0.19f, wide ? u * 0.85f : r.w * 0.3f, rgb(SV_SEAT_RGB[p], 1), names[p], 0, 0);
-    float fx = wide ? r.x + u * 1.07f : x, fy = wide ? r.y + u * 0.07f : r.y + u * 0.28f;
+    snprintf(line, sizeof line, "%d", bk_counter_value(&SV.vp[p]));
+    float vw0 = text_w(u * 0.3f, line);
+    float nw = fit_text(x, r.y + u * 0.03f, u * 0.19f, row1 ? u * 0.85f : r.w * 0.3f, rgb(SV_SEAT_RGB[p], 1), names[p], 0, 0);
+    /* the middle form: the folk right after the name, up to the room a points change leaves left of the star */
+    float fx = mid ? x + nw + u * 0.1f : row1 ? r.x + u * 1.07f : x, fy = row1 ? r.y + u * 0.07f : r.y + u * 0.28f;
     if (pl->folk >= 0) {
       icon_land(pl->folk, fx + u * 0.07f, fy + u * 0.09f, u * 0.075f);
-      fit_text(fx + u * 0.18f, fy, u * 0.14f, wide ? u * 0.72f : r.x + r.w * 0.48f - (x + u * 0.18f), cw_hex(0xe6dac2ff), SV_FOLK[pl->folk].name, 0, 0);
+      float fw = wide ? u * 0.72f : mid ? r.x + r.w - u * 0.83f - vw0 - (fx + u * 0.18f) : r.x + r.w * 0.48f - (x + u * 0.18f);
+      fit_text(fx + u * 0.18f, fy, u * 0.14f, fw, cw_hex(0xe6dac2ff), SV_FOLK[pl->folk].name, 0, 0);
     }
+    /* the CPU level: right of the folk (wide), on the bowls' row at the right (middle), under the points (four seats) */
     if (st->kind == BK_SEAT_CPU)
-      text(wide ? r.x + r.w - u * 0.82f : r.x + r.w - u * 0.08f, r.y + (wide ? u * 0.09f : u * 0.3f), u * 0.13f, cw_hex(0xb9ad98ff), LEVEL_NAMES[st->level], 2, 0);
+      text(wide ? r.x + r.w - u * 0.82f : r.x + r.w - u * 0.08f, r.y + (wide ? u * 0.09f : mid ? u * (MID_ROW3 - 0.065f) : u * 0.3f), u * 0.13f,
+           cw_hex(0xb9ad98ff), LEVEL_NAMES[st->level], 2, 0);
     if (SV.pill_age[p] < SV_PILL_LIFE && SV.pill_value[p]) { /* the points change: swells in, holds, fades */
       float t = SV.pill_age[p] / SV_PILL_LIFE, a = t < 0.15f ? t / 0.15f : t > 0.75f ? (1 - t) / 0.25f : 1;
       char pv[16];
       snprintf(pv, sizeof pv, "%+d", SV.pill_value[p]);
-      float ph = u * 0.24f, pw = text_w(u * 0.18f, pv) + u * 0.2f, px = wide ? r.x + r.w - u * 1.55f : r.x + r.w * 0.5f, py = r.y + u * 0.05f;
+      float ph = u * 0.24f, pw = text_w(u * 0.18f, pv) + u * 0.2f, py = r.y + u * 0.05f;
+      /* the middle form: just left of the star (the folk's name ends before it) */
+      float px = wide ? r.x + r.w - u * 1.55f : mid ? r.x + r.w - u * 0.33f - vw0 - pw : r.x + r.w * 0.5f;
       cw_r2d_round_rect(cw_rect_make(px, py, pw, ph), ph * 0.5f, 8, cw_rgba(0.13f, 0.1f, 0.08f, a));
       cw_r2d_round_rect_lines(cw_rect_make(px, py, pw, ph), ph * 0.5f, ph * 0.08f, 8, rgb(SV_SEAT_RGB[p], a));
       text(px + pw * 0.5f, py + ph * 0.06f, u * 0.18f, SV.pill_value[p] > 0 ? cw_rgba(0.72f, 0.95f, 0.6f, a) : cw_rgba(1.0f, 0.62f, 0.55f, a), pv, 1, 0);
@@ -454,31 +481,30 @@ static void draw_panels(const char *const *names) {
     /* coins, workers, sages; shipping and the workers a reshaping step costs */
     int vals[3] = { pl->coins, pl->workers, pl->sages };
     for (int k = 0; k < 3; k++) {
-      float cx = wide ? r.x + u * (1.7f + 0.46f * (float)k) : r.x + u * 0.29f + (float)k * r.w * 0.19f, cy = wide ? r.y + u * 0.5f : r.y + u * 0.6f;
-      icon_res(k, cx, cy, u * 0.095f);
+      cw_vec2 c = goods_point(p, k);
+      icon_res(k, c.x, c.y, u * 0.095f);
       snprintf(line, sizeof line, "%d", vals[k]);
-      text(cx + u * 0.13f, cy - u * 0.12f, u * 0.2f, cw_hex(0xf4efe4ff), line, 0, 0);
+      text(c.x + u * 0.13f, c.y - u * 0.12f, u * 0.2f, cw_hex(0xf4efe4ff), line, 0, 0);
     }
-    float sx = wide ? r.x + u * 3.42f : r.x + r.w * 0.8f, by = wide ? r.y + u * 0.5f : r.y + u * 0.6f;
-    icon_boat(sx - (wide ? u * 0.37f : 0), by, u * 0.08f);
+    cw_vec2 bc = goods_point(p, 3), tc = goods_point(p, 4);
+    icon_boat(bc.x, bc.y, u * 0.08f);
     snprintf(line, sizeof line, "%d", pl->ship + (pl->boon == 6));
-    text(sx - (wide ? u * 0.37f : 0) + u * 0.11f, by - u * 0.11f, u * 0.18f, cw_hex(0xd8e6f0ff), line, 0, 0);
-    float ty = wide ? r.y + u * 0.5f : r.y + u * 0.85f;
-    icon_step(sx, ty, u * 0.075f);
+    text(bc.x + u * 0.11f, bc.y - u * 0.11f, u * 0.18f, cw_hex(0xd8e6f0ff), line, 0, 0);
+    icon_step(tc.x, tc.y, u * 0.075f);
     snprintf(line, sizeof line, "%d", sv_step_workers(s, p));
-    text(sx + u * 0.11f, ty - u * 0.1f, u * 0.18f, cw_hex(0xd8e6f0ff), line, 0, 0);
+    text(tc.x + u * 0.11f, tc.y - u * 0.1f, u * 0.18f, cw_hex(0xd8e6f0ff), line, 0, 0);
     /* power: an orb, then bowls I to III with arrows the way tokens move */
     icon_power(r.x + u * 0.25f, sv_hud_bowl_point(p, 0).y, u * 0.075f);
     for (int b = 0; b < 3; b++) {
       cw_vec2 c = sv_hud_bowl_point(p, b);
-      draw_bowl(c, wide ? u * 0.36f : r.w * 0.15f, u * 0.2f, SV.shown_bowl[p][b], b);
+      draw_bowl(c, row1 ? u * 0.36f : r.w * 0.15f, u * 0.2f, SV.shown_bowl[p][b], b);
       if (b < 2) {
         float ax = c.x + (sv_hud_bowl_point(p, b + 1).x - c.x) * 0.5f;
         cw_vec2 tri[3] = { { ax - u * 0.025f, c.y - u * 0.035f }, { ax + u * 0.025f, c.y }, { ax - u * 0.025f, c.y + u * 0.035f } };
         cw_r2d_polygon(tri, 3, cw_hex(0xb9a6d6ff));
       }
     }
-    float kx = wide ? r.x + u * 1.95f : r.x + r.w * 0.5f, ky = wide ? r.y + u * 0.09f : r.y + u * 0.3f;
+    float kx = wide ? r.x + u * 1.95f : mid ? r.x + u * 1.75f : r.x + r.w * 0.5f, ky = wide ? r.y + u * 0.09f : mid ? r.y + u * (MID_ROW3 - 0.065f) : r.y + u * 0.3f;
     if (pl->passed && s->phase != SV_PH_OVER) text(kx, ky, u * 0.13f, cw_hex(0xb8b0a0ff), "passed", 0, 0);
     else if (pl->keys) {
       snprintf(line, sizeof line, "%d key%s", pl->keys, pl->keys > 1 ? "s" : "");
