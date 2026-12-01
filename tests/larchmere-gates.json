@@ -199,24 +199,24 @@
     "app": "larchmere_auto",
     "frames": 600,
     "env": {
-      "BK_TIP_SWEEP": "1"
+      "BK_TIP_RULES": "1"
     },
     "controlEnv": {
-      "BK_TIP_SWEEP": "1",
-      "BK_TIP_DROP_RULE": "5"
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "tile5"
     },
     "hosts": [
       "romdev"
     ],
     "webgpu": true,
     "fields": [
-      "tips.rules_ok",
-      "tips.rule_items",
-      "tips.rule_missing"
+      "bk.tip_rules_ok",
+      "bk.tip_rules",
+      "bk.tip_rules_missing"
     ],
     "expect": {
-      "tips.rules_ok": 1,
-      "tips.rule_items": 30
+      "bk.tip_rules_ok": 1,
+      "bk.tip_rules": 30
     },
     "note": "every tile kind's tooltip (and so its look closer) says its effect in the rules' own words (lm_tile_effect). Control: one tile's words emptied must fail"
   }

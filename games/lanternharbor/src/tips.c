@@ -64,22 +64,17 @@ static struct {
 static const char *plural(int n) { return n == 1 ? "" : "s"; }
 
 /* ── the rules in words: a tile's (card's) face is iconography for a rule, so its tooltip and look closer say that
- * rule in words, from the same data the rules read. The check (BK_TIP_SWEEP): every such item's tooltip lines hold its
- * rule's words (tips.rule_items, tips.rule_missing); control BK_TIP_DROP_RULE=<item> empties one item's words. */
-static int32_t rule_items, rule_missing, rules_ok; /* tips.rules_ok: items checked and none missing */
-static const char *rule_words(int item, const char *words) {
-  const char *drop = cw_test_env("BK_TIP_DROP_RULE");
-  return drop && atoi(drop) == item ? "" : words;
+ * rule in words, from the same data the rules read. The check (the kit's: BK_TIP_RULES=1, bk.tip_rules_ok) builds every
+ * such item's words and expects its rule in them; the control BK_TIP_DROP_RULE=<item> leaves one item's words out. */
+static const char *rule_words(const char *kind, int n, const char *words) {
+  char item[32];
+  snprintf(item, sizeof item, "%s%d", kind, n);
+  return bk_tip_rule_dropped(item) ? "" : words;
 }
-static bool lines_hold(const bk_tip_text *t, const char *words) {
-  if (!words || !words[0]) return true;
-  for (int i = 0; i < t->nlines; i++)
-    if (strstr(t->lines[i], words)) return true;
-  return false;
-}
-static void rule_check(const bk_tip_text *t, const char *words) {
-  rule_items++;
-  if (!lines_hold(t, words) || !words[0]) rule_missing++;
+static void rule_check(const bk_tip_text *t, const char *kind, int n, const char *words) {
+  char item[32];
+  snprintf(item, sizeof item, "%s%d", kind, n);
+  bk_tip_rule_expect(t, item, words[0] ? words : "(no rule words)");
 }
 
 static const char *plot_does(int k) {
@@ -89,12 +84,12 @@ static const char *plot_does(int k) {
 }
 
 /* a job: what everyone does and the taker's extra, in the rules' words */
-static void say_role_rule(bk_tip_text *t, int r) { bk_tip_line(t, "%s", rule_words(r, hb_role_effect[r])); }
+static void say_role_rule(bk_tip_text *t, int r) { bk_tip_line(t, "%s", rule_words("job", r, hb_role_effect[r])); }
 
 static void say_building(bk_tip_text *t, int b) {
   t->kind = "building";
   bk_tip_card(t, view_building_face(b));
-  bk_tip_line(t, "%s", rule_words(100 + b, hb_bld_effect[b]));
+  bk_tip_line(t, "%s", rule_words("building", b, hb_bld_effect[b]));
 }
 
 /* ── a choice: what choosing it does (the words of the old focus panel) ── */
@@ -366,18 +361,18 @@ static bool say_region(int id, bk_tip_text *t) {
 /* every job and building: its tooltip says what it does (hb_role_effect, hb_bld_effect: the rules' words). The job
  * card's own words in the open row (say_region) and as a choice (say_target) both come from rule_words. */
 static void rules_audit(void) {
-  rule_items = rule_missing = 0;
+  bk_tip_rules_reset();
   for (int r = 0; r < HB_ROLES; r++) {
     bk_tip_text x;
     memset(&x, 0, sizeof x);
     say_role_rule(&x, r);
-    rule_check(&x, hb_role_effect[r]);
+    rule_check(&x, "job", r, hb_role_effect[r]);
   }
   for (int b = 0; b < HB_BUILDINGS; b++) {
     bk_tip_text x;
     memset(&x, 0, sizeof x);
     say_building(&x, b);
-    rule_check(&x, hb_bld_effect[b]);
+    rule_check(&x, "building", b, hb_bld_effect[b]);
   }
 }
 
@@ -410,9 +405,6 @@ static void region_at(int id, ly_point c, float hx, float hz, float y) { region(
 void tips_init(const mg_game *g) {
   T.g = g;
   T.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = TIP_KINDS, .face_kinds = TIP_FACES });
-  cw_debug_i32("tips.rule_items", &rule_items);
-  cw_debug_i32("tips.rule_missing", &rule_missing);
-  cw_debug_i32("tips.rules_ok", &rules_ok);
 }
 
 void tips_frame(const mg_game *g, float dt) {
@@ -477,10 +469,7 @@ void tips_frame(const mg_game *g, float dt) {
   }
   bool person = !mg_seat_is_cpu(g, g->turn) && !mg_busy(g);
   if (person) bk_tip_keepout(T.tip, view_plate(g->turn));
-  { /* the rules-in-words check, once per frame of a sweep */
-    const char *sw = cw_test_env("BK_TIP_SWEEP");
-    if (sw && strcmp(sw, "0")) rules_audit(), rules_ok = rule_items > 0 && !rule_missing;
-  }
+  if (bk_tip_rules_on()) rules_audit(); /* the rules-in-words check (BK_TIP_RULES=1), each frame */
 
   bk_tip_draw(T.tip, g->sel, person ? g->turn : -1, dt);
 }

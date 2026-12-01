@@ -69,25 +69,25 @@
     "env": {
       "BOLTHAULERS_FAST": "1",
       "BOLTHAULERS_ONE_MATCH": "1",
-      "BK_TIP_SWEEP": "1"
+      "BK_TIP_RULES": "1"
     },
     "controlEnv": {
       "BOLTHAULERS_FAST": "1",
       "BOLTHAULERS_ONE_MATCH": "1",
-      "BK_TIP_SWEEP": "1",
-      "BK_TIP_DROP_RULE": "7"
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "design7"
     },
     "hosts": [
       "romdev"
     ],
     "webgpu": true,
     "fields": [
-      "tips.rules_ok",
-      "tips.rule_items",
-      "tips.rule_missing"
+      "bk.tip_rules_ok",
+      "bk.tip_rules",
+      "bk.tip_rules_missing"
     ],
     "expect": {
-      "tips.rules_ok": 1
+      "bk.tip_rules_ok": 1
     },
     "note": "every tile design and route card says what it does in its tooltip (and look closer), from the designs' and cards' rules data (bh_tile_help, bh_card_help). Control: one design's words emptied must fail"
   }

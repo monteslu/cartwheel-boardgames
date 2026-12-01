@@ -210,24 +210,24 @@
     "app": "lanternharbor_auto",
     "frames": 600,
     "env": {
-      "BK_TIP_SWEEP": "1"
+      "BK_TIP_RULES": "1"
     },
     "controlEnv": {
-      "BK_TIP_SWEEP": "1",
-      "BK_TIP_DROP_RULE": "103"
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "building3"
     },
     "hosts": [
       "romdev"
     ],
     "webgpu": true,
     "fields": [
-      "tips.rules_ok",
-      "tips.rule_items",
-      "tips.rule_missing"
+      "bk.tip_rules_ok",
+      "bk.tip_rules",
+      "bk.tip_rules_missing"
     ],
     "expect": {
-      "tips.rules_ok": 1,
-      "tips.rule_items": 30
+      "bk.tip_rules_ok": 1,
+      "bk.tip_rules": 30
     },
     "note": "every job card and building says what it does in its tooltip (and look closer) in the rules' own words (hb_role_effect, hb_bld_effect). Control: one building's words emptied must fail"
   }
