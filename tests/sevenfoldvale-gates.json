@@ -221,5 +221,6 @@
       "bk.tip_rules_ok": 1
     },
     "note": "the rules in words: every power action says what it gives and costs, every boon its income and extra, every round tile its points and reward, every path its paying steps and end points, every town tile its gift, every folk its ability and keep, each number from the tables the rules now read (SV_POWER_GAIN, SV_BOON, SV_ROUND_TILE, SV_PATH_*, SV_TOWN_GIFT, SV_FOLK). Control: one power action left without its rule words must fail"
-  }
+  },
+  {"name":"sevenfoldvale-rules-hint","app":"sevenfoldvale","frames":110,"env":{"SEVENFOLDVALE_SEATS":"p,c1"},"controlEnv":{"SEVENFOLDVALE_SEATS":"p,c1","BK_RULES_IGNORE_HINT":"1"},"input":"sevenfoldvale-rules-hint.json","hosts":["native","romdev"],"webgpu":true,"fields":["bk.rules_from","bk.rules_opens"],"expect":{"bk.rules_from":1},"maxGt16":0.02,"note":"the how-to-play card grows out of the button hint that opens it (bk_rules.h): a person against a CPU, the rules hint's button pressed while the hint is on screen; the kit's field says the card opened from that glyph (bk.rules_from 1), the last frame is the card at rest. Control: BK_RULES_IGNORE_HINT=1 (the glyph never used) opens it from the bottom middle, which must fail"}
 ]

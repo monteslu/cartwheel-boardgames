@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_card.h"
 #include "cartwheel/debug.h"
 #include "cartwheel/prompt.h"
@@ -679,7 +680,7 @@ void as_view_hud(float dt, bool help) {
   draw_battles();
   if (bk_match_over(AV.g->match)) draw_results();
   as_tips_draw(dt, help);
-  if (help) draw_help(sz, true);
+  if (bk_rules_begin(help)) draw_help(sz, true), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
   as_text_ground(0, NULL, 0);
   as_icon_rim(was.rgb, was.width);
 }

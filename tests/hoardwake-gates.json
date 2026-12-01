@@ -146,5 +146,6 @@
     "name": "hoardwake-look",
     "script": "tests/hoardwake-look.mjs",
     "note": "the models on the table (romdev, GL and WebGPU, seed 4): every prop and idle burglar stands on the floor or table under it (within 20 mm above, 40 mm into); control HOARDWAKE_TEST_LIFT=0.3 must be caught. Twenty seconds of play (the crystal caves' slow glow, the dragon's eyes) pass the photosensitive flash rules at 2 flashes a second, whose 8 Hz strobe control must fail. Pictures in out/gate/hoardwake-look"
-  }
+  },
+  {"name":"hoardwake-rules-hint","app":"hoardwake","frames":104,"env":{"HOARDWAKE_SEATS":"p,c1"},"controlEnv":{"HOARDWAKE_SEATS":"p,c1","BK_RULES_IGNORE_HINT":"1"},"input":"hoardwake-rules-hint.json","hosts":["native","romdev"],"webgpu":true,"fields":["bk.rules_from","bk.rules_opens"],"expect":{"bk.rules_from":1},"maxGt16":0.02,"note":"the how-to-play card grows out of the button hint that opens it (bk_rules.h): a person against a CPU, the rules hint's button pressed while the hint is on screen; the kit's field says the card opened from that glyph (bk.rules_from 1), the last frame is the card at rest. Control: BK_RULES_IGNORE_HINT=1 (the glyph never used) opens it from the bottom middle, which must fail"}
 ]

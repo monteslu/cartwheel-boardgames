@@ -139,5 +139,6 @@
       "bk.tip_rules_ok": 1
     },
     "note": "the rules in words: each kind of piece, on the table and in a tray, says how it moves (sw_kind_rule, beside the movement code and its own step count), and the Empress hexes say all six surrounded loses. Control: the Weaver left without its move words must fail"
-  }
+  },
+  {"name":"mandible-rules-hint","app":"mandible","frames":104,"env":{"MANDIBLE_SEATS":"p,c1"},"controlEnv":{"MANDIBLE_SEATS":"p,c1","BK_RULES_IGNORE_HINT":"1"},"input":"mandible-rules-hint.json","hosts":["native","romdev"],"webgpu":true,"fields":["bk.rules_from","bk.rules_opens"],"expect":{"bk.rules_from":1},"maxGt16":0.02,"note":"the how-to-play card grows out of the button hint that opens it (bk_rules.h): a person against a CPU, the rules hint's button pressed while the hint is on screen; the kit's field says the card opened from that glyph (bk.rules_from 1), the last frame is the card at rest. Control: BK_RULES_IGNORE_HINT=1 (the glyph never used) opens it from the bottom middle, which must fail"}
 ]

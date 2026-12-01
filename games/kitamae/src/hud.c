@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_contrast.h"
 #include "boardkit/bk_view.h"
@@ -804,7 +805,7 @@ void ki_view_hud(float dt, bool help, const char *const *names) {
   cw_r2d_rect(cw_rect_make(0, sz.y * 0.87f, sz.x, sz.y * 0.13f), cw_rgba(0.06f, 0.05f, 0.04f, 0.84f));
   foot_draw(s, turn, names, ink);
   if (bk_match_over(KV.g->match)) draw_results(names);
-  if (help) draw_help(sz, true);
+  if (bk_rules_begin(help)) draw_help(sz, true), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
   HAS_GROUND = false;
 }
 

@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_card.h"
 #include "cartwheel/debug.h"
 #include "boardkit/bk_contrast.h"
@@ -728,7 +729,7 @@ void wo_view_hud(float dt, bool help) {
   bk_deltas_draw(&WV.deltas, cw_ui_font_sans(), sz.y * 0.04f);
   wo_tips_draw(dt, help); /* the tooltip of the thing under the cursor or the pointer (tips.c) */
   if (bk_match_over(WV.g->match)) draw_results();
-  if (help) draw_help(sz, true);
+  if (bk_rules_begin(help)) draw_help(sz, true), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
   HAS_GROUND = false;
 }
 

@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/audio.h"
 #include "cartwheel/debug.h"
@@ -1235,7 +1236,7 @@ void view_hud(const tg_game *g, float dt) {
     cw_prompt_text(font(), "{choose} back to the title", -1, cw_v2(sz.x * 0.5f, py + ph - 36 * u), 18 * u, cw_rgba(1, 0.95f, 0.85f, a), CW_ALIGN_CENTER);
   }
   fh_tips_draw(g, dt, g->help);
-  if (g->help) view_help(sz, true);
+  if (bk_rules_begin(g->help)) view_help(sz, true), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
 }
 
 /* tips.c */

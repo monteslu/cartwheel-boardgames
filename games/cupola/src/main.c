@@ -22,6 +22,7 @@
 #include <string.h>
 
 #include "art.h"
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_contrast.h"
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
@@ -1128,7 +1129,7 @@ static void render(void *user, double alpha) {
     cw_r2d_begin(&(cw_r2d_pass_desc){ .clear = false });
     bk_hud_ground(cw_hex(0x8fb4c4ff), NULL, 0); /* the panels lie on the bright sea and hill: their words lifted for it (bk_contrast.h) */
     draw_hud();
-    if (V.g.help && !V.g.setup) draw_help(cw_r2d_canvas_size(), true);
+    if (bk_rules_begin(V.g.help && !V.g.setup)) draw_help(cw_r2d_canvas_size(), true), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
     cu_tips_draw(&V.g, 1.0f / 60.0f, V.g.setup || V.g.help || !cg_state(&V.g) || cu_terminal(cg_state(&V.g)));
     cw_r2d_end();
   }

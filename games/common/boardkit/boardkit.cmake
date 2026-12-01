@@ -18,7 +18,8 @@ set(BOARDKIT_VIEW_SOURCES
   ${BOARDKIT_DIR}/bk_tip.c
   ${BOARDKIT_DIR}/bk_shell.c
   ${BOARDKIT_DIR}/bk_contrast.c
-  ${BOARDKIT_DIR}/bk_audit.c)
+  ${BOARDKIT_DIR}/bk_audit.c
+  ${BOARDKIT_DIR}/bk_rules.c)
 set(BOARDKIT_SOURCES ${BOARDKIT_RULES_SOURCES} ${BOARDKIT_VIEW_SOURCES})
 
 function(bk_add_app name)

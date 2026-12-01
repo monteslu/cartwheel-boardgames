@@ -1,6 +1,8 @@
 /* boardkit: lobby and credits (bk_shell.h). */
 #include "bk_shell.h"
 
+#include "bk_rules.h"
+
 #include "bk_audit.h"
 
 #include <stdio.h>
@@ -114,6 +116,13 @@ void bk_credits_page(const bk_credits *c, cw_vec2 canvas) { credits_card(c, canv
 
 /* ── the title ── */
 static const bk_title *TITLE;
+static void (*GAME_PAUSE_ITEM)(int index, void *user);
+
+/* a pause item was chosen (the game's own handler follows): a rules card that opens now grows from the menu (bk_rules.h) */
+static void pause_item(int index, void *user) {
+  bk__rules_menu();
+  GAME_PAUSE_ITEM(index, user);
+}
 
 static void title_page(int index, cw_vec2 canvas, void *user) {
   (void)user;
@@ -135,6 +144,7 @@ void bk_title_desc(cw_shell_desc *d, const bk_title *t) {
   d->title_items[1] = t->credits ? "Credits" : NULL;
   d->draw_page = title_page;
   d->menu_update = title_menu_update;
+  if (d->pause_item && d->pause_item != pause_item) GAME_PAUSE_ITEM = d->pause_item, d->pause_item = pause_item;
 }
 
 bool bk_hud_hidden(void) {

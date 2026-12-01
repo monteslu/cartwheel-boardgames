@@ -270,5 +270,6 @@
       "bk.tip_pointer": 1
     },
     "note": "the screenshot switch BK_TIP_POINTER (a mouse resting on the computer's seat panel) keeps the box on what the mouse rests on while a person's pad cursor moves every few frames (the newcomer plays seat 0). Control: no mouse, the pad cursor's thing or nothing, which must fail"
-  }
+  },
+  {"name":"cupola-rules-hint","app":"cupola","frames":416,"env":{"CUPOLA_SEATS":"p,c1"},"controlEnv":{"CUPOLA_SEATS":"p,c1","BK_RULES_IGNORE_HINT":"1"},"input":"cupola-rules-hint.json","hosts":["native","romdev"],"webgpu":true,"fields":["bk.rules_from","bk.rules_opens"],"expect":{"bk.rules_from":1},"maxGt16":0.02,"note":"the how-to-play card grows out of the button hint that opens it (bk_rules.h): a person against a CPU, the rules hint's button pressed while the hint is on screen; the kit's field says the card opened from that glyph (bk.rules_from 1), the last frame is the card at rest. Control: BK_RULES_IGNORE_HINT=1 (the glyph never used) opens it from the bottom middle, which must fail"}
 ]

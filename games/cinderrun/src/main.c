@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/debug.h"
 #include "cartwheel/pick3d.h"
@@ -548,7 +549,7 @@ static void render(void *user, double alpha) {
     cw_r2d_begin(&(cw_r2d_pass_desc){ 0 });
     cw_vec2 sz = cw_r2d_canvas_size();
     hud(sz, dt);
-    if (M.help) how_card(sz, true);
+    if (bk_rules_begin(M.help)) how_card(sz, true), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
     if (M.help || bk_match_over(M.g.match)) cr_tips_hide(dt); /* the card or the results cover the table */
     else cr_tips_draw(&M.g, dt);
     cw_r2d_end();

@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "art.h"
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_shell.h"
 #include "match.h"
 #include "rules.h"
@@ -1031,7 +1032,7 @@ static void render(void *user, double alpha) {
   bool play = cw_shell_screen_now() == CW_SHELL_PLAY;
   if (play && cw_shell_hud_shown() && !bk_hud_hidden()) {
     draw_hud();
-    if (G.m.help) draw_help(sz, true);
+    if (bk_rules_begin(G.m.help)) draw_help(sz, true), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
     if (G.m.help) md_tips_hide(dt); /* the card covers the table */
     else tips(dt);
   }

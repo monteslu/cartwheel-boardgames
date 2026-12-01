@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_tip.h"
 #include "boardkit/bk_shell.h"
@@ -1261,7 +1262,7 @@ static void hud(float dt) {
   }
   if (V.hands_shown && V.flow == FLOW_PLAY) hud_hands(st, u, cs);
   tips_draw(st, dt, V.flow != FLOW_PLAY || or_game_over(&V.g) || V.hands_shown);
-  if (V.flow == FLOW_HOWTO) hud_howto(u, cs, false);
+  if (bk_rules_begin(V.flow == FLOW_HOWTO)) hud_howto(u, cs, false), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
   if (V.flow == FLOW_RESULTS) hud_results(st, u, cs);
   cw_r2d_end();
 }

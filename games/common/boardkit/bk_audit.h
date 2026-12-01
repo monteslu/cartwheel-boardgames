@@ -39,6 +39,18 @@ void bk__audit_circle(cw_vec2 center, float radius, int segments, cw_color c);
 void bk__audit_polygon(const cw_vec2 *pts, int n, cw_color c);
 void bk__audit_sprite(const cw_sprite *s);
 void bk__audit_quad(cw_texture tex, const cw_vec2 pos[4], const cw_vec2 uv[4], cw_color c);
+/* strokes and the rest: drawn as the engine would (the rules card, bk_rules.h, fades and moves them with the card) */
+void bk__audit_rect_lines(cw_rect r, float width, cw_color c);
+void bk__audit_round_rect_lines(cw_rect r, float radius, float width, int segments, cw_color c);
+void bk__audit_line(cw_vec2 a, cw_vec2 b, float width, cw_color c);
+void bk__audit_polyline(const cw_vec2 *pts, int n, float width, bool closed, cw_color c);
+void bk__audit_circle_lines(cw_vec2 center, float radius, float width, int segments, cw_color c);
+void bk__audit_polygon_lines(const cw_vec2 *pts, int n, float width, cw_color c);
+void bk__audit_arc(cw_vec2 center, float r0, float r1, float a0, float a1, int segments, cw_color c);
+void bk__audit_fan(cw_vec2 center, const cw_vec2 *pts, int n, bool closed, cw_color c);
+/* the game's transform as last set (false: none), and a transform set without changing that note (bk_rules.c) */
+bool bk__audit_transform(cw_xform2d *out);
+void bk__audit_raw_transform(const cw_xform2d *m);
 
 #ifdef __cplusplus
 }
@@ -57,6 +69,14 @@ void bk__audit_quad(cw_texture tex, const cw_vec2 pos[4], const cw_vec2 uv[4], c
 #define cw_r2d_polygon(...) bk__audit_polygon(__VA_ARGS__)
 #define cw_r2d_sprite(...) bk__audit_sprite(__VA_ARGS__)
 #define cw_r2d_quad(...) bk__audit_quad(__VA_ARGS__)
+#define cw_r2d_rect_lines(...) bk__audit_rect_lines(__VA_ARGS__)
+#define cw_r2d_round_rect_lines(...) bk__audit_round_rect_lines(__VA_ARGS__)
+#define cw_r2d_line(...) bk__audit_line(__VA_ARGS__)
+#define cw_r2d_polyline(...) bk__audit_polyline(__VA_ARGS__)
+#define cw_r2d_circle_lines(...) bk__audit_circle_lines(__VA_ARGS__)
+#define cw_r2d_polygon_lines(...) bk__audit_polygon_lines(__VA_ARGS__)
+#define cw_r2d_arc(...) bk__audit_arc(__VA_ARGS__)
+#define cw_r2d_fan(...) bk__audit_fan(__VA_ARGS__)
 #endif
 
 #endif

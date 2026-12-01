@@ -12,12 +12,21 @@
 #undef cw_r2d_polygon
 #undef cw_r2d_sprite
 #undef cw_r2d_quad
+#undef cw_r2d_rect_lines
+#undef cw_r2d_round_rect_lines
+#undef cw_r2d_line
+#undef cw_r2d_polyline
+#undef cw_r2d_circle_lines
+#undef cw_r2d_polygon_lines
+#undef cw_r2d_arc
+#undef cw_r2d_fan
 
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "bk_contrast.h"
+#include "bk_rules.h"
 #include "cartwheel/debug.h"
 #include "cartwheel/platform.h"
 
@@ -63,7 +72,7 @@ static void reg(void) {
 
 /* the debug fields from the game's setup on (bk_lobby_desc): a host may read the field table once, before a game's
  * first 2D pass */
-void bk__audit_register(void) { reg(); }
+void bk__audit_register(void) { reg(); bk__rules_register(); }
 
 static bool on(void) {
   reg();
@@ -311,21 +320,43 @@ static void face_begin(const cw_r2d_pass_desc *d) {
   if (slot >= 0) F.per[slot].judged = F.per[slot].unknown = 0;
 }
 
+/* the rules card (bk_rules.h) while it opens or closes: each fill or stroke takes the card's alpha for what it is (the
+ * dim, the panel, the contents), and the dim is drawn without the card's moving transform */
+static cw_rect pts_bounds(const cw_vec2 *p, int n) {
+  if (!p || n <= 0) return (cw_rect){ 0, 0, 0, 0 };
+  float x0 = p[0].x, y0 = p[0].y, x1 = x0, y1 = y0;
+  for (int i = 1; i < n; i++) x0 = fminf(x0, p[i].x), x1 = fmaxf(x1, p[i].x), y0 = fminf(y0, p[i].y), y1 = fmaxf(y1, p[i].y);
+  return (cw_rect){ x0, y0, x1 - x0, y1 - y0 };
+}
+#define RULES_IN(bounds, col)                                    \
+  bool rules_dim_ = false;                                       \
+  if (bk__rules_drawing) (col).a *= bk__rules_shape((bounds), &rules_dim_); \
+  if (rules_dim_) bk__rules_untransformed(true)
+#define RULES_OUT() \
+  if (rules_dim_) bk__rules_untransformed(false)
+
 void bk__audit_rect(cw_rect r, cw_color c) {
+  RULES_IN(r, c);
   if (F.track) add_fill((fill){ .kind = 0, .x0 = r.x, .y0 = r.y, .x1 = r.x + r.w, .y1 = r.y + r.h, .c = c });
   cw_r2d_rect(r, c);
+  RULES_OUT();
 }
 void bk__audit_round_rect(cw_rect r, float radius, int segments, cw_color c) {
+  RULES_IN(r, c);
   if (F.track) add_fill((fill){ .kind = 0, .x0 = r.x, .y0 = r.y, .x1 = r.x + r.w, .y1 = r.y + r.h, .c = c });
   cw_r2d_round_rect(r, radius, segments, c);
+  RULES_OUT();
 }
 void bk__audit_circle(cw_vec2 center, float radius, int segments, cw_color c) {
+  RULES_IN(((cw_rect){ center.x - radius, center.y - radius, 2 * radius, 2 * radius }), c);
   if (F.track)
     add_fill((fill){ .kind = 1, .x0 = center.x - radius, .y0 = center.y - radius, .x1 = center.x + radius, .y1 = center.y + radius,
                      .cx = center.x, .cy = center.y, .r = radius, .c = c });
   cw_r2d_circle(center, radius, segments, c);
+  RULES_OUT();
 }
 void bk__audit_polygon(const cw_vec2 *pts, int n, cw_color c) {
+  RULES_IN(pts_bounds(pts, n), c);
   if (F.track && pts && n > 2) {
     fill f = { .kind = n <= POLY_MAX ? 2 : 0, .x0 = pts[0].x, .y0 = pts[0].y, .x1 = pts[0].x, .y1 = pts[0].y, .c = c };
     for (int i = 0; i < n; i++) {
@@ -336,8 +367,22 @@ void bk__audit_polygon(const cw_vec2 *pts, int n, cw_color c) {
     add_fill(f);
   }
   cw_r2d_polygon(pts, n, c);
+  RULES_OUT();
 }
 void bk__audit_sprite(const cw_sprite *s) {
+  cw_sprite faded;
+  bool rules_dim_ = false;
+  if (bk__rules_drawing && s) {
+    faded = *s;
+    cw_vec2 sc = { s->scale.x == 0 && s->scale.y == 0 ? 1 : s->scale.x, s->scale.x == 0 && s->scale.y == 0 ? 1 : s->scale.y };
+    float w = (s->size.x ? s->size.x : s->src.w) * sc.x, h = (s->size.y ? s->size.y : s->src.h) * sc.y;
+    cw_rect b = { s->pos.x - w * s->pivot.x, s->pos.y - h * s->pivot.y, w, h };
+    if (faded.color.r == 0 && faded.color.g == 0 && faded.color.b == 0 && faded.color.a == 0) faded.color = CW_WHITE;
+    faded.color.a *= bk__rules_shape(b, &rules_dim_);
+    if (faded.color.a <= 0) faded.color = (cw_color){ 0, 0, 0, 0.0001f }; /* (zero is white) */
+    if (rules_dim_) bk__rules_untransformed(true);
+    s = &faded;
+  }
   if (F.track && s) {
     cw_vec2 sc = { s->scale.x == 0 && s->scale.y == 0 ? 1 : s->scale.x, s->scale.x == 0 && s->scale.y == 0 ? 1 : s->scale.y };
     float w = (s->size.x ? s->size.x : s->src.w) * sc.x, h = (s->size.y ? s->size.y : s->src.h) * sc.y;
@@ -348,14 +393,58 @@ void bk__audit_sprite(const cw_sprite *s) {
     add_fill((fill){ .kind = solid ? 0 : 3, .x0 = fminf(x, x + w), .y0 = fminf(y, y + h), .x1 = fmaxf(x, x + w), .y1 = fmaxf(y, y + h), .c = c });
   }
   cw_r2d_sprite(s);
+  RULES_OUT();
 }
 void bk__audit_quad(cw_texture tex, const cw_vec2 pos[4], const cw_vec2 uv[4], cw_color c) {
+  RULES_IN(pts_bounds(pos, 4), c);
   if (F.track && pos) {
     fill f = { .kind = 3, .x0 = pos[0].x, .y0 = pos[0].y, .x1 = pos[0].x, .y1 = pos[0].y, .c = c };
     for (int i = 1; i < 4; i++) f.x0 = fminf(f.x0, pos[i].x), f.x1 = fmaxf(f.x1, pos[i].x), f.y0 = fminf(f.y0, pos[i].y), f.y1 = fmaxf(f.y1, pos[i].y);
     add_fill(f);
   }
   cw_r2d_quad(tex, pos, uv, c);
+  RULES_OUT();
+}
+void bk__audit_rect_lines(cw_rect r, float width, cw_color c) {
+  RULES_IN(r, c);
+  cw_r2d_rect_lines(r, width, c);
+  RULES_OUT();
+}
+void bk__audit_round_rect_lines(cw_rect r, float radius, float width, int segments, cw_color c) {
+  RULES_IN(r, c);
+  cw_r2d_round_rect_lines(r, radius, width, segments, c);
+  RULES_OUT();
+}
+void bk__audit_line(cw_vec2 a, cw_vec2 b, float width, cw_color c) {
+  cw_vec2 p[2] = { a, b };
+  RULES_IN(pts_bounds(p, 2), c);
+  cw_r2d_line(a, b, width, c);
+  RULES_OUT();
+}
+void bk__audit_polyline(const cw_vec2 *pts, int n, float width, bool closed, cw_color c) {
+  RULES_IN(pts_bounds(pts, n), c);
+  cw_r2d_polyline(pts, n, width, closed, c);
+  RULES_OUT();
+}
+void bk__audit_circle_lines(cw_vec2 center, float radius, float width, int segments, cw_color c) {
+  RULES_IN(((cw_rect){ center.x - radius, center.y - radius, 2 * radius, 2 * radius }), c);
+  cw_r2d_circle_lines(center, radius, width, segments, c);
+  RULES_OUT();
+}
+void bk__audit_polygon_lines(const cw_vec2 *pts, int n, float width, cw_color c) {
+  RULES_IN(pts_bounds(pts, n), c);
+  cw_r2d_polygon_lines(pts, n, width, c);
+  RULES_OUT();
+}
+void bk__audit_arc(cw_vec2 center, float r0, float r1, float a0, float a1, int segments, cw_color c) {
+  RULES_IN(((cw_rect){ center.x - r1, center.y - r1, 2 * r1, 2 * r1 }), c);
+  cw_r2d_arc(center, r0, r1, a0, a1, segments, c);
+  RULES_OUT();
+}
+void bk__audit_fan(cw_vec2 center, const cw_vec2 *pts, int n, bool closed, cw_color c) {
+  RULES_IN(pts_bounds(pts, n), c);
+  cw_r2d_fan(center, pts, n, closed, c);
+  RULES_OUT();
 }
 
 void bk__audit_begin(const cw_r2d_pass_desc *d) {
@@ -369,6 +458,7 @@ void bk__audit_begin(const cw_r2d_pass_desc *d) {
   if (!A.window) face_begin(d);
   if (A.window && on() && cw_frame_index() != A.frame) A.frame = cw_frame_index(), A.n = 0, A.dropped = 0;
   cw_r2d_begin(d);
+  bk__rules_pass(A.window);
 }
 
 /* texts of this pass with a fill (alpha 0.5 and up) submitted after them over their middle: covered */
@@ -396,6 +486,11 @@ void bk__audit_set_transform(const cw_xform2d *m) {
   if (m) A.xf = *m;
   cw_r2d_set_transform(m);
 }
+bool bk__audit_transform(cw_xform2d *out) {
+  if (A.has_xf && out) *out = A.xf;
+  return A.has_xf;
+}
+void bk__audit_raw_transform(const cw_xform2d *m) { cw_r2d_set_transform(m); }
 
 cw_text_metrics bk__audit_text(const char *file, int line, cw_font f, const char *s, cw_vec2 p, const cw_text_style *st) {
 #if !defined(NDEBUG) && !defined(CW_TEXT_NO_CALLER)
@@ -403,6 +498,18 @@ cw_text_metrics bk__audit_text(const char *file, int line, cw_font f, const char
 #endif
   /* the rule, kept for every text (bk_contrast.h): its colour made readable on its own outline, or on what this pass
    * painted under it (and the table the HUD declared under see-through panels); a colour that reads is unchanged */
+  cw_text_style faded;
+  if (bk__rules_drawing && st) { /* a moving rules card's words: they join once it is mostly open */
+    float k = bk__rules_text_alpha();
+    faded = *st;
+    if (faded.color.r == 0 && faded.color.g == 0 && faded.color.b == 0 && faded.color.a == 0) faded.color = CW_WHITE;
+    if (faded.outline_width > 0 && faded.outline_color.r == 0 && faded.outline_color.g == 0 && faded.outline_color.b == 0 &&
+        faded.outline_color.a == 0)
+      faded.outline_color = (cw_color){ 0, 0, 0, 1 };
+    faded.color.a *= k, faded.outline_color.a *= k, faded.shadow_color.a *= k;
+    if (faded.color.a <= 0) return cw_font_measure(f, s, st); /* nothing to draw yet */
+    st = &faded;
+  }
   cw_text_style fixed;
   if (st && s && *s && st->color.a > 0 && !bk__audit_transient) { /* (a kit popup inks itself) */
     fixed = *st;
@@ -466,6 +573,12 @@ cw_text_metrics bk__audit_text(const char *file, int line, cw_font f, const char
 
 cw_vec2 bk__audit_prompt_text(const char *file, int line, cw_font f, const char *text, int player, cw_vec2 pos, float size,
                               cw_color color, cw_text_align align) {
+  bk__rules_prompt(f, text, player, pos, size, color, align); /* a rules glyph outside the card: where the card grows from */
+  if (bk__rules_drawing) {
+    if (color.r == 0 && color.g == 0 && color.b == 0 && color.a == 0) color = CW_WHITE; /* (zero is white) */
+    color.a *= bk__rules_text_alpha();
+    if (color.a <= 0) return cw_prompt_text_size(f, text, player, size);
+  }
   /* prompt words have the engine's dark outline: readable on it */
   if (color.a > 0) {
     float alpha = color.a;

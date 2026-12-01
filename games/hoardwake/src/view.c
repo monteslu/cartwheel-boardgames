@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "board.h"
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_contrast.h"
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
@@ -1419,7 +1420,7 @@ void view_hud(const hg_game *g, float dt) {
     }
     bk_deltas_draw(&V.deltas, font(), 24);
   }
-  if (g->help) view_help(g, sz, true);
+  if (bk_rules_begin(g->help)) view_help(g, sz, true), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
 }
 
 /* a card's face drawn big into r (canvas px): the row's own painter, scaled (the tooltips' close-up) */

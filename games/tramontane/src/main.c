@@ -20,6 +20,7 @@
 #include <string.h>
 
 #include "art.h"
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_contrast.h"
 #include "boardkit/bk_shell.h"
@@ -955,7 +956,7 @@ static void render(void *user, double alpha) {
   G.banner_t += fminf(dt, 0.1f);
   if (play && cw_shell_hud_shown() && !bk_hud_hidden()) {
     draw_hud();
-    if (G.m.help) draw_help(sz, true);
+    if (bk_rules_begin(G.m.help)) draw_help(sz, true), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
   }
   draw_tips(play && cw_shell_hud_shown() && !bk_hud_hidden() && !G.m.help && G.m.phase != PH_OVER, fminf(dt, 0.1f));
   cw_r2d_end();

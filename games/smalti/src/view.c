@@ -14,6 +14,7 @@
 #include "cartwheel/resource.h"
 #include "cartwheel/shell.h"
 #include "cartwheel/ui.h"
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_contrast.h"
 #include "boardkit/bk_shell.h"
 #include "cartwheel/debug.h"
@@ -1062,7 +1063,7 @@ void view_hud(const mg_game *g) {
     snprintf(line, sizeof line, "Round %d", st->round > 0 ? st->round : 1);
     text(line, (cw_vec2){ sz.x * 0.5f, 8 * u }, 22 * u, cw_rgba(0.95f, 0.88f, 0.7f, 0.9f), CW_ALIGN_CENTER);
   }
-  if (g->help) draw_help(sz, true);
+  if (bk_rules_begin(g->help)) draw_help(sz, true), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
   if (g->over && !g->staging) draw_results(g, sz);
 }
 

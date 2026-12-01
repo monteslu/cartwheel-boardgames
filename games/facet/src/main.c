@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_contrast.h"
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_shell.h"
@@ -1409,7 +1410,7 @@ static void hud(float dt) {
     hud_info(st, u, cs);
     hud_prompt(st, u, cs);
   }
-  if (V.flow == FLOW_HOWTO) hud_howto(u, cs, false);
+  if (bk_rules_begin(V.flow == FLOW_HOWTO)) hud_howto(u, cs, false), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
   if (V.flow == FLOW_RESULTS) hud_results(st, u, cs);
   {
     fc_tipview tv = {.g = &V.g, .seats = V.seats, .screen = screen_of, .seat_name = seat_name, .card_pos = V.card_pos, .card_scale = V.card_scale,

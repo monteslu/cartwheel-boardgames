@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_contrast.h"
 #include "cartwheel/debug.h"
@@ -562,7 +563,7 @@ void sm_view_hud(float dt, bool help, const char *const *names) {
   foot_draw(s, turn, names, ink);
   if (bk_match_over(SV.g->match)) draw_results(names);
   sm_tips_draw(dt, help);
-  if (help) draw_help(sz, true);
+  if (bk_rules_begin(help)) draw_help(sz, true), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
 }
 
 void sm_view_help_page(cw_vec2 canvas) { draw_help(canvas, false); }

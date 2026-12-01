@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_card.h"
 #include "cartwheel/pick3d.h"
 #include "cartwheel/prompt.h"
@@ -940,7 +941,7 @@ void th_view_hud(float dt, bool help) {
     }
   }
   th_tips_draw(dt, help || bk_match_over(TV.g->match));
-  if (help) draw_help(sz, true);
+  if (bk_rules_begin(help)) draw_help(sz, true), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
 }
 
 void th_view_help_page(cw_vec2 canvas) { draw_help(canvas, false); }

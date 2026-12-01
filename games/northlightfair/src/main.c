@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "art.h"
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_tip.h"
@@ -954,7 +955,7 @@ static void hud(float dt) {
   if (V.flow == FLOW_PLAY) hud_caption(s, u);
   bk_deltas_draw(&V.deltas, V.display, 44 * u);
   tips_draw(s, dt, V.flow != FLOW_PLAY || bk_match_over(V.g.match)); /* the tooltip (tips.inc) */
-  if (V.flow == FLOW_HOWTO) hud_howto(u, cs, false);
+  if (bk_rules_begin(V.flow == FLOW_HOWTO)) hud_howto(u, cs, false), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
   else if (V.flow == FLOW_SEASON) hud_season(u, cs);
   else if (V.flow == FLOW_RESULTS) hud_results(s, u, cs);
   cw_r2d_end();

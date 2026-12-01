@@ -259,5 +259,6 @@
     "name": "rosewindow-flash",
     "script": "tests/rosewindow-flash.mjs",
     "note": "romdev, GL and WebGPU: five seconds of the self-playing match's opening (windows rising, the first roll, dice set in the windows with their glass glowing, panes lighting behind them) checked frame by frame against the photosensitive flash rules (the engine flash-check), whose 8 Hz strobe control must fail."
-  }
+  },
+  {"name":"rosewindow-rules-hint","app":"rosewindow","frames":572,"env":{"ROSEWINDOW_SEATS":"p,c1"},"controlEnv":{"ROSEWINDOW_SEATS":"p,c1","BK_RULES_IGNORE_HINT":"1"},"input":"rosewindow-rules-hint.json","hosts":["native","romdev"],"webgpu":true,"fields":["bk.rules_from","bk.rules_opens"],"expect":{"bk.rules_from":1},"maxGt16":0.02,"note":"the how-to-play card grows out of the button hint that opens it (bk_rules.h): a person against a CPU, the rules hint's button pressed while the hint is on screen; the kit's field says the card opened from that glyph (bk.rules_from 1), the last frame is the card at rest. Control: BK_RULES_IGNORE_HINT=1 (the glyph never used) opens it from the bottom middle, which must fail"}
 ]

@@ -120,5 +120,6 @@
       "bk.tip_rules_ok": 1
     },
     "note": "every one of the sixteen wind cards has its arrows in words in its tooltip, made from the rules own wind table, so the tooltip and the close look say exactly where it sails a ship. Control: the first wind loses its arrow words, which must fail"
-  }
+  },
+  {"name":"tramontane-rules-hint","app":"tramontane","frames":104,"env":{"TRAMONTANE_SEATS":"p,c1"},"controlEnv":{"TRAMONTANE_SEATS":"p,c1","BK_RULES_IGNORE_HINT":"1"},"input":"tramontane-rules-hint.json","hosts":["native","romdev"],"webgpu":true,"fields":["bk.rules_from","bk.rules_opens"],"expect":{"bk.rules_from":1},"maxGt16":0.02,"note":"the how-to-play card grows out of the button hint that opens it (bk_rules.h): a person against a CPU, the rules hint's button pressed while the hint is on screen; the kit's field says the card opened from that glyph (bk.rules_from 1), the last frame is the card at rest. Control: BK_RULES_IGNORE_HINT=1 (the glyph never used) opens it from the bottom middle, which must fail"}
 ]

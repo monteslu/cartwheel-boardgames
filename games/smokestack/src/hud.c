@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_card.h"
 #include "cartwheel/prompt.h"
 #include "cartwheel/ui.h"
@@ -452,7 +453,7 @@ void rl_view_hud(float dt, bool help, const char *const *names) {
     text(sz.x * 0.5f, sz.y * 0.868f, sz.y * 0.026f, rgb(RL_SEAT_RGB[RV.train_seat], 1), line, 1, 2.5f);
   }
   rl_tips_draw(dt, help, names);
-  if (help) draw_help(sz, 1, true);
+  if (bk_rules_begin(help)) draw_help(sz, 1, true), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
 }
 
 void rl_view_help_page(cw_vec2 canvas) { draw_help(canvas, 1, false); }

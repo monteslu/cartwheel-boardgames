@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
@@ -1711,7 +1712,7 @@ void view_hud(const mg_game *g, float dt) {
       cw_prompt_text(cw_ui_font_sans(), line, g->turn, (cw_vec2){ sz.x * 0.5f, sz.y - 40 * u }, 20 * u, ink, CW_ALIGN_CENTER);
     }
   }
-  if (g->help) draw_help(sz, true);
+  if (bk_rules_begin(g->help)) draw_help(sz, true), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
   if (g->over) draw_results(g, sz);
   rw_tips_draw(g, dt, g->help || g->cards || g->over);
 }

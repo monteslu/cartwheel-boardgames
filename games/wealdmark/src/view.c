@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "art.h"
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/audio.h"
@@ -1145,7 +1146,7 @@ void view_hud(const mg_game *g, float dt) {
     }
   }
   tips_draw(g, dt);
-  if (g->help) draw_help(sz, true);
+  if (bk_rules_begin(g->help)) draw_help(sz, true), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
   if (g->over) draw_results(g, sz);
 }
 

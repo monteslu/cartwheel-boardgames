@@ -22,5 +22,6 @@
     "fields": ["bk.tip_zoom_missing"],
     "expect": { "bk.tip_zoom_missing": 0 },
     "note": "every card's tooltip shows the card's face big. Control: the cards' close-up removed must fail"
-  }
+  },
+  {"name":"kit-rules-grow","script":"tests/rules-grow.mjs","note":"the how-to-play card grows out of the button hint that opens it (bk_rules.h), through romdev: the probe (the kit's glyph rects against the drawn glyphs, with a rect moved by its own width and the naive measure as controls that must fail), every game with a rules hint opening its card from that glyph and closing it back, every other game's card growing from where it opens; control: a hint game with BK_RULES_IGNORE_HINT=1 must not open from its hint"}
 ]

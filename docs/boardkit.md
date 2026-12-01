@@ -33,6 +33,7 @@ so the engine's input recording, a replay and the input hash carry every move wh
 | `bk_card.h` | cards: faces drawn once by the game's painter into 2D render targets worn in 3D (`cw_target_texture3d`), rounded slabs as procedural meshes, flip and fan poses | `bk_cards_init`, `bk_card_new`, `bk_card_set_front`, `bk_card_flip_pose`, `bk_card_fan`, `bk_pose_approach` |
 | `bk_tip.h` | tooltips: whatever the pad cursor is on or the pointer rests on shows its words (title, lines) in a box beside it, a large close-up of a card's or tile's face above them, and a held look closer that enlarges it in the middle of the screen; the per-game sweep check | `bk_tip_new`, `bk_tip_region`, `bk_tip_keepout`, `bk_tip_draw`, `bk_tip_title` / `_line` / `_card`, `bk_card_paint_big` |
 | `bk_contrast.h` | readable text: the contrast rule (4.5:1 on what the text sits on, 3:1 from 42 px at 1080 lines), a colour made readable on a ground keeping its hue, the seats' colours made readable together and kept apart for colour blindness | `bk_ink_on`, `bk_ink_here`, `bk_seat_ink`, `bk_palette_ink`, `bk_readable`, `bk_contrast` |
+| `bk_rules.h` | the how-to-play card grows out of the button hint that opens it (eased, about 0.3 s), its words joining once it is mostly open, and closes back into it; the dim behind it swells and fades | `bk_rules_begin`, `bk_rules_end`, `bk_rules_glyph_rect` |
 | `bk_shell.h` | the lobby (seats as a pad, a hot seat, or a CPU at three levels, on the shell's join screen), the title's How to play and Credits pages, the test start in the menu tick | `bk_lobby_desc`, `bk_title_desc`, `bk_lobby_seats`, `bk_lobby_test_start`, `bk_seat_color`, `bk_credits_page` |
 
 ## Rules: a bk_game
@@ -214,6 +215,28 @@ start). The menu tick runs on every screen the menus own, also in a scene app, w
 `fixed_update`) is paused outside play. The credits card is the one place a real game is named:
 `inspired_by = "inspired by <game> (<designer>)"`. A game may still open it over play from a pause item
 (`bk_credits_open`, `bk_credits_tick`, `bk_credits_draw`).
+
+### The how-to-play card over play
+
+Draw the card through the kit so it grows out of the button hint that opens it:
+
+    if (bk_rules_begin(help)) draw_help(sz, true), bk_rules_end();
+
+`bk_rules_begin` is true while the card is open and while it is still closing (draw it then though `help` is false).
+The kit finds the hint itself: every `cw_prompt_text` of a game goes through the kit, and a line holding a rules
+token (`{how_to_play}` or `{help}`; `bk_rules_tokens` names others) has its glyph's screen rect worked out with
+`cw_prompt_text_size`, the measure the engine draws with (`bk_rules_glyph_rect` answers it for any line). When the
+card opens with that glyph drawn in the last frames, it grows from the glyph; opened from a pause item it grows
+from the middle of the screen, where the menu stood; opened as a match begins, from the bottom middle, where prompt
+lines sit. It closes back into the rules glyph when one is on screen, else into where it came from. Between the two
+calls a fill over the whole canvas is the game's dim (eased with the card: it swells and fades, never blinks), the
+first other fill is the card's panel (`bk_rules_card` names the rect when it is not), and the rest is its contents,
+which join once the card is about 60% open. At rest the card is drawn exactly as the game draws it, words at full
+size. `bk_rules_whole` says the card is open and at rest (a game may skip what it covers). Debug fields:
+`bk.rules_from` (1 the hint, 2 the pause menu, 3 the start), `bk.rules_opens` and `bk.rules` (origin, the last
+glyph, the card, t); `tests/rules-grow.mjs` checks the glyph rects against the pixels and each game's card against
+its hint, with pictures mid-way. Test switches: `BK_RULES_IGNORE_HINT=1` (the control), `BK_RULES_CYCLE=<frames>`
+(the card opens and closes on its own: a photosensitivity run), `BK_RULES_PROBE=1` (the probe lines).
 
 ## Readable text
 

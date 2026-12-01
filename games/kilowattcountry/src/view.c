@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/audio.h"
@@ -1531,7 +1532,7 @@ static void city_names(const kc_state *s, float u) {
 static void hud_setup(const kg_game *g, cw_vec2 sz, float u) {
   const kc_state *s = &g->shown;
   place_labels(s, sz);
-  if (g->help) { view_help(sz, true); return; }
+  if (bk_rules_whole()) return; /* the how-to-play card covers the setup (drawn over it by view_hud) */
   city_names(s, u);
   const kc_map_def *m = kc_map;
   int lo = 99, hi = 0;
@@ -1569,8 +1570,11 @@ static void hud_setup(const kg_game *g, cw_vec2 sz, float u) {
 void view_hud(const kg_game *g, float dt) {
   if (g->setup) {
     cw_vec2 sz = cw_r2d_canvas_size();
+    bool rules = bk_rules_begin(g->help); /* the card grows out of its hint (bk_rules.h) */
+    if (rules) bk_rules_end();
     hud_setup(g, sz, sz.y / 720.0f);
     tips_draw(g, dt); /* the setup card is a menu: the tooltip goes */
+    if (rules && bk_rules_begin(g->help)) view_help(sz, true), bk_rules_end();
     return;
   }
   if (!g->match) return;
@@ -1826,7 +1830,7 @@ void view_hud(const kg_game *g, float dt) {
     cw_prompt_text(font(), "{choose} back to the title", -1, cw_v2(sz.x * 0.5f, py + ph - 36 * u), 18 * u, cw_rgba(1, 0.95f, 0.85f, a), CW_ALIGN_CENTER);
   }
   tips_draw(g, dt); /* the tooltip of the thing under the cursor or the pointer (tips.c) */
-  if (g->help) view_help(sz, true);
+  if (bk_rules_begin(g->help)) view_help(sz, true), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
 }
 
 void view_help(cw_vec2 sz, bool close_prompt) {

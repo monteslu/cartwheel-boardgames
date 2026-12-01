@@ -31,6 +31,7 @@
 #include "cartwheel/scene_file.h"
 #include "cartwheel/shell.h"
 #include "cartwheel/ui.h"
+#include "boardkit/bk_rules.h"
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
 #include "boardkit/bk_tip.h"
@@ -871,7 +872,7 @@ static void tips(cw_vec2 cs, float u, float dt) {
 }
 
 static void hud_overlay(cw_vec2 cs) {
-  if (G.overlay == OV_HOWTO) draw_howto(cs, true);
+  if (bk_rules_begin(G.overlay == OV_HOWTO)) draw_howto(cs, true), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
 }
 
 static void hud(void) {
