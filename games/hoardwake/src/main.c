@@ -61,7 +61,8 @@ static struct {
 
 static const char *const CREDIT_LINES[] = {
   "Game design, rules text, cards, the warren, code and art: Luis Montes.",
-  "Made with cartwheel-engine and three.c (MIT). The board, the icons and the table are drawn by the game's own scripts.",
+  "Made with cartwheel-engine and three.c (MIT). The board, the icons and the table are drawn by the game's own scripts;",
+  "the dragon, the burglars and the props are our own models, made in Blender.",
   "Sounds are synthesised in code. Font: the engine's built-in sans.",
   NULL,
 };

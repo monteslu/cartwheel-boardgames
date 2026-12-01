@@ -62,6 +62,11 @@ static struct {
   int moving;
   float time;
   bk_deltas deltas;
+  /* the grounding check (hoardwake.ground_*): props and idle burglars against the floor or table under them; the test
+   * switch HOARDWAKE_TEST_LIFT=<units> lifts them all (its control) */
+  float lift;
+  bool lift_seen;
+  int32_t ground_checked, ground_off, ground_worst_mm;
   cw_sound snd_step, snd_coin, snd_chime, snd_roar, snd_clack, snd_bell;
   bool sound_ok;
 } V;
@@ -196,9 +201,9 @@ static void sfx(cw_sound s, float vol, float pitch) {
 
 static t3_vec3 tray_spot(int p, int k) {
   t3_vec3 t = V.board.tray_at;
-  return v3(t.x - 1.8f + (float)(k % 8) * 0.24f + (float)(p % 2) * 2.0f, t.y + 0.13f + (float)(k / 8) * 0.21f, t.z - 0.55f + (float)(p / 2) * 0.95f);
+  return v3(t.x - 1.8f + (float)(k % 8) * 0.24f + (float)(p % 2) * 2.0f, t.y + 0.08f + (float)(k / 8) * 0.21f, t.z - 0.55f + (float)(p / 2) * 0.95f);
 }
-static t3_vec3 bag_mouth(void) { return v3(V.board.bag_at.x, 1.65f, V.board.bag_at.z); }
+static t3_vec3 bag_mouth(void) { return v3(V.board.bag_at.x, V.board.bag_at.y + 1.65f, V.board.bag_at.z); }
 
 void view_init(cw_tree *t, hg_game *g) {
   memset(&V, 0, sizeof V);
@@ -214,6 +219,9 @@ void view_init(cw_tree *t, hg_game *g) {
   cw_node3d_look_at(V.camera, look, v3(0, 1, 0));
   V.root = hb_group(V.world, "Table");
   hb_build(&V.board, V.root);
+  cw_debug_i32("hoardwake.ground_checked", &V.ground_checked);
+  cw_debug_i32("hoardwake.ground_off", &V.ground_off);
+  cw_debug_i32("hoardwake.ground_worst_mm", &V.ground_worst_mm);
   V.art = cw_texture_load("textures/art.png", &(cw_texture_desc){ .mipmaps = true });
   if (!V.art.id) CW_FATAL("hoardwake: textures/art.png did not load");
   /* rings: the rooms a move reaches, the room under the cursor, the burglar to move */
@@ -292,10 +300,10 @@ static void ensure_pawns(const hg_game *g) {
   for (int p = 0; p < g->players; p++) {
     char nm[16];
     snprintf(nm, sizeof nm, "Burglar%d", p);
-    V.pawn[p] = hb_burglar(V.root, nm, colour_hex(bk_seat_color(p)));
+    V.pawn[p] = hb_burglar(V.root, nm, colour_hex(bk_seat_color(p)), p);
     V.pawn_at[p] = stand(&g->shown, p, g->shown.room[p]);
   }
-  V.ghost = hb_burglar(V.root, "Ghost", 0xf4ecd8);
+  V.ghost = hb_burglar(V.root, "Ghost", 0xf4ecd8, 0);
   if (!bk_ghost_set(V.ghost, 0.5f)) CW_FATAL("hoardwake: the ghost burglar has no mesh");
   show(V.ghost, false);
   V.players = g->players;
@@ -508,6 +516,8 @@ static bool flying(int owner) {
   return false;
 }
 
+static void ground_check(const hg_game *g);
+
 void view_update(const hg_game *g, float dt) {
   V.moving = 0;
   V.time += dt;
@@ -529,8 +539,8 @@ void view_update(const hg_game *g, float dt) {
     if (cw_node_valid(V.board.cache[r])) show(V.board.cache[r], s->cache[r] != 0);
     if (!cw_node_valid(V.board.treasure[r])) continue;
     if (s->treasure[r]) {
-      t3_vec3 c = ly_room(r);
-      cw_node3d_set_position(V.board.treasure[r], v3(c.x + 0.42f * LY_PROP_S, 0.12f + 0.32f * LY_PROP_S + 0.26f * (0.85f + (float)HW_ROOM[r].value / 60.0f) * LY_PROP_S, c.z - 0.34f * LY_PROP_S));
+      { t3_vec3 rp = hb_treasure_rest(r); cw_node3d_set_position(V.board.treasure[r], v3(rp.x, rp.y + V.lift, rp.z)); }
+      { float k = hb_treasure_scale(r); cw_node3d_set_scale(V.board.treasure[r], v3(k, k, k)); }
       cw_node3d_set_rotation(V.board.treasure[r], v3(0, V.time * 0.6f + (float)r, 0));
       show(V.board.treasure[r], true);
       continue;
@@ -543,7 +553,8 @@ void view_update(const hg_game *g, float dt) {
     show(V.board.treasure[r], vis);
     if (vis) {
       t3_vec3 a = V.pawn_at[who];
-      cw_node3d_set_position(V.board.treasure[r], v3(a.x + (float)slot * 0.3f - 0.15f * (float)(s->carry[who][1] != HW_NO), a.y + 0.6f * LY_PAWN_S + 0.4f + 0.05f * sinf(V.time * 2), a.z));
+      cw_node3d_set_position(V.board.treasure[r], v3(a.x + (float)slot * 0.5f - 0.25f * (float)(s->carry[who][1] != HW_NO), a.y + 0.95f * LY_PAWN_S + 0.1f + 0.05f * sinf(V.time * 2), a.z));
+      { float k = hb_treasure_scale(r) * 0.6f; cw_node3d_set_scale(V.board.treasure[r], v3(k, k, k)); }
       cw_node3d_set_rotation(V.board.treasure[r], v3(0, V.time * 1.2f, 0));
     }
   }
@@ -571,7 +582,7 @@ void view_update(const hg_game *g, float dt) {
     show(V.pawn[p], !out);
     bool active = !g->over && p == s->cur && s->status[p] == ST_IN;
     float bob = active && !w->on ? 0.03f + 0.03f * sinf(V.time * 3.0f) : 0;
-    cw_node3d_set_position(V.pawn[p], v3(at.x, 0.12f + lift + bob - (1 - sink) * 0.8f, at.z));
+    cw_node3d_set_position(V.pawn[p], v3(at.x, HB_FLOOR_Y + V.lift + lift + bob - (1 - sink) * 0.8f, at.z));
     cw_node3d_set_scale(V.pawn[p], v3(LY_PAWN_S, LY_PAWN_S * (0.2f + 0.8f * sink), LY_PAWN_S));
     if (active) {
       float sc = 1.0f + 0.06f * sinf(V.time * 2.4f);
@@ -606,9 +617,19 @@ void view_update(const hg_game *g, float dt) {
   V.wake_hold = fmaxf(0, V.wake_hold - dt);
   V.head_lift += ((awake ? 1.0f : 0.0f) - V.head_lift) * fminf(1, dt * 2.5f);
   if (cw_node_valid(V.board.dragon_head)) {
-    cw_node3d_set_position(V.board.dragon_head, v3(3.3f, 0.55f + V.head_lift * 1.5f, 1.0f + V.head_lift * 0.4f));
-    cw_node3d_set_rotation(V.board.dragon_head, v3(0, -0.5f, V.head_lift * 0.45f + 0.03f * sinf(V.time * 0.9f)));
+    /* the head rears up about the neck's root and turns toward the warren; asleep it rises and falls with each breath */
+    float breath = sinf(V.time * 1.396f); /* a breath every 4.5 s */
+    cw_node3d_set_rotation(V.board.dragon_head, v3(-0.55f * V.head_lift - 0.025f * breath, 0.35f * V.head_lift, 0));
+    /* the body swells a little with each breath, the wings with it */
+    float sw = 1.0f + 0.018f * breath;
+    cw_node3d_set_scale(V.board.dragon_body, v3(1.0f + 0.008f * breath, sw, 1.0f + 0.008f * breath));
+    cw_node3d_set_scale(V.board.dragon_wings, v3(1.0f + 0.008f * breath, sw, 1.0f + 0.008f * breath));
+    /* its eyes: a dim ember asleep, brightening (slowly, never a flash) while it is awake */
+    float e = 0.35f + 0.65f * V.head_lift;
+    V.board.eye_mat->color = (t3_color){ e, e, e };
   }
+  hb_crystal_glow(V.time);
+  ground_check(g);
   /* the rooms a move reaches glow; the one under the cursor rings white; the ghost stands there */
   bool live = !g->over && !hg_busy(g) && !g->dirty && g->turn >= 0;
   bool person = g->turn >= 0 && !hg_cpu(g, g->turn);
@@ -634,6 +655,33 @@ void view_update(const hg_game *g, float dt) {
     cw_node3d_set_scale(V.ghost, v3(LY_PAWN_S, LY_PAWN_S, LY_PAWN_S));
   }
   V.banner_t += dt;
+}
+
+/* how far each prop's lowest point is from the ground under it, the worst of them (mm, either way) and how many are off
+ * by more than 20 mm above or 40 mm into it (a prop may sink a little into rock or gold, never float) */
+static void ground_check(const hg_game *g) {
+  const char *lv = cw_test_env("HOARDWAKE_TEST_LIFT");
+  if (lv && !V.lift_seen) {
+    V.lift_seen = true, V.lift = (float)atof(lv);
+    for (int i = 0; i < V.board.nprops; i++) {
+      t3_vec3 p = cw_node3d_position(V.board.prop[i].node);
+      cw_node3d_set_position(V.board.prop[i].node, v3(p.x, p.y + V.lift, p.z));
+    }
+  }
+  int n = 0, off = 0;
+  float worst = 0;
+  #define GAP(node, model, ground) do { float d_ = hb_model_bottom(node, model) - (ground); n++; off += d_ > 0.02f || d_ < -0.04f; \
+    worst = fabsf(d_) > fabsf(worst) ? d_ : worst; } while (0)
+  for (int i = 0; i < V.board.nprops; i++) GAP(V.board.prop[i].node, V.board.prop[i].model, V.board.prop[i].ground);
+  const hw_state *s = &g->shown;
+  for (int r = 0; r < HW_ROOMS; r++)
+    if (cw_node_valid(V.board.treasure[r]) && s->treasure[r]) GAP(V.board.treasure[r], V.board.treasure_model[r], hb_pedestal_top());
+  for (int p = 0; p < g->players && g->match; p++) {
+    bool idle = s->status[p] == ST_IN && !V.walks[p].on && !(p == s->cur && !g->over);
+    if (idle && cw_node_valid(V.pawn[p])) GAP(V.pawn[p], HB_BURGLAR0 + (p & 3), HB_FLOOR_Y);
+  }
+  #undef GAP
+  V.ground_checked = n, V.ground_off = off, V.ground_worst_mm = (int32_t)lroundf(worst * 1000);
 }
 
 int view_moving(void) { return V.moving; }

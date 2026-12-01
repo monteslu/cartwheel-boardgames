@@ -5,7 +5,12 @@ Inspired by Clank!: A Deck-Building Adventure.
 Game design, rules text, card names and effects, the warren map, code and art: Luis Montes. The rules are restated in
 our own words; the cards, the warren, its rooms, the caches and the dragon are our own. games/hoardwake/src/warren.c
 holds the map and the cards, games/hoardwake/tools/make-textures.mjs draws the board, the card icons and the table
-from it, and src/board.c builds the 3D pieces. The sounds are synthesised in code.
+from it, and src/board.c builds the table: the rock the warren is carved into and the stones round its rooms come
+from the same data. The models (the dragon on its hoard, the four burglars, the crystal caves, the shops, the
+treasures and their pedestals, the chests, the padlocks, the gate and the rim stones) are our own, made in Blender
+for this game and part of this repository under its MIT licence: the source is games/hoardwake/models/hoardwake.blend
+and the game draws its export, games/hoardwake/assets/models/hoardwake.glb. No third-party models are used. The
+sounds are synthesised in code.
 
 Built with cartwheel-engine and three.c (MIT). The font is the engine's built-in sans (see the engine's NOTICE); the
 logo on the launcher art uses Fira Sans Bold (SIL Open Font License 1.1).

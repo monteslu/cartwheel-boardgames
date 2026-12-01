@@ -11,7 +11,7 @@
 
 /* the board: grid units to world units; the gate near the players (+z), the depths away from them (-z) */
 #define LY_GRID 1.62f
-#define LY_ROOM_Y 0.16f /* the top of a room's flagstone */
+#define LY_ROOM_Y 0.115f /* the top of a room's floor (the board picture) */
 #define LY_PROP_S 1.6f  /* props and pieces scale */
 #define LY_PAWN_S 2.1f
 static inline t3_vec3 ly_room(int r) {
