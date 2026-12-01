@@ -139,9 +139,12 @@ const hex = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), pa
 }
 
 // ── a player's board: the hillside (left), the town (right), the band of goods, coins and quay on top ──
-// BOARD: the numbers of src/layout.h, in table units; S pixels a unit
-{
-  const BOARD = { w: 13.0, h: 7.7, cell: 1.5, gridZ: 2.8, hillX: 0.35, townX: 6.65 };
+// BOARD: the numbers of src/layout.h, in table units; S pixels a unit. Two forms: wide (board.png, four seats' form)
+// and tall (board-tall.png, a seat alone in its column: the town under the hillside, the coins and the quay corner in
+// the strip on their right; LY_TALL_* in src/layout.h)
+const BOARD_WIDE = { name: 'board.png', w: 13.0, h: 7.7, cell: 1.5, gridZ: 2.8, hillX: 0.35, grids: [[0.35, 2.8], [6.65, 2.8]], coins: [10.25, 1.45], dock: [11.0, 0.5] };
+const BOARD_TALL = { name: 'board-tall.png', w: 9.7, h: 12.7, cell: 1.5, gridZ: 2.8, hillX: 0.35, grids: [[0.35, 2.8], [0.35, 7.8]], coins: [8.1, 3.7], dock: [7.3, 4.6] };
+for (const BOARD of [BOARD_WIDE, BOARD_TALL]) {
   const S = 80, W = Math.round(BOARD.w * S), H = Math.round(BOARD.h * S);
   const px = new Float32Array(W * H * 4);
   const GOODS = ['#e9dfc2', '#4b56c8', '#4fc3b8', '#5d8a3a', '#d2632a'];
@@ -158,22 +161,22 @@ const hex = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), pa
       // the top band: pale linen
       if (inRect(ux, uz, 0.2, 0.2, BOARD.w - 0.4, 2.4)) c = [232, 220, 192].map((v) => v * (0.94 + 0.08 * fbm(x / 60, y / 4, W / 60, 7, 3)));
       // hillside: pale sage meadow
-      if (inRect(ux, uz, BOARD.hillX - 0.12, BOARD.gridZ - 0.12, 4 * BOARD.cell + 0.24, 3 * BOARD.cell + 0.24)) {
+      if (inRect(ux, uz, BOARD.grids[0][0] - 0.12, BOARD.grids[0][1] - 0.12, 4 * BOARD.cell + 0.24, 3 * BOARD.cell + 0.24)) {
         const n = fbm(x / 30, y / 30, W / 30, 13, 4);
         c = [mix(196, 218, n), mix(212, 228, n), mix(170, 184, n)];
       }
       // town: pale stone cobbles
-      if (inRect(ux, uz, BOARD.townX - 0.12, BOARD.gridZ - 0.12, 4 * BOARD.cell + 0.24, 3 * BOARD.cell + 0.24)) {
+      if (inRect(ux, uz, BOARD.grids[1][0] - 0.12, BOARD.grids[1][1] - 0.12, 4 * BOARD.cell + 0.24, 3 * BOARD.cell + 0.24)) {
         const cx = Math.floor(x / 14), cy = Math.floor(y / 11), fx = (x % 14) / 14, fy = (y % 11) / 11;
         const edge = smooth(0, 0.15, fx) * smooth(1, 0.85, fx) * smooth(0, 0.18, fy) * smooth(1, 0.82, fy);
         const t = 0.9 + 0.1 * hash2(cx, cy, 21);
         c = [mix(170, 226 * t, edge), mix(164, 218 * t, edge), mix(156, 206 * t, edge)];
       }
       // sunken cells (plots and lots): a shade darker, a walnut rim
-      for (const x0 of [BOARD.hillX, BOARD.townX])
+      for (const [x0, z0] of BOARD.grids)
         for (let r = 0; r < 3; r++)
           for (let k = 0; k < 4; k++) {
-            const d = rr(ux, uz, x0 + k * BOARD.cell + 0.06, BOARD.gridZ + r * BOARD.cell + 0.06, BOARD.cell - 0.12, BOARD.cell - 0.12, 0.12);
+            const d = rr(ux, uz, x0 + k * BOARD.cell + 0.06, z0 + r * BOARD.cell + 0.06, BOARD.cell - 0.12, BOARD.cell - 0.12, 0.12);
             if (d < 0) c = c.map((v) => v * 0.9);
             else if (d < 0.035) c = [120, 86, 52];
           }
@@ -186,10 +189,10 @@ const hex = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), pa
         if (d > 0.4 && d < 0.47) c = hex(GOODS[g]);
       }
       // the coin place and the quay corner where townsfolk wait
-      const dc = Math.hypot(ux - 10.25, uz - 1.45);
+      const dc = Math.hypot(ux - BOARD.coins[0], uz - BOARD.coins[1]);
       if (dc < 0.42) c = [92, 64, 30];
       if (dc > 0.36 && dc < 0.43) c = [214, 166, 64];
-      if (inRect(ux, uz, 11.0, 0.5, 1.65, 1.95)) {
+      if (inRect(ux, uz, BOARD.dock[0], BOARD.dock[1], 1.65, 1.95)) {
         const plank = Math.floor(uz / 0.22);
         c = [176, 136, 92].map((v) => v * (0.8 + 0.2 * hash2(plank, 1, 4)) * ((uz % 0.22) < 0.02 ? 0.6 : 1));
       }
@@ -199,5 +202,5 @@ const hex = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), pa
       px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = 255;
     }
   }
-  writePng('board.png', W, H, px);
+  writePng(BOARD.name, W, H, px);
 }

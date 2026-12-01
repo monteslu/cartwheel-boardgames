@@ -3,19 +3,38 @@
 
 #include <string.h>
 
+#include "boardkit/bk_view.h"
+
 void ly_table_make(ly_table *t, int players) {
   memset(t, 0, sizeof *t);
   t->players = players;
-  const float zt = -6.0f, zb = 2.2f, zc = -1.9f;
+  const float zt = -6.0f, zb = 2.2f;
   /* seats round the table, clockwise: four: left top, right top, right bottom, left bottom; three: left top, right
-   * middle, left bottom; two: left and right, middle */
-  for (int s = 0; s < players; s++) {
-    bool left;
-    float z;
-    if (players == 2) { left = s == 0; z = zc; }
-    else if (players == 3) { left = s != 1; z = s == 0 ? zt : s == 1 ? zc : zb; }
-    else { left = s == 0 || s == 3; z = s < 2 ? zt : zb; }
-    t->board[s] = (ly_point){ left ? -LY_SIDE - LY_BOARD_W : LY_SIDE, z };
+   * middle, left bottom; two: left and right. Each side's boards share their column (bk_seat_areas): two stacked fill
+   * it at four seats' size; a board alone takes the tall form (the town under the hillside) and grows into the room the
+   * missing one leaves, as tall as the column, kept against the middle column */
+  int side_of[BK_MAX_SEATS], nside[2] = { 0, 0 }, at[BK_MAX_SEATS];
+  for (int s = 0; s < players && s < BK_MAX_SEATS; s++) {
+    bool left = players == 2 ? s == 0 : players == 3 ? s != 1 : (s == 0 || s == 3);
+    side_of[s] = left ? 0 : 1;
+    t->scale[s] = 1;
+  }
+  for (int k = 0; k < 2; k++) /* each column top to bottom in seat order */
+    for (int s = 0; s < players && s < BK_MAX_SEATS; s++)
+      if (side_of[s] == k) at[s] = nside[k]++;
+  for (int k = 0; k < 2; k++) {
+    if (!nside[k]) continue;
+    bk_seat_layout L = { .space = { 0, zt, LY_SEAT_EDGE - LY_SIDE - 0.2f, zb + LY_BOARD_H - zt + 0.001f }, .w = LY_BOARD_W, .h = LY_BOARD_H,
+                         .gap = zb - zt - LY_BOARD_H, .arrange = BK_SEATS_COLUMN, .align_x = 0, .align_y = 0.5f,
+                         .nshapes = 1, .shape = { { LY_TALL_W, LY_TALL_H } } };
+    bk_seat_area r[BK_MAX_SEATS];
+    bk_seat_areas(&L, nside[k], r);
+    for (int s = 0; s < players && s < BK_MAX_SEATS; s++) {
+      if (side_of[s] != k) continue;
+      t->scale[s] = r[at[s]].scale;
+      t->tall[s] = r[at[s]].shape == 1;
+      t->board[s] = (ly_point){ k == 0 ? -LY_SIDE - r[at[s]].r.x - r[at[s]].r.w : LY_SIDE + r[at[s]].r.x, r[at[s]].r.y };
+    }
   }
   t->min_x = -LY_SIDE - LY_BOARD_W - 0.4f;
   t->max_x = LY_SIDE + LY_BOARD_W + 0.4f;
@@ -24,11 +43,15 @@ void ly_table_make(ly_table *t, int players) {
 }
 
 ly_point ly_on_board(const ly_table *t, int seat, float x, float z) {
-  return (ly_point){ t->board[seat].x + x, t->board[seat].z + z };
+  return (ly_point){ t->board[seat].x + x * t->scale[seat], t->board[seat].z + z * t->scale[seat] };
 }
+float ly_board_w(const ly_table *t, int seat) { return t->tall[seat] ? LY_TALL_W : LY_BOARD_W; }
+float ly_board_h(const ly_table *t, int seat) { return t->tall[seat] ? LY_TALL_H : LY_BOARD_H; }
 
 static ly_point cell(const ly_table *t, int seat, float x0, int col, int row) {
-  return ly_on_board(t, seat, x0 + col * LY_CELL + LY_CELL * 0.5f, LY_GRID_Z + row * LY_CELL + LY_CELL * 0.5f);
+  float z0 = LY_GRID_Z;
+  if (t->tall[seat] && x0 == LY_TOWN_X) x0 = LY_HILL_X, z0 += LY_TALL_TOWN_DZ; /* the tall form: the town under the hillside */
+  return ly_on_board(t, seat, x0 + col * LY_CELL + LY_CELL * 0.5f, z0 + row * LY_CELL + LY_CELL * 0.5f);
 }
 
 ly_point ly_plot(const ly_table *t, int seat, int i) { return cell(t, seat, LY_HILL_X, i % 4, i / 4); }
@@ -80,15 +103,18 @@ ly_point ly_next_lot(const ly_table *t, int seat, const hb_player *pl, int b) {
   return lot_centre(t, seat, lots[HB_BUILDINGS]);
 }
 
-ly_point ly_bld_place(ly_point c, int b, int k) {
+ly_point ly_bld_place(ly_point c, int b, int k, float s) {
   int n = hb_bld[b].slots;
-  return (ly_point){ c.x + ((float)k - (float)(n - 1) * 0.5f) * 0.42f, c.z + 0.36f };
+  return (ly_point){ c.x + ((float)k - (float)(n - 1) * 0.5f) * 0.42f * s, c.z + 0.36f * s };
 }
 
 ly_point ly_goods(const ly_table *t, int seat, int good) { return ly_on_board(t, seat, 4.75f + good * 1.05f, 1.45f); }
-ly_point ly_coins(const ly_table *t, int seat) { return ly_on_board(t, seat, 10.25f, 1.45f); }
+ly_point ly_coins(const ly_table *t, int seat) {
+  return t->tall[seat] ? ly_on_board(t, seat, LY_TALL_COINS_X, LY_TALL_COINS_Z) : ly_on_board(t, seat, 10.25f, 1.45f);
+}
 ly_point ly_dock(const ly_table *t, int seat, int k) {
-  return ly_on_board(t, seat, 11.3f + (float)(k % 3) * 0.48f, 0.85f + (float)((k / 3) % 3) * 0.55f);
+  float x0 = t->tall[seat] ? LY_TALL_DOCK_X : 11.0f, z0 = t->tall[seat] ? LY_TALL_DOCK_Z : 0.5f;
+  return ly_on_board(t, seat, x0 + 0.3f + (float)(k % 3) * 0.48f, z0 + 0.35f + (float)((k / 3) % 3) * 0.55f);
 }
 ly_point ly_plate(const ly_table *t, int seat) { return ly_on_board(t, seat, 0.35f, 0.3f); }
 

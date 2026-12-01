@@ -52,6 +52,7 @@ typedef struct piece {
   float yaw, prev_yaw;
   int t, dur, delay, settle;
   bool moving, visible, hide_on_arrival;
+  float size;            /* its scale: on a grown board, grown with it (eases toward its place's) */
 } piece;
 
 typedef struct want { uint32_t key; t3_vec3 p; int boat; } want;
@@ -111,6 +112,9 @@ static struct {
   cw_rect plate[BK_MAX_SEATS], top_line; /* the HUD's plates and top line this frame (tooltip regions) */
   int warm; /* frames left of the warm-up: one of every piece drawn out of sight, so every draw state is surveyed and made */
 } V;
+
+/* debug fields: the share of the screen the seats' boards cover, and each board's scale (tests/seat-shots.mjs) */
+static float seat_cover, seat_scale[BK_MAX_SEATS], seat_share[BK_MAX_SEATS]; /* seat_share: each board's share of the screen */
 
 /* ── helpers ────────────────────────────────────────────────────────── */
 
@@ -783,6 +787,9 @@ static cw_node card(const char *name, float w, float h, int front, int back) {
 }
 
 void view_init(cw_tree *t) {
+  cw_debug_f32("bk.seat_cover", &seat_cover);
+  cw_debug_f32_array("bk.seat_scale", seat_scale, BK_MAX_SEATS);
+  cw_debug_f32_array("bk.seat_share", seat_share, BK_MAX_SEATS);
   memset(&V, 0, sizeof V);
   V.tree = t;
   V.world = cw_node_get(cw_tree_root(t), "World");
@@ -1031,6 +1038,7 @@ static void piece_init(piece *p, cw_node n, t3_vec3 at) {
   p->key = key(K_HIDDEN, 0, 0, 0);
   p->boat = -1;
   p->pos = p->prev = p->from = p->to = at;
+  p->size = 1;
   set_visible(n, false);
 }
 
@@ -1072,34 +1080,40 @@ void view_start(const mg_game *g) {
   frame_camera(&V.lay);
   place_fixed(s);
   /* the boards */
-  t3_texture *bt = texture("textures/board.png");
-  t3_material *bm = physical(0xffffff, 0.8f, 0);
-  t3_material_set_map(bm, bt);
-  t3_geometry *bg = t3_box_geometry_new(LY_BOARD_W, BOARD_TOP, LY_BOARD_H, 1, 1, 1);
-  { /* the top face reads the texture with v toward -z (the texture's row 0 is v 0) */
-    t3_attribute *uv = bg->attributes[T3_ATTR_UV];
-    float *f = (float *)uv->array;
-    for (int i = 0; i < uv->count * 2; i += 2) f[i + 1] = 1 - f[i + 1];
+  /* the two forms of a board: wide (four seats' form) and tall (a seat alone in its column), each its own face */
+  t3_material *bm[2];
+  t3_geometry *bg[2];
+  for (int f = 0; f < 2; f++) {
+    t3_texture *bt = texture(f ? "textures/board-tall.png" : "textures/board.png");
+    bm[f] = physical(0xffffff, 0.8f, 0);
+    t3_material_set_map(bm[f], bt);
+    bg[f] = t3_box_geometry_new(f ? LY_TALL_W : LY_BOARD_W, BOARD_TOP, f ? LY_TALL_H : LY_BOARD_H, 1, 1, 1);
+    /* the top face reads the texture with v toward -z (the texture's row 0 is v 0) */
+    t3_attribute *uv = bg[f]->attributes[T3_ATTR_UV];
+    float *uvf = (float *)uv->array;
+    for (int i = 0; i < uv->count * 2; i += 2) uvf[i + 1] = 1 - uvf[i + 1];
   }
   t3_material *rim = physical(0x24160d, 0.6f, 0);
   for (int i = 0; i < g->players; i++) {
     ly_point o = V.lay.board[i];
-    V.boards[i] = mesh_node(V.root, "Board", bg, bm, true, true);
-    cw_node3d_set_position(V.boards[i], v3(o.x + LY_BOARD_W * 0.5f, BOARD_TOP * 0.5f, o.z + LY_BOARD_H * 0.5f));
-    t3_geometry *fg = t3_box_geometry_new(LY_BOARD_W + 0.36f, 0.05f, LY_BOARD_H + 0.36f, 1, 1, 1);
+    float bs = V.lay.scale[i], bw = ly_board_w(&V.lay, i), bh = ly_board_h(&V.lay, i);
+    int f = V.lay.tall[i];
+    V.boards[i] = mesh_node(V.root, "Board", bg[f], bm[f], true, true);
+    cw_node3d_set_position(V.boards[i], v3(o.x + bw * bs * 0.5f, BOARD_TOP * 0.5f, o.z + bh * bs * 0.5f));
+    cw_node3d_set_scale(V.boards[i], v3(bs, 1, bs));
+    t3_geometry *fg = t3_box_geometry_new(bw * bs + 0.36f, 0.05f, bh * bs + 0.36f, 1, 1, 1);
     t3_material *own = t3_material_clone(rim);
     cw_color sc = bk_seat_color(i);
     own->emissive = (t3_color){ sc.r, sc.g, sc.b };
     own->emissive_intensity = 0;
     V.glow[i] = mesh_node(V.root, "Glow", fg, own, false, false);
-    cw_node3d_set_position(V.glow[i], v3(o.x + LY_BOARD_W * 0.5f, 0.02f, o.z + LY_BOARD_H * 0.5f));
+    cw_node3d_set_position(V.glow[i], v3(o.x + bw * bs * 0.5f, 0.02f, o.z + bh * bs * 0.5f));
     t3_release(own);
     t3_release(fg);
     V.coins[i] = mesh_node(V.root, "Coins", V.coin_geo, V.coin_mat, true, true);
     V.shown_coins[i] = s->p[i].coins;
   }
-  t3_release(bg);
-  t3_release(bm);
+  for (int f = 0; f < 2; f++) t3_release(bg[f]), t3_release(bm[f]);
   t3_release(rim);
   /* pools sized from the totals the game holds */
   for (int gd = 0; gd < HB_GOODS; gd++) {
@@ -1203,11 +1217,11 @@ static void follow(piece *pc, int n, const want *w, int nw, bool rise, t3_vec3 h
   }
 }
 
-static t3_vec3 pile_pos(ly_point base, int i) {
-  /* a pile of barrels: two by two, then a second and a third layer */
+static t3_vec3 pile_pos(ly_point base, int i, float s) {
+  /* a pile of barrels: two by two, then a second and a third layer (s: the board's scale) */
   int layer = i / 4, k = i % 4;
   float dx = (k & 1) ? 0.22f : -0.22f, dz = (k & 2) ? 0.2f : -0.2f;
-  return v3(base.x + dx * (layer == 1 ? 0.6f : 1) , BOARD_TOP + 0.02f + layer * 0.38f, base.z + dz * (layer == 1 ? 0.6f : 1));
+  return v3(base.x + dx * (layer == 1 ? 0.6f : 1) * s, BOARD_TOP + 0.02f + layer * 0.38f * s, base.z + dz * (layer == 1 ? 0.6f : 1) * s);
 }
 
 static void follow_goods(const hb_state *s, const bool *instant) {
@@ -1216,7 +1230,7 @@ static void follow_goods(const hb_state *s, const bool *instant) {
     int n = 0;
     for (int i = 0; i < s->players; i++)
       for (int k = 0; k < s->p[i].goods[g] && n < MAX_BARRELS; k++)
-        w[n++] = (want){ key(K_GOODS, i, k, 0), pile_pos(ly_goods(&V.lay, i, g), k), -1 };
+        w[n++] = (want){ key(K_GOODS, i, k, 0), pile_pos(ly_goods(&V.lay, i, g), k, V.lay.scale[i]), -1 };
     for (int sh = 0; sh < s->nships; sh++)
       if (s->ship_good[sh] == g)
         for (int k = 0; k < s->ship_load[sh] && n < MAX_BARRELS; k++)
@@ -1268,13 +1282,13 @@ static void follow_folk(const hb_state *s, const bool *instant) {
     for (int j = 0; j < pl->nplots; j++)
       if (pl->plot_staffed[j]) {
         ly_point p = ly_plot(&V.lay, i, j);
-        w[n++] = (want){ key(K_PLACE_PLOT, i, j, 0), v3(p.x + 0.38f, BOARD_TOP + 0.1f, p.z + 0.36f), -1 };
+        w[n++] = (want){ key(K_PLACE_PLOT, i, j, 0), v3(p.x + 0.38f * V.lay.scale[i], BOARD_TOP + 0.1f, p.z + 0.36f * V.lay.scale[i]), -1 };
       }
     ly_point town[HB_BUILDINGS];
     ly_town(&V.lay, i, pl, town);
     for (int j = 0; j < pl->nbld; j++) {
       int b = pl->bld[j];
-      for (int k = 0; k < pl->staff[b]; k++) w[n++] = (want){ key(K_PLACE_BLD, i, b, k), at2(ly_bld_place(town[b], b, k), BOARD_TOP + 0.1f), -1 };
+      for (int k = 0; k < pl->staff[b]; k++) w[n++] = (want){ key(K_PLACE_BLD, i, b, k), at2(ly_bld_place(town[b], b, k, V.lay.scale[i]), BOARD_TOP + 0.1f), -1 };
     }
   }
   if (n > V.nfolk) CW_FATAL("lanternharbor view: more places than townsfolk");
@@ -1466,9 +1480,22 @@ static float boat_offset(int boat, float alpha) {
   return V.boat_prev[boat] + (V.boat_x[boat] - V.boat_prev[boat]) * alpha;
 }
 
-static void draw_piece(const piece *p, float alpha, bool flat) {
+/* a place's piece size: on a seat's board, that board's scale */
+static float key_size(uint32_t k) {
+  int kind = key_kind(k), seat = (int)(k >> 16 & 0xff);
+  bool on_board = kind == K_GOODS || kind == K_PLOT || kind == K_TOWN || kind == K_DOCK || kind == K_PLACE_PLOT || kind == K_PLACE_BLD;
+  return on_board && seat < BK_MAX_SEATS ? V.lay.scale[seat] : 1.0f;
+}
+
+static void draw_piece(piece *p, float alpha, bool flat) {
   set_visible(p->node, p->visible);
   if (!p->visible) return;
+  { /* the size eases toward its place's over the glide (a frame-rate ease: it only shows) */
+    float want = key_size(p->key);
+    if (p->size <= 0) p->size = want;
+    p->size += (want - p->size) * 0.12f;
+    if (fabsf(want - p->size) < 0.002f) p->size = want;
+  }
   t3_vec3 q = v3(p->prev.x + (p->pos.x - p->prev.x) * alpha, p->prev.y + (p->pos.y - p->prev.y) * alpha, p->prev.z + (p->pos.z - p->prev.z) * alpha);
   q.x += boat_offset(p->boat, alpha);
   if (p->boat >= 0) { /* aboard: it rides with the boat (eased in while it flies there, so it never jumps) */
@@ -1484,7 +1511,7 @@ static void draw_piece(const piece *p, float alpha, bool flat) {
     float k = (12 - p->settle + alpha) / 12.0f;
     sq = sinf(k * 6.2832f) * 0.06f * (1 - k);
   }
-  cw_node3d_set_scale(p->node, v3(1 + sq * 0.5f, 1 - sq, 1 + sq * 0.5f));
+  cw_node3d_set_scale(p->node, v3(p->size * (1 + sq * 0.5f), p->size * (1 - sq), p->size * (1 + sq * 0.5f)));
 }
 
 static void show_ghost_barrels(int good, const t3_vec3 *at, int n) {
@@ -1507,6 +1534,11 @@ static void ghosts(const mg_game *g) {
   int seat = s->actor, a = hb_move_a(m), b = hb_move_b(m);
   const hb_player *pl = &s->p[seat];
   float bob = 0.06f * sinf((float)V.ticks * 0.08f);
+  { /* a ghost on a grown board is grown with it */
+    float gs = V.lay.scale[seat];
+    cw_node gn[4] = { V.ghost_plot, V.ghost_card_small, V.ghost_card_grand, V.ghost_pawn };
+    for (int i = 0; i < 4; i++) cw_node3d_set_scale(gn[i], v3(gs, gs, gs));
+  }
   switch (hb_move_type(m)) {
   case M_TAKE: case M_STONE:
     if (pl->nplots < HB_ISLAND) {
@@ -1526,7 +1558,7 @@ static void ghosts(const mg_game *g) {
     for (int i = 0; i < pl->nplots; i++)
       if (pl->plot[i] == a && !pl->plot_staffed[i]) {
         ly_point p = ly_plot(&V.lay, seat, i);
-        cw_node3d_set_position(V.ghost_pawn, v3(p.x + 0.38f, BOARD_TOP + 0.12f + bob, p.z + 0.36f));
+        cw_node3d_set_position(V.ghost_pawn, v3(p.x + 0.38f * V.lay.scale[seat], BOARD_TOP + 0.12f + bob, p.z + 0.36f * V.lay.scale[seat]));
         set_visible(V.ghost_pawn, true);
         break;
       }
@@ -1535,7 +1567,7 @@ static void ghosts(const mg_game *g) {
   case M_PLACE_BLD: {
     ly_point town[HB_BUILDINGS];
     ly_town(&V.lay, seat, pl, town);
-    cw_node3d_set_position(V.ghost_pawn, at2(ly_bld_place(town[a], a, pl->staff[a]), BOARD_TOP + 0.12f + bob));
+    cw_node3d_set_position(V.ghost_pawn, at2(ly_bld_place(town[a], a, pl->staff[a], V.lay.scale[seat]), BOARD_TOP + 0.12f + bob));
     set_visible(V.ghost_pawn, true);
     break;
   }
@@ -1545,7 +1577,7 @@ static void ghosts(const mg_game *g) {
     break;
   }
   case M_EXTRA: {
-    t3_vec3 p = pile_pos(ly_goods(&V.lay, seat, a), pl->goods[a]);
+    t3_vec3 p = pile_pos(ly_goods(&V.lay, seat, a), pl->goods[a], V.lay.scale[seat]);
     show_ghost_barrels(a, &p, 1);
     break;
   }
@@ -1633,8 +1665,8 @@ void view_frame(const mg_game *g, float alpha) {
   /* coin stacks and the turn glow */
   for (int i = 0; i < V.players; i++) {
     ly_point c = ly_coins(&V.lay, i);
-    float n = fmaxf(V.shown_coins[i], 0.2f), hgt = 0.06f * fminf(n, 20.0f);
-    cw_node3d_set_scale(V.coins[i], v3(1.0f, hgt, 1.0f));
+    float n = fmaxf(V.shown_coins[i], 0.2f), hgt = 0.06f * fminf(n, 20.0f) * V.lay.scale[i];
+    cw_node3d_set_scale(V.coins[i], v3(V.lay.scale[i], hgt, V.lay.scale[i]));
     cw_node3d_set_position(V.coins[i], v3(c.x, BOARD_TOP + hgt * 0.5f, c.z));
     set_visible(V.coins[i], s->p[i].coins > 0);
     set_emissive(V.glow[i], 1.2f * V.seat_glow[i]);
@@ -1831,7 +1863,7 @@ static void look_measure(const mg_game *g) {
   view_look_px[LOOK_CANVAS * 4] = (int)cs.x, view_look_px[LOOK_CANVAS * 4 + 1] = (int)cs.y;
   if (V.attract || g->players < 1) return;
   ly_point o = V.lay.board[0];
-  look_rect(LOOK_BOARD, v3(o.x, BOARD_TOP, o.z), v3(o.x + LY_BOARD_W, BOARD_TOP, o.z + LY_BOARD_H));
+  look_rect(LOOK_BOARD, v3(o.x, BOARD_TOP, o.z), v3(o.x + ly_board_w(&V.lay, 0) * V.lay.scale[0], BOARD_TOP, o.z + ly_board_h(&V.lay, 0) * V.lay.scale[0]));
   for (int k = 0; k < V.nships && view_look_px[LOOK_BOAT * 4] < 0; k++) { /* the first moored ship with a fore deck clear of its hold */
     if (V.boat_trip[k] != 0) continue;
     ly_point c = ly_ship(V.nships, k);
@@ -1870,12 +1902,26 @@ void view_hud(const mg_game *g) {
   const hb_state *s = &g->shown;
   cw_color cream = cw_rgba(1, 0.95f, 0.86f, 1);
   char line[192];
+  seat_cover = 0;
+  for (int i = 0; i < BK_MAX_SEATS; i++) seat_scale[i] = i < g->players ? V.lay.scale[i] : 0, seat_share[i] = 0;
+  for (int i = 0; i < g->players; i++) { /* each board on screen, by its projected corners (shoelace) */
+    ly_point o = V.lay.board[i];
+    float bw = ly_board_w(&V.lay, i) * V.lay.scale[i], bh = ly_board_h(&V.lay, i) * V.lay.scale[i];
+    cw_vec2 q[4] = { project(v3(o.x, BOARD_TOP, o.z)), project(v3(o.x + bw, BOARD_TOP, o.z)), project(v3(o.x + bw, BOARD_TOP, o.z + bh)),
+                     project(v3(o.x, BOARD_TOP, o.z + bh)) };
+    float ar = 0;
+    for (int k = 0; k < 4; k++) ar += q[k].x * q[(k + 1) % 4].y - q[(k + 1) % 4].x * q[k].y;
+    seat_share[i] = fabsf(ar) * 0.5f / (sz.x * sz.y);
+    seat_cover += seat_share[i];
+  }
   /* plates: name and score, then who plays it and the lanterns; counts by the piles in big figures */
   for (int i = 0; i < g->players; i++) {
     const hb_player *pl = &s->p[i];
     ly_point o = ly_plate(&V.lay, i);
+    float bs = V.lay.scale[i], u0 = u;
+    float u = u0 * bs; /* a grown board's plate and counts grow with it */
     cw_vec2 a = project(v3(o.x, BOARD_TOP, o.z));
-    cw_vec2 b = project(v3(o.x + 3.9f, BOARD_TOP, o.z + 2.2f));
+    cw_vec2 b = project(v3(o.x + 3.9f * bs, BOARD_TOP, o.z + 2.2f * bs));
     cw_rect plate = { a.x, a.y, b.x - a.x, 66 * u };
     V.plate[i] = plate;
     if (i == 0) view_look_px[LOOK_PLATE * 4] = (int)plate.x, view_look_px[LOOK_PLATE * 4 + 1] = (int)plate.y, view_look_px[LOOK_PLATE * 4 + 2] = (int)plate.w, view_look_px[LOOK_PLATE * 4 + 3] = (int)plate.h;
@@ -1898,7 +1944,7 @@ void view_hud(const mg_game *g) {
     text(line, (cw_vec2){ plate.x + 23 * u, plate.y + 48 * u }, 15 * u, cw_rgba(1, 0.75f, 0.35f, 1), CW_ALIGN_LEFT);
     for (int gd = 0; gd < HB_GOODS; gd++) {
       ly_point p = ly_goods(&V.lay, i, gd);
-      cw_vec2 q = project(v3(p.x, BOARD_TOP, p.z + 0.62f));
+      cw_vec2 q = project(v3(p.x, BOARD_TOP, p.z + 0.62f * bs));
       /* the count big on a barrel of the good's colour (dim when empty), ink by the barrel's lightness */
       static const bool LIGHT[HB_GOODS] = { true, false, true, false, true };
       bool any = pl->goods[gd] > 0;
@@ -1913,14 +1959,14 @@ void view_hud(const mg_game *g) {
     }
     /* the coins: the count on a gold coin, as the market's cost badges */
     ly_point cp = ly_coins(&V.lay, i);
-    cw_vec2 q = project(v3(cp.x, BOARD_TOP, cp.z + 0.62f));
+    cw_vec2 q = project(v3(cp.x, BOARD_TOP, cp.z + 0.62f * bs));
     snprintf(line, sizeof line, "%d", pl->coins);
     cw_r2d_circle((cw_vec2){ q.x, q.y + 1 * u }, 15 * u, 24, cw_rgba(0.45f, 0.3f, 0.06f, 1));
     cw_r2d_circle((cw_vec2){ q.x, q.y + 1 * u }, 13 * u, 24, cw_rgba(0.95f, 0.72f, 0.26f, 1));
     put_text(line, (cw_vec2){ q.x, q.y - 11 * u }, (cw_text_style){ .size = 20 * u, .color = cw_rgba(0.15f, 0.08f, 0.02f, 1), .align = CW_ALIGN_CENTER });
     if (pl->dock) {
       ly_point dp = ly_dock(&V.lay, i, 7);
-      cw_vec2 dq = project(v3(dp.x, BOARD_TOP, dp.z + 0.4f));
+      cw_vec2 dq = project(v3(dp.x, BOARD_TOP, dp.z + 0.4f * bs));
       snprintf(line, sizeof line, "%d waiting", pl->dock);
       label(line, (cw_vec2){ dq.x, dq.y }, 15 * u, cream, CW_ALIGN_CENTER);
     }

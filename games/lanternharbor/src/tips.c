@@ -417,16 +417,17 @@ void tips_frame(const mg_game *g, float dt) {
   for (int p = 0; p < s->players; p++) {
     const hb_player *pl = &s->p[p];
     int base = p * R_SEAT_N;
-    region_at(base + R_COINS, ly_coins(ly, p), 0.5f, 0.55f, top);
+    const float bs = ly->scale[p], sh = half * bs; /* a grown board's places grow with it */
+    region_at(base + R_COINS, ly_coins(ly, p), 0.5f * bs, 0.55f * bs, top);
     ly_point d0 = ly_dock(ly, p, 0), d8 = ly_dock(ly, p, 8);
-    region(base + R_QUAY, ly_dock(ly, p, 1), (ly_point){ (d0.x + d8.x) * 0.5f, (d0.z + d8.z) * 0.5f }, (d8.x - d0.x) * 0.5f + 0.3f, (d8.z - d0.z) * 0.5f + 0.3f, top);
-    for (int gd = 0; gd < HB_GOODS; gd++) region_at(base + R_GOODS + gd, ly_goods(ly, p, gd), 0.5f, 0.6f, top);
-    for (int i = 0; i < pl->nplots; i++) region_at(base + R_PLOT + i, ly_plot(ly, p, i), half, half, top);
+    region(base + R_QUAY, ly_dock(ly, p, 1), (ly_point){ (d0.x + d8.x) * 0.5f, (d0.z + d8.z) * 0.5f }, (d8.x - d0.x) * 0.5f + 0.3f * bs, (d8.z - d0.z) * 0.5f + 0.3f * bs, top);
+    for (int gd = 0; gd < HB_GOODS; gd++) region_at(base + R_GOODS + gd, ly_goods(ly, p, gd), 0.5f * bs, 0.6f * bs, top);
+    for (int i = 0; i < pl->nplots; i++) region_at(base + R_PLOT + i, ly_plot(ly, p, i), sh, sh, top);
     ly_point town[HB_BUILDINGS];
     ly_town(ly, p, pl, town);
     for (int i = 0; i < pl->nbld; i++) {
       int b = pl->bld[i];
-      region_at(base + R_LOT + i, town[b], hb_bld[b].lots == 2 ? VIEW_GRAND_W * 0.5f : half, half, top);
+      region_at(base + R_LOT + i, town[b], hb_bld[b].lots == 2 ? VIEW_GRAND_W * 0.5f * bs : sh, sh, top);
     }
     bk_tip_region(T.tip, base + R_PLATE, view_plate(p)); /* last of the seat's: over the board's corner */
   }

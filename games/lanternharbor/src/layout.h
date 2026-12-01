@@ -17,6 +17,16 @@
 #define LY_HILL_X 0.35f
 #define LY_TOWN_X 6.65f
 #define LY_SIDE 9.9f          /* boards start this far from the middle */
+#define LY_SEAT_EDGE 24.0f    /* how far out from the middle a grown board may reach and stay on screen (its near corner too) */
+/* the tall form of a board (a seat alone in its column): the band of plate and goods on top, the hillside over the town
+ * down the left, the coins and the quay corner in the strip on their right (art/make-art.mjs draws it the same) */
+#define LY_TALL_W 9.7f
+#define LY_TALL_H 12.7f
+#define LY_TALL_TOWN_DZ 5.0f  /* the town this much under where the wide form has it, and LY_TOWN_X - LY_HILL_X to the left */
+#define LY_TALL_COINS_X 8.1f
+#define LY_TALL_COINS_Z 3.7f
+#define LY_TALL_DOCK_X 7.3f   /* the quay corner's planks: their top-left (the wide form's are at 11.0, 0.5) */
+#define LY_TALL_DOCK_Z 4.6f
 #define LY_QUAY_Z (-6.9f)     /* the quay's middle line */
 #define LY_BOAT_Z (-10.2f)
 #define LY_LANTERNS 24        /* lanterns along the quay */
@@ -29,19 +39,24 @@ typedef struct ly_point { float x, z; } ly_point;
 typedef struct ly_table {
   int players;
   ly_point board[BK_MAX_SEATS]; /* each board's top-left corner */
+  float scale[BK_MAX_SEATS];    /* each board's size (and what lies on it) against four seats': fewer seats, bigger boards */
+  int tall[BK_MAX_SEATS];       /* the board's form: 0 wide (four seats' form), 1 tall (LY_TALL_W by LY_TALL_H) */
   float min_x, max_x, min_z, max_z;
 } ly_table;
 
 void ly_table_make(ly_table *t, int players);
 ly_point ly_on_board(const ly_table *t, int seat, float x, float z);
+/* a seat's board's size at scale 1 (its form's) */
+float ly_board_w(const ly_table *t, int seat);
+float ly_board_h(const ly_table *t, int seat);
 /* hillside plot i (claim order) of a seat */
 ly_point ly_plot(const ly_table *t, int seat, int i);
 /* the centre of each raised building of a seat (index by building id; grand buildings span two lots) */
 void ly_town(const ly_table *t, int seat, const hb_player *pl, ly_point out[HB_BUILDINGS]);
 /* the next free lot a new building of kind b would take */
 ly_point ly_next_lot(const ly_table *t, int seat, const hb_player *pl, int b);
-/* a worker place k of building b (centre of a place circle on its tile) */
-ly_point ly_bld_place(ly_point centre, int b, int k);
+/* a worker place k of building b (centre of a place circle on its tile), on a board at scale s */
+ly_point ly_bld_place(ly_point centre, int b, int k, float s);
 ly_point ly_goods(const ly_table *t, int seat, int good); /* a seat's pile of a good */
 ly_point ly_coins(const ly_table *t, int seat);
 ly_point ly_dock(const ly_table *t, int seat, int k);       /* the quay corner where waiting folk stand */
