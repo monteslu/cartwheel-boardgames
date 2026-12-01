@@ -94,6 +94,7 @@ function decodeField(v) {
   if (v == null) return null;
   let s = v;
   if (Array.isArray(v)) s = Buffer.from(v).toString('utf8');
+  else if (typeof v === 'object' && typeof v.hex === 'string') s = Buffer.from(v.hex, 'hex').toString('utf8'); // romdev's raw bytes (text it cannot show as a string)
   else if (typeof v === 'object') s = v.text ?? v.string ?? JSON.stringify(v);
   if (typeof s === 'string' && /^[0-9a-f]+$/i.test(s) && s.length % 2 === 0 && !s.startsWith('{')) s = Buffer.from(s, 'hex').toString('utf8');
   s = String(s);
