@@ -431,6 +431,15 @@ function board() {
       }
     });
   }
+  // under each market's bonus line (light words on a dark outline, src/hud.c draw_labels, about 0.165 board units a
+  // letter) a soft dark ribbon, so the pale vale never washes those words out
+  const BONUS_LEN = { money: 16, develop: 22, points: 17, income: 17 };
+  for (const p of MAP.places) {
+    if (p.kind !== 'm') continue;
+    const hw = ((BONUS_LEN[p.bonus[0]] * 0.165) / 2 + 0.2) * KX, cx = Math.max(30 + hw, Math.min(BW - 30 - hw, wx(p.x)));
+    const cy = wz(p.z + p.h / 2 + 0.27);
+    rbox(img, cx, cy, hw, 0.2 * KZ, 14, hex(0x4a3a2c, 0.42), 14);
+  }
   // the frame: a ruled edge round a band of moorland green, a square at each corner
   const band = hex(0x4f5a3c), rule = hex(0x3a2a18);
   for (let y = 0; y < BH; y++)
