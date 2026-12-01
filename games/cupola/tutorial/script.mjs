@@ -338,10 +338,10 @@ export const scenes = [
     { text: 'Turn by turn, the towers grow: one level, then two, then three.', ring: 'terrace' },
     { text: 'Point at any space, or move the cursor onto it, to read how high it is.', ring: 'terrace' },
     { text: 'Climb as you go. A builder on a tower of two is one step from winning.', ring: 'terrace' },
-    { text: 'The line at the bottom tells you what just happened.', ring: 'lastMove' },
+    { text: 'The line at the bottom tells you what just happened.', ring: 'lastMove', caption: 'top' },
   ] },
   { id: 'cupola', clip: { capture: 'main', from: fromMark('cupola turn', 8000, -fr(1.5)) }, lines: [
-    { text: 'Look: the computer just raised this tower to level three.', ring: ['towerThree', 'lastMove'] },
+    { text: 'Look: the computer just raised this tower to level three.', ring: ['towerThree', 'lastMove'], caption: 'top' },
     { text: 'Build on a tower of three, and you cap it with a cupola: a blue dome.', ring: 'towerThree' },
     { text: 'Nobody may stand on a cupola, so capping a tower stops your rival from climbing it.', ring: 'towerThree' },
     { text: 'Once a cupola is placed, it stays there for the rest of the game.', ring: 'terrace' },
