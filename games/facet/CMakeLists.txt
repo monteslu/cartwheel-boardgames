@@ -3,7 +3,7 @@
 #   facet_auto  CPU seats on every seat (Easy, Normal, Hard), match after match: what cart-smoke runs
 #   facet_rules_test, facet_cpu_test   headless tests (native only; tests/facet-rules.mjs runs them)
 set(FACET_RULES src/rules.c src/cpu.c)
-set(FACET_SRC ${FACET_RULES} src/game.c src/cuts.c src/gemshaders.c src/gemtrace.c src/cardgems.c src/sound.c src/main.c)
+set(FACET_SRC ${FACET_RULES} src/game.c src/cuts.c src/gemshaders.c src/gemtrace.c src/cardgems.c src/sound.c src/tips.c src/main.c)
 bk_add_app(facet SOURCES ${FACET_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ART art PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/facet.txt TITLE "Facet"
            DESCRIPTION "A lapidary guild market for one to four players on one screen. Gather cut stones from the tray, fulfil commissions whose bonus stones pay for later ones, set cards aside with a topaz and win patrons. First to 15 points ends the round. Computer guilds at Easy, Normal and Hard" AUTHOR "Luis Montes")
 bk_add_app(facet_auto SOURCES ${FACET_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ART art PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/facet.txt TITLE "Facet Autoplay"

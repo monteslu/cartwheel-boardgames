@@ -24,6 +24,7 @@
 #include "gemtrace.h"
 #include "sound.h"
 #include "cardgems.h"
+#include "tips.h"
 
 #define PI 3.14159265f
 
@@ -84,6 +85,7 @@ static struct {
   int results_pick, results_ticks;
   uint64_t match_shown; /* the match the mats' counters follow (a new match starts them over, no flights) */
   bool built;
+  cw_rect info_rect, prompt_rect, seat_bar[BK_MAX_SEATS], row[BK_MAX_SEATS][3]; /* the HUD boxes the tooltip reads (tips.c) */
   cw_vec2 canvas;    /* the HUD pass's canvas size, which the cursor's view and the labels use */
   gm_state last;     /* the state the view last showed (score deltas) */
   uint64_t start_seed; /* this match's seed and the flow it began in (a replay starts the same) */
@@ -1076,6 +1078,7 @@ static void hud_mats(const gm_state *st, float u0) {
     float y = tl.y - 30 * u;
     y -= 4 * u;
     cw_r2d_round_rect(cw_rect_make(tl.x, y, 330 * u, 30 * u), 6 * u, 6, cw_rgba(0.05f, 0.03f, 0.02f, turn ? 0.9f : 0.6f));
+    V.seat_bar[s] = cw_rect_make(tl.x, y, 470 * u, 30 * u);
     cw_r2d_rect(cw_rect_make(tl.x, y, 6 * u, 30 * u), sc);
     text_c(V.sans, seat_name(s), tl.x + 14 * u, y + 2 * u, 23 * u, turn ? cw_rgba(1, 0.92f, 0.7f, 1) : cw_rgba(0.85f, 0.8f, 0.72f, 1), CW_ALIGN_LEFT);
     snprintf(b, sizeof b, "%d", bk_counter_value(&V.points[s]));
@@ -1100,7 +1103,10 @@ static void hud_mats(const gm_state *st, float u0) {
       for (int row = 0; row < 3; row++) D.mat_row_y[row_of[row] == 1 ? 0 : row_of[row] == 0 ? 1 : 2] = yr[row];
     float left_x = screen_of((t3_vec3){m3.x - GM_MAT_W * ms * 0.5f, 0, m3.z + mh * 0.3f}).x;
     /* the row names stay at their four-seat size: left of the mat they would reach into the market */
-    for (int r = 0; r < 3; r++) text_c(V.sans, kind_name[row_of[r]], left_x - 8 * u0, yr[r] - 13 * u0, 22 * u0, cw_rgba(0.85f, 0.8f, 0.7f, 0.9f), CW_ALIGN_RIGHT);
+    for (int r = 0; r < 3; r++) {
+      cw_text_metrics lm = text_c(V.sans, kind_name[row_of[r]], left_x - 8 * u0, yr[r] - 13 * u0, 22 * u0, cw_rgba(0.85f, 0.8f, 0.7f, 0.9f), CW_ALIGN_RIGHT);
+      V.row[s][row_of[r]] = cw_rect_make(left_x - 12 * u0 - lm.width, yr[r] - 15 * u0, lm.width + 8 * u0, 30 * u0);
+    }
     for (int c = 0; c < GM_NTOK; c++) {
       int bonus = c < GM_NCOLORS ? bk_counter_value(&V.bonus[s][c]) : 0, tok = bk_counter_value(&V.toks[s][c]);
       bool empty = bonus == 0 && tok == 0;
@@ -1161,6 +1167,7 @@ static void hud_info(const gm_state *st, float u, cw_vec2 cs) {
     bool can = gm_price(&st->s[st->seat], card, pay);
     cw_rect r = cw_rect_make(cs.x * 0.5f - 430 * u, 12 * u, 860 * u, can ? 68 * u : 88 * u);
     panel(r, 1);
+    V.info_rect = r;
     snprintf(b, sizeof b, "%s  -  %d point%s, and +1 %s for good", cd->name, cd->points, cd->points == 1 ? "" : "s", STONE[cd->bonus]);
     text_c(V.serif, b, cs.x * 0.5f, r.y + 6 * u, 22 * u, cw_rgba(1, 0.92f, 0.75f, 1), CW_ALIGN_CENTER);
     /* the cost, what the seat's cards cover, and the stones that would be spent (or are missing) */
@@ -1250,7 +1257,8 @@ static void hud_prompt(const gm_state *st, float u, cw_vec2 cs) {
   D.prompt_back = !V.g.cpu[seat] && strstr(line, "{ui_back}") != NULL;
   float y = cs.y - 44 * u;
   cw_vec2 sz = cw_prompt_text_size(V.sans, line, seat, 22 * u);
-  panel(cw_rect_make(cs.x * 0.5f - sz.x * 0.5f - 18 * u, y - 8 * u, sz.x + 36 * u, sz.y + 16 * u), 1);
+  V.prompt_rect = cw_rect_make(cs.x * 0.5f - sz.x * 0.5f - 18 * u, y - 8 * u, sz.x + 36 * u, sz.y + 16 * u);
+  panel(V.prompt_rect, 1);
   cw_prompt_text(V.sans, line, V.g.cpu[seat] ? -1 : seat, cw_v2(cs.x * 0.5f, y), 22 * u, cw_rgba(1, 0.95f, 0.85f, 1), CW_ALIGN_CENTER);
   if (V.g.ui.message == GM_MSG_NOTHING_TO_DO)
     text_c(V.sans, "You cannot fulfil that yet, and three cards are already set aside", cs.x * 0.5f, y - 40 * u, 22 * u, cw_rgba(1, 0.75f, 0.55f, 1), CW_ALIGN_CENTER);
@@ -1384,6 +1392,7 @@ static void hud(float dt) {
   V.canvas = cs;
   float u = cs.y / 1080.0f;
   const gm_state *st = gm_game_state(&V.g);
+  V.info_rect = V.prompt_rect = (cw_rect){0};
   hud_mats(st, u);
   hud_bank(st, u);
   bk_deltas_draw(&V.deltas, V.serif, 40 * u);
@@ -1402,6 +1411,14 @@ static void hud(float dt) {
   }
   if (V.flow == FLOW_HOWTO) hud_howto(u, cs, false);
   if (V.flow == FLOW_RESULTS) hud_results(st, u, cs);
+  {
+    fc_tipview tv = {.g = &V.g, .seats = V.seats, .screen = screen_of, .seat_name = seat_name, .card_pos = V.card_pos, .card_scale = V.card_scale,
+                     .patron_pos = V.patron_pos, .patron_scale = V.patron_scale, .plaque_k = V.plaque_k, .info = V.info_rect,
+                     .prompt = V.prompt_rect};
+    memcpy(tv.seat_bar, V.seat_bar, sizeof tv.seat_bar);
+    memcpy(tv.row, V.row, sizeof tv.row);
+    fc_tips_draw(&tv, dt, V.flow != FLOW_PLAY);
+  }
   cw_r2d_end();
 }
 
@@ -1484,7 +1501,7 @@ static void on_start(int players, void *user) {
   V.players = n;
   bool all_cpu = true;
   for (int s = 0; s < n; s++) all_cpu &= V.seats[s].kind == BK_SEAT_CPU;
-  V.flow = all_cpu ? FLOW_PLAY : FLOW_HOWTO;
+  V.flow = all_cpu || cw_test_env("FACET_NO_HOWTO") ? FLOW_PLAY : FLOW_HOWTO; /* FACET_NO_HOWTO=1: straight to play (tooltip pictures) */
   start_match();
 }
 
@@ -1549,6 +1566,7 @@ static void init(void *user) {
   cw_node3d_look_at(V.cam, (t3_vec3){0.45f, 0, 0.25f}, (t3_vec3){0, 1, 0});
   bk_cards_init(V.tree, paint, NULL);
   gm_game_init(&V.g, &(gm_actions){a_left, a_right, a_up, a_down, a_pick, a_back});
+  fc_tips_init(V.sans);
   build_table();
   fs_sound_init();
   gm_trace_init(V.tree);

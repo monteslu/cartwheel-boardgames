@@ -128,6 +128,7 @@ async function play(gpu, { control = '' } = {}) {
     /* take two of a kind on the pad */
     const c = s.cursor;
     if (!chk(c >= TG.BANK && c < TG.BANK + 5 && s.bank_rules[c] >= 4, `${gpu}: the cursor starts on a pile of four or more (target ${c}, pile ${s.bank_rules[c]})`)) return null;
+    const pileXY = xyOf(s, TG.BANK + c); /* the stack's place on screen (the tooltip check below) */
     s = await press('south');
     glowCheck(s);
     if (!control) chk(s.prompt_back === 1, `${gpu}: with a stone picked the prompt offers back to put it back`);
@@ -137,6 +138,16 @@ async function play(gpu, { control = '' } = {}) {
     await shot('2-take-two');
     s = await press('south', 40);
     if (!control) chk(s.turns === 1 && s.tok[c] === 2, `${gpu}: the pad took two of colour ${c} (turns ${s.turns}, stones ${s.tok.slice(0, NT)})`);
+    /* the tooltip (bk_tip.h): the pointer resting on a thing (the stack just taken from) shows its box at once,
+     * picked by the pointer (bk.tip_pointer), and the box draws (bk.tip_shown counts up) */
+    if (!control && pileXY) {
+      const before = (await h.state())['bk.tip_shown'];
+      await call('input', { op: 'pointer', x: Math.round(pileXY[0] * k), y: Math.round(pileXY[1] * k), left: false, right: false }, h.session);
+      await h.step(8);
+      const st = await h.state();
+      chk(st['bk.tip_pointer'] === 1 && st['bk.tip_focus'] >= 0 && st['bk.tip_shown'] > before,
+        `${gpu}: a pointer resting on a stack shows its tooltip (focus ${st['bk.tip_focus']}, by the pointer ${st['bk.tip_pointer']}, shown ${before} to ${st['bk.tip_shown']})`);
+    } else if (!control) chk(false, `${gpu}: the stack's place on screen for the hover check`);
 
     /* the guild's turn */
     s = await waitMyTurn();
