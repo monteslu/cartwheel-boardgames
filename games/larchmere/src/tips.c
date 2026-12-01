@@ -20,7 +20,11 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#include "cartwheel/debug.h"
+#include "cartwheel/platform.h"
 
 #include "boardkit/bk_shell.h"
 #include "cartwheel/render2d.h"
@@ -50,6 +54,25 @@ static struct {
 
 static const char *plural(int n) { return n == 1 ? "" : "s"; }
 
+/* ── the rules in words: a tile's (card's) face is iconography for a rule, so its tooltip and look closer say that
+ * rule in words, from the same data the rules read. The check (BK_TIP_SWEEP): every such item's tooltip lines hold its
+ * rule's words (tips.rule_items, tips.rule_missing); control BK_TIP_DROP_RULE=<item> empties one item's words. */
+static int32_t rule_items, rule_missing, rules_ok; /* tips.rules_ok: items checked and none missing */
+static const char *rule_words(int item, const char *words) {
+  const char *drop = cw_test_env("BK_TIP_DROP_RULE");
+  return drop && atoi(drop) == item ? "" : words;
+}
+static bool lines_hold(const bk_tip_text *t, const char *words) {
+  if (!words || !words[0]) return true;
+  for (int i = 0; i < t->nlines; i++)
+    if (strstr(t->lines[i], words)) return true;
+  return false;
+}
+static void rule_check(const bk_tip_text *t, const char *words) {
+  rule_items++;
+  if (!lines_hold(t, words) || !words[0]) rule_missing++;
+}
+
 static void tile_face(bk_tip_text *t, int tile) {
   bk_tip_card(t, view_tile_face(tile));
   t->face_aspect = 1;
@@ -58,7 +81,7 @@ static void tile_face(bk_tip_text *t, int tile) {
 /* a tile's name and effect */
 static void say_tile(bk_tip_text *t, int tile, const char *fmt_title) {
   bk_tip_title(t, fmt_title, lm_tile_name(tile));
-  bk_tip_line(t, "%s land. %s", lm_kind_name[lm_tile_kind(tile)], lm_tile_effect(tile));
+  bk_tip_line(t, "%s land. %s", lm_kind_name[lm_tile_kind(tile)], rule_words(tile, lm_tile_effect(tile)));
   tile_face(t, tile);
 }
 
@@ -129,7 +152,7 @@ static bool say_target(const mg_target *tg, bk_tip_text *t) {
     int pts = lm_move_points(s, m, &region);
     t->kind = "space";
     bk_tip_title(t, "Build the %s here", lm_tile_name(tile));
-    bk_tip_line(t, "%s", lm_tile_effect(tile));
+    bk_tip_line(t, "%s", rule_words(tile, lm_tile_effect(tile)));
     bk_tip_line(t, "%s space, number %d", lm_kind_name[lm_map[c].kind], lm_map[c].number);
     if (region >= 0) bk_tip_line(t, "Fills this %s region: +%d now%s", lm_kind_name[lm_region_kind[region]], pts, costs);
     else if (pts) bk_tip_line(t, "+%d points now%s", pts, costs);
@@ -344,6 +367,17 @@ static bool say_region(int id, bk_tip_text *t) {
   return false;
 }
 
+/* every tile kind: its tooltip says its effect (lm_tile_effect, what the rules do) */
+static void rules_audit(void) {
+  rule_items = rule_missing = 0;
+  for (int tile = 0; tile < LM_TILES; tile++) {
+    bk_tip_text x;
+    memset(&x, 0, sizeof x);
+    say_tile(&x, tile, "%s");
+    rule_check(&x, lm_tile_effect(tile));
+  }
+}
+
 static bool describe(int thing, bk_tip_text *t, void *user) {
   (void)user;
   const mg_game *g = T.g;
@@ -372,6 +406,9 @@ static cw_rect box(ly_point c, float hx, float hz) {
 void tips_init(const mg_game *g) {
   T.g = g;
   T.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = TIP_KINDS, .face_kinds = TIP_FACES });
+  cw_debug_i32("tips.rule_items", &rule_items);
+  cw_debug_i32("tips.rule_missing", &rule_missing);
+  cw_debug_i32("tips.rules_ok", &rules_ok);
 }
 
 void tips_frame(const mg_game *g, float dt) {
@@ -416,5 +453,10 @@ void tips_frame(const mg_game *g, float dt) {
   }
   bool person = !mg_seat_is_cpu(g, g->turn) && !mg_busy(g);
   if (person && strip_of_turn.w > 0) bk_tip_keepout(T.tip, strip_of_turn);
+  { /* the rules-in-words check, once per frame of a sweep */
+    const char *sw = cw_test_env("BK_TIP_SWEEP");
+    if (sw && strcmp(sw, "0")) rules_audit(), rules_ok = rule_items > 0 && !rule_missing;
+  }
+
   bk_tip_draw(T.tip, g->sel, person ? g->turn : -1, dt);
 }

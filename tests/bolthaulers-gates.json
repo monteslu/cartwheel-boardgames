@@ -61,5 +61,34 @@
       "bk.tip_zoom_missing": 0
     },
     "note": "every tile's tooltip (yard and hulls) and the route card's show the face big. Control: the bolted tiles' close-up removed must fail"
+  },
+  {
+    "name": "bolthaulers-tips-rules",
+    "app": "bolthaulers_auto",
+    "frames": 600,
+    "env": {
+      "BOLTHAULERS_FAST": "1",
+      "BOLTHAULERS_ONE_MATCH": "1",
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BOLTHAULERS_FAST": "1",
+      "BOLTHAULERS_ONE_MATCH": "1",
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_RULE": "7"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "tips.rules_ok",
+      "tips.rule_items",
+      "tips.rule_missing"
+    ],
+    "expect": {
+      "tips.rules_ok": 1
+    },
+    "note": "every tile design and route card says what it does in its tooltip (and look closer), from the designs' and cards' rules data (bh_tile_help, bh_card_help). Control: one design's words emptied must fail"
   }
 ]

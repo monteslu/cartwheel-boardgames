@@ -193,5 +193,31 @@
       "bk.tip_zoom_missing": 0
     },
     "note": "every tile's tooltip (stalls, market, stores) shows its face big. Control: the tiles' close-up removed must fail"
+  },
+  {
+    "name": "larchmere-tips-rules",
+    "app": "larchmere_auto",
+    "frames": 600,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_RULE": "5"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "tips.rules_ok",
+      "tips.rule_items",
+      "tips.rule_missing"
+    ],
+    "expect": {
+      "tips.rules_ok": 1,
+      "tips.rule_items": 30
+    },
+    "note": "every tile kind's tooltip (and so its look closer) says its effect in the rules' own words (lm_tile_effect). Control: one tile's words emptied must fail"
   }
 ]

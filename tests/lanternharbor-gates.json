@@ -204,5 +204,31 @@
       "bk.tip_zoom_missing": 0
     },
     "note": "every job card, plot and building shows its face big in its tooltip. Control: the buildings' close-up removed must fail"
+  },
+  {
+    "name": "lanternharbor-tips-rules",
+    "app": "lanternharbor_auto",
+    "frames": 600,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP_RULE": "103"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "tips.rules_ok",
+      "tips.rule_items",
+      "tips.rule_missing"
+    ],
+    "expect": {
+      "tips.rules_ok": 1,
+      "tips.rule_items": 30
+    },
+    "note": "every job card and building says what it does in its tooltip (and look closer) in the rules' own words (hb_role_effect, hb_bld_effect). Control: one building's words emptied must fail"
   }
 ]

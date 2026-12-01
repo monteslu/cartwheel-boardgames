@@ -23,7 +23,11 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#include "cartwheel/debug.h"
+#include "cartwheel/platform.h"
 
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_shell.h"
@@ -47,6 +51,25 @@ static struct {
 } T;
 
 static const char *plural(int n) { return n == 1 ? "" : "s"; }
+
+/* ── the rules in words: a tile's (card's) face is iconography for a rule, so its tooltip and look closer say that
+ * rule in words, from the same data the rules read. The check (BK_TIP_SWEEP): every such item's tooltip lines hold its
+ * rule's words (tips.rule_items, tips.rule_missing); control BK_TIP_DROP_RULE=<item> empties one item's words. */
+static int32_t rule_items, rule_missing, rules_ok; /* tips.rules_ok: items checked and none missing */
+static const char *rule_words(int item, const char *words) {
+  const char *drop = cw_test_env("BK_TIP_DROP_RULE");
+  return drop && atoi(drop) == item ? "" : words;
+}
+static bool lines_hold(const bk_tip_text *t, const char *words) {
+  if (!words || !words[0]) return true;
+  for (int i = 0; i < t->nlines; i++)
+    if (strstr(t->lines[i], words)) return true;
+  return false;
+}
+static void rule_check(const bk_tip_text *t, const char *words) {
+  rule_items++;
+  if (!lines_hold(t, words) || !words[0]) rule_missing++;
+}
 static const char *name_of(int s) { return T.v->names[s]; }
 
 /* the design (and its quarter turns) a yard slot or a hull cell shows: what its close-up draws */
@@ -87,9 +110,17 @@ static void tile_face(bk_tip_text *t) {
   t->face_aspect = 1;
 }
 
+/* a route card: what it does, in lines written from its rules data */
+static void say_card(bk_tip_text *t, int card) {
+  char lines[4][96];
+  int n = bh_card_help(card, lines);
+  for (int i = 0; i < n; i++) bk_tip_line(t, "%s", rule_words(100 + card, lines[i]));
+}
+
 static void say_design(bk_tip_text *t, int design) {
   char help[112];
   bh_tile_help(design, help, sizeof help);
+  if (!rule_words(design, "x")[0]) help[0] = 0;
   char *say = strstr(help, ": "); /* the help starts with the kind's name, already the title */
   say = say ? say + 2 : help;
   if (*say >= 'a' && *say <= 'z') *say -= 'a' - 'A';
@@ -292,11 +323,9 @@ static bool say_thing(int id, bk_tip_text *t) {
   }
   if (id == R_CARD) {
     if (v->card < 0) { t->absent = true; return false; }
-    char lines[4][96];
-    int n = bh_card_help(v->card, lines);
     t->kind = "route card";
     bk_tip_title(t, "%s", bh_cards[v->card].name);
-    for (int i = 0; i < n; i++) bk_tip_line(t, "%s", lines[i]);
+    say_card(t, v->card);
     bk_tip_card(t, BH_FACE_CARD + v->card);
     return true;
   }
@@ -320,6 +349,29 @@ static bool say_thing(int id, bk_tip_text *t) {
   return false;
 }
 
+/* every tile design and route card: its tooltip says what it does (bh_tile_help and bh_card_help, written from the
+ * designs' and cards' rules data). A tile's help loses its leading name (the title) and opens with a capital. */
+static void rules_audit(void) {
+  rule_items = rule_missing = 0;
+  for (int d = 0; d < BH_DESIGNS; d++) {
+    bk_tip_text x;
+    memset(&x, 0, sizeof x);
+    say_design(&x, d);
+    char help[112];
+    bh_tile_help(d, help, sizeof help);
+    const char *w = strstr(help, ": ");
+    rule_check(&x, w ? w + 3 : help + 1); /* past the first letter, which the tooltip capitalises */
+  }
+  for (int c = 0; c < BH_NCARDS; c++) {
+    char lines[4][96];
+    int n = bh_card_help(c, lines);
+    bk_tip_text x;
+    memset(&x, 0, sizeof x);
+    say_card(&x, c);
+    for (int i = 0; i < n; i++) rule_check(&x, lines[i]);
+  }
+}
+
 static bool describe(int thing, bk_tip_text *t, void *user) {
   (void)user;
   if (!T.v) return false;
@@ -337,6 +389,9 @@ static cw_rect around(t3_vec3 p, float hx, float hz) {
 
 void tips_init(void) {
   T.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = TIP_KINDS, .face_kinds = TIP_FACES, .look_bind = "pad:north, key:v" });
+  cw_debug_i32("tips.rule_items", &rule_items);
+  cw_debug_i32("tips.rule_missing", &rule_missing);
+  cw_debug_i32("tips.rules_ok", &rules_ok);
 }
 
 void tips_frame(const bh_tips_view *v, float dt) {
@@ -378,5 +433,10 @@ void tips_frame(const bh_tips_view *v, float dt) {
     cw_rect b = around(bh_yard_pos(BH_YARD - 1), BH_TILE * bh_yard_scale() * 0.5f, BH_TILE * bh_yard_scale() * 0.5f);
     bk_tip_keepout(T.tip, (cw_rect){ a.x, fminf(a.y, b.y), b.x + b.w - a.x, fmaxf(a.y + a.h, b.y + b.h) - fminf(a.y, b.y) });
   }
+  { /* the rules-in-words check, once per frame of a sweep */
+    const char *sw = cw_test_env("BK_TIP_SWEEP");
+    if (sw && strcmp(sw, "0")) rules_audit(), rules_ok = rule_items > 0 && !rule_missing;
+  }
+
   bk_tip_draw(T.tip, g->sel, person ? turn : -1, dt);
 }
