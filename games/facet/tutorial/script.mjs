@@ -1,5 +1,16 @@
 // Facet's tutorial video: the narration, what the screen shows on each line, and the gameplay it plays.
 // The tools in tools/tutorial read this file (tools/tutorial/README.md).
+import { readFileSync } from 'node:fs';
+
+// The build's marks (name and cart frame) from the pool job of 2026-12-01, so the script stands alone without out/; a newer
+// out/tutorial/facet/<capture>-built.json (a rebuild) takes their place.
+const BUILT = {"main":[{"name":"card at 2 (nominal 4)","frame":2},{"name":"scene goal","frame":2},{"name":"scene table","frame":942},{"name":"scene take3","frame":3149},{"name":"took three","frame":4076},{"name":"scene cpu","frame":4282},{"name":"scene take2","frame":4652},{"name":"took two","frame":5100},{"name":"scene reserve","frame":5221},{"name":"set aside","frame":5638},{"name":"scene buy","frame":6222},{"name":"turn 4","frame":6322},{"name":"turn 5","frame":6603},{"name":"a card glows","frame":6691},{"name":"fulfilled","frame":6963},{"name":"end","frame":9000}],"ending":[{"name":"turn 1","frame":2},{"name":"turn 2","frame":150},{"name":"turn 3","frame":331},{"name":"turn 4","frame":495},{"name":"turn 5","frame":673},{"name":"turn 6","frame":954},{"name":"turn 7","frame":1116},{"name":"turn 8","frame":1340},{"name":"turn 9","frame":1518},{"name":"turn 10","frame":1718},{"name":"turn 11","frame":1868},{"name":"turn 12","frame":2132},{"name":"turn 13","frame":2296},{"name":"turn 14","frame":2558},{"name":"turn 15","frame":2788},{"name":"turn 16","frame":2940},{"name":"turn 17","frame":3104},{"name":"turn 18","frame":3306},{"name":"turn 19","frame":3502},{"name":"turn 20","frame":3649},{"name":"turn 21","frame":3847},{"name":"turn 22","frame":4011},{"name":"turn 23","frame":4189},{"name":"turn 24","frame":4353},{"name":"turn 25","frame":4551},{"name":"turn 26","frame":4727},{"name":"turn 27","frame":4951},{"name":"turn 28","frame":5091},{"name":"last turn","frame":5337},{"name":"patron joined","frame":5537},{"name":"over","frame":5617},{"name":"end","frame":9000}]};
+function builtText(capture) {
+  try { return readFileSync(new URL(`../../../out/tutorial/facet/${capture}-built.json`, import.meta.url), 'utf8'); } catch (e) {
+    if (BUILT[capture]) return JSON.stringify({ marks: BUILT[capture] });
+    throw e;
+  }
+}
 
 export const meta = {
   game: 'facet',
@@ -28,10 +39,33 @@ const T = {
   table: { dur: 36.78, at: [0.6, 6, 9.79, 14.44, 20.49, 26.35, 31.74] },
   take3: { dur: 18.88, at: [0.6, 6.28, 12.86] },
   cpu: { dur: 6.16, at: [0.6] },
-  take2: { dur: 10.92, at: [0.6, 5.12] },
+  take2: { dur: 9.49, at: [0.6, 5.08] },
   reserve: { dur: 16.68, at: [0.6, 5.37, 11.32] },
+  buy: { dur: 18.07, at: [0.6, 5.98, 11.8] },
+  patrons: { dur: 12.81, at: [0.6, 8.37] },
+  ending: { dur: 13.32, at: [0.6, 7.81] },
 };
 const fr = (s) => Math.round(s * 60);
+/** a clip's first frame: the mark of the schedule last built (out/tutorial/facet/<capture>-built.json), else the fallback */
+function fromMark(capture, name, fallback, after = 0) {
+  try {
+    const m = JSON.parse(builtText(capture)).marks.find((x) => x.name === name);
+    if (m) return m.frame + after;
+  } catch { /* not built here yet */ }
+  return fallback;
+}
+// Shots at the narrated moments, from the marks of the schedule just built (written by scenario.mjs build before the
+// check runs): [mark name, seconds after it].
+function shotsAt(capture, frames, list) {
+  let marks;
+  try { marks = JSON.parse(builtText(capture)).marks; } catch { return []; }
+  const out = [];
+  for (const [name, sec] of list) {
+    const m = marks.find((x) => x.name === name);
+    if (m) out.push(Math.min(frames, m.frame + fr(sec)));
+  }
+  return [...new Set(out)].sort((a, b) => a - b);
+}
 // where each scene of the main capture starts (cart frames after the how-to-play card opens, G): each starts where the
 // one before it ends, so the clips run on without a jump
 const G0 = 4; // the card opens a few frames after the load (measured by build: G)
@@ -95,62 +129,60 @@ async function step(play, name, fn) {
   try { await fn(); } catch (e) { await play.mark(`MISSED ${name}: ${String(e && e.message || e).slice(0, 160)}`); }
 }
 const myTurn = (play, what, limit = 4000) => play.waitFor(mine, { every: 2, limit, what });
-const piles = (s) => ids(s).filter((t) => t >= TG.BANK && t < TG.CARD);
-/** a turn the person plays at their own pace (the newcomer test's way): a card they can pay for, else three stones (or
- *  two of a kind, or fewer), answering hand-backs and patrons as they come; true when a card was fulfilled */
-async function quickTurn(play) {
-  let s = await play.state();
-  const moves = s[P + 'moves'], cards = s[P + 'cards'][0];
-  let picked = [];
-  for (let n = 0; n < 40; n++) {
-    s = await play.state();
-    if (s[P + 'moves'] !== moves && (!mine(s) || s[P + 'ui_mode'] === UI.browse)) return s[P + 'cards'][0] > cards;
-    if (!mine(s)) { await play.wait(10); continue; }
-    const mode = s[P + 'ui_mode'], list = ids(s);
-    let goal;
-    if (mode === UI.patron) goal = s[P + 'ok_on'] ? TG.OK : list.find((t) => t >= TG.PATRON && t < TG.OK);
-    else if (mode === UI.handback) goal = s[P + 'ok_on'] ? TG.OK : list.find((t) => t >= TG.HAND && t < TG.PATRON);
-    else if (mode === UI.card) goal = s[P + 'ok_on'] ? TG.OK : TG.ALT;
-    else {
-      const buy = list.find((t) => t >= TG.CARD && t < TG.HAND && s[P + 'afford'][t]);
-      if (buy !== undefined && !s[P + 'npick']) goal = buy;
-      else if (s[P + 'ok_on']) goal = TG.OK;
-      else goal = piles(s).find((t) => !picked.includes(t)) ?? TG.OK;
-    }
-    if (goal === undefined) { await play.tap('east', { after: 4, settle: 8 }); continue; }
-    await walkTo(play, goal);
-    if (goal < TG.CARD) picked.push(goal);
-    await play.tap('south', { after: 6, settle: 10 });
-  }
-  throw new Error('a turn took more than 40 presses');
+// The person's moves (seat 0) for seed 8 against an Easy guild, worked out headless from the game's own rules and
+// computer (the same deal, chance draws and per-decision computer seeds as the cart, so the computer answers the same
+// way): the opening the narration walks through (three different stones, two of one colour, a cheap card set aside),
+// then the choices of a deeper search than the Easy guild's. Each is [taps on the table's targets (game.h TG_*), the
+// person's points after it, the computer's points then]. The match ends 15 to 12 to the person, a patron joining on
+// the last turn.
+const PLAN = [[[0, 1, 4, 40], 0, 0], [[2, 2, 40], 0, 0], [[6, 41], 0, 0], [[2, 3, 4, 40], 0, 0], [[0, 3, 4, 40, 24, 24, 40], 0, 1],
+  [[15, 40], 3, 1], [[0, 2, 4, 40], 3, 1], [[0, 1, 2, 40], 3, 1], [[9, 41], 3, 1], [[19, 41], 3, 3], [[0, 2, 3, 40, 28, 40], 3, 3],
+  [[9, 40], 3, 3], [[1, 3, 4, 40, 27, 40], 3, 3], [[1, 3, 4, 40, 24, 24, 24, 40], 3, 4], [[12, 40], 4, 4], [[12, 40], 5, 4],
+  [[0, 1, 4, 40], 5, 4], [[6, 40], 5, 4], [[2, 2, 40], 5, 7], [[9, 40], 5, 7], [[12, 40], 7, 7], [[0, 1, 4, 40], 7, 7],
+  [[12, 40], 8, 9], [[22, 40], 8, 9], [[6, 41], 8, 9], [[0, 1, 4, 40], 8, 9], [[16, 40], 11, 9], [[0, 1, 4, 40], 11, 12],
+  [[23, 40], 15, 12]];
+const ENV = { FACET_SEATS: 'p,c0', FACET_SEED: '8' };
+const isBuy = (taps) => taps.length === 2 && taps[0] >= TG.CARD && taps[0] < TG.HAND && taps[1] === TG.OK;
+/** the person's turn i of the plan: checks the score is the planned one (so the computer answered as worked out), then
+ *  hops to each target and picks it; returns once the move lands */
+async function planTurn(play, i, { pace = 6, before = 0 } = {}) {
+  const s = await myTurn(play, `turn ${i + 1}`);
+  const want = [i ? PLAN[i - 1][1] : 0, PLAN[i][2]];
+  if (s[P + 'points'][0] !== want[0] || s[P + 'points'][1] !== want[1])
+    throw new Error(`turn ${i + 1}: points ${s[P + 'points'].slice(0, 2).join(':')}, planned ${want.join(':')}`);
+  if (before) await play.wait(before);
+  for (const t of PLAN[i][0]) { await walkTo(play, t); await play.tap('south', { after: pace, settle: 10 }); }
+  const e = await play.waitFor((x) => x[P + 'moves'] !== s[P + 'moves'], { every: 2, limit: 400, what: `turn ${i + 1} landing` });
+  if (e[P + 'points'][0] !== PLAN[i][1]) throw new Error(`turn ${i + 1}: ${e[P + 'points'][0]} points after, planned ${PLAN[i][1]}`);
+  return e;
 }
 
 export const captures = {
-  // A person (Player 1) on one pad against a Normal guild, the first turns of a match. The how-to-play card is up as the
+  // A person (Player 1) on one pad against an Easy guild, the first turns of a match. The how-to-play card is up as the
   // match begins and the person closes it after the goal. Then, each choice waited on while the narration explains
   // it: three stones of different colours (the cursor hopping to three stacks, then Take); two of one colour from a
-  // stack of four or more; a card from the cheapest row set aside (Set aside), with a topaz; then turns at the person's
-  // own pace until a card can be fulfilled (it glows), and it is.
+  // stack still holding four; a card from the cheapest row set aside (Set aside), with a topaz; then the planned turns
+  // until a card can be fulfilled (it glows), and it is.
   main: {
     app: 'facet',
     seed: 1,
-    env: { FACET_SEATS: 'p,c1', FACET_SEED: '7' },
+    env: ENV,
     log: LOG,
     frames: 9000,
-    pad: [[912, 'south'], [3598, 'south'], [3611, 'down'], [3676, 'south'], [3754, 'south'], [4065, 'south'], [5381, 'right'], [5393, 'down'], [5405, 'down'], [5417, 'right'], [5463, 'south'], [5713, 'south'], [6344, 'south'], [6363, 'south'], [6382, 'south'], [6401, 'south'], [6586, 'right'], [6598, 'right'], [6610, 'right'], [6622, 'down'], [6634, 'right'], [6646, 'down'], [6658, 'right'], [6674, 'south'], [6693, 'south']],
+    pad: [[912, 'south'], [3598, 'south'], [3611, 'down'], [3676, 'south'], [3689, 'down'], [3701, 'down'], [3754, 'south'], [4065, 'south'], [4750, 'down'], [4762, 'down'], [4832, 'south'], [4892, 'south'], [5089, 'south'], [5295, 'right'], [5307, 'down'], [5319, 'down'], [5331, 'right'], [5377, 'south'], [5627, 'south'], [6224, 'down'], [6236, 'down'], [6252, 'south'], [6271, 'south'], [6290, 'south'], [6309, 'south'], [6412, 'right'], [6424, 'left'], [6436, 'up'], [6452, 'south'], [6467, 'down'], [6479, 'down'], [6495, 'south'], [6514, 'south'], [6533, 'south'], [6552, 'south'], [6571, 'south'], [6590, 'south'], [6843, 'right'], [6855, 'right'], [6867, 'right'], [6907, 'south'], [6950, 'south']],
     expect: [
       { frame: at('goal', 3), state: { [P + 'flow']: 0 }, why: 'the how-to-play card is up as the match begins' },
       { frame: at('take3', T.take3.at[2]), state: { [P + 'npick']: 3, [P + 'ok_on']: 1, [P + 'moves']: 0 }, why: 'three stones picked, Take lit' },
       { frame: at('cpu', 0.6), state: { [P + 'hand']: (h) => h[0] === 3 }, why: 'three stones taken' },
-      { frame: at('reserve'), state: { [P + 'hand']: (h) => h[0] === 3, [P + 'seat']: 0 }, why: 'no stack of four left after the opening turns: no two of a kind' },
-      { frame: at('buy'), state: { [P + 'nres']: (r) => r[0] === 1, [P + 'hand']: (h) => h[0] === 4 }, why: 'a card set aside, a topaz taken' },
-      { frame: 9000, state: { [P + 'cards']: (c) => c[0] >= 1, [P + 'over']: 0 }, why: 'a card fulfilled' },
+      { frame: at('take2', T.take2.at[1] + 1), state: { [P + 'npick']: 2, [P + 'ok_on']: 1, [P + 'seat']: 0 }, why: 'two stones of one colour picked, Take lit' },
+      { frame: at('reserve'), state: { [P + 'hand']: (h) => h[0] === 5, [P + 'nres']: (r) => r[0] === 0 }, why: 'two of one colour taken' },
+      { frame: at('buy'), state: { [P + 'nres']: (r) => r[0] === 1, [P + 'hand']: (h) => h[0] === 6 }, why: 'a card set aside, a topaz taken' },
+      { frame: 9000, state: { [P + 'cards']: (c) => c[0] >= 1, [P + 'points']: (p) => p[0] >= 3 && p[0] >= p[1], [P + 'over']: 0 }, why: 'a three-point card fulfilled, the person ahead' },
     ],
-    shots: [at('goal', 3), at('table', 2), at('table', T.table.at[1] + 2), at('table', T.table.at[2] + 2), at('table', T.table.at[3] + 2),
-      at('table', T.table.at[4] + 2), at('take3', T.take3.at[1] + 2.2), at('take3', T.take3.at[2] + 0.5), at('take3', T.take3.dur - 0.5),
-      at('cpu', 3), at('take2', T.take2.at[0] + 3.5), at('take2', T.take2.at[1] + 0.6), at('take2', T.take2.dur - 0.3),
-      at('reserve', T.reserve.at[0] + 2.5), at('reserve', T.reserve.at[1] + 2.0), at('reserve', T.reserve.dur - 0.3),
-      ...Array.from({ length: 8 }, (_, i) => Math.min(8990, at('buy', 6 + 8 * i)))],
+    shots: shotsAt('main', 9000, [['scene goal', 3], ['scene table', 2], ['scene table', T.table.at[2] + 2], ['scene table', T.table.at[4] + 2],
+      ['scene take3', T.take3.at[1] + 2.2], ['scene take3', T.take3.at[2] + 0.5], ['took three', 0.2], ['scene cpu', 3],
+      ['scene take2', T.take2.at[0] + 3.0], ['scene take2', T.take2.at[1] + 1.2], ['took two', 0.3], ['scene reserve', T.reserve.at[0] + 2.5],
+      ['set aside', 0.3], ['a card glows', 1.0], ['fulfilled', 0.5], ['fulfilled', 4]]),
     async build(play) {
       const s0 = await play.waitFor((s) => s[P + 'in_match'] === 1 && s[P + 'flow'] === 0, { every: 1, what: 'the how-to-play card' });
       const G = s0['cw.frame'];
@@ -166,21 +198,20 @@ export const captures = {
       await play.until(F('take3')); await play.mark('scene take3');
       await step(play, 'take3', async () => {
         const s = await myTurn(play, 'the first turn');
-        const p = piles(s);
-        if (p.length < 3) throw new Error(`only ${p.length} stacks on offer`);
-        const order = p.includes(s[P + 'cursor']) ? [s[P + 'cursor'], ...p.filter((t) => t !== s[P + 'cursor'])] : p;
+        const [taps] = PLAN[0];
+        const stones = taps.slice(0, 3), order = stones.includes(s[P + 'cursor']) ? [s[P + 'cursor'], ...stones.filter((t) => t !== s[P + 'cursor'])] : stones;
         await play.until(F('take3', T.take3.at[1] + 0.2));
-        for (const [k, t] of order.slice(0, 3).entries()) await pickAt(play, t, F('take3', T.take3.at[1] + 1.2 + 1.3 * k));
+        for (const [k, t] of order.entries()) await pickAt(play, t, F('take3', T.take3.at[1] + 1.2 + 1.3 * k));
         await pickAt(play, TG.OK, F('take3', T.take3.at[2] + 2.4));
         await play.mark('took three');
       });
       await play.until(F('cpu')); await play.mark('scene cpu');
-      // two of one colour from a stack of four or more
+      // two of one colour from a stack still holding four
       await play.until(F('take2')); await play.mark('scene take2');
       await step(play, 'take2', async () => {
         const s = await myTurn(play, 'the second turn');
-        const t = piles(s).find((x) => s[P + 'bank_rules'][x] >= 4);
-        if (t === undefined) throw new Error('no stack of four or more');
+        const t = PLAN[1][0][0];
+        if (s[P + 'bank_rules'][t] < 4) throw new Error(`stack ${t} holds ${s[P + 'bank_rules'][t]}`);
         await play.until(F('take2', T.take2.at[0] + 1.0));
         await pickAt(play, t, F('take2', T.take2.at[0] + 2.4));
         await pickAt(play, t, F('take2', T.take2.at[0] + 3.4));
@@ -190,56 +221,53 @@ export const captures = {
       // a card from the cheapest row set aside, with a topaz
       await play.until(F('reserve')); await play.mark('scene reserve');
       await step(play, 'reserve', async () => {
-        const s = await myTurn(play, 'the third turn');
-        const list = ids(s);
-        const cards = list.map((t, i) => [t, s[P + 'active_xy'][2 * i + 1]]).filter(([t]) => t >= TG.CARD && t < TG.DECK);
-        if (!cards.length) throw new Error('no market card on offer');
-        const low = Math.max(...cards.map(([, y]) => y));
-        const t = cards.filter(([, y]) => y >= low - 4).map(([x]) => x).find((x) => !s[P + 'afford'][x]) ?? cards[0][0];
+        await myTurn(play, 'the third turn');
+        const [card, alt] = PLAN[2][0];
         await play.until(F('reserve', T.reserve.at[0] + 0.6));
-        await pickAt(play, t, F('reserve', T.reserve.at[0] + 2.0));
-        await pickAt(play, TG.ALT, F('reserve', T.reserve.at[1] + 1.4));
+        await pickAt(play, card, F('reserve', T.reserve.at[0] + 2.0));
+        await pickAt(play, alt, F('reserve', T.reserve.at[1] + 1.4));
         await play.mark('set aside');
       });
-      // turns at the person's own pace until a card is fulfilled
+      // the planned turns until a card is fulfilled: the glowing card waited on, then picked and fulfilled
       await play.until(F('buy')); await play.mark('scene buy');
       await step(play, 'buy', async () => {
-        for (let n = 0; n < 8; n++) {
-          const s = await myTurn(play, 'a turn');
-          const glow = ids(s).some((t) => t >= TG.CARD && t < TG.HAND && s[P + 'afford'][t]);
-          await play.mark(glow ? 'a card glows' : 'a turn');
-          await play.wait(glow ? 120 : 30);
-          if (await quickTurn(play)) { await play.mark('fulfilled'); return; }
+        for (let i = 3; i < PLAN.length; i++) {
+          const buy = isBuy(PLAN[i][0]);
+          if (buy) { await myTurn(play, `turn ${i + 1}`); await play.mark('a card glows'); }
+          await planTurn(play, i, { before: buy ? 150 : 0, pace: buy ? 30 : 6 });
+          await play.mark(buy ? 'fulfilled' : `turn ${i + 1}`);
+          if (buy) return;
         }
-        throw new Error('no card fulfilled in eight turns');
+        throw new Error('no card fulfilled');
       });
       await play.until(9000);
       await play.mark('end');
     },
   },
-  // A whole match at the person's own pace (the newcomer test's way), until the results show.
+  // The same match from the start, played at the person's own pace to the results (the planned turns): a patron
+  // joins on the last turn, the computer plays the round out, and the person wins.
   ending: {
     app: 'facet',
     seed: 1,
-    env: { FACET_SEATS: 'p,c1', FACET_SEED: '7', FACET_NO_HOWTO: '1' },
+    env: { ...ENV, FACET_NO_HOWTO: '1' },
     log: LOG,
     frames: 9000,
-    pad: [[4, 'right'], [16, 'left'], [28, 'up'], [44, 'south'], [59, 'down'], [75, 'south'], [94, 'south'], [113, 'south'], [192, 'south'], [211, 'south'], [230, 'south'], [249, 'south'], [328, 'south'], [347, 'south'], [366, 'south'], [385, 'south'], [452, 'right'], [464, 'right'], [476, 'down'], [488, 'right'], [500, 'down'], [512, 'right'], [528, 'south'], [547, 'south'], [626, 'south'], [645, 'south'], [664, 'south'], [683, 'south'], [754, 'south'], [773, 'south'], [792, 'south'], [811, 'south'], [886, 'right'], [898, 'right'], [910, 'right'], [922, 'down'], [934, 'right'], [950, 'south'], [969, 'south'], [1040, 'south'], [1059, 'south'], [1078, 'south'], [1097, 'south'], [1196, 'right'], [1208, 'down'], [1220, 'down'], [1232, 'right'], [1248, 'south'], [1267, 'south'], [1334, 'right'], [1346, 'down'], [1358, 'right'], [1370, 'down'], [1382, 'right'], [1398, 'south'], [1417, 'south'], [1488, 'south'], [1507, 'south'], [1526, 'south'], [1545, 'south'], [1604, 'right'], [1616, 'down'], [1628, 'right'], [1644, 'south'], [1663, 'south'], [1730, 'right'], [1742, 'right'], [1754, 'down'], [1766, 'right'], [1778, 'down'], [1790, 'right'], [1806, 'south'], [1825, 'south'], [1960, 'south'], [1979, 'south'], [1998, 'south'], [2017, 'south'], [2080, 'south'], [2099, 'south'], [2118, 'south'], [2137, 'south'], [2200, 'south'], [2219, 'south'], [2238, 'south'], [2257, 'south'], [2324, 'right'], [2336, 'right'], [2348, 'right'], [2360, 'right'], [2372, 'down'], [2384, 'right'], [2400, 'south'], [2419, 'south'], [2482, 'south'], [2497, 'down'], [2513, 'south'], [2532, 'south'], [2551, 'south'], [2610, 'right'], [2622, 'down'], [2634, 'right'], [2646, 'down'], [2658, 'right'], [2674, 'south'], [2693, 'south'], [2768, 'right'], [2780, 'right'], [2792, 'down'], [2804, 'right'], [2816, 'down'], [2828, 'right'], [2844, 'south'], [2863, 'south'], [2922, 'right'], [2934, 'right'], [2946, 'right'], [2958, 'down'], [2970, 'right'], [2982, 'down'], [2994, 'right'], [3010, 'south'], [3029, 'south'], [3096, 'right'], [3108, 'down'], [3120, 'down'], [3132, 'right'], [3148, 'south'], [3167, 'south'], [3226, 'right'], [3238, 'down'], [3250, 'right'], [3266, 'south'], [3285, 'south'], [3352, 'right'], [3364, 'right'], [3376, 'right'], [3388, 'down'], [3400, 'right'], [3412, 'down'], [3424, 'right'], [3440, 'south'], [3459, 'south'], [3526, 'right'], [3538, 'right'], [3550, 'right'], [3562, 'down'], [3574, 'right'], [3586, 'down'], [3598, 'right'], [3614, 'south'], [3633, 'south'], [3700, 'right'], [3712, 'down'], [3724, 'right'], [3736, 'down'], [3748, 'right'], [3764, 'south'], [3783, 'south'], [3842, 'right'], [3854, 'down'], [3866, 'right'], [3878, 'down'], [3890, 'right'], [3906, 'south'], [3925, 'south'], [3992, 'right'], [4004, 'right'], [4016, 'right'], [4028, 'down'], [4040, 'right'], [4052, 'down'], [4064, 'right'], [4080, 'south'], [4099, 'south'], [4166, 'right'], [4178, 'right'], [4190, 'right'], [4202, 'down'], [4214, 'right'], [4226, 'down'], [4238, 'right'], [4254, 'south'], [4273, 'south'], [4324, 'right'], [4336, 'right'], [4348, 'right'], [4360, 'down'], [4372, 'right'], [4384, 'down'], [4396, 'right'], [4412, 'south'], [4431, 'south']],
+    pad: [[4, 'right'], [16, 'left'], [28, 'up'], [44, 'south'], [59, 'down'], [75, 'south'], [90, 'down'], [102, 'down'], [118, 'south'], [137, 'south'], [240, 'right'], [252, 'left'], [264, 'down'], [280, 'south'], [299, 'south'], [318, 'south'], [411, 'right'], [423, 'down'], [435, 'down'], [447, 'right'], [463, 'south'], [482, 'south'], [563, 'right'], [575, 'left'], [587, 'down'], [603, 'south'], [622, 'south'], [641, 'south'], [660, 'south'], [763, 'right'], [775, 'left'], [787, 'up'], [803, 'south'], [818, 'down'], [830, 'down'], [846, 'south'], [865, 'south'], [884, 'south'], [903, 'south'], [922, 'south'], [941, 'south'], [1044, 'right'], [1056, 'right'], [1068, 'right'], [1084, 'south'], [1103, 'south'], [1206, 'right'], [1218, 'left'], [1230, 'up'], [1246, 'south'], [1261, 'down'], [1277, 'south'], [1292, 'down'], [1308, 'south'], [1327, 'south'], [1408, 'right'], [1420, 'left'], [1432, 'up'], [1448, 'south'], [1467, 'south'], [1486, 'south'], [1505, 'south'], [1598, 'right'], [1610, 'right'], [1622, 'right'], [1634, 'down'], [1646, 'right'], [1658, 'down'], [1670, 'right'], [1686, 'south'], [1705, 'south'], [1808, 'right'], [1820, 'down'], [1836, 'south'], [1855, 'south'], [1936, 'right'], [1948, 'left'], [1960, 'up'], [1976, 'south'], [1995, 'south'], [2014, 'south'], [2033, 'south'], [2048, 'right'], [2060, 'right'], [2072, 'right'], [2084, 'right'], [2100, 'south'], [2119, 'south'], [2200, 'right'], [2212, 'right'], [2224, 'right'], [2236, 'down'], [2248, 'right'], [2264, 'south'], [2283, 'south'], [2386, 'right'], [2398, 'left'], [2414, 'south'], [2433, 'south'], [2452, 'south'], [2471, 'south'], [2486, 'right'], [2498, 'right'], [2510, 'right'], [2526, 'south'], [2545, 'south'], [2642, 'south'], [2661, 'south'], [2680, 'south'], [2699, 'south'], [2718, 'south'], [2737, 'south'], [2756, 'south'], [2775, 'south'], [2856, 'right'], [2868, 'right'], [2880, 'down'], [2892, 'right'], [2908, 'south'], [2927, 'south'], [3020, 'right'], [3032, 'right'], [3044, 'down'], [3056, 'right'], [3072, 'south'], [3091, 'south'], [3172, 'right'], [3184, 'left'], [3196, 'up'], [3212, 'south'], [3231, 'south'], [3246, 'down'], [3258, 'down'], [3274, 'south'], [3293, 'south'], [3430, 'right'], [3442, 'down'], [3454, 'down'], [3470, 'south'], [3489, 'south'], [3570, 'right'], [3582, 'left'], [3598, 'south'], [3617, 'south'], [3636, 'south'], [3739, 'right'], [3751, 'right'], [3763, 'down'], [3775, 'right'], [3787, 'down'], [3799, 'right'], [3815, 'south'], [3834, 'south'], [3927, 'right'], [3939, 'right'], [3951, 'down'], [3963, 'right'], [3979, 'south'], [3998, 'south'], [4095, 'south'], [4114, 'south'], [4129, 'down'], [4141, 'down'], [4157, 'south'], [4176, 'south'], [4269, 'right'], [4281, 'right'], [4293, 'down'], [4305, 'right'], [4321, 'south'], [4340, 'south'], [4443, 'right'], [4455, 'right'], [4467, 'right'], [4479, 'right'], [4491, 'right'], [4503, 'right'], [4519, 'south'], [4538, 'south'], [4631, 'right'], [4643, 'down'], [4655, 'down'], [4667, 'right'], [4683, 'south'], [4698, 'right'], [4714, 'south'], [4817, 'right'], [4829, 'left'], [4841, 'up'], [4857, 'south'], [4876, 'south'], [4891, 'down'], [4903, 'down'], [4919, 'south'], [4938, 'south'], [5019, 'right'], [5031, 'right'], [5043, 'right'], [5059, 'south'], [5078, 'south'], [5203, 'right'], [5215, 'left'], [5227, 'up'], [5243, 'south'], [5262, 'south'], [5277, 'down'], [5289, 'down'], [5305, 'south'], [5324, 'south'], [5417, 'right'], [5429, 'right'], [5441, 'right'], [5453, 'right'], [5465, 'right'], [5477, 'right'], [5489, 'right'], [5505, 'south'], [5524, 'south']],
     expect: [
-      { frame: 3000, state: { [P + 'cards']: (c) => c[0] >= 2 }, why: 'cards fulfilled' },
-      { frame: 9000, state: { [P + 'finished']: 1, [P + 'flow']: 2 }, why: 'the match ends, the results show' },
+      { frame: 9000, state: { [P + 'finished']: 1, [P + 'flow']: 2, [P + 'winners']: 1, [P + 'points']: (p) => p[0] >= 15 && p[0] > p[1] && p[0] - p[1] <= 5 },
+        why: 'the match ends, the results show, the person wins by a few points' },
     ],
-    shots: Array.from({ length: 24 }, (_, i) => 600 + i * 350),
+    shots: shotsAt('ending', 9000, [['turn 9', 1], ['last turn', 0.5], ['patron joined', 0.3], ['patron joined', 2], ['over', 0.5], ['over', 4],
+      ['over', 10]]),
     async build(play) {
-      let pts = -1;
       await step(play, 'to the end', async () => {
-        for (let n = 0; n < 200; n++) {
-          const s = await play.waitFor((x) => mine(x) || x[P + 'finished'] >= 1, { every: 4, limit: 3000, what: 'a turn or the end' });
-          if (s[P + 'finished'] >= 1) break;
-          if (s['cw.frame'] > 8700) throw new Error('the match did not end');
-          if (s[P + 'points'][0] !== pts) { pts = s[P + 'points'][0]; await play.mark(`points ${s[P + 'points'].slice(0, 2).join(':')}`); }
-          await quickTurn(play);
+        for (let i = 0; i < PLAN.length; i++) {
+          if (i === PLAN.length - 1) await play.mark('last turn');
+          else await play.mark(`turn ${i + 1}`);
+          await planTurn(play, i);
         }
+        await play.mark('patron joined');
+        await play.waitFor((x) => x[P + 'finished'] >= 1, { every: 4, limit: 1500, what: 'the end' });
         await play.mark('over');
       });
       await play.until(9000);
@@ -269,12 +297,12 @@ export const scenes = [
     { text: 'Welcome! Let\'s learn how to play.' },
     { text: 'You run a guild of gem cutters. Gather cut stones, fulfill commissions, and win the patrons over.' },
   ] },
-  { id: 'goal', clip: { capture: 'main', from: 2 }, lines: [
+  { id: 'goal', clip: { capture: 'main', from: fromMark('main', 'scene goal', 2) }, lines: [
     { text: 'The first guild to reach fifteen points ends the game, once the round is played out. The most points wins.', ring: 'helpCard' },
     { text: 'Points come from the cards you fulfill and from the patrons who join you.', ring: 'helpCard' },
     { text: 'This card shows the rules, and opens again from the pause menu.', ring: 'helpCard' },
   ] },
-  { id: 'table', clip: { capture: 'main', from: 942 }, lines: [
+  { id: 'table', clip: { capture: 'main', from: fromMark('main', 'scene table', 942, -2) }, lines: [
     { text: 'Here is the table. The tray on the left holds stacks of cut stones in five colors.', ring: 'tray' },
     { text: 'The number beside each stack says how many stones are left in it.', ring: 'tray' },
     { text: 'The golden topaz at the bottom is wild: it stands in for any color.', ring: 'topaz' },
@@ -283,37 +311,37 @@ export const scenes = [
     { text: 'The patrons wait along the far edge. Your mat and the computer\'s mat are on the right.', ring: [{ target: 'patrons', for: 2.4 }, { target: 'myMat', at: 2.6 }] },
     { text: 'A mat shows the guild\'s stones, and under them the bonuses from its cards.', ring: 'myMat' },
   ] },
-  { id: 'take3', clip: { capture: 'main', from: 3149, to: 4080 }, lines: [
+  { id: 'take3', clip: { capture: 'main', from: fromMark('main', 'scene take3', 3149, -2), to: fromMark('main', 'took three', 4080, 12) }, lines: [
     { text: 'On your turn, you do one thing. The bar along the bottom shows what each button does right now.', ring: [{ target: 'tray', for: 1.6 }, { target: 'prompt', at: 1.8 }] },
     { text: 'You can take three stones of different colors. Hop the cursor to a stack, and pick a stone from each of three.', ring: 'tray' },
     { text: 'Then the Take plaque lights, and picking it takes them. Back puts the last stone back, before that.', ring: [{ target: 'plaque', for: 3.0 }, { target: 'myMat', at: 3.2 }] },
   ] },
-  { id: 'cpu', clip: { capture: 'main', from: 4080 }, lines: [
+  { id: 'cpu', clip: { capture: 'main', from: fromMark('main', 'took three', 4080, 12) }, lines: [
     { text: 'Then the computer\'s guild takes its turn. Its stones and cards show on its own mat.', ring: 'cpuMat' },
   ] },
-  { id: 'take2', clip: { capture: 'main', from: 4652 }, lines: [
+  { id: 'take2', clip: { capture: 'main', from: fromMark('main', 'scene take2', 4652, -2) }, lines: [
     { text: 'Or take two stones of one color: pick the same stack twice, then Take.', ring: 'tray' },
-    { text: 'That works only on a stack that still holds four or more. After the opening turns here, none does.', ring: 'tray' },
+    { text: 'That works only on a stack that still holds four or more, like this one.', ring: 'tray' },
   ] },
-  { id: 'reserve', clip: { capture: 'main', from: 5307 }, lines: [
+  { id: 'reserve', clip: { capture: 'main', from: fromMark('main', 'scene reserve', 5219, -2) }, lines: [
     { text: 'Or set a card aside to fulfill later. Pick the card, then Set aside.', ring: 'cheapRow' },
     { text: 'You also get a topaz. A card set aside stays face up on your mat, and you can hold three.', ring: ['topaz', 'myMat'] },
     { text: 'You can hold ten stones at most. Past that, you choose which ones to hand back.', ring: 'myMat' },
   ] },
-  { id: 'buy', clip: { capture: 'main', from: 6440 }, lines: [
+  { id: 'buy', clip: { capture: 'main', from: fromMark('main', 'a card glows', 6332, -fr(T.buy.at[1])) }, lines: [
     { text: 'Or fulfill a commission: pay its price in stones, and take the card and its points.', ring: 'market' },
     { text: 'On your turn, the cards you can pay for right now glow from beneath. Pick one, then Fulfill.', ring: 'market' },
     { text: 'Every card you own is a bonus stone of its color for good. It pays part of every later card.', ring: 'myMat' },
   ] },
-  { id: 'patrons', clip: { capture: 'ending', from: 3300 }, lines: [
+  { id: 'patrons', clip: { capture: 'ending', from: fromMark('ending', 'patron joined', 5087, -fr(7.5)) }, lines: [
     { text: 'Patrons ask for bonuses, not stones. Once your cards meet what a patron asks, the patron joins you for three points.', ring: 'patrons' },
     { text: 'You don\'t spend a turn on it. It happens on its own at the end of your turn.', ring: 'patrons' },
   ] },
-  { id: 'ending', clip: { capture: 'ending', from: 4380 }, lines: [
+  { id: 'ending', clip: { capture: 'ending', from: fromMark('ending', 'patron joined', 5856, -fr(7.5) + fr(T.patrons.dur)) }, lines: [
     { text: 'When a guild reaches fifteen points, the round is played out to the end, so every guild has had the same number of turns.', ring: 'myMat' },
     { text: 'After that, the most points wins. On a tie, the guild with fewer cards wins.', ring: 'result' },
   ] },
-  { id: 'tips', clip: { capture: 'ending', from: 1600 }, lines: [
+  { id: 'tips', clip: { capture: 'ending', from: fromMark('ending', 'turn 9', 1518) }, lines: [
     { text: 'A couple of tips. Cheap cards early build your bonuses, and bonuses make later cards cheap.', ring: 'cheapRow' },
     { text: 'Set aside a card the computer needs before it can take it.', ring: 'cpuMat' },
     { text: 'And watch the patrons. A few cards of the right colors bring three points without spending a turn.', ring: 'patrons' },
