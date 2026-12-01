@@ -54,17 +54,21 @@ static void good_title(char *buf, size_t cap, int g) {
 }
 /* a long text as tooltip lines, cut after a clause or else at a space (the lines joined by a space give the text back);
  * tests/test_rules.c counts the lines the same way */
-static void long_line(bk_tip_text *t, const char *s) {
+static size_t next_cut(const char *s) {
   const size_t max = 108;
+  size_t n = strlen(s), cut = n;
+  if (n > max) {
+    cut = 0;
+    for (size_t i = 40; i < max; i++) /* after a clause's punctuation, where one ends in reach */
+      if ((s[i] == '.' || s[i] == ';' || s[i] == ':' || s[i] == ',' || s[i] == ')') && s[i + 1] == ' ') cut = i + 1;
+    if (cut == 0) { cut = max; while (cut > 0 && s[cut] != ' ') cut--; }
+    if (cut == 0) cut = max;
+  }
+  return cut;
+}
+static void long_line(bk_tip_text *t, const char *s) {
   while (*s) {
-    size_t n = strlen(s), cut = n;
-    if (n > max) {
-      cut = 0;
-      for (size_t i = 40; i < max; i++) /* after a clause's punctuation, where one ends in reach */
-        if ((s[i] == '.' || s[i] == ';' || s[i] == ':' || s[i] == ',' || s[i] == ')') && s[i + 1] == ' ') cut = i + 1;
-      if (cut == 0) { cut = max; while (cut > 0 && s[cut] != ' ') cut--; }
-      if (cut == 0) cut = max;
-    }
+    size_t cut = next_cut(s);
     bk_tip_line(t, "%.*s", (int)cut, s);
     s += cut;
     while (*s == ' ') s++;
@@ -89,19 +93,16 @@ static int target_of(const obj *o) {
   }
 }
 
-/* the test switch KITAMAE_TEST_RULE_DROP=<card name, lower case>: that card's rule words left out of its tooltip (the
- * rule-words check's control) */
-static bool rule_dropped(int card) {
-  const char *d = cw_test_env("KITAMAE_TEST_RULE_DROP");
-  if (!d || !d[0]) return false;
+/* a card's name in lower case: the rule check's item, and BK_TIP_DROP_RULE=<it> its control (bk_tip.h) */
+static const char *item_of(int card) {
+  static char buf[32];
   const char *n = KI_CTYPE_NAMES[KI_CARD[card].type];
-  for (size_t i = 0;; i++) {
-    char a = n[i], b = d[i];
-    if (a >= 'A' && a <= 'Z') a = (char)(a + 32);
-    if (a != b) return false;
-    if (!a) return true;
-  }
+  size_t i = 0;
+  for (; n[i] && i + 1 < sizeof buf; i++) buf[i] = (char)(n[i] >= 'A' && n[i] <= 'Z' ? n[i] + 32 : n[i]);
+  buf[i] = 0;
+  return buf;
 }
+static bool rule_dropped(int card) { return bk_tip_rule_dropped(item_of(card)); }
 /* a card's rule in words, from the rules' own numbers (ki_card_words, ki_patron_words): what it does, how it scores */
 static void card_rule_lines(int card, bk_tip_text *t) {
   char w[512], p[200];
@@ -461,32 +462,35 @@ static void regions(void) {
   }
 }
 
-/* the rule-words check (with BK_TIP_SWEEP): every card's tooltip, in a hand and on top of a pile, carries its whole rule
- * and its patron's scoring from the rules' words, not only its name (ki.tip_rules_missing; control
- * KITAMAE_TEST_RULE_DROP) */
-static int32_t RULES_CHECKED, RULES_MISSING, RULES_OK; /* ok: checked at least once, nothing missing */
-static bool has_words(const bk_tip_text *t, const char *w) {
-  char all[BK_TIP_LINES * 112 + 8];
-  all[0] = 0;
-  for (int i = 0; i < t->nlines; i++) {
-    size_t l = strlen(all);
-    snprintf(all + l, sizeof all - l, "%s%s", i ? " " : "", t->lines[i]);
+/* the rule-words check (bk_tip.h, run with BK_TIP_RULES=1): every card's tooltip, in a hand and on top of a pile, says its
+ * whole rule and its patron's scoring in the rules' own words and numbers (ki_card_words, ki_patron_words), every
+ * clause of it, not only its name. Fields bk.tip_rules, bk.tip_rules_missing, bk.tip_rules_ok; control
+ * BK_TIP_DROP_RULE=<a card's name> */
+static void expect_text(const bk_tip_text *t, const char *item, const char *w) {
+  if (!w[0]) { bk_tip_rule_expect(t, item, "(no rule words)"); return; }
+  char chunk[128];
+  while (*w) {
+    size_t n = next_cut(w);
+    snprintf(chunk, sizeof chunk, "%.*s", (int)n, w);
+    bk_tip_rule_expect(t, item, chunk);
+    w += n;
+    while (*w == ' ') w++;
   }
-  return w[0] && strstr(all, w) != NULL;
 }
 static void rules_check(void) {
   const ki_state *s = ki_game_state(KV.g);
-  int missing = 0;
+  bk_tip_rules_reset();
   for (int c = 0; c < KI_NCARD; c++) {
-    char w[512], p[200];
+    char w[512], p[200], pl[260];
     ki_card_words(c, w, sizeof w);
     ki_patron_words(c, p, sizeof p);
+    snprintf(pl, sizeof pl, "%s patron: %s", KI_PATRON_NAMES[KI_CARD[c].patron], p);
     obj o = { O_CHIP, c, 0, { 0, 0, 0, 0 } };
     bk_tip_text t;
     memset(&t, 0, sizeof t);
-    bool ok = describe_obj(&o, &t) && has_words(&t, w) && has_words(&t, p);
-    if (!ok && RULES_MISSING + missing < 4) cw_info("kitamae tips: card %d (%s) lacks its rule words", c, KI_CTYPE_NAMES[KI_CARD[c].type]);
-    missing += !ok;
+    describe_obj(&o, &t);
+    expect_text(&t, item_of(c), w);
+    expect_text(&t, item_of(c), pl);
   }
   for (int q = 0; q < s->players; q++) {
     int top = ki_discard_top(s, q);
@@ -496,17 +500,12 @@ static void rules_check(void) {
     obj o = { O_PILE, q, 0, { 0, 0, 0, 0 } };
     bk_tip_text t;
     memset(&t, 0, sizeof t);
-    missing += !(describe_obj(&o, &t) && has_words(&t, w));
+    describe_obj(&o, &t);
+    expect_text(&t, item_of(top), w);
   }
-  RULES_CHECKED++;
-  RULES_MISSING += missing;
-  RULES_OK = RULES_CHECKED > 0 && RULES_MISSING == 0;
 }
 
 void ki_tips_init(void) {
-  cw_debug_i32("ki.tip_rules_checked", &RULES_CHECKED);
-  cw_debug_i32("ki.tip_rules_missing", &RULES_MISSING);
-  cw_debug_i32("ki.tip_rules_ok", &RULES_OK);
   TIP = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .face_kinds = FACES });
 }
 
@@ -518,8 +517,7 @@ void ki_tips_frame(float dt, bool hide) {
     return;
   }
   regions();
-  const char *sw = cw_test_env("BK_TIP_SWEEP");
-  if (sw && sw[0] == '1') rules_check();
+  if (bk_tip_rules_on()) rules_check();
   int turn = bk_match_turn(KV.g->match);
   bool person = turn >= 0 && !ki_game_is_cpu(KV.g, turn);
   if (person) bk_tip_keepout(TIP, ki_hud_panel_rect(turn));

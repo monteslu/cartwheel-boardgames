@@ -215,25 +215,25 @@
     "frames": 600,
     "env": {
       "KITAMAE_SEED": "5",
-      "BK_TIP_SWEEP": "1"
+      "BK_TIP_RULES": "1"
     },
     "controlEnv": {
       "KITAMAE_SEED": "5",
-      "BK_TIP_SWEEP": "1",
-      "KITAMAE_TEST_RULE_DROP": "steward"
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "steward"
     },
     "hosts": [
       "romdev"
     ],
     "webgpu": true,
     "fields": [
-      "ki.tip_rules_ok",
-      "ki.tip_rules_checked",
-      "ki.tip_rules_missing"
+      "bk.tip_rules_ok",
+      "bk.tip_rules",
+      "bk.tip_rules_missing"
     ],
     "expect": {
-      "ki.tip_rules_ok": 1
+      "bk.tip_rules_ok": 1
     },
-    "note": "every card's tooltip (and the close look, which shows the same lines) carries the card's whole rule and its patron's scoring in words, from the rules' own words and numbers (ki_card_words, ki_patron_words), checked every frame for every card and every pile's top card. Control: the Steward's rule words left out must fail"
+    "note": "every card's tooltip (and the close look, which shows the same lines) says the card's whole rule and its patron's scoring in words, every clause of the rules' own words and numbers (ki_card_words, ki_patron_words), checked every frame for every card and every pile's top card through the kit's rules check (bk_tip_rule_expect). Control: the Steward's rule words left out must fail"
   }
 ]
