@@ -51,7 +51,7 @@ export const captures = {
     commandsAt: [[900, WATCH]],
     frames: 10330,
     // from scenario.mjs build (out/tutorial/kilowattcountry/main-built.json)
-    pad: [[171, 'up'], [207, 'up'], [279, 'down'], [315, 'down'], [761, 'south'], [1504, 'south'], [4517, 'left'], [4577, 'right'],
+    pad: [[171, 'up'], [207, 'up'], [279, 'down'], [315, 'down'], [761, 'south'], [1504, 'south'], [4517, 'left'], [4577, 'right'], [4649, 'south'], [5627, 'south'], [5789, 'south'], [6686, 'south'], [6818, 'south'], [7066, 'south'], [8268, 'south'], [9345, 'south'], [9506, 'south'], [9667, 'south'], [9993, 'south'], [10154, 'south'], [10315, 'south']],
       [4649, 'south'], [5627, 'south'], [5789, 'south'], [6686, 'south'], [6818, 'south'], [7066, 'south'], [8268, 'south'],
       [9345, 'south'], [9506, 'south'], [9667, 'south'], [9993, 'south'], [10154, 'south'], [10315, 'south']],
     expect: [
@@ -133,7 +133,7 @@ export const captures = {
     log: ['kc.round', 'kc.step', 'kc.phase', 'kc.over', 'kc.winner', 'kc.cities', 'kc.powered', 'kc.money', 'kc.games_done'],
     frames: 4500,
     pad: [],
-    expect: [{ frame: 2200, state: { 'kc.step': 2 } }, { frame: 3760, state: { 'kc.step': 3 } }, { frame: 4500, state: { 'kc.games_done': 1, 'kc.winner': 2 }, why: 'Rose wins' }],
+    expect: [{ frame: 2200, state: { 'kc.step': 2 } }, { frame: 3760, state: { 'kc.step': 3 } }, { frame: 4500, state: { 'kc.games_done': 1, 'kc.winner': 2, 'kc.cities': [6, 6, 10, 6], 'kc.money': [79, 15, 112, 74] }, why: 'Rose wins with ten cities' }],
     shots: [2200, 3700, 3760, 3800, 4200, 4280, 4330, 4400, 4490],
   },
 };

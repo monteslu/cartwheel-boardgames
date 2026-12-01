@@ -26,7 +26,7 @@ const SEED = '6271';
 
 // Each scene's length in seconds (timing.json from tools/tutorial/tts.mjs): the person's presses below are timed to the
 // narration with these, so a change to the narration means building the pad schedule again
-const NARR = { goal: 8.587, table: 19.228, take: 9.597, bolt: 24.587, lock: 8.037, moons: 4.6, hulk: 4.4 };
+const NARR = { goal: 8.587, table: 19.228, take: 9.597, bolt: 24.587, lock: 8.037, moons: 5.72, hulk: 6.99 };
 const sec = (base, s) => base + Math.round(s * 60);
 // the opening scenes play one stretch of the capture: goal, table, take and bolt follow on from frame 10
 const GOAL = 10, TABLE = sec(GOAL, NARR.goal), TAKE = sec(TABLE, NARR.table), BOLT = sec(TAKE, NARR.take), BUILD = sec(BOLT, NARR.bolt);
@@ -106,14 +106,17 @@ export const captures = {
       await play.mark('bolted');
       await buildTurns(play, { gap: 40, onLock: async (L0) => { await play.mark('scene lock'); await lock(play, sec(L0, 5.2)); await play.mark('locked'); } });
       // the flight: each card as it turns over; at each of Kite's choices it waits (slowly) and takes the offer
-      let flips = 0, moon = 0;
+      let flips = 0, moon = 0, flipAt = 0;
       for (let n = 0; n < 40; n++) {
         const s = await play.waitFor((x) => (mine(x) && x['bh.phase'] === 4) || x['bh.flips'] > flips || x['bh.round'] >= 1, { every: 2, limit: 12000, what: 'a card, a choice or the payday' });
         if (s['bh.round'] >= 1) break;
-        if (s['bh.flips'] > flips) { flips = s['bh.flips']; await play.mark(`flip ${flips}`); continue; }
+        if (s['bh.flips'] > flips) { flips = s['bh.flips']; flipAt = s['cw.frame']; await play.mark(`flip ${flips}`); continue; }
         await play.mark(`choice ask ${s['bh.ask']} flip ${flips}`);
-        const wait = s['bh.ask'] === 5 && !moon++ ? NARR.moons : s['bh.ask'] === 3 ? NARR.hulk : 1.5; // BH_ASK_MOON, BH_ASK_TAKE
-        await play.tapAt(sec(s['cw.frame'], wait), 'south');
+        // the moons clip runs from its card's flip to just before the press, and the hulk clip to a second after it: both
+        // presses are timed from the flip so each clip lasts as long as its line (a clip shorter than its line freezes)
+        const ask = s['bh.ask'];
+        const at = ask === 5 && !moon++ ? sec(flipAt, NARR.moons + 0.45) : ask === 3 ? sec(flipAt, NARR.hulk - 0.9) : sec(s['cw.frame'], 1.5); // BH_ASK_MOON, BH_ASK_TAKE
+        await play.tapAt(Math.max(at, s['cw.frame'] + 20), 'south');
         await play.mark(`chose ${s['bh.ask']}`);
       }
       await play.waitFor((x) => x['bh.paydays'] >= 1, { every: 2, limit: 12000, what: 'the payday' });
