@@ -304,6 +304,10 @@ void fc_tips_draw(const fc_tipview *v, float dt, bool covered) {
   if (v->info.w > 0) bk_tip_keepout(TIP, v->info);
   if (v->prompt.w > 0) bk_tip_keepout(TIP, v->prompt);
   if (person && v->seat_bar[me].w > 0) bk_tip_keepout(TIP, v->seat_bar[me]);
+  if (person) { /* the person's own mat: their stones and cards */
+    t3_vec3 m = gm_mat_pos(st->players, me);
+    bk_tip_keepout(TIP, flat(m, GM_MAT_W * gm_mat_scale(st->players, me) * 0.5f, gm_mat_h(st->players, me) * 0.5f));
+  }
   (void)sz;
   bk_tip_draw(TIP, v->g->sel, person ? me : -1, dt);
 }
