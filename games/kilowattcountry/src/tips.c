@@ -53,15 +53,21 @@ static int owner_of(const kc_state *s, int plant, int *k) {
 }
 static int mover(void) { return G->over || G->turn < 0 ? -1 : G->turn; }
 
+/* a plant's rule check item ("plant 13"), the name BK_TIP_DROP_RULE takes */
+static const char *plant_item(int plant) {
+  static char buf[32];
+  snprintf(buf, sizeof buf, "plant %d", kc_plants[plant].number);
+  return buf;
+}
 static void plant_words(const kc_state *s, int plant, bk_tip_text *t) {
   const kc_plant_def *d = &kc_plants[plant];
   t->kind = "plant";
   bk_tip_title(t, "Plant %d", d->number);
-  const char *drop = cw_test_env("KILOWATTCOUNTRY_TEST_RULE_WORDS"); /* drop: the first plant's rule left out (the check's control) */
-  if (drop && !strcmp(drop, "drop") && plant == 0) (void)0;
+  bool drop = bk_tip_rule_dropped(plant_item(plant)); /* BK_TIP_DROP_RULE=plant <n>: its rule left out (the check's control) */
+  if (drop) (void)0;
   else if (d->kind == KC_K_GREEN) bk_tip_line(t, "Wind and sun: needs no fuel");
   else bk_tip_line(t, "Burns %d %s a round, stores up to %d", d->need, kc_kind_name(d->kind), d->need * 2);
-  if (!(drop && !strcmp(drop, "drop") && plant == 0)) bk_tip_line(t, "Lights %d %s", d->cities, d->cities == 1 ? "city" : "cities");
+  if (!drop) bk_tip_line(t, "Lights %d %s", d->cities, d->cities == 1 ? "city" : "cities");
   int k = 0, o = owner_of(s, plant, &k);
   if (s->loc[plant] == KC_L_MARKET) {
     int slot = 0;
@@ -227,17 +233,11 @@ static bool describe(int thing, bk_tip_text *t, void *user) {
   return true;
 }
 
-/* the rule words check (kc.rule_words_missing): every plant says in words what it burns (kind and number) and how many
- * cities it lights, from kc_plants (the table the rules read). Counts the plants that do not. */
-static int32_t rule_missing = -1;
-static bool tip_has(const bk_tip_text *t, const char *needle) {
-  if (strstr(t->title, needle)) return true;
-  for (int i = 0; i < t->nlines; i++)
-    if (strstr(t->lines[i], needle)) return true;
-  return false;
-}
-static int rule_words_check(const kc_state *s) {
-  int miss = 0;
+/* the rule words check (bk_tip.h, run with BK_TIP_RULES=1): every plant says in words what it burns (kind and number)
+ * and how many cities it lights, from kc_plants (the table the rules read). Fields bk.tip_rules, bk.tip_rules_missing,
+ * bk.tip_rules_ok; control BK_TIP_DROP_RULE=plant <n> */
+static void rule_words_check(const kc_state *s) {
+  bk_tip_rules_reset();
   char a[96], b[64];
   for (int p = 0; p < KC_NPLANT; p++) {
     const kc_plant_def *d = &kc_plants[p];
@@ -247,14 +247,13 @@ static int rule_words_check(const kc_state *s) {
     if (d->kind == KC_K_GREEN) snprintf(a, sizeof a, "needs no fuel");
     else snprintf(a, sizeof a, "Burns %d %s", d->need, kc_kind_name(d->kind));
     snprintf(b, sizeof b, "Lights %d %s", d->cities, d->cities == 1 ? "city" : "cities");
-    miss += !tip_has(&t, a) || !tip_has(&t, b);
+    bk_tip_rule_expect(&t, plant_item(p), a);
+    bk_tip_rule_expect(&t, plant_item(p), b);
   }
-  return miss;
 }
 
 void tips_init(void) {
   TIP = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = TIP_KINDS, .face_kinds = TIP_FACES });
-  cw_debug_i32("kc.rule_words_missing", &rule_missing);
 }
 
 static cw_rect proj(t3_vec3 c, float hx, float hz) {
@@ -269,7 +268,7 @@ static cw_rect irect(const int32_t *r) { return cw_rect_make((float)r[0], (float
 
 void tips_draw(const kg_game *g, float dt) {
   G = g;
-  if (g->match && !g->setup) rule_missing = rule_words_check(&g->shown);
+  if (bk_tip_rules_on() && g->match && !g->setup) rule_words_check(&g->shown);
   if (g->setup || !g->match || g->over || g->help) {
     bk_tip_hide(TIP, dt);
     return;

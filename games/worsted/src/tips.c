@@ -61,12 +61,17 @@ static int shown_seat(void) { /* whose board and hand the right column shows */
 static bk_move move_on(int target) { return target >= 0 && target < LY_TARGETS ? WV.g->tmove[target] : BK_MOVE_NONE; }
 
 /* ── the words of each table thing ── */
+/* a tile's rule check item: its industry and level ("mill 1"), the name BK_TIP_DROP_RULE takes */
+static const char *tile_item(int ind, int lv) {
+  static char buf[48];
+  snprintf(buf, sizeof buf, "%s %d", IND_LOW[ind], lv + 1);
+  return buf;
+}
 /* a tile's rule in words, every number from WO_TILES (the table the rules read): what it costs, what it scores once
- * flipped and what flips it. The test switch WORSTED_TEST_RULE_WORDS=drop leaves the level 1 mill's out (the rule
- * words check's control). */
+ * flipped and what flips it. BK_TIP_DROP_RULE=<industry level> (bk_tip.h) leaves that tile's out (the rule words
+ * check's control). */
 static void def_lines(bk_tip_text *t, int ind, int lv) {
-  const char *drop = cw_test_env("WORSTED_TEST_RULE_WORDS");
-  if (drop && !strcmp(drop, "drop") && ind == WO_MILL && lv == 0) return;
+  if (bk_tip_rule_dropped(tile_item(ind, lv))) return;
   const wo_tile_def *d = &WO_TILES[ind][lv];
   char need[48] = "";
   if (d->coal || d->iron) snprintf(need, sizeof need, " plus %d coal and %d iron", d->coal, d->iron);
@@ -305,49 +310,53 @@ static bool describe(int thing, bk_tip_text *t, void *user) {
   return true;
 }
 
-/* the rule words check (wo.rule_words_missing): every tile of every industry and level says its rule in words, with
- * the numbers the rules read (cost, coal, iron, points, income, link points, and its beer, cubes or barrels); every
- * market tile names what it buys; every card says what it builds. Counts the items whose words lack them. */
-static int32_t rule_missing;
-static bool has(const bk_tip_text *t, const char *needle) {
-  if (strstr(t->title, needle)) return true;
-  for (int i = 0; i < t->nlines; i++)
-    if (strstr(t->lines[i], needle)) return true;
-  return false;
-}
-static int rule_words_check(const wo_state *s) {
-  int miss = 0;
+/* the rule words check (bk_tip.h, run with BK_TIP_RULES=1): every tile of every industry and level says its rule in words,
+ * with the numbers the rules read (cost, coal, iron, points, income, link points, and its beer, cubes or barrels); every
+ * market tile names what it buys and what its barrel pays; every card says what it builds. Fields bk.tip_rules,
+ * bk.tip_rules_missing, bk.tip_rules_ok; control BK_TIP_DROP_RULE=<industry level> ("mill 1") */
+static void rule_words_check(const wo_state *s) {
+  bk_tip_rules_reset();
   char w[96];
   for (int ind = 0; ind < WO_NIND; ind++)
     for (int lv = 0; lv < WO_LEVELS[ind]; lv++) {
       const wo_tile_def *d = &WO_TILES[ind][lv];
+      const char *item = tile_item(ind, lv);
       bk_tip_text t;
       memset(&t, 0, sizeof t);
       def_lines(&t, ind, lv);
-      bool ok = true;
-      snprintf(w, sizeof w, "Costs %d", d->cost), ok &= has(&t, w);
-      if (d->coal || d->iron) snprintf(w, sizeof w, "%d coal and %d iron", d->coal, d->iron), ok &= has(&t, w);
-      snprintf(w, sizeof w, "%d points, %+d income, %d link", d->vp, d->income, d->link), ok &= has(&t, w);
-      if (ind == WO_COAL || ind == WO_IRON) snprintf(w, sizeof w, "Comes with %d", d->cubes);
+      if (d->coal || d->iron) snprintf(w, sizeof w, "Costs %d plus %d coal and %d iron", d->cost, d->coal, d->iron);
+      else snprintf(w, sizeof w, "Costs %d", d->cost);
+      bk_tip_rule_expect(&t, item, w);
+      snprintf(w, sizeof w, "%d points, %+d income, %d link", d->vp, d->income, d->link);
+      bk_tip_rule_expect(&t, item, w);
+      if (ind == WO_COAL || ind == WO_IRON) snprintf(w, sizeof w, "Comes with %d %s", d->cubes, ind == WO_COAL ? "coal" : "iron");
       else if (ind == WO_BREW) snprintf(w, sizeof w, "Brews 1 barrel");
       else snprintf(w, sizeof w, "takes %d beer", d->beer);
-      ok &= has(&t, w);
-      miss += !ok;
+      bk_tip_rule_expect(&t, item, w);
     }
-  for (int m = WO_MT_MILL; m < WO_NMT; m++) miss += !BUYS[m][0];
+  for (int m = 0; m < WO_NMSLOT; m++) {
+    if (s->mtile[m] <= WO_MT_BLANK) continue;
+    bk_tip_text t;
+    memset(&t, 0, sizeof t);
+    market_words(s, m, &t);
+    snprintf(w, sizeof w, "buys %s", BUYS[s->mtile[m]]);
+    bk_tip_rule_expect(&t, "market", w);
+    static const char *const PAYS[4] = { "5 money", "a free develop", "%d points", "2 income" };
+    const wo_place_def *pd = &WO_PLACES[WO_MSLOT_PLACE[m]];
+    char bon[48];
+    snprintf(bon, sizeof bon, PAYS[pd->bonus], pd->bonus_n);
+    bk_tip_rule_expect(&t, "market", bon);
+  }
   for (int c = 0; c < WO_NCARD; c++) {
     bk_tip_text t;
     memset(&t, 0, sizeof t);
     card_words(s, c, &t);
-    miss += !has(&t, "Builds");
+    bk_tip_rule_expect(&t, "card", "Builds");
   }
-  return miss;
 }
 
 void wo_tips_init(void) {
   TIP = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = TIP_KINDS, .face_kinds = TIP_FACES });
-  rule_missing = -1;
-  cw_debug_i32("wo.rule_words_missing", &rule_missing);
 }
 
 /* a table rectangle (centre, half sizes along x and z, tilted about x by tilt) projected to the canvas */
@@ -363,7 +372,7 @@ static cw_rect proj(t3_vec3 c, float hx, float hz, float tilt) {
 }
 
 void wo_tips_draw(float dt, bool covered) {
-  if (WV.g->match) rule_missing = rule_words_check(wo_game_state(WV.g));
+  if (bk_tip_rules_on() && WV.g->match) rule_words_check(wo_game_state(WV.g));
   if (covered || !WV.g->match || bk_match_over(WV.g->match)) {
     bk_tip_hide(TIP, dt);
     return;

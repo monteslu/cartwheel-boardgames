@@ -110,22 +110,26 @@
     "app": "kilowattcountry_auto",
     "frames": 300,
     "env": {
-      "KILOWATTCOUNTRY_SEED": "5"
+      "KILOWATTCOUNTRY_SEED": "5",
+      "BK_TIP_RULES": "1"
     },
     "controlEnv": {
       "KILOWATTCOUNTRY_SEED": "5",
-      "KILOWATTCOUNTRY_TEST_RULE_WORDS": "drop"
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "plant 3"
     },
     "hosts": [
       "romdev"
     ],
     "webgpu": true,
     "fields": [
-      "kc.rule_words_missing"
+      "bk.tip_rules_ok",
+      "bk.tip_rules",
+      "bk.tip_rules_missing"
     ],
     "expect": {
-      "kc.rule_words_missing": 0
+      "bk.tip_rules_ok": 1
     },
-    "note": "every plant says in its tooltip and close look what it burns (kind and number) and how many cities it lights, from the plant table the rules read. Control: the first plant rule left out must fail"
+    "note": "every plant says in its tooltip and close look what it burns (kind and number) and how many cities it lights, from the plant table the rules read, through the kit's rules check (bk_tip_rule_expect). Control: plant 3's rule left out must fail"
   }
 ]

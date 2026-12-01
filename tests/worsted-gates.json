@@ -214,22 +214,26 @@
     "app": "worsted_auto",
     "frames": 300,
     "env": {
-      "WORSTED_SEED": "5"
+      "WORSTED_SEED": "5",
+      "BK_TIP_RULES": "1"
     },
     "controlEnv": {
       "WORSTED_SEED": "5",
-      "WORSTED_TEST_RULE_WORDS": "drop"
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "mill 1"
     },
     "hosts": [
       "romdev"
     ],
     "webgpu": true,
     "fields": [
-      "wo.rule_words_missing"
+      "bk.tip_rules_ok",
+      "bk.tip_rules",
+      "bk.tip_rules_missing"
     ],
     "expect": {
-      "wo.rule_words_missing": 0
+      "bk.tip_rules_ok": 1
     },
-    "note": "every industry tile of every level says its rule in its tooltip and close look in words, with the numbers the rules read (cost, coal, iron, points, income, link points, beer, cubes or barrels); every market tile names what it buys and every card what it builds. Control: the level 1 mill rule left out must fail"
+    "note": "every industry tile of every level says its rule in its tooltip and close look in words, with the numbers the rules read (cost, coal, iron, points, income, link points, beer, cubes or barrels); every market tile names what it buys and every card what it builds, through the kit's rules check (bk_tip_rule_expect). Control: the level 1 mill rule left out must fail"
   }
 ]
