@@ -458,7 +458,7 @@ void bw_tile_lines(const bw_tile_def *d, char lines[4][96]) {
     snprintf(lines[1], 96, "Draws %d power; one robot per running bottler", d->power);
     break;
   case BW_DESK:
-    snprintf(lines[0], 96, "Needs %d fewer crew, bottles %d more", d->crew, d->bottle);
+    snprintf(lines[0], 96, "Needs %d fewer crew, bottles %d more batch%s", d->crew, d->bottle, d->bottle == 1 ? "" : "es");
     snprintf(lines[1], 96, "Draws %d power; goes in the desk bay", d->power);
     break;
   default: snprintf(lines[0], 96, "Saves %d power every shift", d->power); snprintf(lines[1], 96, "Goes in the saver bay"); break;
