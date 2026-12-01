@@ -225,14 +225,15 @@ static void say_seat(const sv_state *s, int p, int field, bk_tip_text *t) {
 /* the rules check (BK_TIP_RULES=1): power actions, boons, round tiles, paths, town tiles and folks say their rules
  * with every number from the tables the rules read (SV_POWER_GAIN, SV_BOON, SV_ROUND_TILE, SV_PATH_*, SV_TOWN_GIFT,
  * SV_FOLK) */
-static void expect_gain(const bk_tip_text *t, const char *item, const sv_gain *g) {
-  char need[48];
-  if (g->vp) snprintf(need, sizeof need, "%d point", g->vp), bk_tip_rule_expect(t, item, need);
-  if (g->coins) snprintf(need, sizeof need, "%d coin", g->coins), bk_tip_rule_expect(t, item, need);
-  if (g->workers) snprintf(need, sizeof need, "%d worker", g->workers), bk_tip_rule_expect(t, item, need);
-  if (g->sages) snprintf(need, sizeof need, "%d sage", g->sages), bk_tip_rule_expect(t, item, need);
-  if (g->power) snprintf(need, sizeof need, "%d power", g->power), bk_tip_rule_expect(t, item, need);
-  if (g->steps) snprintf(need, sizeof need, "%d free reshaping step", g->steps), bk_tip_rule_expect(t, item, need);
+/* (pre: a word the rule's own line holds, so a title that names the same numbers cannot stand in for it) */
+static void expect_gain(const bk_tip_text *t, const char *item, const sv_gain *g, const char *pre) {
+  char need[64];
+  if (g->vp) snprintf(need, sizeof need, "%s %d point", pre, g->vp), bk_tip_rule_expect(t, item, need);
+  if (g->coins) snprintf(need, sizeof need, "%s %d coin", pre, g->coins), bk_tip_rule_expect(t, item, need);
+  if (g->workers) snprintf(need, sizeof need, "%s %d worker", pre, g->workers), bk_tip_rule_expect(t, item, need);
+  if (g->sages) snprintf(need, sizeof need, "%s %d sage", pre, g->sages), bk_tip_rule_expect(t, item, need);
+  if (g->power) snprintf(need, sizeof need, "%s %d power", pre, g->power), bk_tip_rule_expect(t, item, need);
+  if (g->steps) snprintf(need, sizeof need, "%s %d free reshaping step", pre, g->steps), bk_tip_rule_expect(t, item, need);
 }
 static void rules_check(const sv_state *s) {
   bk_tip_rules_reset();
@@ -242,7 +243,7 @@ static void rules_check(const sv_state *s) {
     memset(&t, 0, sizeof t);
     say_power(s, a, &t);
     snprintf(item, sizeof item, "power%d", a);
-    expect_gain(&t, item, &SV_POWER_GAIN[a]);
+    expect_gain(&t, item, &SV_POWER_GAIN[a], "gives");
     snprintf(need, sizeof need, "costs %d power", SV_POWER_COST[a] - (turn_seat() >= 0 && s->p[turn_seat()].folk == SV_F_KILNFOLK));
     bk_tip_rule_expect(&t, item, need);
   }
@@ -251,7 +252,7 @@ static void rules_check(const sv_state *s) {
     memset(&t, 0, sizeof t);
     say_boon(s, b, &t);
     snprintf(item, sizeof item, "boon%d", b);
-    expect_gain(&t, item, &bd->income);
+    expect_gain(&t, item, &bd->income, "each round");
     if (bd->free_step) bk_tip_rule_expect(&t, item, "free reshaping step once a round");
     if (bd->pass_vp) snprintf(need, sizeof need, "passing %d point %s", bd->pass_vp, SV_BUILD_NAMES[bd->pass_build]), bk_tip_rule_expect(&t, item, need);
     if (bd->ship) snprintf(need, sizeof need, "shipping %d higher", bd->ship), bk_tip_rule_expect(&t, item, need);
@@ -276,7 +277,7 @@ static void rules_check(const sv_state *s) {
     memset(&t, 0, sizeof t);
     say_choice(s, 0, sv_mv(SV_MV_TOWN, a, 0), &t);
     snprintf(item, sizeof item, "town%d", a);
-    expect_gain(&t, item, &SV_TOWN_GIFT[a]);
+    expect_gain(&t, item, &SV_TOWN_GIFT[a], "town");
   }
   for (int f = 0; f < SV_FOLKS; f++) {
     memset(&t, 0, sizeof t);

@@ -63,7 +63,6 @@ async function run(gpu) {
     await h.step(60);
     let s = await g();
     check(s.phase === 1 && s.turn === 0, `${gpu}: a match of two people is in play, Ivory to move (phase ${s.phase}, turn ${s.turn})`);
-    await tipHover(h, check, `${gpu}: the Ebony panel`, 0.84, 0.09);
     const enter = async (how, kind) => {
       await h.command(`setup ${kind === PASS ? 'pass' : 'moves'}`);
       await h.step(10);
@@ -86,6 +85,8 @@ async function run(gpu) {
         check(r.ok, `${gpu} ${how}: ${KINDS[kind]} (kinds ${r.before} -> ${r.after}) ${r.why}`);
         if (kind === CLIMB) await h.shot(join(OUT, `${gpu}-${how}-climb.png`));
       }
+    /* the tooltip: the pointer resting on the Ebony panel (the setup positions close the how-to card) */
+    await tipHover(h, check, `${gpu}: the Ebony panel`, 0.84, 0.09);
     /* the control: a step, checked as a climb */
     const r = await enter('pad', STEP);
     check(r.ok, `${gpu}: the control's move was a step (kinds ${r.before} -> ${r.after})`);
