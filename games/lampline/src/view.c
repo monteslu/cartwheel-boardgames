@@ -358,7 +358,7 @@ static cw_node make_pile(cw_node parent, const char *name, int face, t3_vec3 at,
   return g;
 }
 static void pile_height(cw_node pile, cw_node top, t3_vec3 at, int cards) {
-  float h = 0.02f + 0.012f * (float)cards;
+  float h = 0.02f + 0.006f * (float)cards; /* a full deck stays low: a tall one stood over the market's fifth card */
   cw_node3d_set_scale(pile, v3(1, h, 1));
   cw_node3d_set_position(top, v3(at.x, h + 0.012f, at.z));
   show(pile, cards > 0), show(top, cards > 0);
@@ -939,6 +939,10 @@ static void hud_seats(const tg_game *g, float u0) {
 }
 
 /* city names under each city: dark ink with a pale halo on the light map */
+/* the city labels as drawn this frame (the banner keeps off them) and how many the last banner drawn covered */
+static cw_rect LABELS[LL_MAX_CITY];
+static int NLABELS;
+static int32_t BANNER_HITS, BANNER_SHOWN;
 static void hud_labels(const tg_game *g, float u) {
   int t = tg_cursor(g), hot = -1;
   if (t >= 0 && t < g->ntargets && !tg_busy(g)) {
@@ -947,7 +951,9 @@ static void hud_labels(const tg_game *g, float u) {
   for (int i = 0; i < LL_MAP->ncity; i++) {
     cw_vec2 p = view_to_screen(v3(LL_MAP->city[i].x, LY_BOARD_Y, LL_MAP->city[i].z + 0.26f));
     bool big = i == hot;
-    text(LL_MAP->city[i].name, p.x, p.y, (big ? 18 : 15) * u, big ? hexc(0x7a2a10, 1) : INK, CW_ALIGN_CENTER);
+    float fs = (big ? 18 : 15) * u, lw = text_w(LL_MAP->city[i].name, fs);
+    text(LL_MAP->city[i].name, p.x, p.y, fs, big ? hexc(0x7a2a10, 1) : INK, CW_ALIGN_CENTER);
+    if (NLABELS < LL_MAX_CITY) LABELS[NLABELS++] = (cw_rect){ p.x - lw * 0.5f, p.y, lw, fs * 1.2f };
   }
   /* the wing's words */
   cw_vec2 d = view_to_screen(v3(ly_deck().x, 0.1f, ly_deck().z + LY_CARD_H * 0.5f + 0.05f));
@@ -1229,6 +1235,13 @@ void view_hud(const tg_game *g, float dt) {
   cw_vec2 sz = cw_r2d_canvas_size();
   float u = sz.y / 720.0f;
   memset(&LL_TIPGEO, 0, sizeof LL_TIPGEO); /* what the HUD draws this frame (tips.c) */
+  NLABELS = 0;
+  static bool dbg;
+  if (!dbg) { /* the banner check: frames a banner showed, and the city names the last one covered */
+    dbg = true;
+    cw_debug_i32("lampline.banner_frames", &BANNER_SHOWN);
+    cw_debug_i32("lampline.banner_hits", &BANNER_HITS);
+  }
   if (g->mode == UI_SETUP) {
     hud_setup(g, u);
     hud_plates(g, u);
@@ -1244,9 +1257,21 @@ void view_hud(const tg_game *g, float dt) {
     }
     if (V.banner[0] && V.banner_t < 3.2f && !g->over) {
       float a = clampf(V.banner_t * 3, 0, 1) * clampf((3.2f - V.banner_t) * 2, 0, 1);
-      float w = text_w(V.banner, 20 * u) + 50 * u;
-      dark_panel(sz.x * 0.5f - 40 * u - w * 0.5f, 96 * u, w, 38 * u, a);
-      text(V.banner, sz.x * 0.5f - 40 * u, 103 * u, 20 * u, with_a(hexc(V.banner_rgba >> 8, 1), a), CW_ALIGN_CENTER);
+      float w = text_w(V.banner, 20 * u) + 50 * u, h = 38 * u, bx = sz.x * 0.5f - 40 * u - w * 0.5f, by = 96 * u;
+      /* under the turn's panel, but never over a city's name: when the map's top labels leave no room it rises over the
+       * panel's second line instead (the banner is the newer news) */
+      float top = 1e9f;
+      for (int i = 0; i < NLABELS; i++)
+        if (LABELS[i].x < bx + w && LABELS[i].x + LABELS[i].w > bx && LABELS[i].y < top) top = LABELS[i].y;
+      static int old = -1; /* LAMPLINE_TEST_BANNER_OLD=1: the fixed place it had (the banner check's control) */
+      if (old < 0 && V.banner_t > 0.1f) old = cw_test_env("LAMPLINE_TEST_BANNER_OLD") != NULL;
+      if (old != 1 && by + h > top - 3 * u) by = fmaxf(30 * u, top - 3 * u - h);
+      dark_panel(bx, by, w, h, a);
+      text(V.banner, sz.x * 0.5f - 40 * u, by + 7 * u, 20 * u, with_a(hexc(V.banner_rgba >> 8, 1), a), CW_ALIGN_CENTER);
+      BANNER_SHOWN++;
+      BANNER_HITS = 0;
+      for (int i = 0; i < NLABELS; i++)
+        BANNER_HITS += LABELS[i].x < bx + w && LABELS[i].x + LABELS[i].w > bx && LABELS[i].y < by + h && LABELS[i].y + LABELS[i].h > by;
     }
     if (g->over) hud_end(g, u);
   }
