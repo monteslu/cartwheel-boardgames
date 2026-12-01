@@ -204,6 +204,41 @@ void as_gb_dome(as_gb *b, t3_vec3 c, float r, float h, int seg, uint32_t rgb) {
   }
 }
 
+static float attr_get(const t3_attribute *a, int i, int k) {
+  if (a->type == T3_FLOAT32) return ((const float *)a->array)[i * a->item_size + k];
+  if (a->type == T3_UINT16) {
+    float v = (float)((const uint16_t *)a->array)[i * a->item_size + k];
+    return a->normalized ? v / 65535.0f : v;
+  }
+  CW_FATAL("as_gb_append: an attribute of type %d", (int)a->type);
+  return 0;
+}
+void as_gb_append(as_gb *b, const t3_geometry *g) {
+  const t3_attribute *ix = g->index;
+  as_gb_append_range(b, g, 0, ix ? ix->count : g->attributes[T3_ATTR_POSITION]->count);
+}
+void as_gb_append_range(as_gb *b, const t3_geometry *g, int start, int count) {
+  const t3_attribute *p = g->attributes[T3_ATTR_POSITION], *n = g->attributes[T3_ATTR_NORMAL], *c = g->attributes[T3_ATTR_COLOR];
+  if (!p || !n || !c) CW_FATAL("as_gb_append: a mesh without positions, normals or vertex colours");
+  if (p->item_size != 3 || n->item_size != 3 || c->item_size < 3) CW_FATAL("as_gb_append: unexpected attribute sizes");
+  const t3_attribute *ix = g->index;
+  int total = ix ? ix->count : p->count;
+  if (start < 0 || count < 0 || start + count > total) CW_FATAL("as_gb_append: indices %d..%d of %d", start, start + count, total);
+  int ni = count;
+  grow(b, p->count, ni);
+  uint32_t base = (uint32_t)b->nv;
+  for (int i = 0; i < p->count; i++) {
+    float *P = b->pos + 3 * b->nv, *N = b->nor + 3 * b->nv, *C = b->col + 3 * b->nv;
+    for (int k = 0; k < 3; k++) P[k] = attr_get(p, i, k), N[k] = attr_get(n, i, k), C[k] = attr_get(c, i, k);
+    b->nv++;
+  }
+  for (int j = 0; j < ni; j++) {
+    int i = start + j;
+    uint32_t v = !ix ? (uint32_t)i : ix->type == T3_UINT16 ? ((const uint16_t *)ix->array)[i] : ((const uint32_t *)ix->array)[i];
+    b->idx[b->ni++] = base + v;
+  }
+}
+
 t3_geometry *as_gb_geometry(as_gb *b) {
   if (b->nv == 0) CW_FATAL("as_gb: an empty geometry");
   t3_geometry *g = t3_geometry_new();

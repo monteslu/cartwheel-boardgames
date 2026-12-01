@@ -8,10 +8,14 @@ The two-player game follows the original's official two-player rules from its ru
 between the two players, built by whichever player holds its marker that round, which may sell a card only when it can
 play none (summary: https://rules.dized.com/7-wonders/rule/two-player-game/2-player-game-overview).
 
-Code, rules and art: this repository (MIT, see LICENSE). The card faces, icons, wonders, coins and table are drawn
-and built by code in games/ashlar/src, and every sound is synthesised at load by games/ashlar/src/sound.c (no audio
+Code, rules and art: this repository (MIT, see LICENSE). The card faces, icons, coins and table are drawn and built
+by code in games/ashlar/src, and every sound is synthesised at load by games/ashlar/src/sound.c (no audio
 files). The launcher art is made from the game's own frames by games/ashlar/tools/make-art.sh. No third-party art or
 audio is shipped.
+
+The wonders (seven city-states, three stages each) are our own models, made in Blender for this game and part of this
+repository under its MIT licence: the source is games/ashlar/models/wonders.blend and the game draws the export
+games/ashlar/assets/models/wonders.glb. No third-party models are used.
 
 Font in the game: Fira Sans, the engine's built-in sans (cartwheel-engine), SIL Open Font License 1.1.
 

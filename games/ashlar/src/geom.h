@@ -30,6 +30,10 @@ void as_gb_ring(as_gb *b, t3_vec3 c, float r0, float r1, int sides, float rot, f
 void as_gb_gable(as_gb *b, t3_vec3 c, float hx, float hz, float y0, float y1, float yaw, uint32_t rgb);
 /* a dome: a squashed half sphere */
 void as_gb_dome(as_gb *b, t3_vec3 c, float r, float h, int seg, uint32_t rgb);
+/* append a loaded mesh's triangles (positions, normals, vertex colours; indexed or not) to the current group */
+void as_gb_append(as_gb *b, const t3_geometry *g);
+/* the same for count indices (or vertices, unindexed) from start: one group of a multi-material mesh */
+void as_gb_append_range(as_gb *b, const t3_geometry *g, int start, int count);
 t3_geometry *as_gb_geometry(as_gb *b);
 
 uint32_t as_shade(uint32_t rgb, float k);           /* brighter (k > 1) or darker */

@@ -3,11 +3,13 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/debug.h"
+#include "cartwheel/pick3d.h"
 #include "cartwheel/render3d.h"
 #include "geom.h"
 #include "icons.h"
@@ -78,6 +80,28 @@ uint32_t as_city_rgb(int p) {
 }
 
 static t3_vec3 v3(float x, float y, float z) { return (t3_vec3){ x, y, z }; }
+
+/* the plan of the stages still to raise: a faint blueprint haze in one pale blue (no stone, brick or bronze is that
+ * colour, so the plan shows over a stage of its own stone too, and never reads as built), faint (blending is in linear
+ * light, so a few percent already shows over the dark plinth), and drawn as one layer (it writes depth, so the model's
+ * many faces behind one another do not pile up into a solid-looking ghost) */
+#define PLAN_OPACITY 0.08f
+static t3_material *plan_material(void) { /* its own material: the ghost's see-through copy is made from it */
+  t3_material *m = as_flat_material(0x8cc4ff, 0.9f, 0);
+  m->side = T3_FRONT_SIDE;
+  m->depth_write = true;
+  return m;
+}
+
+/* the wonder checks (tests/ashlar-wonders.mjs): where each seat's stages are on the canvas, and whether they stand on
+ * what is under them. Test switches: ASHLAR_SHOW_STAGES=<0..3> every seat's wonder drawn with that many stages raised,
+ * ASHLAR_SHOW_CIVS=<a><b><c><d> each seat's wonder drawn as those city-states (digits), ASHLAR_TEST_NO_PLAN=1 no faint
+ * plan of the stages to come, ASHLAR_TEST_PLAN_ONLY=<0..2> only that stage's plan, and the controls ASHLAR_TEST_PLAN_SOLID=1 (the stages to come drawn as if raised) and
+ * ASHLAR_TEST_LIFT=<units> (every stage lifted off what it stands on) */
+static struct {
+  int32_t stage_box[AS_MAX_P * 3 * 4], civ_shown[AS_MAX_P], canvas[2];
+  int32_t checked, floating, worst_gap_um;
+} WD;
 static void show(cw_node n, bool on) { cw_node_set(n, "visible", cw_val_bool(on)); }
 static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 static float ease(float k, float dt) { return 1.0f - expf(-k * dt); }
@@ -156,6 +180,19 @@ void as_view_init(cw_tree *tree, cw_node world, cw_node cam, as_game *g) {
   /* wonders: a plinth per seat, and every city-state's three stages ready under it (shown by the seat's city-state) */
   t3_geometry *pg = as_plinth();
   t3_material *vc = as_vc_material(0.82f);
+  /* the wonders' two materials: matte stone in its vertex colours, and bronze and gold where metal is */
+  t3_material *wm[2] = { as_vc_material(0.86f), as_vc_material(0.5f) };
+  wm[1]->metalness = 0.55f; /* bronze and gold: enough metal to read as metal, enough diffuse to stay lit with no sky to reflect */
+  /* the models' faces wind outward (Blender): one-sided, so each face casts from its back and lit faces keep clear of
+   * the striped self-shadowing a two-sided cast leaves on them */
+  for (int i = 0; i < 2; i++) wm[i]->side = T3_FRONT_SIDE;
+  t3_material *plan_m = plan_material(), *pm[2] = { plan_m, plan_m };
+  cw_debug_field("ashlar.stage_box", WD.stage_box, CW_DBG_I32, AS_MAX_P * 3 * 4);
+  cw_debug_field("ashlar.civ_shown", WD.civ_shown, CW_DBG_I32, AS_MAX_P);
+  cw_debug_field("ashlar.canvas", WD.canvas, CW_DBG_I32, 2);
+  cw_debug_i32("ashlar.stages_checked", &WD.checked);
+  cw_debug_i32("ashlar.stages_floating", &WD.floating);
+  cw_debug_i32("ashlar.stage_gap_um", &WD.worst_gap_um);
   for (int p = 0; p < AS_MAX_P; p++) {
     AV.plinth[p] = as_mesh_node(world, "Plinth", pg, &vc, 1, true);
     show(AV.plinth[p], false);
@@ -164,19 +201,19 @@ void as_view_init(cw_tree *tree, cw_node world, cw_node cam, as_game *g) {
     for (int k = 0; k < 3; k++) {
       t3_geometry *sg = as_wonder_stage(c, k);
       for (int p = 0; p < AS_MAX_P; p++) {
-        AV.stage[p][c][k] = as_mesh_node(world, "Stage", sg, &vc, 1, true);
+        AV.stage[p][c][k] = as_mesh_node(world, "Stage", sg, wm, 2, true);
         show(AV.stage[p][c][k], false);
         /* the plan: the stages still to raise, faint, so the wonder's whole shape is there from the start */
-        AV.plan[p][c][k] = as_mesh_node(world, "Plan", sg, &vc, 1, false);
-        if (!bk_ghost_set(AV.plan[p][c][k], 0.14f)) CW_FATAL("ashlar: the wonder plan has no mesh");
+        AV.plan[p][c][k] = as_mesh_node(world, "Plan", sg, pm, 2, false);
+        if (!bk_ghost_set(AV.plan[p][c][k], PLAN_OPACITY)) CW_FATAL("ashlar: the wonder plan has no mesh");
         show(AV.plan[p][c][k], false);
       }
-      AV.ghost_stage[c][k] = as_mesh_node(world, "GhostStage", sg, &vc, 1, false);
+      AV.ghost_stage[c][k] = as_mesh_node(world, "GhostStage", sg, wm, 2, false);
       if (!bk_ghost_set(AV.ghost_stage[c][k], 0.42f)) CW_FATAL("ashlar: the ghost stage has no mesh");
       show(AV.ghost_stage[c][k], false);
       t3_release(sg);
     }
-  t3_release(pg), t3_release(vc);
+  t3_release(pg), t3_release(vc), t3_release(wm[0]), t3_release(wm[1]), t3_release(plan_m);
   /* coins: gold discs */
   as_gb *cb = as_gb_new();
   as_gb_cyl(cb, v3(0, -0.022f, 0), v3(0, 0.022f, 0), 0.15f, 20, 0xffffff);
@@ -425,16 +462,54 @@ void as_view_update(float dt) {
     cw_node3d_set_quaternion(AV.plaque[k], AV.plaque_pose[k].rot);
   }
   /* wonders: a stage drops onto the one under it and settles */
+  const char *e_stages = cw_test_env("ASHLAR_SHOW_STAGES"), *e_civs = cw_test_env("ASHLAR_SHOW_CIVS"), *e_lift = cw_test_env("ASHLAR_TEST_LIFT");
+  const char *e_solid = cw_test_env("ASHLAR_TEST_PLAN_SOLID"), *e_noplan = cw_test_env("ASHLAR_TEST_NO_PLAN");
+  const char *e_only = cw_test_env("ASHLAR_TEST_PLAN_ONLY");
+  int plan_only = e_only && *e_only ? atoi(e_only) : -1;
+  int force_stages = e_stages && *e_stages ? atoi(e_stages) : -1;
+  bool solid = e_solid && *e_solid == '1', noplan = e_noplan && *e_noplan == '1';
+  float lift = e_lift && *e_lift ? (float)atof(e_lift) : 0;
+  WD.checked = WD.floating = WD.worst_gap_um = 0;
+  /* the picture's camera and rectangle as the pipeline draws them (outside a 2D pass there is no canvas size) */
+  cw_view3d v3d;
+  bool have_view = cw_canvas_views3d(AV.tree, &v3d, 1) == 1;
+  for (int p = 0; p < AS_MAX_P; p++) WD.civ_shown[p] = -1;
   for (int p = 0; p < s->players; p++) {
     const as_player *pp = &s->p[p];
     if (pp->civ < 0) continue;
-    while (AV.stages_shown[p] < pp->stages) AV.stage_t[p][AV.stages_shown[p]++] = 0.0001f;
+    int civ = e_civs && (int)strlen(e_civs) > p && e_civs[p] >= '0' && e_civs[p] <= '6' ? e_civs[p] - '0' : pp->civ;
+    int built = force_stages >= 0 ? (force_stages > 3 ? 3 : force_stages) : pp->stages;
+    WD.civ_shown[p] = civ;
+    if (e_civs && *e_civs) /* a test's view: only the city-state asked for shows on this plinth */
+      for (int c2 = 0; c2 < 7; c2++)
+        for (int k = 0; k < 3 && c2 != civ; k++) show(AV.stage[p][c2][k], false), show(AV.plan[p][c2][k], false);
+    if (force_stages >= 0) AV.stages_shown[p] = (int8_t)built;
+    for (int k = 0; k < built && force_stages >= 0; k++) AV.stage_t[p][k] = 1;
+    while (AV.stages_shown[p] < built) AV.stage_t[p][AV.stages_shown[p]++] = 0.0001f;
     bool hover_stage = person && s->cur == p && s->phase == AS_PH_ACT && hover == LY_T_STAGE;
+    float under = 0; /* the top of what the next stage stands on: the plinth, then each stage raised */
+    float under_y = 0;
     for (int k = 0; k < 3; k++) {
-      cw_node n = AV.stage[p][pp->civ][k];
-      bool on = k < AV.stages_shown[p];
-      show(AV.plan[p][pp->civ][k], !on && !(hover_stage && k == pp->stages));
+      cw_node n = AV.stage[p][civ][k];
+      bool on = k < AV.stages_shown[p] || solid;
+      show(AV.plan[p][civ][k], !on && !noplan && (plan_only < 0 || k == plan_only) && !(hover_stage && k == pp->stages));
       show(n, on);
+      { /* the stage's box on the canvas (raised or planned) */
+        float ws = ly_s(p); /* the seat's table scale */
+        t3_vec3 base = v3(ly_wonder(p).x, 0.18f * ws, ly_wonder(p).z);
+        float lo = as_wonder_stage_low(civ, k) * ws, hi = as_wonder_stage_top(civ, k) * ws;
+        float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+        t3_geometry *sg = as_wonder_stage(civ, k);
+        t3_box3 bb = sg->bounding_box;
+        t3_release(sg);
+        for (int q = 0; q < 8; q++) {
+          t3_vec3 w = v3(base.x + (q & 1 ? bb.max.x : bb.min.x) * ws, base.y + (q & 2 ? hi : lo), base.z + (q & 4 ? bb.max.z : bb.min.z) * ws);
+          cw_vec2 sp = have_view ? cw_camera3d_world_to_screen(v3d.camera, v3d.rect, w, NULL) : (cw_vec2){ 0, 0 };
+          x0 = fminf(x0, sp.x), y0 = fminf(y0, sp.y), x1 = fmaxf(x1, sp.x), y1 = fmaxf(y1, sp.y);
+        }
+        int32_t *bx = WD.stage_box + (p * 3 + k) * 4;
+        bx[0] = (int32_t)floorf(x0), bx[1] = (int32_t)floorf(y0), bx[2] = (int32_t)ceilf(x1), bx[3] = (int32_t)ceilf(y1);
+      }
       if (!on) continue;
       float t = AV.stage_t[p][k];
       float wk = ly_s(p);
@@ -454,10 +529,19 @@ void as_view_update(float dt) {
         }
         if (AV.stage_t[p][k] >= 1) AV.stage_t[p][k] = 1;
       }
-      cw_node3d_set_position(n, v3(base.x, base.y + y * wk, base.z));
+      cw_node3d_set_position(n, v3(base.x, base.y + (y + lift) * wk, base.z));
       cw_node3d_set_scale(n, v3(wk * (1 + (1 - sq) * 0.5f), wk * sq, wk * (1 + (1 - sq) * 0.5f)));
+      if (AV.stage_t[p][k] >= 1 && !solid) { /* settled: its lowest point against the top of what it stands on */
+        float low = base.y + lift * wk + as_wonder_stage_low(civ, k) * wk, support = k == 0 ? base.y : under_y + under * wk;
+        int32_t gap = (int32_t)lroundf((low - support) * 1e6f);
+        WD.checked++;
+        WD.floating += gap > 5000; /* above a two-hundredth of a unit: floating */
+        if (gap > WD.worst_gap_um) WD.worst_gap_um = gap;
+        under = as_wonder_stage_top(civ, k), under_y = base.y + lift * wk;
+      }
     }
   }
+  if (have_view) WD.canvas[0] = (int32_t)lroundf(v3d.rect.w), WD.canvas[1] = (int32_t)lroundf(v3d.rect.h);
   /* coins on the table follow the counted number */
   for (int p = 0; p < s->players; p++) {
     int want = s->p[p].coins;

@@ -2,176 +2,87 @@
 #include "monument.h"
 
 #include <math.h>
+#include <string.h>
 
 #include "cartwheel/core.h"
+#include "cartwheel/resource.h"
 #include "geom.h"
 
 static t3_vec3 v3(float x, float y, float z) { return (t3_vec3){ x, y, z }; }
 
-#define MARBLE 0xe9e2d2
-#define SAND 0xd6c49c
-#define STONE 0xb8ab94
-#define DARK 0x6a5a48
-#define BRONZE 0xb27a3c
-#define GOLD 0xe2b23e
-#define TERRA 0xb8653c
-#define LEAF 0x4f8a36
-#define LEAF2 0x3a6e2a
-#define BARK 0x6b4a2a
+/* The wonders are modelled in Blender (games/ashlar/models/wonders.blend) and drawn from assets/models/wonders.glb: one
+ * mesh a city-state and stage, named w<civ>_s<stage>, in the game's units on the plinth's top (y = 0), each stage standing
+ * on the one under it. A mesh has up to two parts by material: as_stone (matte, in its own vertex colours: marble,
+ * brick, plaster, leaves, timber) and as_metal (bronze and gold, only where metal is). Here a stage becomes one
+ * geometry with two groups: 0 the stone, 1 the metal (the view gives each its material). */
+#define PARTS 4
+typedef struct { const t3_geometry *g; int start, count; } part;
+static part PART[7][3][2][PARTS];
+static t3_geometry *STAGE[7][3];
 
-static void columns(as_gb *b, float hx, float hz, int nx, float y0, float y1, float r, uint32_t c) {
-  for (int i = 0; i < nx; i++) {
-    float x = nx == 1 ? 0 : -hx + 2 * hx * (float)i / (float)(nx - 1);
-    as_gb_cyl(b, v3(x, y0, -hz), v3(x, y1, -hz), r, 10, c);
-    as_gb_cyl(b, v3(x, y0, hz), v3(x, y1, hz), r, 10, c);
+static void take(t3_object *o, void *user) {
+  (void)user;
+  if (o->type != T3_MESH) return;
+  int civ = -1, st = -1;
+  for (t3_object *p = o; p && civ < 0; p = p->parent)
+    if (p->name && p->name[0] == 'w' && p->name[1] && p->name[2] == '_' && p->name[3] == 's' && p->name[4]) civ = p->name[1] - '0', st = p->name[4] - '0';
+  if (civ < 0 || civ > 6 || st < 0 || st > 2) CW_FATAL("ashlar: wonders.glb has a mesh '%s' that is no wonder stage", o->name ? o->name : "?");
+  t3_mesh *m = (t3_mesh *)o;
+  const t3_geometry *g = m->geometry;
+  int total = g->index ? g->index->count : g->attributes[T3_ATTR_POSITION]->count;
+  /* one material for the whole mesh, or (a multi-material mesh) one a geometry group */
+  int ng = m->material_count > 1 ? g->group_count : 1;
+  if (m->material_count > 1 && ng < 1) CW_FATAL("ashlar: wonders.glb: w%d_s%d has %d materials and no groups", civ, st, m->material_count);
+  for (int i = 0; i < ng; i++) {
+    int mi = m->material_count > 1 ? g->groups[i].material_index : 0;
+    const t3_material *mat = mi >= 0 && mi < m->material_count ? m->materials[mi] : NULL;
+    const char *mn = mat ? mat->name : NULL;
+    int group = mn && strcmp(mn, "as_stone") == 0 ? 0 : mn && strcmp(mn, "as_metal") == 0 ? 1 : -1;
+    if (group < 0) CW_FATAL("ashlar: wonders.glb: w%d_s%d has a part in material '%s' (as_stone or as_metal)", civ, st, mn ? mn : "?");
+    int k = 0;
+    while (k < PARTS && PART[civ][st][group][k].g) k++;
+    if (k == PARTS) CW_FATAL("ashlar: wonders.glb: w%d_s%d has too many parts", civ, st);
+    int s0 = m->material_count > 1 ? g->groups[i].start : 0, n0 = m->material_count > 1 ? g->groups[i].count : total;
+    if (s0 + n0 > total) n0 = total - s0; /* (a group's count may run to infinity in three.js terms) */
+    PART[civ][st][group][k] = (part){ g, s0, n0 };
   }
 }
 
-static void tree(as_gb *b, float x, float z, float y, float h) {
-  as_gb_cyl(b, v3(x, y, z), v3(x, y + h * 0.4f, z), h * 0.06f, 6, BARK);
-  as_gb_cone(b, v3(x, y + h * 0.25f, z), h * 0.26f, h * 0.75f, 8, LEAF2);
+static void load(void) {
+  if (STAGE[0][0]) return;
+  cw_res r = cw_res_load("models/wonders.glb", CW_RES_GLTF);
+  const cw_gltf *gl = cw_res_gltf(r);
+  if (!gl) CW_FATAL("ashlar: models/wonders.glb did not load");
+  t3_object_traverse(gl->gltf->scene, take, NULL);
+  for (int c = 0; c < 7; c++)
+    for (int s = 0; s < 3; s++) {
+      if (!PART[c][s][0][0].g && !PART[c][s][1][0].g) CW_FATAL("ashlar: wonders.glb lacks w%d_s%d", c, s);
+      as_gb *b = as_gb_new();
+      for (int g = 0; g < 2; g++) {
+        if (!PART[c][s][g][0].g) continue;
+        as_gb_group(b, g);
+        for (int k = 0; k < PARTS && PART[c][s][g][k].g; k++) as_gb_append_range(b, PART[c][s][g][k].g, PART[c][s][g][k].start, PART[c][s][g][k].count);
+      }
+      STAGE[c][s] = as_gb_geometry(b);
+      as_gb_free(b);
+    }
+  /* (the resource stays loaded for the cart's life; the stages are copies) */
 }
 
-static float TOP[7][3];
-
-static void build(as_gb *b, int civ, int st) {
-  switch (civ) {
-  case 0: /* Corvessa: the Bronze Sentinel, a giant on a stepped pedestal */
-    if (st == 0) {
-      as_gb_box(b, v3(0, 0.14f, 0), v3(0.95f, 0.14f, 0.95f), 0, STONE);
-      as_gb_box(b, v3(0, 0.46f, 0), v3(0.62f, 0.18f, 0.62f), 0, MARBLE);
-      as_gb_box(b, v3(0, 0.66f, 0), v3(0.68f, 0.03f, 0.68f), 0, SAND);
-    } else if (st == 1) { /* legs, hips and chest in bronze */
-      as_gb_box(b, v3(-0.15f, 1.0f, 0), v3(0.09f, 0.31f, 0.09f), 0, BRONZE);
-      as_gb_box(b, v3(0.15f, 1.0f, 0), v3(0.09f, 0.31f, 0.09f), 0, BRONZE);
-      as_gb_box(b, v3(0, 1.36f, 0), v3(0.26f, 0.07f, 0.13f), 0, 0x8a5a2a);
-      as_gb_box(b, v3(0, 1.66f, 0), v3(0.27f, 0.24f, 0.15f), 0, BRONZE);
-    } else { /* the head with its crown of rays, one arm down, one raising a torch */
-      as_gb_cyl(b, v3(0, 1.9f, 0), v3(0, 2.0f, 0), 0.07f, 8, BRONZE);
-      as_gb_box(b, v3(0, 2.1f, 0), v3(0.11f, 0.12f, 0.11f), 0, BRONZE);
-      for (int k = 0; k < 5; k++) {
-        float an = -0.9f + 0.45f * (float)k;
-        as_gb_cone(b, v3(sinf(an) * 0.1f, 2.2f, 0), 0.03f, 0.14f, 4, GOLD);
-      }
-      as_gb_cyl(b, v3(0.27f, 1.84f, 0), v3(0.42f, 2.42f, 0), 0.065f, 8, BRONZE);
-      as_gb_cyl(b, v3(-0.27f, 1.84f, 0), v3(-0.34f, 1.36f, 0.04f), 0.065f, 8, BRONZE);
-      as_gb_cyl(b, v3(0.42f, 2.42f, 0), v3(0.43f, 2.55f, 0), 0.05f, 8, 0x6a4a2a);
-      as_gb_cone(b, v3(0.43f, 2.55f, 0), 0.09f, 0.2f, 8, 0xf08a28);
-    }
-    break;
-  case 1: /* Phaleris: the Harbour Beacon, a tower in three tiers with a fire on top */
-    if (st == 0) {
-      as_gb_box(b, v3(0, 0.08f, 0), v3(0.95f, 0.08f, 0.95f), 0, STONE);
-      as_gb_box(b, v3(0, 0.6f, 0), v3(0.62f, 0.45f, 0.62f), 0, MARBLE);
-      for (int k = 0; k < 3; k++) as_gb_box(b, v3(0, 0.36f + 0.24f * (float)k, 0.625f), v3(0.08f, 0.06f, 0.01f), 0, DARK);
-    } else if (st == 1) {
-      as_gb_prism(b, v3(0, 0, 0), 0.5f, 8, 0.39f, 1.05f, 1.75f, SAND, MARBLE);
-      as_gb_prism(b, v3(0, 0, 0), 0.56f, 8, 0.39f, 1.73f, 1.8f, SAND, SAND);
-    } else {
-      as_gb_cyl(b, v3(0, 1.8f, 0), v3(0, 2.25f, 0), 0.3f, 14, MARBLE);
-      columns(b, 0.18f, 0.18f, 2, 2.25f, 2.5f, 0.04f, MARBLE);
-      as_gb_dome(b, v3(0, 2.5f, 0), 0.32f, 0.2f, 14, SAND);
-      as_gb_cone(b, v3(0, 2.3f, 0), 0.14f, 0.3f, 8, 0xf08a28);
-      as_gb_cone(b, v3(0, 2.68f, 0), 0.06f, 0.2f, 8, GOLD);
-    }
-    break;
-  case 2: /* Ithenne: the Moon Temple, steps, a colonnade, a roof */
-    if (st == 0) {
-      for (int k = 0; k < 3; k++) as_gb_box(b, v3(0, 0.08f + 0.16f * (float)k, 0), v3(1.0f - 0.1f * (float)k, 0.08f, 0.82f - 0.1f * (float)k), 0, k == 2 ? MARBLE : STONE);
-    } else if (st == 1) {
-      columns(b, 0.66f, 0.48f, 5, 0.48f, 1.28f, 0.075f, MARBLE);
-      as_gb_box(b, v3(0, 0.88f, 0), v3(0.4f, 0.4f, 0.3f), 0, SAND);
-    } else {
-      as_gb_box(b, v3(0, 1.34f, 0), v3(0.8f, 0.07f, 0.6f), 0, MARBLE);
-      as_gb_gable(b, v3(0, 0, 0), 0.82f, 0.62f, 1.41f, 1.78f, 0, SAND);
-      as_gb_cyl(b, v3(0, 1.78f, -0.0f), v3(0, 1.98f, 0), 0.05f, 8, GOLD);
-      as_gb_dome(b, v3(0, 1.98f, 0), 0.1f, 0.12f, 10, 0xf4ecc8);
-    }
-    break;
-  case 3: /* Ushkar: the Hanging Terraces, three clay terraces planted with trees */
-    if (st == 0) {
-      as_gb_box(b, v3(0, 0.25f, 0), v3(1.0f, 0.25f, 1.0f), 0, TERRA);
-      as_gb_box(b, v3(0, 0.52f, 0), v3(1.0f, 0.03f, 1.0f), 0, LEAF);
-      for (int k = 0; k < 4; k++) tree(b, -0.82f + 0.55f * (float)k, 0.84f, 0.55f, 0.36f);
-    } else if (st == 1) {
-      as_gb_box(b, v3(0, 0.8f, -0.1f), v3(0.72f, 0.25f, 0.68f), 0, 0xc87048);
-      as_gb_box(b, v3(0, 1.07f, -0.1f), v3(0.72f, 0.03f, 0.68f), 0, LEAF);
-      for (int k = 0; k < 3; k++) tree(b, -0.5f + 0.5f * (float)k, 0.5f, 1.1f, 0.34f);
-    } else {
-      as_gb_box(b, v3(0, 1.32f, -0.2f), v3(0.42f, 0.22f, 0.4f), 0, 0xd27a50);
-      as_gb_box(b, v3(0, 1.56f, -0.2f), v3(0.42f, 0.03f, 0.4f), 0, LEAF);
-      tree(b, -0.2f, -0.25f, 1.58f, 0.6f);
-      tree(b, 0.18f, -0.1f, 1.58f, 0.5f);
-      as_gb_dome(b, v3(0.1f, 1.59f, 0.1f), 0.14f, 0.12f, 10, 0x6aa84a);
-    }
-    break;
-  case 4: /* Tavros: the Grove of Oaths, a ring of stones round a great tree */
-    if (st == 0) {
-      as_gb_prism(b, v3(0, 0, 0), 1.05f, 16, 0, 0, 0.12f, 0x8f9a6a, STONE);
-      as_gb_ring(b, v3(0, 0, 0), 0.7f, 0.95f, 16, 0, 0.125f, 0x9a8f78);
-    } else if (st == 1) {
-      for (int k = 0; k < 8; k++) {
-        float a = (float)k / 8.0f * 6.2831853f;
-        as_gb_box(b, v3(cosf(a) * 0.82f, 0.48f, sinf(a) * 0.82f), v3(0.1f, 0.36f, 0.07f), -a, STONE);
-      }
-      for (int k = 0; k < 8; k += 2) {
-        float a = ((float)k + 0.5f) / 8.0f * 6.2831853f;
-        as_gb_box(b, v3(cosf(a) * 0.82f, 0.88f, sinf(a) * 0.82f), v3(0.36f, 0.05f, 0.08f), -a - 1.5708f, STONE);
-      }
-    } else {
-      as_gb_cyl(b, v3(0, 0.12f, 0), v3(0, 1.3f, 0), 0.14f, 10, BARK);
-      as_gb_dome(b, v3(0, 1.1f, 0), 0.7f, 0.55f, 14, LEAF2);
-      as_gb_dome(b, v3(0.2f, 1.45f, 0.1f), 0.48f, 0.5f, 12, LEAF);
-      as_gb_dome(b, v3(-0.25f, 1.4f, -0.1f), 0.42f, 0.45f, 12, 0x5a9a40);
-    }
-    break;
-  case 5: /* Mellos: the Tomb of Kings, a podium, a colonnade, a stepped roof */
-    if (st == 0) {
-      as_gb_box(b, v3(0, 0.3f, 0), v3(0.95f, 0.3f, 0.95f), 0, STONE);
-      as_gb_box(b, v3(0, 0.62f, 0), v3(0.98f, 0.03f, 0.98f), 0, MARBLE);
-    } else if (st == 1) {
-      as_gb_box(b, v3(0, 0.95f, 0), v3(0.58f, 0.3f, 0.58f), 0, SAND);
-      columns(b, 0.72f, 0.72f, 4, 0.65f, 1.25f, 0.06f, MARBLE);
-      for (int k = 1; k < 3; k++) {
-        float z = -0.72f + 0.48f * (float)k;
-        as_gb_cyl(b, v3(-0.72f, 0.65f, z), v3(-0.72f, 1.25f, z), 0.06f, 10, MARBLE);
-        as_gb_cyl(b, v3(0.72f, 0.65f, z), v3(0.72f, 1.25f, z), 0.06f, 10, MARBLE);
-      }
-      as_gb_box(b, v3(0, 1.29f, 0), v3(0.8f, 0.04f, 0.8f), 0, MARBLE);
-    } else {
-      for (int k = 0; k < 4; k++) as_gb_box(b, v3(0, 1.38f + 0.1f * (float)k, 0), v3(0.7f - 0.15f * (float)k, 0.05f, 0.7f - 0.15f * (float)k), 0, SAND);
-      as_gb_box(b, v3(0, 1.84f, 0), v3(0.16f, 0.06f, 0.1f), 0, GOLD);
-      as_gb_box(b, v3(0, 1.96f, 0), v3(0.05f, 0.08f, 0.04f), 0, GOLD);
-    }
-    break;
-  default: /* Khemra: the Great Stair, a stepped pyramid with a golden cap */
-    if (st == 0) {
-      as_gb_prism(b, v3(0, 0, 0), 1.38f, 4, 0.7854f, 0, 0.32f, SAND, STONE);
-      as_gb_prism(b, v3(0, 0, 0), 1.15f, 4, 0.7854f, 0.32f, 0.62f, SAND, STONE);
-    } else if (st == 1) {
-      as_gb_prism(b, v3(0, 0, 0), 0.92f, 4, 0.7854f, 0.62f, 0.92f, SAND, STONE);
-      as_gb_prism(b, v3(0, 0, 0), 0.7f, 4, 0.7854f, 0.92f, 1.22f, SAND, STONE);
-    } else {
-      as_gb_prism(b, v3(0, 0, 0), 0.48f, 4, 0.7854f, 1.22f, 1.5f, SAND, STONE);
-      as_gb_cone(b, v3(0, 1.5f, 0), 0.34f, 0.4f, 4, GOLD);
-    }
-    break;
-  }
+float as_wonder_stage_top(int civ, int stage) {
+  load();
+  return STAGE[civ][stage]->bounding_box.max.y;
 }
-
-static const float HEIGHT[7][3] = {
-  { 0.69f, 1.9f, 2.75f }, { 1.05f, 1.8f, 2.9f }, { 0.48f, 1.28f, 1.98f }, { 0.55f, 1.1f, 2.2f },
-  { 0.13f, 0.93f, 2.0f }, { 0.65f, 1.33f, 2.04f }, { 0.62f, 1.22f, 1.9f },
-};
-float as_wonder_stage_top(int civ, int stage) { (void)TOP; return HEIGHT[civ][stage]; }
+float as_wonder_stage_low(int civ, int stage) {
+  load();
+  return STAGE[civ][stage]->bounding_box.min.y;
+}
 
 t3_geometry *as_wonder_stage(int civ, int stage) {
   if (civ < 0 || civ > 6 || stage < 0 || stage > 2) CW_FATAL("ashlar: no wonder stage %d of %d", stage, civ);
-  as_gb *b = as_gb_new();
-  build(b, civ, stage);
-  t3_geometry *g = as_gb_geometry(b);
-  as_gb_free(b);
-  return g;
+  load();
+  t3_retain(STAGE[civ][stage]);
+  return STAGE[civ][stage];
 }
 
 t3_geometry *as_plinth(void) {

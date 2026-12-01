@@ -74,8 +74,8 @@ static void pause_item(int index, void *user) {
 
 static const char *const CREDIT_LINES[] = {
   "A card-drafting game of city-states and wonders for two to four players, people or computer players.",
-  "Code, rules and all art: this repository (MIT). The cards, icons, wonders and table are drawn and built by code in games/ashlar/src, and the "
-  "sounds are made by games/ashlar/src/sound.c.",
+  "Code, rules and all art: this repository (MIT). The cards, icons and table are drawn and built by code in games/ashlar/src, the wonders "
+  "are our own models made in Blender (games/ashlar/models/wonders.blend), and the sounds are made by games/ashlar/src/sound.c.",
   "One change from the original: every hand lies face up, and the picks of a round go one seat at a time.",
   "Two players play the original's two-player variant: a neutral third city between them, played each round by whoever holds its marker.",
   "Font: Fira Sans (the engine's built-in sans), SIL Open Font License 1.1.",

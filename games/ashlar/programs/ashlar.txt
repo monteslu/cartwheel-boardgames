@@ -37,3 +37,11 @@ standard+vcol+ds+l1001
 standard+vcol+ds+l1001+xplain
 standard+vcol+instbig+ds+l1001
 standard+vcol+instbig+ds+l1001+xplain
+standard+vcol+trans+shadow+l1001
+standard+vcol+shadow+l1001
+# closure (tools/programs.mjs): 4 state(s), the surveyed materials in the environments surveyed for their class
+standard+vcol+l1001
+standard+vcol+l1001+xplain
+standard+vcol+shadow+l1001+xplain
+standard+vcol+trans+shadow+l1001+xplain
+standard+trans+shadow+l1001
