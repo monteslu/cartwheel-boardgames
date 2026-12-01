@@ -2027,16 +2027,30 @@ void view_hud(const mg_game *g) {
   /* cursor frame: round what it is on, in the seat's colour, breathing slowly */
   const mg_target *t = mg_cursor_target(g);
   if (t && !mg_busy(g) && !g->over && !g->help) {
-    float rad = 0.8f;
+    float rad = 0.8f, rz = -1; /* rz: a depth half size of its own (else from rad) */
     if (t->kind == TG_MOVE) {
       int ty = hb_move_type(t->move);
-      if (ty == M_ROLE) rad = 1.25f;
+      if (ty == M_ROLE) rad = ROLE_W * 0.5f + 0.1f, rz = ROLE_H * 0.5f + 0.14f; /* round the whole job card, clear of its name across the top */
       else if (ty == M_BUILD) rad = hb_bld[hb_move_a(t->move)].lots == 2 ? 1.55f : 1.1f;
       else if (ty == M_LOAD) rad = 2.2f;
       else if (ty == M_PLACE_PLOT || ty == M_PLACE_BLD || ty == M_SELL || ty == M_EXTRA) rad = 0.55f;
     } else rad = 0.55f;
-    cw_vec2 a = project(v3(t->at.x - rad, t->y, t->at.z - rad * (rad > 1.2f ? 0.55f : 0.9f)));
-    cw_vec2 b = project(v3(t->at.x + rad, t->y, t->at.z + rad * (rad > 1.2f ? 0.55f : 0.9f)));
+    if (rz < 0) rz = rad * (rad > 1.2f ? 0.55f : 0.9f);
+    cw_vec2 a = project(v3(t->at.x - rad, t->y, t->at.z - rz));
+    cw_vec2 b = project(v3(t->at.x + rad, t->y, t->at.z + rz));
+    if (t->kind == TG_MOVE && hb_move_type(t->move) == M_ROLE) {
+      /* a job card lifts and tips toward the camera under the cursor: the frame goes round the card as it stands (its
+       * corners projected, either way of tipping), so its line never crosses the job's name across the top */
+      int r = hb_move_a(t->move);
+      ly_point p = ly_role(r);
+      float lift = V.role_lift[r], th = lift * 0.5f, cy = 0.05f + lift;
+      a = cw_v2(1e9f, 1e9f), b = cw_v2(-1e9f, -1e9f);
+      for (int k = 0; k < 8; k++) {
+        float dx = (k & 1 ? 1.0f : -1.0f) * rad, dz = (k & 2 ? 1.0f : -1.0f) * rz, sn = (k & 4 ? 1.0f : -1.0f) * sinf(th);
+        cw_vec2 q = project(v3(p.x + dx, cy - dz * sn, p.z + dz * cosf(th)));
+        a.x = fminf(a.x, q.x), a.y = fminf(a.y, q.y), b.x = fmaxf(b.x, q.x), b.y = fmaxf(b.y, q.y);
+      }
+    }
     cw_color sc = bk_seat_color(g->turn);
     float al = 0.75f + 0.25f * sinf((float)V.ticks * 0.07f);
     cw_rect fr = { a.x, a.y, b.x - a.x, b.y - a.y };
