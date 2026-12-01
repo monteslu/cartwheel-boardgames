@@ -161,19 +161,19 @@ export const targets = {
   phaseLine: { box: [20, 202, 840, 34] },      // round, step and what is happening now
   infoLine: { box: [210, 150, 1500, 46] },     // whose turn it is and what the cursor offers
   auctionLine: { box: [540, 120, 850, 36] },   // the auction under way
-  panels: { box: [515, 12, 888, 94] },
+  panels: { box: [444, 12, 1026, 106] },
   panelAmber: { box: [515, 12, 437, 94] },
-  orderCobalt: { box: [1225, 62, 135, 36] },   // "2nd in order"
+  orderCobalt: { box: [1268, 70, 200, 38] },   // "2nd in order"
   marketNow: { box: [160, 280, 352, 82] },
   marketLater: { box: [128, 398, 348, 88] },
-  bigCard: { box: [22, 452, 308, 446] },
-  bigNumber: { box: [82, 488, 186, 98] },
-  bigFuel: { box: [96, 598, 162, 86] },
-  bigHouse: { box: [82, 688, 186, 74] },
+  bigCard: { box: [972, 274, 552, 546] },
+  bigNumber: { box: [1162, 315, 173, 87] },
+  bigFuel: { box: [1177, 427, 143, 68] },
+  bigHouse: { box: [1162, 505, 173, 68] },
   bidRow: { box: [350, 740, 1235, 70] },
   fuel: { box: [1345, 205, 495, 335] },
   garbageRow: { box: [1436, 378, 380, 74] },
-  powerLabels: { box: [570, 758, 800, 44] },
+  powerLabels: { box: [436, 956, 1048, 50] },
   linkCosts: { box: [520, 405, 140, 100] },   // the link costs shown around it
   stepBanner: { box: [370, 248, 1190, 56] },  // a step's banner over the map
   resultPanel: { box: [430, 298, 1070, 500] }, // the result at the end
@@ -189,11 +189,11 @@ export const targets = {
   zMapList: { box: [100, 225, 390, 440] },
   zMarket: { box: [120, 240, 420, 260] },     // both rows of the plant market
   zFuel: { box: [1345, 205, 495, 335] },
-  zPanels: { box: [515, 12, 888, 94] },
-  zTrays: { box: [530, 800, 860, 220] },
-  zTrayAmber: { box: [543, 823, 404, 186] },
+  zPanels: { box: [430, 0, 1060, 140] },
+  zTrays: { box: [370, 760, 1180, 300] },
+  zTrayAmber: { box: [380, 760, 570, 300] },
   zWest: { box: [540, 400, 440, 140] },       // San Jose to Dallas: the first houses
-  zPower: { box: [530, 380, 860, 430] },      // the houses and the power labels under the map
+  zPower: { box: [430, 330, 1060, 680] },      // the houses and the power labels under the map
   zPromptBar: { box: [900, 1000, 480, 80] },
   zPhase: { box: [0, 150, 900, 220] },       // the round's line and the market under it
   zSteps: { box: [370, 248, 1190, 300] },
@@ -265,7 +265,7 @@ export const scenes = [
   // at half speed (game frame = 8328 + 30 t): the power labels stay up for the first line
   { id: 'power', clip: { capture: 'main', from: 8328, speed: 0.5 }, lines: [
     { text: 'Fourth, power. Your plants burn their fuel and light your cities, and every city lit pays you.',
-      ring: ['houseSanJose', 'houseLubbock', 'houseDallas', { target: 'powerLabels', at: 1.2, for: 3.4 }], zoom: hold('zPower') },
+      ring: ['houseSanJose', 'houseLubbock', 'houseDallas', { target: 'powerLabels', at: 1.2, for: 3.4 }], zoom: hold('zPower'), caption: 'top' },
     { text: 'Then the fuel market refills a little, and a new round begins.', ring: 'fuel', zoom: hold('zFuel') },
     { text: 'The company with the most cities goes first in the auction, but buys fuel and builds last.', ring: 'panels', zoom: hold('zPanels') },
   ] },

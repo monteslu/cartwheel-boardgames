@@ -280,7 +280,7 @@ export const targets = {
   handEngineer: { box: [972, 916, 930, 104] },
   discardPlates: { box: [1474, 278, 440, 416] }, // the ending capture's discard lists (nine cards in two columns, then eight in one)
   actionsAnalyst: { box: [140, 902, 380, 38] },
-  emberCount: { box: [450, 868, 144, 38] },
+  cureLine: { box: [350, 802, 660, 34] },      // the move line: the cure spends three Ember cards
   infoLine: { box: [340, 796, 720, 36] },
   buildPlate: { box: [1578, 422, 244, 52] },
   curePlate: { box: [1566, 376, 246, 52] },
@@ -346,7 +346,7 @@ export const scenes = [
   { id: 'cure', clip: { capture: 'main', from: 5383 }, lines: [
     { text: 'Back to the Analyst. She drives to the new clinic in Mexico City.', ring: [{ target: 'pawnAnalyst', for: 3.0 }, { target: 'clinicMexico', at: 2.4 }], caption: 'top' },
     { text: 'To cure a fever, stand at a clinic and spend cards of its color. Most agents need four here, but the Analyst needs three.',
-      ring: [{ target: 'curePlate', at: 0.4, for: 3.4 }, { target: 'emberCount', at: 4.0 }], caption: 'top' },
+      ring: [{ target: 'curePlate', at: 0.4, for: 3.4 }, { target: 'cureLine', at: 4.0 }], caption: 'top' },
     { text: 'Ember is cured!', ring: 'topEmber' },
     { text: 'Treating takes one cube off your city. Once a fever is cured, one treat clears every cube of it.', zoom: { target: 'cubeRegion', scale: 1.25 }, ring: { target: 'mexicoCity', at: 2.4 } },
   ] },
@@ -364,7 +364,7 @@ export const scenes = [
     { text: 'The Analyst drives to Mexico City, then shuttles to Shanghai.', ring: 'pawnAnalyst', caption: 'top' },
   ] },
   { id: 'discard', clip: { capture: 'ending', from: 1340, to: 1400, speed: 0.3 }, lines: [
-    { text: 'You can hold seven cards. Draw more, and you pick one to throw away.', ring: ['discardPlates', 'handEngineer'], caption: 'top' },
+    { text: 'You can hold seven cards. Draw more, and you pick one to throw away.', ring: [{ target: 'discardPlates', at: 1.0, for: 2.2 }, 'handEngineer'], caption: 'top' },
   ] },
   { id: 'ending', clip: { capture: 'ending', from: 1890 }, lines: [
     { text: 'Keep it up, turn after turn, until all four fevers are cured.', ring: { target: 'topFevers', at: 0.8 } },
