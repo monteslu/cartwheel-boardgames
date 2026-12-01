@@ -587,8 +587,8 @@ static void fringe(mb *ground, mb *props, mb *glow, const sp_map *m, float peak_
     uint32_t seed = sp_hash_u32((uint32_t)(fq[i] * 977 + 13), (uint32_t)(fr[i] * 131 + 7));
     /* one even stretch of dark forest floor: the cells overlap and share one colour, so no hex shows in it */
     t3_mat4 cm = sp_xf(x, (FRINGE_TOP + TABLE_Y) * 0.5f, z, 0, 1.02f, FRINGE_TOP - TABLE_Y, 1.02f);
-    mb_add(ground, P.fringe, &cm, 0x4a4e32, 0x3a3226);
-    patches(ground, x, FRINGE_TOP, z, seed, 3, 0.75f, 0.22f, 0x4a4e32, 0.12f);
+    mb_add(ground, P.fringe, &cm, 0x5e6240, 0x3a3226);
+    patches(ground, x, FRINGE_TOP, z, seed, 3, 0.75f, 0.22f, 0x5e6240, 0.12f);
     if ((x - peak_x) * (x - peak_x) + (z - peak_z) * (z - peak_z) < 7.0f) continue; /* under the peak */
     /* what stands on it: nothing tall where it would hide the route from the camera (in front of a route hex) */
     bool front = false;

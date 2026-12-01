@@ -152,8 +152,9 @@ function table() {
     for (let x = 0; x < S; x++) {
       const plank = Math.floor(y / 128), u = x / S, v = y / S;
       const g = fbm(u * 40 + plank * 5.3, v * 3, 11, 5), grainLine = Math.sin((u * 70 + g * 8 + plank * 2) * 1.0) * 0.5 + 0.5;
-      let c = mix(hex(0x2a1a10), hex(0x5a3a22), 0.3 + grainLine * 0.3 + (g - 0.5) * 0.7);
-      if (y % 128 < 2 || y % 128 > 125) c = shade(c, 0.5);
+      // a calm grain: a busy one is all weak edges round the map and its pieces
+      let c = mix(hex(0x160d07), hex(0x452a18), 0.4 + grainLine * 0.14 + (g - 0.5) * 0.32);
+      if (y % 128 < 2 || y % 128 > 125) c = shade(c, 0.78);
       img.px.set(c.slice(0, 3), (y * S + x) * 4);
       img.px[(y * S + x) * 4 + 3] = 1;
     }
