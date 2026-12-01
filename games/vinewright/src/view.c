@@ -413,9 +413,10 @@ static void paint_dawn(float w, float h) {
 
 /* the shared board's face: the two seasons' columns with every action's plaque and its places */
 static void paint_board(float w, float h) {
-  float u = h / LY_BOARD_H; /* px per table unit */
+  float u = ly_board_px_per_unit(h); /* px per table unit */
   cw_r2d_rect(cw_rect_make(0, 0, w, h), hexc(0xe9d9b4ff));
-  float ox = w * 0.5f, oz = h * 0.5f - 1.9f * u; /* the board card is centred at table z 1.9 */
+  ly_point o = ly_board_px((ly_point){ 0, 0 }, w, h); /* the table's origin on the face; every place below is ly_board_px() */
+  float ox = o.x, oz = o.z;
   /* the seasons' columns */
   cw_r2d_round_rect(cw_rect_make(ox + (-11.0f) * u, oz + (-10.6f) * u, 10.8f * u, 15.6f * u), 0.4f * u, 8, hexc(0xf6dfa6ff));
   cw_r2d_round_rect(cw_rect_make(ox + (0.2f) * u, oz + (-10.6f) * u, 10.8f * u, 18.1f * u), 0.4f * u, 8, hexc(0xd5e2ecff));
@@ -424,8 +425,8 @@ static void paint_board(float w, float h) {
   g_snow(ox + 1.4f * u, oz - 10.0f * u, 1.0f * u);
   text_at("Winter", ox + 5.6f * u, oz - 10.55f * u, 0.95f * u, hexc(0x2a4a7aff), true);
   for (int a = 0; a < VW_BOARD_ACTIONS; a++) {
-    ly_point p = ly_plaque(a);
-    float px = ox + p.x * u, pz = oz + p.z * u;
+    ly_point p = ly_board_px(ly_plaque(a), w, h);
+    float px = p.x, pz = p.z;
     cw_rect r = { px - LY_PLAQUE_W * 0.5f * u, pz - 1.05f * u, LY_PLAQUE_W * u, 2.1f * u };
     cw_r2d_round_rect(r, 0.25f * u, 6, hexc(a < VW_SUMMER_ACTIONS ? 0xfff6e0ff : 0xf4f8fcff));
     cw_r2d_round_rect_lines(r, 0.25f * u, 0.07f * u, 6, hexc(a < VW_SUMMER_ACTIONS ? 0xc08a3aff : 0x5a7aa8ff));
@@ -435,18 +436,18 @@ static void paint_board(float w, float h) {
     /* places: a ring for each, the bonus with a star; odd jobs: room for everyone */
     int places = a == A_JOBS ? 1 : 2;
     for (int b = 0; b < places; b++) {
-      ly_point sp = ly_spot(a, b);
-      cw_r2d_circle(cw_v2(ox + sp.x * u, oz + sp.z * u), 0.62f * u, 24, hexc(0xcbb48aff));
-      cw_r2d_circle_lines(cw_v2(ox + sp.x * u, oz + sp.z * u), 0.62f * u, 0.07f * u, 24, hexc(0x7a5a3aff));
-      if (b == 1) g_star(ox + sp.x * u + 0.45f * u, oz + sp.z * u - 0.45f * u, 0.32f * u, hexc(0xd99a1aff));
+      ly_point sp = ly_board_px(ly_spot(a, b), w, h);
+      cw_r2d_circle(cw_v2(sp.x, sp.z), 0.62f * u, 24, hexc(0xcbb48aff));
+      cw_r2d_circle_lines(cw_v2(sp.x, sp.z), 0.62f * u, 0.07f * u, 24, hexc(0x7a5a3aff));
+      if (b == 1) g_star(sp.x + 0.45f * u, sp.z - 0.45f * u, 0.32f * u, hexc(0xd99a1aff));
     }
-    ly_point fb = ly_spot(a, 2);
-    cw_r2d_circle_lines(cw_v2(ox + fb.x * u, oz + fb.z * u), 0.55f * u, 0.05f * u, 24, hexc(0xa08a6aff));
+    ly_point fb = ly_board_px(ly_spot(a, 2), w, h);
+    cw_r2d_circle_lines(cw_v2(fb.x, fb.z), 0.55f * u, 0.05f * u, 24, hexc(0xa08a6aff));
   }
   /* the decks' beds and the pass sign's ring */
   for (int d = 0; d < VW_DECKS; d++) {
-    ly_point p = ly_deck(d);
-    cw_r2d_round_rect(cw_rect_make(ox + (p.x - 1.25f) * u, oz + (p.z - 1.65f) * u, 2.5f * u, 3.3f * u), 0.2f * u, 6, hexc(0xd2bf98ff));
+    ly_point p = ly_board_px(ly_deck(d), w, h);
+    cw_r2d_round_rect(cw_rect_make(p.x - 1.25f * u, p.z - 1.65f * u, 2.5f * u, 3.3f * u), 0.2f * u, 6, hexc(0xd2bf98ff));
   }
 }
 
@@ -620,8 +621,8 @@ void view_init(cw_tree *t) {
   /* the shared board: a walnut tray with the painted board on top */
   t3_material *walnut = physical(0x3a2416, 0.55f, 0);
   box_at(V.root, "BoardRim", LY_BOARD_W + 0.5f, 0.16f, LY_BOARD_H + 0.5f, walnut, v3(0, 0.08f, 0), true);
-  V.board = card(V.root, "Board", LY_BOARD_W, LY_BOARD_H - 3.6f, FACE_BOARD, -1, 1536);
-  cw_node3d_set_position(V.board, v3(0, BOARD_TOP - 0.02f, 1.9f));
+  V.board = card(V.root, "Board", LY_BOARD_W, LY_BOARD_CARD_D, FACE_BOARD, -1, 1536);
+  cw_node3d_set_position(V.board, v3(0, BOARD_TOP - 0.02f, LY_BOARD_CARD_Z));
   cw_node dawn = card(V.root, "Dawn", 21.6f, 3.2f, FACE_DAWN, -1, 384);
   cw_node3d_set_position(dawn, v3(0, BOARD_TOP - 0.02f, -12.5f));
   t3_release(walnut);

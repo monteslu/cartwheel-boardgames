@@ -44,6 +44,9 @@ static float row_z(int action) { int r = action < VW_SUMMER_ACTIONS ? action : a
 ly_point ly_plaque(int a) { return P(col_centre(a) - 2.65f, row_z(a)); }
 ly_point ly_spot(int a, int place) { return P(col_centre(a) + 0.75f + 1.55f * (float)place, row_z(a)); }
 
+ly_point ly_board_px(ly_point p, float w, float h) { return P(w * (0.5f + p.x / LY_BOARD_W), h * (0.5f + (p.z - LY_BOARD_CARD_Z) / LY_BOARD_CARD_D)); }
+float ly_board_px_per_unit(float h) { return h / LY_BOARD_CARD_D; }
+
 ly_point ly_deck(int d) {
   static const float X[VW_DECKS] = { -8.9f, -6.1f, 6.1f, 8.9f };
   return P(X[d], 11.6f);

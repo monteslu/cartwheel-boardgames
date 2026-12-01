@@ -14,7 +14,9 @@
 #define LY_EST_H 14.4f
 #define LY_SIDE 11.8f        /* estates start this far from the middle */
 #define LY_BOARD_W 22.4f
-#define LY_BOARD_H 29.4f
+#define LY_BOARD_H 29.4f       /* the walnut tray under the board and the dawn strip */
+#define LY_BOARD_CARD_D (LY_BOARD_H - 3.6f) /* the painted board card: LY_BOARD_W wide, this deep */
+#define LY_BOARD_CARD_Z 1.9f /* the board card's centre on the table */
 #define LY_FIELD_W 4.55f
 #define LY_FIELD_H 5.0f
 #define LY_CARD_W 2.45f
@@ -43,7 +45,12 @@ ly_point ly_plaque(int action);            /* an action's plaque (its name and p
 ly_point ly_spot(int action, int place);    /* place 0, 1 (the bonus), 2 beside (the foreman) */
 ly_point ly_deck(int deck);
 ly_point ly_pass(void);
-ly_point ly_tray(int i, int n);             /* choice i of n on the tray over the board's middle */
+ly_point ly_tray(int i, int n);
+/* the painted board card's face, w x h px: where a table point lies on it, and px per table unit. The board is painted
+ * with these and the card is made LY_BOARD_W x LY_BOARD_CARD_D at LY_BOARD_CARD_Z, so a ring painted at ly_spot() lies
+ * under the worker put at ly_spot(). */
+ly_point ly_board_px(ly_point table, float w, float h);
+float ly_board_px_per_unit(float h);             /* choice i of n on the tray over the board's middle */
 /* an estate */
 ly_point ly_field(const ly_table *t, int seat, int f);                  /* a field's centre */
 ly_point ly_vine(const ly_table *t, int seat, int f, int i, int n);     /* vine i of n in a field */

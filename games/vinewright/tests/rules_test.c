@@ -11,6 +11,8 @@
 
 #include "boardkit/bk_game.h"
 #include "cpu.h"
+#include "layout.h"
+#include <math.h>
 #include "rules.h"
 
 static int failures, checks;
@@ -235,6 +237,41 @@ static void test_visitors(void) {
   s.p[0].wine[W_RED] = 1u << 3;
   CONTROL(!vw_option_ok(&s, 0, 28, 0), "a red 3 is not enough for the Taster");
   CHECK(!listed(&s, vw_move(M_PLACE, A_WVISIT, 0, 0, 0)), "no winter visit with no visitor that can be played");
+}
+
+/* the board: the painted face and the pieces share one layout. The card is LY_BOARD_W x LY_BOARD_CARD_D at table z
+ * LY_BOARD_CARD_Z and its face is h px high, w by aspect (bk_card), so a table point (x, z) lies at face px
+ * ((x / W + 0.5) w, ((z - Z) / D + 0.5) h). Every ring painted for a place must sit under the worker put there
+ * (ly_spot), every plaque under its tooltip box (ly_plaque), all of it on the card and clear of the dawn strip. */
+static float board_miss(ly_point (*paint)(ly_point, float, float), float w, float h) {
+  float worst = 0;
+  for (int a = 0; a < VW_BOARD_ACTIONS; a++)
+    for (int b = 0; b <= 3; b++) {
+      ly_point p = b < 3 ? ly_spot(a, b) : ly_plaque(a), f = paint(p, w, h);
+      float tx = (f.x / w - 0.5f) * LY_BOARD_W, tz = (f.z / h - 0.5f) * LY_BOARD_CARD_D + LY_BOARD_CARD_Z; /* back onto the table */
+      float d = sqrtf((tx - p.x) * (tx - p.x) + (tz - p.z) * (tz - p.z));
+      if (d > worst) worst = d;
+    }
+  return worst;
+}
+static ly_point old_board_px(ly_point p, float w, float h) { /* the painter before: the tray's depth, not the card's */
+  float u = h / LY_BOARD_H;
+  return (ly_point){ w * 0.5f + p.x * u, h * 0.5f - 1.9f * u + p.z * u };
+}
+static void test_board_layout(void) {
+  float h = 1536, w = roundf(h * LY_BOARD_W / LY_BOARD_CARD_D);
+  float miss = board_miss(ly_board_px, w, h);
+  CHECK(miss < 0.05f, "a painted ring or plaque lies %.2f table units off its place (rings are 0.62 across)", miss);
+  float dawn_foot = ly_dawn(0).z + 1.6f, top = LY_BOARD_CARD_Z - LY_BOARD_CARD_D * 0.5f, foot = LY_BOARD_CARD_Z + LY_BOARD_CARD_D * 0.5f;
+  for (int a = 0; a < VW_BOARD_ACTIONS; a++) {
+    ly_point p = ly_plaque(a), s = ly_spot(a, 2);
+    CHECK(p.z - 1.05f > dawn_foot && p.z - 1.05f > top && p.z + 1.05f < foot, "action %d plaque off the card or under the dawn strip", a);
+    CHECK(p.x - LY_PLAQUE_W * 0.5f > -LY_BOARD_W * 0.5f && s.x + 0.55f < LY_BOARD_W * 0.5f, "action %d off the card's sides", a);
+  }
+  for (int d = 0; d < VW_DECKS; d++) CHECK(ly_deck(d).z + 1.65f < foot, "deck %d bed off the card", d);
+  float old = board_miss(old_board_px, w, h);
+  CONTROL(old > 0.62f, "the old painter (tray depth) puts rings beside their workers");
+  printf("board layout: worst ring or plaque %.3f units off; the old painter %.2f\n", miss, old);
 }
 
 static void test_units(void) {
@@ -481,6 +518,7 @@ int main(int argc, char **argv) {
     bench(argc > 2 ? atoi(argv[2]) : 2, argc > 3 ? atoi(argv[3]) : 10, argc > 4 ? strtoull(argv[4], NULL, 10) : 1);
     return 0;
   }
+  test_board_layout();
   test_units();
   test_visitors();
   test_words();
