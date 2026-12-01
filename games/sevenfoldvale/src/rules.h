@@ -192,6 +192,23 @@ sv_cost sv_build_cost(const sv_state *s, int seat, int bld, int hex);
 int sv_power_for(const sv_state *s, int seat, sv_cost c);
 /* the seat's income next round */
 typedef struct sv_income { int coins, workers, sages, power; } sv_income;
+/* the effect tables the rules read (and the tooltips say in words) */
+typedef struct sv_gain { int coins, workers, sages, power, steps, vp; } sv_gain;
+typedef struct sv_boon_def {
+  sv_gain income;       /* each round */
+  int free_step;        /* once a round: a free reshaping step */
+  int pass_build, pass_vp; /* on passing: pass_vp points for each of your buildings of this kind */
+  int ship;             /* shipping this much higher while held */
+} sv_boon_def;
+extern const sv_gain SV_POWER_GAIN[SV_POWER_ACTS];
+extern const sv_boon_def SV_BOON[SV_BOONS];
+extern const sv_gain SV_TOWN_GIFT[SV_TOWN_KINDS];
+#define SV_PATH_PAYS 4
+extern const int SV_PATH_AT[SV_PATH_PAYS], SV_PATH_POWER[SV_PATH_PAYS]; /* steps that pay power, and how much */
+extern const int SV_PATH_END_VP[3], SV_NET_END_VP[3]; /* the end: the top three on each path, the biggest networks */
+#define SV_SAGE_STEPS 2      /* a sage sent up a path (Dunewalkers: one more) */
+void sv_gain_words(const sv_gain *g, char *out, size_t cap); /* "2 coins, 1 sage" */
+void sv_path_pay_words(char *out, size_t cap);              /* "Steps 3, 5, 7 and 10 pay 1, 2, 2 and 3 power" */
 sv_income sv_income_of(const sv_state *s, int seat);
 /* the income with one more building of kind bld (and one fewer of kind from) */
 sv_income sv_income_with(const sv_state *s, int seat, int bld, int from);

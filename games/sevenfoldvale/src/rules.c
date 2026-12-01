@@ -34,7 +34,19 @@ const char *const SV_BOON_NAMES[SV_BOONS] = {
   "+3 power, shipping +1",
 };
 const char *const SV_TOWN_NAMES[SV_TOWN_KINDS] = { "5 points, 6 coins", "7 points, 2 workers", "9 points, 1 sage", "6 points, 8 power" };
-static const int TOWN_VP[SV_TOWN_KINDS] = { 5, 7, 9, 6 };
+const sv_gain SV_POWER_GAIN[SV_POWER_ACTS] = { { .sages = 1 }, { .workers = 2 }, { .coins = 7 }, { .steps = 1 }, { .steps = 2 } };
+const sv_boon_def SV_BOON[SV_BOONS] = {
+  { .income = { .coins = 2 }, .free_step = 1 },
+  { .income = { .workers = 1, .power = 3 } },
+  { .income = { .sages = 1 } },
+  { .income = { .coins = 4 } },
+  { .income = { .coins = 2 }, .pass_build = SV_B_COTTAGE, .pass_vp = 1 },
+  { .income = { .workers = 1 }, .pass_build = SV_B_MARKET, .pass_vp = 2 },
+  { .income = { .power = 3 }, .ship = 1 },
+};
+const sv_gain SV_TOWN_GIFT[SV_TOWN_KINDS] = { { .vp = 5, .coins = 6 }, { .vp = 7, .workers = 2 }, { .vp = 9, .sages = 1 }, { .vp = 6, .power = 8 } };
+const int SV_PATH_AT[SV_PATH_PAYS] = { 3, 5, 7, 10 }, SV_PATH_POWER[SV_PATH_PAYS] = { 1, 2, 2, 3 };
+const int SV_PATH_END_VP[3] = { 8, 4, 2 }, SV_NET_END_VP[3] = { 18, 12, 6 };
 
 #define START_COINS 15
 #define START_WORKERS 3
@@ -60,7 +72,7 @@ int sv_power_value(int b) {
   return PV[b];
 }
 int sv_count(const sv_state *s, int seat, int b) { return s->count[seat][b]; }
-static int ship_range(const sv_state *s, int seat) { return s->p[seat].ship + (s->p[seat].boon == 6); }
+static int ship_range(const sv_state *s, int seat) { return s->p[seat].ship + (s->p[seat].boon >= 0 ? SV_BOON[s->p[seat].boon].ship : 0); }
 
 /* river distance from the source hexes (src[h] != 0): dist[h] for river hexes, 0 none */
 static void river_reach(const sv_state *s, const uint8_t *srcmask, int range, uint8_t *dist) {
@@ -182,15 +194,9 @@ static sv_income income_counts(const sv_state *s, int seat, const int *cnt) {
     case SV_F_DUNEWALKERS: in.sages += 1; break;
     default: break;
     }
-  switch (p->boon) {
-  case 0: in.coins += 2; break;
-  case 1: in.workers += 1, in.power += 3; break;
-  case 2: in.sages += 1; break;
-  case 3: in.coins += 4; break;
-  case 4: in.coins += 2; break;
-  case 5: in.workers += 1; break;
-  case 6: in.power += 3; break;
-  default: break;
+  if (p->boon >= 0) {
+    const sv_gain *b = &SV_BOON[p->boon].income;
+    in.coins += b->coins, in.workers += b->workers, in.sages += b->sages, in.power += b->power;
   }
   return in;
 }
@@ -354,7 +360,7 @@ static void reshape(sv_state *s, int seat, int hex, int free_steps) {
 
 static bool path_gain(const sv_state *s, int seat, int t, int *to) {
   const sv_player *p = &s->p[seat];
-  int steps = p->folk == SV_F_DUNEWALKERS ? 3 : 2;
+  int steps = SV_SAGE_STEPS + (p->folk == SV_F_DUNEWALKERS);
   int cap = p->keys > 0 && s->path_top[t] < 0 ? SV_PATH_TOP : SV_PATH_TOP - 1;
   int n = imin(p->path[t] + steps, cap);
   if (to) *to = n;
@@ -362,9 +368,8 @@ static bool path_gain(const sv_state *s, int seat, int t, int *to) {
 }
 static void advance_path(sv_state *s, int seat, int t, int to) {
   sv_player *p = &s->p[seat];
-  static const int AT[4] = { 3, 5, 7, 10 }, GAIN[4] = { 1, 2, 2, 3 };
-  for (int i = 0; i < 4; i++)
-    if (p->path[t] < AT[i] && to >= AT[i]) gain_power(p, GAIN[i]);
+  for (int i = 0; i < SV_PATH_PAYS; i++)
+    if (p->path[t] < SV_PATH_AT[i] && to >= SV_PATH_AT[i]) gain_power(p, SV_PATH_POWER[i]);
   if (to == SV_PATH_TOP) s->path_top[t] = (int8_t)seat, p->keys--;
   p->path[t] = (int8_t)to;
 }
@@ -423,7 +428,7 @@ int sv_network_size(const sv_state *s, int seat) {
 
 static void final_all(const sv_state *s, sv_final *out) {
   int n = s->players, val[SV_MAX_PLAYERS], got[SV_MAX_PLAYERS];
-  static const int NET[3] = { 18, 12, 6 }, PATH[3] = { 8, 4, 2 };
+  const int *NET = SV_NET_END_VP, *PATH = SV_PATH_END_VP;
   memset(out, 0, sizeof(sv_final) * SV_MAX_PLAYERS);
   for (int i = 0; i < n; i++) val[i] = out[i].network_size = sv_network_size(s, i);
   share_prizes(val, n, NET, 3, got);
@@ -563,7 +568,7 @@ static bool power_ok(const sv_state *s, int seat, int a) {
 static bool special_ok(const sv_state *s, int seat, int which) {
   const sv_player *p = &s->p[seat];
   if (which == 0 && (p->folk != SV_F_KILNFOLK || p->keep_used || !sv_count(s, seat, SV_B_KEEP))) return false;
-  if (which == 1 && (p->boon != 0 || p->boon_used)) return false;
+  if (which == 1 && (p->boon < 0 || !SV_BOON[p->boon].free_step || p->boon_used)) return false;
   return any_spade_hex(s, seat, 1);
 }
 
@@ -720,12 +725,8 @@ static void apply_move(sv_state *s, bk_move mv) {
     case SV_MV_POWER:
       spend_power(p, sv_power_act_cost(s, seat, a));
       s->power_used |= (uint8_t)(1u << a);
-      switch (a) {
-      case 0: add_res(&p->sages, 1); break;
-      case 1: add_res(&p->workers, 2); break;
-      case 2: add_res(&p->coins, 7); break;
-      default: s->phase = SV_PH_SPADE, s->spades = a == 3 ? 1 : 2; return;
-      }
+      add_res(&p->sages, SV_POWER_GAIN[a].sages), add_res(&p->workers, SV_POWER_GAIN[a].workers), add_res(&p->coins, SV_POWER_GAIN[a].coins);
+      if (SV_POWER_GAIN[a].steps) { s->phase = SV_PH_SPADE, s->spades = SV_POWER_GAIN[a].steps; return; }
       break;
     case SV_MV_SPECIAL:
       if (a == 0) p->keep_used = 1;
@@ -735,8 +736,7 @@ static void apply_move(sv_state *s, bk_move mv) {
     case SV_MV_PASS:
       p->passed = 1;
       s->next_order[s->npassed++] = (int8_t)seat;
-      if (p->boon == 4) p->vp = (int16_t)(p->vp + sv_count(s, seat, SV_B_COTTAGE));
-      if (p->boon == 5) p->vp = (int16_t)(p->vp + 2 * sv_count(s, seat, SV_B_MARKET));
+      if (p->boon >= 0 && SV_BOON[p->boon].pass_vp) p->vp = (int16_t)(p->vp + SV_BOON[p->boon].pass_vp * sv_count(s, seat, SV_BOON[p->boon].pass_build));
       if (s->round < SV_ROUNDS) { s->phase = SV_PH_BOON; return; }
       break;
     default: CW_FATAL("sevenfoldvale: move %d in the action phase", k);
@@ -771,13 +771,9 @@ static void apply_move(sv_state *s, bk_move mv) {
     return;
   case SV_PH_TOWN:
     s->town_left[a]--;
-    p->vp = (int16_t)(p->vp + TOWN_VP[a]);
-    switch (a) {
-    case 0: add_res(&p->coins, 6); break;
-    case 1: add_res(&p->workers, 2); break;
-    case 2: add_res(&p->sages, 1); break;
-    default: gain_power(p, 8); break;
-    }
+    p->vp = (int16_t)(p->vp + SV_TOWN_GIFT[a].vp);
+    add_res(&p->coins, SV_TOWN_GIFT[a].coins), add_res(&p->workers, SV_TOWN_GIFT[a].workers), add_res(&p->sages, SV_TOWN_GIFT[a].sages);
+    if (SV_TOWN_GIFT[a].power) gain_power(p, SV_TOWN_GIFT[a].power);
     p->keys++;
     tile_points(s, seat, -1, 1);
     s->towns_pending--;
@@ -917,7 +913,7 @@ float sv_move_value(const sv_state *s, bk_move mv) {
   case SV_MV_LEAVE: return 0.0f;
   case SV_MV_SHRINE: return s->round >= 4 ? 1.0f : 0.6f;
   case SV_MV_KEEP: return s->round <= 3 ? 1.0f : 0.5f;
-  case SV_MV_TOWN: return (float)TOWN_VP[a] * 0.1f;
+  case SV_MV_TOWN: return (float)SV_TOWN_GIFT[a].vp * 0.1f;
   case SV_MV_TAKE: return s->lq_amt[s->lq_at] >= 2 && s->round < SV_ROUNDS ? 1.0f : 0.2f;
   case SV_MV_DECLINE: return 0.5f;
   default: return 0;
@@ -981,4 +977,27 @@ void sv_cpu_options(int level, cw_search_options *o) {
    * played level at three seats (tests/cpu_bench.c table) */
   o->reward_scale = 2.0f;
   if (level == 1) o->max_nodes = 50000;
+}
+
+/* ── the effect tables in words (the tooltips, the choice words) ── */
+void sv_gain_words(const sv_gain *g, char *out, size_t cap) {
+  size_t n = 0;
+  out[0] = 0;
+#define ADDW(cond, ...) \
+  if (cond && n < cap) n += (size_t)snprintf(out + n, cap - n, n ? ", " : ""), n += (size_t)snprintf(out + n, cap - n, __VA_ARGS__)
+  ADDW(g->vp, "%d point%s", g->vp, g->vp == 1 ? "" : "s");
+  ADDW(g->coins, "%d coin%s", g->coins, g->coins == 1 ? "" : "s");
+  ADDW(g->workers, "%d worker%s", g->workers, g->workers == 1 ? "" : "s");
+  ADDW(g->sages, "%d sage%s", g->sages, g->sages == 1 ? "" : "s");
+  ADDW(g->power, "%d power", g->power);
+  ADDW(g->steps, "%d free reshaping step%s", g->steps, g->steps == 1 ? "" : "s");
+#undef ADDW
+}
+/* "Steps 3, 5, 7 and 10 pay 1, 2, 2 and 3 power" from SV_PATH_AT and SV_PATH_POWER */
+void sv_path_pay_words(char *out, size_t cap) {
+  size_t n = (size_t)snprintf(out, cap, "Steps ");
+  for (int i = 0; i < SV_PATH_PAYS && n < cap; i++) n += (size_t)snprintf(out + n, cap - n, "%s%d", i == 0 ? "" : i == SV_PATH_PAYS - 1 ? " and " : ", ", SV_PATH_AT[i]);
+  if (n < cap) n += (size_t)snprintf(out + n, cap - n, " pay ");
+  for (int i = 0; i < SV_PATH_PAYS && n < cap; i++) n += (size_t)snprintf(out + n, cap - n, "%s%d", i == 0 ? "" : i == SV_PATH_PAYS - 1 ? " and " : ", ", SV_PATH_POWER[i]);
+  if (n < cap) snprintf(out + n, cap - n, " power");
 }

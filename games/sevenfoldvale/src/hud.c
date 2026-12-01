@@ -555,17 +555,18 @@ static void choice_words(const sv_state *s, int seat, bk_move m, char *l1, char 
     break;
   }
   case SV_MV_PATH: {
-    int steps = p->folk == SV_F_DUNEWALKERS ? 3 : 2, to = p->path[a] + steps;
-    int cap10 = p->keys > 0 && s->path_top[a] < 0 ? 10 : 9;
+    int steps = SV_SAGE_STEPS + (p->folk == SV_F_DUNEWALKERS), to = p->path[a] + steps;
+    int cap10 = p->keys > 0 && s->path_top[a] < 0 ? SV_PATH_TOP : SV_PATH_TOP - 1;
     if (to > cap10) to = cap10;
     cost_words(s, seat, (sv_cost){ 0, 0, 1 }, c, sizeof c);
     snprintf(l1, cap, "Send a sage up the %s path, step %d to %d: %s", SV_PATH_NAMES[a], p->path[a], to, c);
-    snprintf(l2, cap, "Steps 3, 5, 7 and 10 pay 1, 2, 2 and 3 power; step 10 needs a key. The path's leaders score at the end");
+    sv_path_pay_words(d, sizeof d);
+    snprintf(l2, cap, "%s; step %d needs a key. The path's leaders score at the end", d, SV_PATH_TOP);
     break;
   }
   case SV_MV_POWER: {
-    static const char *const W[SV_POWER_ACTS] = { "a sage", "2 workers", "7 coins", "a free reshaping step", "two free reshaping steps" };
-    snprintf(l1, cap, "Spend %d power from bowl III for %s", sv_power_act_cost(s, seat, a), W[a]);
+    sv_gain_words(&SV_POWER_GAIN[a], c, sizeof c);
+    snprintf(l1, cap, "Spend %d power from bowl III for %s", sv_power_act_cost(s, seat, a), c);
     snprintf(l2, cap, "Each power action can be taken once a round. Bowl III holds %d, bowl II %d (two from bowl II burn into one)", p->bowl[2], p->bowl[1]);
     break;
   }
@@ -584,8 +585,10 @@ static void choice_words(const sv_state *s, int seat, bk_move m, char *l1, char 
   case SV_MV_SPECIAL: snprintf(l1, cap, a ? "Use the boon's free reshaping step (once a round)" : "Use the keep's free reshaping step (once a round)"); break;
   case SV_MV_PASS:
     snprintf(l1, cap, s->round < SV_ROUNDS ? "Pass for this round, then trade your boon for another" : "Pass: your last turn of the game");
-    if (p->boon == 4) snprintf(l2, cap, "Your boon scores %d now (1 a cottage). The first to pass goes first next round", sv_count(s, seat, SV_B_COTTAGE));
-    else if (p->boon == 5) snprintf(l2, cap, "Your boon scores %d now (2 a market). The first to pass goes first next round", 2 * sv_count(s, seat, SV_B_MARKET));
+    if (p->boon >= 0 && SV_BOON[p->boon].pass_vp) {
+      const sv_boon_def *bd = &SV_BOON[p->boon];
+      snprintf(l2, cap, "Your boon scores %d now (%d a %s). The first to pass goes first next round", bd->pass_vp * sv_count(s, seat, bd->pass_build), bd->pass_vp, SV_BUILD_NAMES[bd->pass_build]);
+    }
     else snprintf(l2, cap, "The first to pass goes first next round");
     break;
   case SV_MV_BUILD:
@@ -604,7 +607,10 @@ static void choice_words(const sv_state *s, int seat, bk_move m, char *l1, char 
     else snprintf(l2, cap, "A shrine gives a sage every round");
     break;
   }
-  case SV_MV_TOWN: snprintf(l1, cap, "Found the town with this tile: %s, and a key", SV_TOWN_NAMES[a]); break;
+  case SV_MV_TOWN:
+    sv_gain_words(&SV_TOWN_GIFT[a], c, sizeof c);
+    snprintf(l1, cap, "Found the town with this tile: %s, and a key", c);
+    break;
   case SV_MV_TAKE: {
     int amt = s->lq_amt[s->lq_at], cost = p->folk == SV_F_HEATHSEERS ? 0 : amt - 1;
     snprintf(l1, cap, "Take %d power for %d point%s", amt, cost, cost == 1 ? "" : "s");

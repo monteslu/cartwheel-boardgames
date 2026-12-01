@@ -95,19 +95,25 @@ static void say_hex(const sv_state *s, int h, bk_tip_text *t, bk_move legal) {
 static void say_path(const sv_state *s, int p, bk_tip_text *t) {
   t->kind = "path";
   bk_tip_title(t, "%s path", SV_PATH_NAMES[p]);
-  bk_tip_line(t, "Send a sage: 2 steps up (Dunewalkers 3)");
-  bk_tip_line(t, "Steps 3, 5, 7 and 10 pay 1, 2, 2 and 3 power; step 10 needs a key, one player only");
+  char pay[112];
+  sv_path_pay_words(pay, sizeof pay);
+  bk_tip_line(t, "Send a sage: %d steps up (Dunewalkers %d)", SV_SAGE_STEPS, SV_SAGE_STEPS + 1);
+  bk_tip_line(t, "%s; step %d needs a key, one player only", pay, SV_PATH_TOP);
   char line[112];
   size_t n = (size_t)snprintf(line, sizeof line, "Now:");
   for (int i = 0; i < s->players && n < sizeof line; i++) n += (size_t)snprintf(line + n, sizeof line - n, "%s %s %d", i ? "," : "", SV_SEAT_NAMES[i], s->p[i].path[p]);
   bk_tip_line(t, "%s", line);
-  bk_tip_line(t, "At the end the top three on each path score 8, 4 and 2 points");
+  bk_tip_line(t, "At the end the top three on each path score %d, %d and %d points", SV_PATH_END_VP[0], SV_PATH_END_VP[1], SV_PATH_END_VP[2]);
 }
 
 static void say_power(const sv_state *s, int a, bk_tip_text *t) {
   int me = turn_seat();
   t->kind = "power";
   bk_tip_title(t, "Power action: %s", SV_POWER_NAMES[a]);
+  char g[96], item[16];
+  snprintf(item, sizeof item, "power%d", a);
+  sv_gain_words(&SV_POWER_GAIN[a], g, sizeof g);
+  if (!bk_tip_rule_dropped(item)) bk_tip_line(t, "Gives %s, at once", g); /* the rules check's control leaves it out */
   bk_tip_line(t, "Costs %d power from bowl III%s", me >= 0 ? sv_power_act_cost(s, me, a) : SV_POWER_COST[a], me >= 0 && s->p[me].folk == SV_F_KILNFOLK ? " (Kilnfolk pay 1 less)" : "");
   bk_tip_line(t, (s->power_used >> a) & 1 ? "Taken this round: free again next round" : "Free this round: one player may take it");
   bk_tip_card(t, SV_FACE_POWER0 + a);
@@ -122,7 +128,17 @@ static void say_boon(const sv_state *s, int b, bk_tip_text *t) {
     bk_tip_line(t, "Held by %s this round", SV_SEAT_NAMES[o]);
   } else bk_tip_line(t, "Free: whoever passes may swap their boon for it");
   if (s->boon_coins[b]) bk_tip_line(t, "%d coin%s on it, which come with it", s->boon_coins[b], s->boon_coins[b] == 1 ? "" : "s");
-  bk_tip_line(t, "Its income comes each round; its extra as shown");
+  char item[16];
+  snprintf(item, sizeof item, "boon%d", b);
+  if (!bk_tip_rule_dropped(item)) {
+    const sv_boon_def *bd = &SV_BOON[b];
+    char g[96];
+    sv_gain_words(&bd->income, g, sizeof g);
+    bk_tip_line(t, "Each round: %s", g);
+    if (bd->free_step) bk_tip_line(t, "Once a round: a free reshaping step");
+    if (bd->pass_vp) bk_tip_line(t, "On passing: %d point%s for each of your %ss", bd->pass_vp, bd->pass_vp == 1 ? "" : "s", SV_BUILD_NAMES[bd->pass_build]);
+    if (bd->ship) bk_tip_line(t, "Shipping %d higher while you hold it", bd->ship);
+  }
   bk_tip_card(t, SV_FACE_BOON0 + b);
 }
 
@@ -206,6 +222,71 @@ static void say_seat(const sv_state *s, int p, int field, bk_tip_text *t) {
   }
 }
 
+/* the rules check (BK_TIP_RULES=1): power actions, boons, round tiles, paths, town tiles and folks say their rules
+ * with every number from the tables the rules read (SV_POWER_GAIN, SV_BOON, SV_ROUND_TILE, SV_PATH_*, SV_TOWN_GIFT,
+ * SV_FOLK) */
+static void expect_gain(const bk_tip_text *t, const char *item, const sv_gain *g) {
+  char need[48];
+  if (g->vp) snprintf(need, sizeof need, "%d point", g->vp), bk_tip_rule_expect(t, item, need);
+  if (g->coins) snprintf(need, sizeof need, "%d coin", g->coins), bk_tip_rule_expect(t, item, need);
+  if (g->workers) snprintf(need, sizeof need, "%d worker", g->workers), bk_tip_rule_expect(t, item, need);
+  if (g->sages) snprintf(need, sizeof need, "%d sage", g->sages), bk_tip_rule_expect(t, item, need);
+  if (g->power) snprintf(need, sizeof need, "%d power", g->power), bk_tip_rule_expect(t, item, need);
+  if (g->steps) snprintf(need, sizeof need, "%d free reshaping step", g->steps), bk_tip_rule_expect(t, item, need);
+}
+static void rules_check(const sv_state *s) {
+  bk_tip_rules_reset();
+  char item[16], need[64];
+  bk_tip_text t;
+  for (int a = 0; a < SV_POWER_ACTS; a++) {
+    memset(&t, 0, sizeof t);
+    say_power(s, a, &t);
+    snprintf(item, sizeof item, "power%d", a);
+    expect_gain(&t, item, &SV_POWER_GAIN[a]);
+    snprintf(need, sizeof need, "costs %d power", SV_POWER_COST[a] - (turn_seat() >= 0 && s->p[turn_seat()].folk == SV_F_KILNFOLK));
+    bk_tip_rule_expect(&t, item, need);
+  }
+  for (int b = 0; b < SV_BOONS; b++) {
+    const sv_boon_def *bd = &SV_BOON[b];
+    memset(&t, 0, sizeof t);
+    say_boon(s, b, &t);
+    snprintf(item, sizeof item, "boon%d", b);
+    expect_gain(&t, item, &bd->income);
+    if (bd->free_step) bk_tip_rule_expect(&t, item, "free reshaping step once a round");
+    if (bd->pass_vp) snprintf(need, sizeof need, "passing %d point %s", bd->pass_vp, SV_BUILD_NAMES[bd->pass_build]), bk_tip_rule_expect(&t, item, need);
+    if (bd->ship) snprintf(need, sizeof need, "shipping %d higher", bd->ship), bk_tip_rule_expect(&t, item, need);
+  }
+  for (int i = 0; i < SV_ROUNDS; i++) {
+    const sv_round_tile *rt = &SV_ROUND_TILE[s->tiles[i]];
+    memset(&t, 0, sizeof t);
+    say_round(s, i, &t);
+    snprintf(item, sizeof item, "round%d", i);
+    snprintf(need, sizeof need, "%d points", rt->vp), bk_tip_rule_expect(&t, item, need);
+    if (i < SV_ROUNDS - 1) snprintf(need, sizeof need, "every %d steps %s pay %d %s", rt->per, SV_PATH_NAMES[rt->path], rt->amount, REWARD[rt->reward]), bk_tip_rule_expect(&t, item, need);
+  }
+  for (int p = 0; p < SV_PATHS; p++) {
+    memset(&t, 0, sizeof t);
+    say_path(s, p, &t);
+    snprintf(item, sizeof item, "path%d", p);
+    for (int i = 0; i < SV_PATH_PAYS; i++) snprintf(need, sizeof need, "steps %d pay %d power", SV_PATH_AT[i], SV_PATH_POWER[i]), bk_tip_rule_expect(&t, item, need);
+    snprintf(need, sizeof need, "%d steps up", SV_SAGE_STEPS), bk_tip_rule_expect(&t, item, need);
+    snprintf(need, sizeof need, "score %d %d %d points", SV_PATH_END_VP[0], SV_PATH_END_VP[1], SV_PATH_END_VP[2]), bk_tip_rule_expect(&t, item, need);
+  }
+  for (int a = 0; a < SV_TOWN_KINDS; a++) {
+    memset(&t, 0, sizeof t);
+    say_choice(s, 0, sv_mv(SV_MV_TOWN, a, 0), &t);
+    snprintf(item, sizeof item, "town%d", a);
+    expect_gain(&t, item, &SV_TOWN_GIFT[a]);
+  }
+  for (int f = 0; f < SV_FOLKS; f++) {
+    memset(&t, 0, sizeof t);
+    say_choice(s, 0, sv_mv(SV_MV_FOLK, f, 0), &t);
+    snprintf(item, sizeof item, "folk%d", f);
+    bk_tip_rule_expect(&t, item, SV_FOLK[f].ability);
+    bk_tip_rule_expect(&t, item, SV_FOLK[f].keep);
+  }
+}
+
 static bool describe(int thing, bk_tip_text *t, void *user) {
   (void)user;
   if (!SV.g->match) { t->absent = true; return false; }
@@ -254,6 +335,7 @@ void sv_tips_init(void) { TIP = bk_tip_new(&(bk_tip_desc){ .describe = describe,
 
 void sv_tips_draw(float dt, bool covered) {
   if (!TIP) return;
+  if (bk_tip_rules_on() && SV.g->match) rules_check(sv_game_state(SV.g));
   if (covered || !SV.g->match || bk_match_over(SV.g->match)) { bk_tip_hide(TIP, dt); return; }
   const sv_state *s = sv_game_state(SV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
