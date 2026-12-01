@@ -60,7 +60,9 @@ t3_vec3 gm_patron_pos(const gm_state *st, int patron) {
   int slot = 0;
   for (int i = 0; i < patron; i++) slot += st->patron_open[i] != 0;
   int n = st->players + 1;
-  return (t3_vec3){-0.3f + 1.62f * ((float)slot - (float)(n - 1) * 0.5f), 0.0f, -3.72f};
+  /* five patrons (four seats) sit a little closer and further left, so the fifth stays clear of the first mat's name bar */
+  float pitch = n >= 5 ? 1.58f : 1.62f, mid = n >= 5 ? -0.66f : -0.3f;
+  return (t3_vec3){mid + pitch * ((float)slot - (float)(n - 1) * 0.5f), 0.0f, -3.72f};
 }
 
 t3_vec3 gm_target_pos(const gm_game *g, int t) {
