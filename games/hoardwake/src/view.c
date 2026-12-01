@@ -337,6 +337,14 @@ static void seat_areas(int n, bk_seat_area out[4]) {
   }
 }
 static int seat_count;
+void view_seat_panel(int players, int p, cw_rect *r, float *k, cw_vec2 *hand) {
+  bk_seat_area a[4];
+  seat_areas(players, a);
+  const bk_seat_area *A = &a[p >= 0 && p < 4 ? p : 0];
+  *r = (cw_rect){ A->r.x, A->r.y, A->r.w, A->r.h };
+  *k = A->shape ? A->scale : 1;
+  *hand = A->shape ? cw_v2(A->r.x + 12 * A->scale, A->r.y + 98 * A->scale) : cw_v2(A->r.x + 12, A->r.y + 80);
+}
 static cw_vec2 panel_point(int p) {
   bk_seat_area a[4];
   seat_areas(seat_count, a);

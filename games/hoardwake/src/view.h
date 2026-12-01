@@ -18,6 +18,9 @@ int view_moving(void);
 /* for the tooltips (tips.c) */
 int view_focus_words(const hg_game *g, const hg_target *t, char title[64], char sub[96], char body[220]); /* the focus panel's words; its icon */
 const char *view_room_text(int room);      /* what a room is, in words */
+/* seat p's panel (stage units, its reflowed shape at fewer seats), the size its words and cards are drawn at, and where
+ * its open hand starts (cards 44 by 26 times k, 48 times k apart): tips.c names the same places */
+void view_seat_panel(int players, int p, cw_rect *r, float *k, cw_vec2 *hand);
 void view_paint_card(int card, cw_rect r); /* a card's face drawn big into r (canvas px) */
 
 #endif

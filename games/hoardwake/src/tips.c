@@ -368,14 +368,18 @@ void hw_tips_draw(const hg_game *g, float dt) {
   region((thing){ TH_ROOM, HW_OUTSIDE, 0 }, room_rect(HW_OUTSIDE));
   /* the burglars down the left, each card of an open hand (or the played strip) */
   for (int p = 0; p < g->players; p++) {
-    float x = LY_PL_X, y = LY_PL_Y + LY_PL_H * (float)p, w = LY_PL_W;
-    region((thing){ TH_SEAT, (int8_t)p, 0 }, stage(x, y, w, LY_PL_H - 6));
+    cw_rect pr;
+    float sk;
+    cw_vec2 h0;
+    view_seat_panel(g->players, p, &pr, &sk, &h0); /* fewer burglars: a taller, grown panel */
+    float x = pr.x, w = pr.w;
+    region((thing){ TH_SEAT, (int8_t)p, 0 }, stage(x, pr.y, w, pr.h));
     if (s->status[p] != ST_IN) continue;
     bool turn = p == s->cur && !g->over;
-    float hx = x + 12, hy = y + 80;
+    float hx = h0.x, hy = h0.y;
     for (int c = 0; c < HW_NCARDS; c++) {
       int n = turn ? s->played[c] : s->zone[p][Z_HAND][c];
-      for (int k = 0; k < n && hx < x + w - 46; k++) region((thing){ TH_HAND, (int8_t)p, (int8_t)c }, stage(hx, hy, 44, 26)), hx += 48;
+      for (int k = 0; k < n && hx < x + w - 46 * sk; k++) region((thing){ TH_HAND, (int8_t)p, (int8_t)c }, stage(hx, hy, 44 * sk, 26 * sk)), hx += 48 * sk;
     }
   }
   /* the dragon's panel */
@@ -400,7 +404,13 @@ void hw_tips_draw(const hg_game *g, float dt) {
   }
   /* the person's own panel and the focus panel (the longer words) stay clear */
   bool person = g->turn >= 0 && !hg_cpu(g, g->turn) && !hg_busy(g);
-  if (person) bk_tip_keepout(T.tip, stage(LY_PL_X, LY_PL_Y + LY_PL_H * (float)g->turn, LY_PL_W, LY_PL_H - 6));
+  if (person) {
+    cw_rect pr;
+    float sk;
+    cw_vec2 h0;
+    view_seat_panel(g->players, g->turn, &pr, &sk, &h0);
+    bk_tip_keepout(T.tip, stage(pr.x, pr.y, pr.w, pr.h));
+  }
   bk_tip_keepout(T.tip, stage(LY_ROW_X - 8, LY_FOCUS_Y, 2 * LY_ROW_W + LY_ROW_GAP + 16, 712 - LY_FOCUS_Y));
   bk_tip_draw(T.tip, g->sel, person ? hg_input_seat(g) : -1, dt);
 }
