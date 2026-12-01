@@ -25,6 +25,10 @@ enum { ART_SKILL, ART_SWORD, ART_BOOT, ART_NOISE, ART_HUSH, ART_GOLD, ART_DRAW, 
 
 #define TRAY_PER 16
 #define FLY_MAX 48
+#define BANNER_HOLD 1.6f /* a news line is up at least this long (s) before the next replaces it */
+#define BANNER_IN 0.34f  /* its fade in */
+#define BANNER_LIFE 3.2f /* and how long it stays with nothing after it */
+#define BANNER_QUEUE 3
 
 typedef struct walk {
   t3_vec3 from, to;
@@ -59,6 +63,12 @@ static struct {
   char banner[200];
   uint32_t banner_rgba;
   float banner_t;
+  /* banners wait their turn: each news line stays up at least BANNER_HOLD before the next replaces it (a fast table
+   * made up to three a second, too fast to read); the queue keeps the newest BANNER_QUEUE lines */
+  struct { char msg[200]; uint32_t rgba; } queued[BANNER_QUEUE];
+  int nqueued, banner_rush;
+  float banner_last; /* V.time of the last change */
+  int32_t banner_changes, banner_min_gap_ms, banner_paced;
   int moving;
   float time;
   bk_deltas deltas;
@@ -222,6 +232,11 @@ void view_init(cw_tree *t, hg_game *g) {
   cw_debug_i32("hoardwake.ground_checked", &V.ground_checked);
   cw_debug_i32("hoardwake.ground_off", &V.ground_off);
   cw_debug_i32("hoardwake.ground_worst_mm", &V.ground_worst_mm);
+  /* banner pace: changes so far, the shortest time between two (ms), and 1 once six or more changed, none sooner
+   * than BANNER_HOLD after the last. HOARDWAKE_TEST_BANNER_RUSH=1: every line shows at once (the pace check's control) */
+  cw_debug_i32("hoardwake.banner_changes", &V.banner_changes);
+  cw_debug_i32("hoardwake.banner_min_gap_ms", &V.banner_min_gap_ms);
+  cw_debug_i32("hoardwake.banner_paced", &V.banner_paced);
   V.art = cw_texture_load("textures/art.png", &(cw_texture_desc){ .mipmaps = true });
   if (!V.art.id) CW_FATAL("hoardwake: textures/art.png did not load");
   /* rings: the rooms a move reaches, the room under the cursor, the burglar to move */
@@ -278,6 +293,7 @@ void view_start(const hg_game *g) {
   V.players = 0;
   V.beat_seen = g->beat.serial;
   V.banner[0] = 0;
+  V.nqueued = 0;
   V.head_lift = V.wake_hold = 0;
   bk_deltas_init(&V.deltas);
 }
@@ -311,10 +327,35 @@ static void ensure_pawns(const hg_game *g) {
 
 /* ── following the table ─────────────────────────────────────────────── */
 
-static void banner(const char *msg, uint32_t col) {
+static void banner_show(const char *msg, uint32_t col, bool faded) {
   snprintf(V.banner, sizeof V.banner, "%s", msg);
   V.banner_rgba = col;
-  V.banner_t = 0;
+  V.banner_t = faded ? 0 : BANNER_IN; /* a line taking over a line still up keeps the box lit: only the words change */
+  if (V.banner_changes > 0) {
+    int gap = (int)lroundf((V.time - V.banner_last) * 1000.0f);
+    if (V.banner_changes == 1 || gap < V.banner_min_gap_ms) V.banner_min_gap_ms = gap;
+  }
+  V.banner_last = V.time;
+  V.banner_changes++;
+  V.banner_paced = V.banner_changes >= 6 && V.banner_min_gap_ms >= (int)(BANNER_HOLD * 1000.0f) - 20;
+}
+static bool banner_up(void) { return V.banner[0] && V.banner_t < BANNER_LIFE; }
+static void banner(const char *msg, uint32_t col) {
+  if (!V.banner_rush) V.banner_rush = cw_test_env("HOARDWAKE_TEST_BANNER_RUSH") != NULL; /* a switch arrives after init */
+  if (V.banner_rush || !banner_up()) { banner_show(msg, col, !banner_up()); return; }
+  if (V.nqueued == BANNER_QUEUE) { memmove(&V.queued[0], &V.queued[1], sizeof V.queued[0] * (BANNER_QUEUE - 1)); V.nqueued--; }
+  snprintf(V.queued[V.nqueued].msg, sizeof V.queued[0].msg, "%s", msg);
+  V.queued[V.nqueued++].rgba = col;
+}
+/* the next queued line once the one up has had its time */
+static void banner_tick(float dt) {
+  V.banner_t += dt;
+  if (V.nqueued > 0 && (!banner_up() || V.time - V.banner_last >= BANNER_HOLD)) { /* up its full hold since it changed */
+    bool up = banner_up();
+    banner_show(V.queued[0].msg, V.queued[0].rgba, !up);
+    memmove(&V.queued[0], &V.queued[1], sizeof V.queued[0] * (BANNER_QUEUE - 1));
+    V.nqueued--;
+  }
 }
 
 /* The burglars' panels share the column left of the board (over the dragon's panel), which cannot widen without
@@ -654,7 +695,7 @@ void view_update(const hg_game *g, float dt) {
     cw_node3d_set_position(V.ghost, v3(c.x, 0.12f, c.z));
     cw_node3d_set_scale(V.ghost, v3(LY_PAWN_S, LY_PAWN_S, LY_PAWN_S));
   }
-  V.banner_t += dt;
+  banner_tick(dt);
 }
 
 /* how far each prop's lowest point is from the ground under it, the worst of them (mm, either way) and how many are off
@@ -1350,8 +1391,8 @@ void view_hud(const hg_game *g, float dt) {
         text(who, 642, ty, 19, s->phase == PH_WAKE ? cw_hex(0xff8a60ff) : bk_seat_color(s->cur), CW_ALIGN_CENTER);
       }
     }
-    if (V.banner[0] && V.banner_t < 3.2f && !g->over) {
-      float a = clampf(V.banner_t * 3, 0, 1) * clampf((3.2f - V.banner_t) * 2, 0, 1);
+    if (banner_up() && !g->over) {
+      float a = clampf(V.banner_t / BANNER_IN, 0, 1) * clampf((BANNER_LIFE - V.banner_t) * 2, 0, 1);
       float fs = 20, w = text_w(V.banner, fs) + 44;
       if (w > 610) fs = fmaxf(15.0f, fs * 566 / (w - 44)), w = text_w(V.banner, fs) + 44;
       panel(642 - w * 0.5f, 10, w, 38, a);

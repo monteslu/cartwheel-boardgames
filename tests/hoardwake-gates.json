@@ -117,6 +117,31 @@
     "note": "the rules in words: every card says its cost and everything it gives (skill, swords, boots, gold, rune steps, draws, heals, removals, noise made or hushed), its points, the noise buying it makes, its danger and the dragon mark, built from the same card data the rules read (hw_card_words). Control: the Gilded Idol left without its rule words must fail"
   },
   {
+    "name": "hoardwake-banner-pace",
+    "app": "hoardwake_auto",
+    "frames": 4000,
+    "env": {
+      "HOARDWAKE_SEED": "5"
+    },
+    "controlEnv": {
+      "HOARDWAKE_SEED": "5",
+      "HOARDWAKE_TEST_BANNER_RUSH": "1"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "hoardwake.banner_paced",
+      "hoardwake.banner_changes",
+      "hoardwake.banner_min_gap_ms"
+    ],
+    "expect": {
+      "hoardwake.banner_paced": 1
+    },
+    "note": "the self-playing cart (short beats, the fastest table): the news banner at the top changes at least six times and never sooner than 1.6 s after its last change, so every line can be read (lines that come faster wait their turn, the newest three kept). Control: HOARDWAKE_TEST_BANNER_RUSH=1 shows every line at once, as before, and the shortest gap falls under 1.6 s"
+  },
+  {
     "name": "hoardwake-look",
     "script": "tests/hoardwake-look.mjs",
     "note": "the models on the table (romdev, GL and WebGPU, seed 4): every prop and idle burglar stands on the floor or table under it (within 20 mm above, 40 mm into); control HOARDWAKE_TEST_LIFT=0.3 must be caught. Twenty seconds of play (the crystal caves' slow glow, the dragon's eyes) pass the photosensitive flash rules at 2 flashes a second, whose 8 Hz strobe control must fail. Pictures in out/gate/hoardwake-look"
