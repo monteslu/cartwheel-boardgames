@@ -10,6 +10,7 @@
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/audio.h"
+#include "cartwheel/debug.h"
 #include "cartwheel/input.h"
 #include "cartwheel/platform.h"
 #include "cartwheel/prompt.h"
@@ -18,6 +19,7 @@
 #include "cartwheel/shell.h"
 #include "cartwheel/ui.h"
 #include "cartwheel/water.h"
+#include "cartwheel/waterline.h"
 #include "three.h"
 
 #define BOARD_TOP 0.16f
@@ -33,7 +35,7 @@
 #define FACE_PLOT_BACK BK_FACE_BACK
 
 /* colours of the goods (barrels, HUD) in the rules' order: rice, indigo, glass, tea, spice */
-static const uint32_t GOOD_HEX[HB_GOODS] = { 0xe9dfc2ff, 0x3a3f9eff, 0x4fc3b8ff, 0x5d8a3aff, 0xd2632aff };
+static const uint32_t GOOD_HEX[HB_GOODS] = { 0xe9dfc2ff, 0x4b56c8ff, 0x4fc3b8ff, 0x5d8a3aff, 0xd2632aff };
 static const uint32_t GOOD_HOOP[HB_GOODS] = { 0x8a7a55ff, 0x1d1f55ff, 0x237a72ff, 0x34521eff, 0x7a3210ff };
 
 /* ── pieces that move between places ────────────────────────────────── */
@@ -174,49 +176,331 @@ static t3_geometry *lathe(const float *xy, int n, int seg) {
   return t3_lathe_geometry_new(pts, n, seg, 0, 6.2831853f);
 }
 
-/* a boat's hull: stations along x, each a rounded U from one gunwale over the keel to the other, pointed at both
- * ends (the bow sharper). Length len, beam w, depth d; the deck at y 0. */
-static t3_geometry *hull_geometry(float len, float w, float d) {
-  enum { ST = 18, RIM = 9 };
-  static float pos[(ST + 1) * RIM * 3], nrm[(ST + 1) * RIM * 3], uv[(ST + 1) * RIM * 2];
-  static uint16_t idx[ST * (RIM - 1) * 6 + 64];
-  int nv = 0, ni = 0;
-  for (int i = 0; i <= ST; i++) {
-    float u = (float)i / ST, x = (u - 0.5f) * len;
-    float shape = powf(sinf(3.14159f * u), u > 0.5f ? 0.75f : 0.5f);
-    float half = 0.5f * w * fmaxf(shape, 0.04f), depth = d * (0.35f + 0.65f * fmaxf(shape, 0.0f));
-    for (int k = 0; k < RIM; k++) {
-      float a = 3.14159f * (float)k / (RIM - 1); /* 0 one gunwale, pi the other */
-      float z = cosf(a) * half, y = -sinf(a) * depth + 0.12f * fabsf(u - 0.5f) * d;
-      pos[nv * 3] = x, pos[nv * 3 + 1] = y, pos[nv * 3 + 2] = z;
-      float nz = cosf(a), ny = -sinf(a);
-      nrm[nv * 3] = 0, nrm[nv * 3 + 1] = ny, nrm[nv * 3 + 2] = nz;
-      uv[nv * 2] = u, uv[nv * 2 + 1] = (float)k / (RIM - 1);
-      nv++;
+/* ── boats: hulls built from lines, as a shipwright would loft them ─────────────────────────────────────────────── */
+
+/* a little mesh builder (positions, normals, uvs, 16-bit indices); the geometry copies the arrays */
+typedef struct gbuild { float *p, *n, *uv; uint16_t *ix; int nv, ni, cv, ci; } gbuild;
+static void gb_init(gbuild *g, int cv, int ci) {
+  g->p = calloc((size_t)cv * 3, sizeof(float)), g->n = calloc((size_t)cv * 3, sizeof(float)), g->uv = calloc((size_t)cv * 2, sizeof(float));
+  g->ix = calloc((size_t)ci, sizeof(uint16_t));
+  if (!g->p || !g->n || !g->uv || !g->ix) CW_FATAL("lanternharbor: out of memory building a boat");
+  g->nv = g->ni = 0, g->cv = cv, g->ci = ci;
+}
+static int gb_v(gbuild *g, t3_vec3 p, t3_vec3 n, float u, float v) {
+  if (g->nv >= g->cv || g->nv >= 65535) CW_FATAL("lanternharbor: a boat mesh outgrew its %d vertices", g->cv);
+  float l = sqrtf(n.x * n.x + n.y * n.y + n.z * n.z);
+  if (l < 1e-6f) n = v3(0, 1, 0), l = 1;
+  int i = g->nv++;
+  g->p[i * 3] = p.x, g->p[i * 3 + 1] = p.y, g->p[i * 3 + 2] = p.z;
+  g->n[i * 3] = n.x / l, g->n[i * 3 + 1] = n.y / l, g->n[i * 3 + 2] = n.z / l;
+  g->uv[i * 2] = u, g->uv[i * 2 + 1] = v;
+  return i;
+}
+static void gb_tri(gbuild *g, int a, int b, int c) {
+  if (g->ni + 3 > g->ci) CW_FATAL("lanternharbor: a boat mesh outgrew its %d indices", g->ci);
+  g->ix[g->ni++] = (uint16_t)a, g->ix[g->ni++] = (uint16_t)b, g->ix[g->ni++] = (uint16_t)c;
+}
+static void gb_quad(gbuild *g, int a, int b, int c, int d) { gb_tri(g, a, b, c), gb_tri(g, a, c, d); }
+static t3_geometry *gb_done(gbuild *g) {
+  t3_geometry *geo = t3_geometry_new();
+  t3_attribute *at = t3_attribute_new(T3_FLOAT32, g->p, g->nv, 3);
+  t3_geometry_set_attribute(geo, T3_ATTR_POSITION, at);
+  t3_release(at);
+  at = t3_attribute_new(T3_FLOAT32, g->n, g->nv, 3);
+  t3_geometry_set_attribute(geo, T3_ATTR_NORMAL, at);
+  t3_release(at);
+  at = t3_attribute_new(T3_FLOAT32, g->uv, g->nv, 2);
+  t3_geometry_set_attribute(geo, T3_ATTR_UV, at);
+  t3_release(at);
+  at = t3_attribute_new(T3_UINT16, g->ix, g->ni, 1);
+  t3_geometry_set_index(geo, at);
+  t3_release(at);
+  t3_geometry_compute_bounding_box(geo);
+  t3_geometry_compute_bounding_sphere(geo);
+  free(g->p), free(g->n), free(g->uv), free(g->ix);
+  return geo;
+}
+static t3_vec3 vsub(t3_vec3 a, t3_vec3 b) { return v3(a.x - b.x, a.y - b.y, a.z - b.z); }
+static t3_vec3 vadd(t3_vec3 a, t3_vec3 b) { return v3(a.x + b.x, a.y + b.y, a.z + b.z); }
+static t3_vec3 vscale(t3_vec3 a, float k) { return v3(a.x * k, a.y * k, a.z * k); }
+static t3_vec3 vcross(t3_vec3 a, t3_vec3 b) { return v3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x); }
+static float vdot(t3_vec3 a, t3_vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+static t3_vec3 vnorm(t3_vec3 a) { float l = sqrtf(vdot(a, a)); return l > 1e-6f ? vscale(a, 1 / l) : v3(0, 1, 0); }
+
+/* A hull's lines. x along the boat (the bow at +x), y up (the deck at 0), z across. u runs 0 at the stern to 1 at
+ * the bow. */
+typedef struct hull_desc {
+  float len, beam, depth;        /* overall length, beam at the gunwale, keel under the deck amidships */
+  float bulwark;                 /* the gunwale's height over the deck amidships */
+  float bow_sheer, stern_sheer;  /* how far the sheer line rises at the bow and at the stern */
+  float bow_fine;                /* 1 a pointed bow .. 0 a blunt barge bow */
+  float transom;                 /* the flat stern's half-width as a share of the half-beam (0 pointed) */
+  float fullness;                /* the midship section: 1 a round bilge, under 1 fuller toward a flat bottom */
+} hull_desc;
+
+static float hull_half(const hull_desc *h, float u) { /* half-beam at the gunwale */
+  float hb = h->beam * 0.5f;
+  if (u >= 0.5f) {
+    float t = (u - 0.5f) * 2, p = 2.4f + 2.0f * (1 - h->bow_fine), blunt = (1 - h->bow_fine) * 0.6f;
+    return hb * (blunt + (1 - blunt) * powf(fmaxf(1 - powf(t, p), 0), 0.85f));
+  }
+  float t = (0.5f - u) * 2;
+  return hb * (h->transom + (1 - h->transom) * sqrtf(fmaxf(1 - powf(t, 4), 0)));
+}
+static float hull_top(const hull_desc *h, float u) { /* the sheer line */
+  float f = u > 0.5f ? (u - 0.5f) * 2 : 0, a = u < 0.5f ? (0.5f - u) * 2 : 0;
+  return h->bulwark + h->bow_sheer * f * f + h->stern_sheer * a * a;
+}
+static float hull_keel(const hull_desc *h, float u) { /* the keel line: the forefoot sweeps up into the stem */
+  float f = u > 0.5f ? (u - 0.5f) * 2 : 0, a = u < 0.5f ? (0.5f - u) * 2 : 0;
+  return -h->depth * (1 - 0.8f * h->bow_fine * powf(f, 4) - 0.25f * a * a * a);
+}
+static float hull_exp(const hull_desc *h, float u) { /* the section's shape: full amidships, a V toward a fine bow */
+  float f = u > 0.5f ? (u - 0.5f) * 2 : 0;
+  return h->fullness + (1.3f - h->fullness) * f * f * h->bow_fine;
+}
+/* the section at u, angle a in 0..pi: from the +z gunwale down over the keel to the -z one */
+static t3_vec3 hull_pt(const hull_desc *h, float u, float a) {
+  float half = hull_half(h, u), top = hull_top(h, u), keel = hull_keel(h, u), e = hull_exp(h, u), c = cosf(a), s = fabsf(sinf(a));
+  return v3((u - 0.5f) * h->len, top - (top - keel) * powf(s, e), copysignf(powf(fabsf(c), e), c) * half);
+}
+/* the deck's half-width: where the hull's side crosses y 0 */
+static float hull_deck_half(const hull_desc *h, float u) {
+  float top = hull_top(h, u), keel = hull_keel(h, u), e = hull_exp(h, u);
+  float s = powf(clampf(top / (top - keel), 0, 1), 1 / e), c = sqrtf(fmaxf(1 - s * s, 0));
+  return hull_half(h, u) * powf(c, e);
+}
+
+enum { HULL_ST = 32, HULL_RIM = 19 };
+
+/* the planking: the outer skin, and a flat transom across the stern when it has one */
+static t3_geometry *hull_skin(const hull_desc *h) {
+  gbuild g;
+  gb_init(&g, (HULL_ST + 1) * HULL_RIM + HULL_RIM + 2, HULL_ST * (HULL_RIM - 1) * 6 + HULL_RIM * 3 + 6);
+  for (int i = 0; i <= HULL_ST; i++) {
+    float u = (float)i / HULL_ST;
+    for (int k = 0; k < HULL_RIM; k++) {
+      float a = 3.14159265f * (float)k / (HULL_RIM - 1), du = 0.004f, da = 0.01f;
+      t3_vec3 p = hull_pt(h, u, a);
+      t3_vec3 pu = vsub(hull_pt(h, fminf(u + du, 1), a), hull_pt(h, fmaxf(u - du, 0), a));
+      t3_vec3 pa = vsub(hull_pt(h, u, fminf(a + da, 3.14159265f)), hull_pt(h, u, fmaxf(a - da, 0)));
+      t3_vec3 n = vcross(pu, pa);
+      if (vdot(n, v3(0, p.y - hull_top(h, u) * 0.5f + h->depth * 0.5f, p.z)) < 0) n = vscale(n, -1); /* outward */
+      if (vdot(n, n) < 1e-10f) n = v3(1, 0, 0); /* the stem itself */
+      gb_v(&g, p, n, u * h->len * 0.5f, (float)k / (HULL_RIM - 1));
     }
   }
-  for (int i = 0; i < ST; i++)
-    for (int k = 0; k < RIM - 1; k++) {
-      int a = i * RIM + k, b = a + RIM;
-      idx[ni++] = (uint16_t)a, idx[ni++] = (uint16_t)(a + 1), idx[ni++] = (uint16_t)b;
-      idx[ni++] = (uint16_t)b, idx[ni++] = (uint16_t)(a + 1), idx[ni++] = (uint16_t)(b + 1);
+  for (int i = 0; i < HULL_ST; i++)
+    for (int k = 0; k < HULL_RIM - 1; k++) {
+      int a = i * HULL_RIM + k, b = a + HULL_RIM;
+      gb_quad(&g, a, b, b + 1, a + 1);
     }
-  t3_geometry *g = t3_geometry_new();
-  t3_attribute *at = t3_attribute_new(T3_FLOAT32, pos, nv, 3);
-  t3_geometry_set_attribute(g, T3_ATTR_POSITION, at);
-  t3_release(at);
-  at = t3_attribute_new(T3_FLOAT32, nrm, nv, 3);
-  t3_geometry_set_attribute(g, T3_ATTR_NORMAL, at);
-  t3_release(at);
-  at = t3_attribute_new(T3_FLOAT32, uv, nv, 2);
-  t3_geometry_set_attribute(g, T3_ATTR_UV, at);
-  t3_release(at);
-  at = t3_attribute_new(T3_UINT16, idx, ni, 1);
-  t3_geometry_set_index(g, at);
-  t3_release(at);
-  t3_geometry_compute_bounding_box(g);
-  t3_geometry_compute_bounding_sphere(g);
-  return g;
+  if (h->transom > 0) {
+    float x0 = -0.5f * h->len;
+    int c = gb_v(&g, v3(x0, (hull_top(h, 0) + hull_keel(h, 0)) * 0.5f, 0), v3(-1, 0, 0), 0.5f, 0.5f), first = g.nv;
+    for (int k = 0; k < HULL_RIM; k++) {
+      t3_vec3 p = hull_pt(h, 0, 3.14159265f * (float)k / (HULL_RIM - 1));
+      gb_v(&g, p, v3(-1, 0, 0), 0.5f + p.z, p.y);
+    }
+    for (int k = 0; k < HULL_RIM - 1; k++) gb_tri(&g, c, first + k + 1, first + k);
+    gb_tri(&g, c, first, first + HULL_RIM - 1); /* across the top, gunwale to gunwale */
+  }
+  return gb_done(&g);
+}
+
+/* the deck: planks from the transom to the stem, flat at y 0 */
+static t3_geometry *hull_deck(const hull_desc *h) {
+  gbuild g;
+  gb_init(&g, (HULL_ST + 1) * 2, HULL_ST * 6);
+  for (int i = 0; i <= HULL_ST; i++) {
+    float u = (float)i / HULL_ST, x = (u - 0.5f) * h->len, d = hull_deck_half(h, u) * 0.98f;
+    gb_v(&g, v3(x, 0, d), v3(0, 1, 0), x * 0.35f, 0.5f + d * 0.35f);
+    gb_v(&g, v3(x, 0, -d), v3(0, 1, 0), x * 0.35f, 0.5f - d * 0.35f);
+  }
+  for (int i = 0; i < HULL_ST; i++) gb_quad(&g, i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  return gb_done(&g);
+}
+
+/* a square-section timber along a path (a gunwale rail, the keel and stem): ref is an axis the path never runs along */
+static t3_geometry *timber(const t3_vec3 *pts, int n, float hw, float hh, t3_vec3 ref) {
+  gbuild g;
+  gb_init(&g, n * 4, (n - 1) * 24);
+  for (int i = 0; i < n; i++) {
+    t3_vec3 t = vnorm(vsub(pts[i < n - 1 ? i + 1 : i], pts[i > 0 ? i - 1 : i]));
+    t3_vec3 s = vnorm(vcross(t, ref)), up = vnorm(vcross(s, t));
+    for (int c = 0; c < 4; c++) {
+      float ss = (c == 0 || c == 3) ? 1.0f : -1.0f, uu = c < 2 ? 1.0f : -1.0f;
+      t3_vec3 off = vadd(vscale(s, ss * hw), vscale(up, uu * hh));
+      gb_v(&g, vadd(pts[i], off), off, (float)i, (float)c);
+    }
+  }
+  for (int i = 0; i < n - 1; i++)
+    for (int c = 0; c < 4; c++) {
+      int a = i * 4 + c, b = i * 4 + (c + 1) % 4;
+      gb_quad(&g, a, b, b + 4, a + 4);
+    }
+  return gb_done(&g);
+}
+
+/* the gunwale rail: along one side from the bow, across the transom, back along the other */
+static t3_geometry *hull_rail(const hull_desc *h, float size) {
+  t3_vec3 pts[HULL_ST * 2 + 12];
+  int n = 0;
+  for (int i = HULL_ST; i >= 0; i--) {
+    float u = (float)i / HULL_ST;
+    pts[n++] = v3((u - 0.5f) * h->len, hull_top(h, u) + size * 0.5f, hull_half(h, u) - size * 0.3f);
+  }
+  if (h->transom > 0)
+    for (int k = 1; k < 6; k++) {
+      float z = hull_half(h, 0) * (1 - 2 * (float)k / 6);
+      pts[n++] = v3(-0.5f * h->len, hull_top(h, 0) + size * 0.5f, z - size * 0.3f * (z > 0 ? 1 : -1));
+    }
+  for (int i = 0; i <= HULL_ST; i++) {
+    float u = (float)i / HULL_ST;
+    pts[n++] = v3((u - 0.5f) * h->len, hull_top(h, u) + size * 0.5f, -hull_half(h, u) + size * 0.3f);
+  }
+  return timber(pts, n, size * 0.5f, size * 0.5f, v3(0, 1, 0));
+}
+
+/* the keel along the bottom and the stem rising from it at the bow to stand over the gunwale */
+static t3_geometry *hull_keel_stem(const hull_desc *h) {
+  t3_vec3 pts[HULL_ST + 8];
+  int n = 0;
+  for (int i = 0; i <= HULL_ST; i++) {
+    float u = (float)i / HULL_ST;
+    pts[n++] = v3((u - 0.5f) * h->len, hull_keel(h, u) - 0.04f, 0);
+  }
+  float xb = 0.5f * h->len, kb = hull_keel(h, 1), tb = hull_top(h, 1) + 0.16f;
+  for (int k = 1; k <= 5; k++) {
+    float t = (float)k / 5;
+    pts[n++] = v3(xb + 0.06f + 0.1f * t * t, kb + (tb - kb) * t, 0);
+  }
+  return timber(pts, n, 0.06f, 0.05f, v3(0, 0, 1));
+}
+
+/* the parts of one boat that the frame moves or the waterline shades */
+typedef struct boat_parts {
+  cw_waterline *wl;
+  cw_node hold, hold_floor, hold_bar[4];
+  float len;
+} boat_parts;
+static boat_parts BOATS[HB_SHIPS + 1];
+
+static t3_material *cloth(uint32_t rgb) { t3_material *m = physical(rgb, 0.95f, 0); m->side = T3_DOUBLE_SIDE; return m; }
+static t3_material *enamel(uint32_t rgb, float rough) { t3_material *m = physical(rgb, rough, 0); m->side = T3_DOUBLE_SIDE; return m; }
+
+static cw_node part(cw_node parent, const char *name, t3_geometry *geo, t3_material *mat, t3_vec3 at, bool cast) {
+  cw_node n = mesh_node(parent, name, geo, mat, cast, true);
+  cw_node3d_set_position(n, at);
+  t3_release(geo);
+  t3_release(mat);
+  return n;
+}
+static cw_node box_part(cw_node parent, const char *name, t3_vec3 size, uint32_t rgb, float rough, t3_vec3 at) {
+  return part(parent, name, t3_box_geometry_new(size.x, size.y, size.z, 1, 1, 1), physical(rgb, rough, 0), at, true);
+}
+
+/* Three cargo ships (a fine pointed bow, a sheer rising to a high bow and a raised stern, a flat transom, a keel
+ * sweeping up into the stem, a cream gunwale rail; an open hold amidships, a foremast with its sail furled on the
+ * yard, a deckhouse aft with the stern lamp) and the ferry (a flat-bottomed barge: blunt ends, low sheer, benches
+ * open to the sky, a wheelhouse aft). Each rides the swell and carries the engine's waterline shading. */
+static void make_boat(int k, bool ferry) {
+  static const uint32_t HULL_PAINT[HB_SHIPS] = { 0xa8432eu, 0x2f7a5au, 0xc08a2au };
+  static const uint32_t ROOF[HB_SHIPS] = { 0x3c6e8cu, 0x8c3c34u, 0x2f5a7au };
+  char name[24];
+  snprintf(name, sizeof name, ferry ? "Ferry" : "Boat%d", k);
+  int slot = ferry ? HB_SHIPS : k;
+  boat_parts *bp = &BOATS[slot];
+  cw_node b = cw_node_new("Node3D", name);
+  cw_node_add_child(V.root, b);
+  hull_desc h = ferry ? (hull_desc){ .len = 6.2f, .beam = 2.1f, .depth = 0.55f, .bulwark = 0.22f, .bow_sheer = 0.16f, .stern_sheer = 0.08f,
+                                     .bow_fine = 0.1f, .transom = 0.82f, .fullness = 0.3f }
+                      : (hull_desc){ .len = 8.0f, .beam = 2.1f, .depth = 0.95f, .bulwark = 0.2f, .bow_sheer = 0.62f, .stern_sheer = 0.3f,
+                                     .bow_fine = 1.0f, .transom = 0.55f, .fullness = 0.62f };
+  bp->len = h.len;
+  t3_material *skin = enamel(ferry ? 0xe6dcc4u : HULL_PAINT[k], 0.55f);
+  t3_material *keel = enamel(0x3a2a1eu, 0.7f);
+  cw_node hull = part(b, "Hull", hull_skin(&h), skin, v3(0, 0, 0), true);
+  cw_node kn = part(b, "Keel", hull_keel_stem(&h), keel, v3(0, 0, 0), true);
+  t3_texture *teak = texture("textures/deck.png"); /* the resource cache's: borrowed, never released here */
+  teak->wrap_s = teak->wrap_t = T3_REPEAT;
+  t3_material *deck = enamel(0xffffff, 0.7f);
+  t3_material_set_map(deck, teak);
+  part(b, "Deck", hull_deck(&h), deck, v3(0, 0, 0), false);
+  part(b, "Rail", hull_rail(&h, 0.1f), enamel(ferry ? 0x2f5f8au : 0xf2e8d0u, 0.6f), v3(0, 0, 0), true);
+  /* the waterline: the hull and keel darken and gloss where the water reaches, a bright line where it meets them */
+  bp->wl = cw_waterline_new(NULL);
+  if (!cw_waterline_apply_tree(bp->wl, cw_node3d_object(hull), &(cw_waterline_look){ .porosity = 0.15f, .shine = 0.7f }) ||
+      !cw_waterline_apply_tree(bp->wl, cw_node3d_object(kn), &(cw_waterline_look){ .porosity = 0.4f, .shine = 0.3f }))
+    CW_FATAL("lanternharbor: the waterline did not take on %s's hull", name);
+  float lamp_x, lamp_y;
+  if (!ferry) {
+    /* the hold: a dark floor sunk a little under the deck inside a raised coaming (sized to the ship's hold in
+     * place_fixed), the barrels standing on it */
+    bp->hold = cw_node_new("Node3D", "Hold");
+    cw_node_add_child(b, bp->hold);
+    bp->hold_floor = box_part(bp->hold, "HoldFloor", v3(1, 1, 1), 0x2e2116u, 0.9f, v3(0, 0, 0));
+    for (int i = 0; i < 4; i++) bp->hold_bar[i] = box_part(bp->hold, "Coaming", v3(1, 1, 1), 0x6e4a2cu, 0.7f, v3(0, 0, 0));
+    /* the foremast, the yard across it with the sail furled along it, a pennant at the head */
+    float mx = 3.25f;
+    part(b, "Mast", t3_cylinder_geometry_new(0.055f, 0.075f, 3.4f, 10, 1, false), physical(0x5a3a22, 0.6f, 0), v3(mx, 1.7f, 0), true);
+    cw_node yard = part(b, "Yard", t3_cylinder_geometry_new(0.04f, 0.04f, 1.9f, 8, 1, false), physical(0x5a3a22, 0.6f, 0), v3(mx, 2.75f, 0), true);
+    cw_node3d_set_rotation(yard, v3(1.5708f, 0, 0));
+    cw_node furl = part(b, "Furled", t3_cylinder_geometry_new(0.11f, 0.08f, 1.7f, 10, 1, false), cloth(0xefe4c8), v3(mx + 0.02f, 2.64f, 0), true);
+    cw_node3d_set_rotation(furl, v3(1.5708f, 0, 0));
+    t3_geometry *pg = t3_cone_geometry_new(0.12f, 0.6f, 3, 1, false);
+    cw_node pen = part(b, "Pennant", pg, cloth(ROOF[k]), v3(mx - 0.32f, 3.3f, 0), false);
+    cw_node3d_set_rotation(pen, v3(0, 0, 1.5708f));
+    /* the deckhouse aft and its roof */
+    box_part(b, "House", v3(0.62f, 0.44f, 0.86f), 0xe8dcc0u, 0.8f, v3(-3.48f, 0.22f, 0));
+    box_part(b, "Roof", v3(0.74f, 0.07f, 0.98f), ROOF[k], 0.75f, v3(-3.48f, 0.47f, 0));
+    lamp_x = -3.75f, lamp_y = 0.68f;
+  } else {
+    /* benches across the open deck, the wheelhouse aft, a lamp post at the bow */
+    for (int i = 0; i < 7; i++) box_part(b, "Bench", v3(0.12f, 0.12f, 1.4f), 0x7a5232u, 0.8f, v3(-2.25f + (float)i * 0.62f + 0.35f, 0.06f, 0));
+    box_part(b, "Wheelhouse", v3(0.7f, 0.62f, 1.1f), 0x2f5f8au, 0.7f, v3(-2.62f, 0.31f, 0));
+    box_part(b, "WheelRoof", v3(0.84f, 0.07f, 1.24f), 0xe6dcc4u, 0.75f, v3(-2.62f, 0.66f, 0));
+    part(b, "Post", t3_cylinder_geometry_new(0.04f, 0.05f, 1.0f, 8, 1, false), physical(0x3a2a1e, 0.6f, 0), v3(2.75f, 0.55f, 0), true);
+    lamp_x = 2.75f, lamp_y = 1.12f;
+  }
+  float lamp_geo[] = { 0, -0.12f, 0.09f, -0.1f, 0.13f, 0, 0.09f, 0.1f, 0, 0.12f };
+  t3_geometry *lg = lathe(lamp_geo, 5, 12);
+  t3_material *lm = physical(0xffd9a0, 0.6f, 0);
+  lm->emissive = (t3_color){ 1.0f, 0.62f, 0.25f };
+  lm->emissive_intensity = 2.2f;
+  V.boat_lamp[slot] = part(b, "Lamp", lg, lm, v3(lamp_x, lamp_y, 0), false);
+  V.boat[slot] = b;
+  if (!ferry)
+    for (int i = 0; i < 7; i++) {
+      V.cargo[k][i] = mesh_node(b, "Cargo", V.barrel_geo, V.barrel_mat[0], true, false);
+      set_visible(V.cargo[k][i], false);
+    }
+}
+
+/* the hold sized to a ship's capacity: room for its barrels in a row, a coaming round them */
+static void size_hold(int k, int cap) {
+  boat_parts *bp = &BOATS[k];
+  float hx = ((float)(cap - 1) * 0.5f) * 0.92f + 0.3f, hz = 0.33f, zc = 0.05f, t = 0.07f;
+  cw_node3d_set_position(bp->hold_floor, v3(0, 0.006f, zc)); /* just over the deck planks, under the barrels */
+  cw_node3d_set_scale(bp->hold_floor, v3(hx * 2, 0.012f, hz * 2));
+  const t3_vec3 at[4] = { v3(0, 0.02f, zc - hz - t * 0.5f), v3(0, 0.02f, zc + hz + t * 0.5f), v3(-hx - t * 0.5f, 0.02f, zc), v3(hx + t * 0.5f, 0.02f, zc) };
+  const t3_vec3 sz[4] = { v3(hx * 2 + t * 2, 0.12f, t), v3(hx * 2 + t * 2, 0.12f, t), v3(t, 0.12f, hz * 2), v3(t, 0.12f, hz * 2) };
+  for (int i = 0; i < 4; i++) cw_node3d_set_position(bp->hold_bar[i], at[i]), cw_node3d_set_scale(bp->hold_bar[i], sz[i]);
+}
+
+/* a boat on the water: heave, pitch and roll from the waves under its bow, stern and sides */
+typedef struct boat_pose { float y, pitch, roll; } boat_pose;
+static boat_pose BPOSE[HB_SHIPS + 1];
+static void boat_ride(int k, float x, float z) {
+  boat_pose *p = &BPOSE[k];
+  float half = BOATS[k].len * 0.4f;
+  if (!cw_node_valid(V.water)) { *p = (boat_pose){ 0.05f, 0, 0 }; return; }
+  double t = cw_water_time(V.water);
+  float hb = cw_water_height_at(V.water, x + half, z, t), hs = cw_water_height_at(V.water, x - half, z, t);
+  float hp = cw_water_height_at(V.water, x, z + 0.9f, t), hn = cw_water_height_at(V.water, x, z - 0.9f, t);
+  p->y = (hb + hs + hp + hn) * 0.25f + 0.33f; /* the deck stands a third of a metre over the water */
+  p->pitch = atan2f(hb - hs, half * 2);
+  p->roll = -atan2f(hp - hn, 1.8f);
 }
 
 /* ── sounds (synthesised) ───────────────────────────────────────────── */
@@ -387,12 +671,12 @@ static void glyph_building(int b, float cx, float cy, float s) {
 static float rnd(uint32_t *r) { *r = *r * 1664525u + 1013904223u; return (float)(*r >> 8) / 16777216.0f; }
 
 static void paint_plot(int k, float w, float h) {
-  static const uint32_t BASE[HB_PLOT_KINDS] = { 0x6d8f4aff, 0x4a6a3aff, 0xd9c08aff, 0x3f6a33ff, 0x41522eff, 0x7d776cff };
+  static const uint32_t BASE[HB_PLOT_KINDS] = { 0x4a6e2eff, 0x2f4a28ff, 0x7a5a2aff, 0x2a4e22ff, 0x2c3a1eff, 0x575249ff } /* deep field colours: a plot stands out from the pale hillside */;
   cw_r2d_rect(cw_rect_make(0, 0, w, h), cw_hex(BASE[k]));
   uint32_t r = 1234u + (uint32_t)k * 977u;
   switch (k) {
   case G_RICE:
-    for (int i = 0; i < 6; i++) cw_r2d_rect(cw_rect_make(0, h * (0.08f + i * 0.16f), w, h * 0.07f), cw_hex(0x8fb7b9ff));
+    for (int i = 0; i < 6; i++) cw_r2d_rect(cw_rect_make(0, h * (0.08f + i * 0.16f), w, h * 0.07f), cw_hex(0x3c6874ff)); /* flooded paddies: deep water between the rows */
     break;
   case G_INDIGO:
     for (int i = 0; i < 60; i++) { float x = rnd(&r) * w, y = rnd(&r) * h; cw_r2d_circle(cw_v2(x, y), w * 0.02f, 8, cw_hex(i % 3 ? 0x5a56c9ff : 0x8b86e8ff)); }
@@ -418,7 +702,7 @@ static void paint_plot(int k, float w, float h) {
   if (k == HB_STONE)
     for (int i = 0; i < 3; i++) cw_r2d_circle(cw_v2(w * (0.36f + i * 0.14f), h * (i == 1 ? 0.44f : 0.56f)), w * 0.12f, 16, cw_hex(i == 1 ? 0xd8d2c6ff : 0xaaa498ff));
   else glyph_barrel(w * 0.5f, h * 0.5f, h * 0.5f, k);
-  cw_r2d_rect_lines(cw_rect_make(w * 0.03f, h * 0.03f, w * 0.94f, h * 0.94f), w * 0.025f, cw_rgba(0.1f, 0.07f, 0.04f, 0.6f));
+  cw_r2d_rect_lines(cw_rect_make(w * 0.03f, h * 0.03f, w * 0.94f, h * 0.94f), w * 0.05f, cw_rgba(0.1f, 0.07f, 0.04f, 0.9f));
 }
 
 /* the jobs' pictograms */
@@ -467,7 +751,7 @@ static void paint(int face, cw_vec2 px, void *user) {
   int b = face;
   bool grand = hb_bld[b].lots == 2;
   int g = hb_bld[b].good;
-  cw_color bg = g >= 0 ? cw_hex(0x7a4a2aff) : grand ? cw_hex(0x6e5424ff) : cw_hex(0x24555aff);
+  cw_color bg = g >= 0 ? cw_hex(0x7a4a2aff) : grand ? cw_hex(0x55304aff) : cw_hex(0x24555aff);
   cw_r2d_rect(cw_rect_make(0, 0, w, h), bg);
   cw_r2d_rect_lines(cw_rect_make(h * 0.03f, h * 0.03f, w - h * 0.06f, h * 0.94f), h * 0.03f, cw_hex(0xd8b46aff));
   /* the picture large on the left, the lanterns it is worth as a big number on the right (its cost is the coin
@@ -496,66 +780,6 @@ static void paint(int face, cw_vec2 px, void *user) {
 static cw_node card(const char *name, float w, float h, int front, int back) {
   return bk_card_new(V.root, name, &(bk_card_desc){ .width = w, .height = h, .thickness = CARD_T, .corner = 0.08f, .front = front, .back = back,
                                                     .edge = cw_hex(0x2a1d12ff), .face_px = 256 });
-}
-
-static void make_boat(int k, bool ferry) {
-  char name[24];
-  snprintf(name, sizeof name, ferry ? "Ferry" : "Boat%d", k);
-  cw_node b = cw_node_new("Node3D", name);
-  cw_node_add_child(V.root, b);
-  float len = ferry ? 6.0f : 7.6f;
-  t3_geometry *hg = hull_geometry(len, 1.9f, 0.9f);
-  t3_material *wood = physical(ferry ? 0x5a3a28 : 0x6b4026, 0.62f, 0);
-  mesh_node(b, "Hull", hg, wood, true, true);
-  t3_release(hg);
-  t3_release(wood);
-  t3_geometry *deck = t3_box_geometry_new(len * 0.86f, 0.06f, 1.55f, 1, 1, 1);
-  t3_material *dm = physical(0xa07a52, 0.7f, 0);
-  cw_node dn = mesh_node(b, "Deck", deck, dm, false, true);
-  cw_node3d_set_position(dn, v3(0, -0.03f, 0));
-  t3_release(deck);
-  t3_release(dm);
-  /* mast and a furled-down sail, a lamp at the stern */
-  t3_geometry *mg = t3_cylinder_geometry_new(0.06f, 0.08f, 3.4f, 8, 1, false);
-  t3_material *mm = physical(0x4a3020, 0.6f, 0);
-  cw_node mast = mesh_node(b, "Mast", mg, mm, true, false);
-  cw_node3d_set_position(mast, v3(ferry ? 0.6f : -0.4f, 1.7f, 0));
-  t3_release(mg);
-  t3_release(mm);
-  t3_geometry *sg = t3_plane_geometry_new(ferry ? 1.5f : 2.2f, 2.4f, 1, 1);
-  t3_material *sm = physical(ferry ? 0xb8794f : 0xc9b48a, 0.95f, 0);
-  sm->side = T3_DOUBLE_SIDE;
-  sm->sheen = 0.4f;
-  sm->sheen_roughness = 0.8f;
-  cw_node sail = mesh_node(b, "Sail", sg, sm, true, false);
-  cw_node3d_set_position(sail, v3((ferry ? 0.6f : -0.4f) + (ferry ? 0.8f : 1.15f), 1.95f, 0.04f));
-  cw_node3d_set_rotation(sail, v3(0, 0.18f, 0));
-  t3_release(sg);
-  t3_release(sm);
-  if (ferry) { /* an awning over the benches */
-    t3_geometry *ag = t3_box_geometry_new(2.2f, 0.05f, 1.3f, 1, 1, 1);
-    t3_material *am = physical(0x5e2a20, 0.9f, 0);
-    cw_node aw = mesh_node(b, "Awning", ag, am, true, false);
-    cw_node3d_set_position(aw, v3(-0.6f, 1.15f, 0));
-    t3_release(ag);
-    t3_release(am);
-  }
-  float lamp_geo[] = { 0, -0.12f, 0.09f, -0.1f, 0.13f, 0, 0.09f, 0.1f, 0, 0.12f };
-  t3_geometry *lg = lathe(lamp_geo, 5, 12);
-  t3_material *lm = physical(0xffd9a0, 0.6f, 0);
-  lm->emissive = (t3_color){ 1.0f, 0.62f, 0.25f };
-  lm->emissive_intensity = 2.2f;
-  cw_node lamp = mesh_node(b, "Lamp", lg, lm, false, false);
-  cw_node3d_set_position(lamp, v3(-len * 0.42f, 0.75f, 0));
-  V.boat_lamp[ferry ? HB_SHIPS : k] = lamp;
-  t3_release(lg);
-  t3_release(lm);
-  V.boat[ferry ? HB_SHIPS : k] = b;
-  if (!ferry)
-    for (int i = 0; i < 7; i++) {
-      V.cargo[k][i] = mesh_node(b, "Cargo", V.barrel_geo, V.barrel_mat[0], true, false);
-      set_visible(V.cargo[k][i], false);
-    }
 }
 
 void view_init(cw_tree *t) {
@@ -606,16 +830,39 @@ void view_init(cw_tree *t) {
   t3_release(qg);
   t3_release(stone);
 
+  /* the market wharf: a low plank deck on piles along the quay face, where the stall's goods stand */
+  {
+    float x0 = ly_stall(0).x - 0.7f, x1 = ly_stall(HB_MARKET - 1).x + 0.7f, z0 = ly_stall(0).z - 0.32f, z1 = -7.9f; /* under the quay's edge */
+    t3_texture *pt = texture("textures/teak.png");
+    pt->wrap_s = pt->wrap_t = T3_REPEAT;
+    t3_material *pm = physical(0xffffff, 0.7f, 0);
+    t3_material_set_map(pm, pt);
+    t3_geometry *pd = t3_box_geometry_new(x1 - x0, 0.2f, z1 - z0, 1, 1, 1);
+    cw_node pier = mesh_node(V.root, "Wharf", pd, pm, true, true);
+    cw_node3d_set_position(pier, v3((x0 + x1) * 0.5f, -0.0f, (z0 + z1) * 0.5f)); /* its top at 0.1, where the goods stand */
+    t3_release(pd);
+    t3_release(pm);
+    t3_geometry *pg = t3_cylinder_geometry_new(0.13f, 0.15f, 1.6f, 10, 1, false);
+    t3_material *pp = physical(0x5a3e26, 0.8f, 0);
+    for (int i = 0; i < 3; i++)
+      for (int j = 0; j < 2; j++) {
+        cw_node pile = mesh_node(V.root, "Pile", pg, pp, true, false);
+        cw_node3d_set_position(pile, v3(x0 + 0.25f + (x1 - x0 - 0.5f) * (float)i / 2, -0.75f, z0 + 0.25f + (z1 - z0 - 0.7f) * (float)j));
+      }
+    t3_release(pg);
+    t3_release(pp);
+  }
+
   /* the far shore: the old town's houses across the water, their windows lit for the evening */
   {
     t3_geometry *box = t3_box_geometry_new(1, 1, 1, 1, 1, 1);
     t3_geometry *roof = t3_cone_geometry_new(0.75f, 1.0f, 4, 1, false);
     t3_geometry *win = t3_box_geometry_new(0.3f, 0.36f, 0.04f, 1, 1, 1);
-    t3_material *wall = physical(0x3a3240, 0.9f, 0), *tile = physical(0x4a2622, 0.85f, 0), *lamp = physical(0x40261a, 0.9f, 0);
+    t3_material *wall = physical(0xcdb898, 0.9f, 0), *tile = physical(0xa4503a, 0.85f, 0), *lamp = physical(0x40261a, 0.9f, 0);
     lamp->emissive = (t3_color){ 1.0f, 0.36f, 0.08f };
     lamp->emissive_intensity = 1.1f;
     t3_geometry *hill = t3_box_geometry_new(140, 2.2f, 6, 1, 1, 1);
-    t3_material *dark = physical(0x1c1a24, 1.0f, 0);
+    t3_material *dark = physical(0x5f7a4a, 1.0f, 0); /* the green hill behind the town */
     cw_node hn = mesh_node(V.root, "Hill", hill, dark, false, false);
     cw_node3d_set_position(hn, v3(0, 0.4f, -18.5f));
     t3_release(hill);
@@ -743,6 +990,21 @@ void view_init(cw_tree *t) {
   V.snd_turn = synth(4);
 }
 
+/* LANTERNHARBOR_LOOK=dusk (a test switch, tests/lanternharbor-look.mjs's control): the lighting and the sea as they
+ * were before the table was made bright, which the look check must fail */
+static void old_dusk(void) {
+  const char *e = cw_test_env("LANTERNHARBOR_LOOK");
+  if (!e || strcmp(e, "dusk") != 0) return;
+  cw_node env = cw_node_get(V.world, "Env"), sun = cw_node_get(V.world, "Sun"), fill = cw_node_get(V.world, "Fill");
+  if (!cw_node_valid(env) || !cw_node_valid(sun) || !cw_node_valid(fill)) CW_FATAL("lanternharbor: main.cwscene needs Env, Sun and Fill");
+  bool ok = cw_node_set(env, "ambient_energy", cw_val_float(0.1)) && cw_node_set(env, "hemi_energy", cw_val_float(0.5)) &&
+            cw_node_set(env, "sky_color", cw_val_color(0.55f, 0.48f, 0.75f, 1)) && cw_node_set(env, "ground_color", cw_val_color(0.3f, 0.18f, 0.1f, 1)) &&
+            cw_node_set(sun, "energy", cw_val_float(1.35)) && cw_node_set(sun, "color", cw_val_color(1, 0.66f, 0.42f, 1)) &&
+            cw_node_set(fill, "energy", cw_val_float(0.45)) && cw_node_set(V.water, "deep_color", cw_val_color(0.02f, 0.04f, 0.09f, 1)) &&
+            cw_node_set(V.water, "shallow_color", cw_val_color(0.06f, 0.18f, 0.26f, 1)) && cw_node_set(V.water, "color", cw_val_color(0.4f, 0.55f, 0.7f, 1));
+  if (!ok) CW_FATAL("lanternharbor: LANTERNHARBOR_LOOK=dusk could not set the old lighting");
+}
+
 static void clear_match_nodes(void) {
   for (int g = 0; g < HB_GOODS; g++)
     for (int i = 0; i < V.nbarrel[g]; i++) cw_node_free(V.barrel[g][i].node);
@@ -794,13 +1056,14 @@ static void place_fixed(const hb_state *s) {
   cw_node3d_set_position(V.pass_sign, at2(ly_pass(), 0.0f));
   for (int k = 0; k < HB_SHIPS; k++) {
     set_visible(V.boat[k], k < s->nships);
-    if (k < s->nships) cw_node3d_set_position(V.boat[k], at2(ly_ship(s->nships, k), 0.05f));
+    if (k < s->nships) cw_node3d_set_position(V.boat[k], at2(ly_ship(s->nships, k), 0.05f)), size_hold(k, s->ship_cap[k]);
   }
   cw_node3d_set_position(V.boat[HB_SHIPS], at2(ly_ferry(), 0.05f));
 }
 
 void view_start(const mg_game *g) {
   V.attract = false;
+  old_dusk();
   clear_match_nodes();
   const hb_state *s = &g->shown;
   V.players = g->players;
@@ -1109,6 +1372,15 @@ static void tick_piece(piece *p, int i) {
   }
 }
 
+/* each fixed tick: the water at every boat, for its waterline shading */
+static void boat_waterlines(void) {
+  for (int k = 0; k <= HB_SHIPS; k++) {
+    if (k < HB_SHIPS && k >= V.nships) continue;
+    ly_point c = k == HB_SHIPS ? ly_ferry() : ly_ship(V.nships, k);
+    cw_waterline_update(BOATS[k].wl, V.water, v3(c.x + V.boat_x[k], BPOSE[k].y, c.z), BOATS[k].len * 0.5f, 1.0f / 60.0f);
+  }
+}
+
 void view_tick(const mg_game *g) {
   V.ticks++;
   const hb_state *s = &g->shown;
@@ -1165,6 +1437,7 @@ void view_tick(const mg_game *g) {
     ly_point c = k == HB_SHIPS ? ly_ferry() : ly_ship(V.nships, k);
     if (speed > 0.05f && cw_node_valid(V.water)) cw_water_wake(V.water, c.x + V.boat_x[k] - 3.2f, c.z, speed * 60.0f, 0, 0.7f, 0.04f, 0.5f);
   }
+  boat_waterlines();
   /* lanterns swell on one after another (never a flash): about a second each */
   for (int i = 0; i < LY_LANTERNS; i++) {
     int order = (i * 7) % LY_LANTERNS; /* they light in a scattered order along the quay */
@@ -1198,7 +1471,12 @@ static void draw_piece(const piece *p, float alpha, bool flat) {
   if (!p->visible) return;
   t3_vec3 q = v3(p->prev.x + (p->pos.x - p->prev.x) * alpha, p->prev.y + (p->pos.y - p->prev.y) * alpha, p->prev.z + (p->pos.z - p->prev.z) * alpha);
   q.x += boat_offset(p->boat, alpha);
-  if (p->boat >= 0) q.y += 0.04f * sinf((float)V.ticks * 0.05f + (float)p->boat);
+  if (p->boat >= 0) { /* aboard: it rides with the boat (eased in while it flies there, so it never jumps) */
+    ly_point c = p->boat == HB_SHIPS ? ly_ferry() : ly_ship(V.nships, p->boat);
+    const boat_pose *bp = &BPOSE[p->boat];
+    float on = p->moving ? ease((float)p->t / (float)(p->dur > 0 ? p->dur : 1)) : 1;
+    q.y += on * (bp->y + 0.012f + (q.x - c.x - boat_offset(p->boat, alpha)) * tanf(bp->pitch));
+  }
   cw_node3d_set_position(p->node, q);
   cw_node3d_set_rotation(p->node, v3(0, flat ? 0 : p->prev_yaw + (p->yaw - p->prev_yaw) * alpha, 0));
   float sq = 0;
@@ -1284,6 +1562,11 @@ static void ghosts(const mg_game *g) {
 
 void view_frame(const mg_game *g, float alpha) {
   const hb_state *s = &g->shown;
+  for (int k = 0; k <= HB_SHIPS; k++) { /* the boats' poses on the swell first: what is aboard rides with them */
+    if (k < HB_SHIPS && k >= V.nships) continue;
+    ly_point c = k == HB_SHIPS ? ly_ferry() : ly_ship(V.nships, k);
+    boat_ride(k, c.x + boat_offset(k, alpha), c.z);
+  }
   for (int gd = 0; gd < HB_GOODS; gd++)
     for (int i = 0; i < V.nbarrel[gd]; i++) draw_piece(&V.barrel[gd][i], alpha, false);
   for (int k = 0; k < HB_PLOT_KINDS; k++)
@@ -1296,9 +1579,8 @@ void view_frame(const mg_game *g, float alpha) {
     if (k < HB_SHIPS && k >= V.nships) continue;
     ly_point c = k == HB_SHIPS ? ly_ferry() : ly_ship(V.nships, k);
     float x = boat_offset(k, alpha);
-    float bob = 0.05f * sinf((float)V.ticks * 0.05f + (float)k);
-    cw_node3d_set_position(V.boat[k], v3(c.x + x, 0.05f + bob, c.z));
-    cw_node3d_set_rotation(V.boat[k], v3(0.02f * sinf((float)V.ticks * 0.04f + k), 0, 0.015f * sinf((float)V.ticks * 0.033f + k)));
+    cw_node3d_set_position(V.boat[k], v3(c.x + x, BPOSE[k].y, c.z));
+    cw_node3d_set_rotation(V.boat[k], v3(BPOSE[k].roll, 0, BPOSE[k].pitch));
     if (k < HB_SHIPS) {
       bool show = V.boat_trip[k] == 1;
       for (int i = 0; i < 7; i++) {
@@ -1306,7 +1588,7 @@ void view_frame(const mg_game *g, float alpha) {
         set_visible(V.cargo[k][i], on);
         if (!on) continue;
         float hx = ((float)i - (float)(V.cargo_n[k] - 1) * 0.5f) * 0.92f;
-        cw_node3d_set_position(V.cargo[k][i], v3(hx, 0.0f, 0.05f));
+        cw_node3d_set_position(V.cargo[k][i], v3(hx, 0.012f, 0.05f));
         t3_object *o = cw_node3d_object(V.cargo[k][i]);
         if (o && o->child_count) {
           t3_mesh *mm = (t3_mesh *)o->children[0];
@@ -1414,6 +1696,14 @@ static void text(const char *s, cw_vec2 at, float size, cw_color c, cw_text_alig
 static float text_w(const char *s, float size) {
   cw_text_style st = { .size = size };
   return cw_font_measure(cw_ui_font_sans(), s, &st).width;
+}
+
+/* a word on the table: on a dark pill of its own, so it reads over the light boards, the wood and the water alike */
+static void label(const char *s, cw_vec2 at, float size, cw_color c, cw_text_align align) {
+  float u = cw_r2d_canvas_size().y / 720.0f, sz = floor_size(size), w = text_w(s, sz) + 16 * u;
+  float x = align == CW_ALIGN_CENTER ? at.x - w * 0.5f : align == CW_ALIGN_RIGHT ? at.x - w + 8 * u : at.x - 8 * u;
+  cw_r2d_round_rect((cw_rect){ x, at.y - 2 * u, w, sz + 6 * u }, 8 * u, 6, cw_rgba(0.07f, 0.06f, 0.09f, 0.86f));
+  text(s, at, size, c, align);
 }
 
 static void panel(cw_rect r, float u) {
@@ -1537,16 +1827,31 @@ static bool look_still(const piece *p, int kind, int seat) {
 /* the places tests/lanternharbor-look.mjs measures: seat 1's board, its plate, a piece of each sort resting on it, boat 1 */
 static void look_measure(const mg_game *g) {
   for (int i = 0; i < LOOK_ROWS * 4; i++) view_look_px[i] = -1;
+  cw_vec2 cs = cw_r2d_canvas_size(); /* the canvas these pixels are in (a screenshot may be larger) */
+  view_look_px[LOOK_CANVAS * 4] = (int)cs.x, view_look_px[LOOK_CANVAS * 4 + 1] = (int)cs.y;
   if (V.attract || g->players < 1) return;
   ly_point o = V.lay.board[0];
   look_rect(LOOK_BOARD, v3(o.x, BOARD_TOP, o.z), v3(o.x + LY_BOARD_W, BOARD_TOP, o.z + LY_BOARD_H));
-  if (V.nships > 0 && V.boat_trip[0] == 0) {
-    ly_point c = ly_ship(V.nships, 0);
-    look_rect(LOOK_BOAT, v3(c.x - 3.8f, 0.0f, c.z - 0.95f), v3(c.x + 3.8f, 0.0f, c.z + 0.95f));
+  for (int k = 0; k < V.nships && view_look_px[LOOK_BOAT * 4] < 0; k++) { /* the first moored ship with a fore deck clear of its hold */
+    if (V.boat_trip[k] != 0) continue;
+    ly_point c = ly_ship(V.nships, k);
+    float y = BPOSE[k].y;
+    float hx = ((float)(V.seen.ship_cap[k] - 1) * 0.5f) * 0.92f + 0.45f, x1 = fminf(hx + 0.6f, 3.05f);
+    if (x1 - hx < 0.25f) continue;
+    look_rect(LOOK_BOAT, v3(c.x - 4.0f, y, c.z - 1.05f), v3(c.x + 4.0f, y, c.z + 1.05f));
+    look_rect(LOOK_DECK, v3(c.x + hx, y, c.z - 0.22f), v3(c.x + x1, y, c.z + 0.22f)); /* the fore deck */
   }
+  for (int gd = 0; gd < HB_GOODS && view_look_px[LOOK_HOLD * 4] < 0; gd++) /* a barrel in a moored ship's hold */
+    for (int i = 0; i < V.nbarrel[gd]; i++) {
+      const piece *p = &V.barrel[gd][i];
+      if (p->visible && !p->moving && p->boat >= 0 && p->boat < HB_SHIPS && V.boat_trip[p->boat] == 0 && key_kind(p->key) == K_HOLD) {
+        look_disc(LOOK_HOLD, v3(p->pos.x, BPOSE[p->boat].y + 0.28f, p->pos.z), 0.2f, gd);
+        break;
+      }
+    }
   if (V.boat_trip[HB_SHIPS] == 0) {
     ly_point c = ly_ferry();
-    look_rect(LOOK_FERRY, v3(c.x - 3.0f, 0.0f, c.z - 0.95f), v3(c.x + 3.0f, 0.0f, c.z + 0.95f));
+    look_rect(LOOK_FERRY, v3(c.x - 3.1f, BPOSE[HB_SHIPS].y, c.z - 1.05f), v3(c.x + 3.1f, BPOSE[HB_SHIPS].y, c.z + 1.05f));
   }
   for (int gd = 0; gd < HB_GOODS && view_look_px[LOOK_BARREL * 4] < 0; gd++)
     for (int i = 0; i < V.nbarrel[gd]; i++)
@@ -1617,7 +1922,7 @@ void view_hud(const mg_game *g) {
       ly_point dp = ly_dock(&V.lay, i, 7);
       cw_vec2 dq = project(v3(dp.x, BOARD_TOP, dp.z + 0.4f));
       snprintf(line, sizeof line, "%d waiting", pl->dock);
-      text(line, (cw_vec2){ dq.x, dq.y }, 15 * u, cream, CW_ALIGN_CENTER);
+      label(line, (cw_vec2){ dq.x, dq.y }, 15 * u, cream, CW_ALIGN_CENTER);
     }
   }
   /* coins waiting on the jobs nobody took: a coin with the count */
@@ -1651,23 +1956,23 @@ void view_hud(const mg_game *g) {
   /* labels by the piles, the pass sign, the stall and the boats */
   {
     cw_vec2 q = project(v3(ly_pass().x, 0.2f, ly_pass().z));
-    text("pass", (cw_vec2){ q.x, q.y - 10 * u }, 17 * u, cream, CW_ALIGN_CENTER);
+    label("pass", (cw_vec2){ q.x, q.y - 10 * u }, 17 * u, cream, CW_ALIGN_CENTER);
     q = project(v3(ly_plot_pile().x + 0.8f, 0.3f, ly_plot_pile().z));
-    text("hidden", (cw_vec2){ q.x + 4 * u, q.y - 9 * u }, 13 * u, cw_rgba(0.9f, 0.86f, 0.8f, 0.9f), CW_ALIGN_LEFT);
+    label("hidden", (cw_vec2){ q.x + 4 * u, q.y - 9 * u }, 13 * u, cream, CW_ALIGN_LEFT);
     q = project(v3(ly_stone_pile().x + 0.8f, 0.3f, ly_stone_pile().z));
     snprintf(line, sizeof line, "x%d", s->stones);
-    text(line, (cw_vec2){ q.x + 4 * u, q.y - 9 * u }, 13 * u, cw_rgba(0.9f, 0.86f, 0.8f, 0.9f), CW_ALIGN_LEFT);
+    label(line, (cw_vec2){ q.x + 4 * u, q.y - 9 * u }, 13 * u, cream, CW_ALIGN_LEFT);
     q = project(v3(ly_stall(0).x - 0.5f, 0.3f, ly_stall(0).z - 1.0f));
-    text("market stall", (cw_vec2){ q.x, q.y }, 14 * u, cream, CW_ALIGN_LEFT);
+    label("market stall", (cw_vec2){ q.x, q.y }, 14 * u, cream, CW_ALIGN_LEFT);
     q = project(v3(ly_ferry().x, 0.3f, ly_ferry().z - 1.4f));
     snprintf(line, sizeof line, "ferry: %d aboard", s->ferry);
-    text(line, (cw_vec2){ q.x, q.y }, 14 * u, cream, CW_ALIGN_CENTER);
+    label(line, (cw_vec2){ q.x, q.y }, 14 * u, cream, CW_ALIGN_CENTER);
     for (int k = 0; k < s->nships; k++) {
       ly_point c = ly_ship(s->nships, k);
       q = project(v3(c.x + V.boat_x[k], 0.3f, c.z + 1.25f));
       if (s->ship_load[k]) snprintf(line, sizeof line, "%d of %d %s", s->ship_load[k], s->ship_cap[k], hb_good_name[s->ship_good[k]]);
       else snprintf(line, sizeof line, "empty, holds %d", s->ship_cap[k]);
-      text(line, (cw_vec2){ q.x, q.y }, 14 * u, cream, CW_ALIGN_CENTER);
+      label(line, (cw_vec2){ q.x, q.y }, 14 * u, cream, CW_ALIGN_CENTER);
     }
   }
   /* cursor frame: round what it is on, in the seat's colour, breathing slowly */
@@ -1757,8 +2062,11 @@ void view_attract(void) {
   for (int k = 0; k <= HB_SHIPS; k++) {
     if (k < HB_SHIPS && k >= V.nships) continue;
     ly_point c = k == HB_SHIPS ? ly_ferry() : ly_ship(V.nships, k);
-    cw_node3d_set_position(V.boat[k], v3(c.x, 0.05f + 0.05f * sinf((float)V.ticks * 0.05f + k), c.z));
+    boat_ride(k, c.x, c.z);
+    cw_node3d_set_position(V.boat[k], v3(c.x, BPOSE[k].y, c.z));
+    cw_node3d_set_rotation(V.boat[k], v3(BPOSE[k].roll, 0, BPOSE[k].pitch));
   }
+  boat_waterlines();
   for (int i = 0; i < LY_LANTERNS; i++) set_glow(V.lantern[i], 1.0f);
   for (int i = 0; i < 4; i++) cw_node_set(V.lights[i], "energy", cw_val_float(3.4f));
   set_visible(V.ghost_card_small, false);

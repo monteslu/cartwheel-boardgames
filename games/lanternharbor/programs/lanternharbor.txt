@@ -96,3 +96,32 @@ standard+trans+shadow+l2401+s100+xplain_gi
 standard+trans+l2401+xplain_gi
 # closure (tools/programs.mjs): 1 state(s), the surveyed materials in the environments surveyed for their class
 standard+map+trans+l2401+xplain_gi
+# surveyed (tools/programs.mjs): 12 state(s) the runs drew
+depth+xplain_waterline
+physical+shadow+ds+l2401+s100+xplain_waterline
+physical+map+rep+shadow+ds+l2401+s100+xplain
+physical+shadow+ds+l2401+s100+xplain
+depth+xwaterline_gi
+physical+shadow+ds+l2401+s100+xwaterline_gi
+physical+map+rep+shadow+ds+l2401+s100+xgi
+physical+shadow+ds+l2401+s100+xgi
+depth+xplain_waterline_gi
+physical+shadow+ds+l2401+s100+xplain_gi
+physical+shadow+ds+l2401+s100+xplain_waterline_gi
+physical+map+rep+shadow+ds+l2401+s100+xplain_gi
+# closure (tools/programs.mjs): 15 state(s), the surveyed materials in the environments surveyed for their class
+physical+ds+l2401
+physical+ds+l2401+xgi
+physical+ds+l2401+xplain
+physical+ds+l2401+xplain_gi
+physical+ds+l2401+xplain_waterline
+physical+ds+l2401+xplain_waterline_gi
+physical+ds+l2401+xwaterline
+physical+ds+l2401+xwaterline_gi
+physical+map+rep+ds+l2401
+physical+map+rep+ds+l2401+xgi
+physical+map+rep+ds+l2401+xplain
+physical+map+rep+ds+l2401+xplain_gi
+physical+map+rep+shadow+ds+l2401+s100
+physical+shadow+ds+l2401+s100
+physical+shadow+ds+l2401+s100+xwaterline

@@ -124,5 +124,6 @@ ly_point ly_ferry_seat(int i) {
   return (ly_point){ c.x - 2.6f + (float)(k % 7) * 0.62f + 0.6f, c.z - 0.33f + (float)(k / 7) * 0.66f };
 }
 
-ly_point ly_stall(int i) { return (ly_point){ 15.4f + (float)i * 1.22f, LY_BOAT_Z + 0.2f }; }
+/* the stall stands on a low wharf along the quay face, clear of the lane the boats sail in and out by */
+ly_point ly_stall(int i) { return (ly_point){ 15.4f + (float)i * 1.22f, -8.75f }; }
 ly_point ly_lantern(int i) { return (ly_point){ -22.4f + (float)i * (44.8f / (LY_LANTERNS - 1)), -7.45f }; }

@@ -123,7 +123,7 @@ left adds one and each share you issued takes one away; the most points wins.
 
 ### Lantern Harbor
 
-![Lantern Harbor, mid-game at dusk: four players' boards of plots and workshops with their townsfolk, the row of jobs and the building market in the middle, cargo boats moored below the quay's lanterns](docs/screenshots/lanternharbor.jpg)
+![Lantern Harbor, mid-game in the evening light: four players' pale boards of plots and workshops with their townsfolk, the row of jobs and the building market in the middle, three painted cargo ships and the ferry moored in the harbour below the quay's lanterns with their open holds](docs/screenshots/lanternharbor.jpg)
 Each round everyone takes one job from an open row, and then every player carries it out: claim plots, staff them
 with townsfolk off the ferry, raise workshops and guild houses, make goods, sell them at the stall or load them onto
 the boats for lanterns. Goods that cannot be stored spoil after the boats sail. The game ends after the round in

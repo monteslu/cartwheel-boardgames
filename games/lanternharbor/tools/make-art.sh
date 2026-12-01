@@ -40,6 +40,6 @@ convert "$OUT/key-0.png" -crop 1280x1920+${COVER_X:-2560}+${COVER_Y:-0} +repage 
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -20x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -30x-5 -fill "rgba(0,0,0,0.55)" -draw "rectangle 0,330 1920,750" \
   \( "$ART/logo.png" -resize 900x \) -gravity center -composite -quality 92 "$ART/title.jpg"
-# the icon: a close square of a boat under the lit lanterns
-convert "$OUT/key-0.png" -crop 620x620+${ICON_X:-1600}+${ICON_Y:-160} +repage -resize 512x512! "$ART/icon.png"
+# the icon: a close square of the middle cargo ship, its hold and the lit lanterns on the quay
+convert "$OUT/key-0.png" -crop 620x620+${ICON_X:-1590}+${ICON_Y:-110} +repage -resize 512x512! "$ART/icon.png"
 ls -la "$ART"
