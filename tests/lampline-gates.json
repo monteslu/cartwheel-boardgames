@@ -152,5 +152,58 @@
       "lampline.games_done": 1
     },
     "note": "a newcomer alone on one pad, pressing only the confirm the setup card, the how-to-play card and every prompt name, every 20 frames: Begin on the setup card (Europe, one Normal rival), the card closed, then whatever the cursor starts on each time (the table's suggestion among the lit, legal choices); a full game ends inside the budget. The pad-only bot that plays every kind of move is tests/lampline-newcomer.mjs. Control: the same presses on the back action, which no prompt offers on the setup card, so the game never begins"
+  },
+  {
+    "name": "lampline-tips",
+    "app": "lampline_auto",
+    "frames": 2400,
+    "env": {
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_SWEEP": "1",
+      "BK_TIP_DROP": "city"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_ok",
+      "bk.tip_missing",
+      "bk.tip_zoom_missing",
+      "bk.tip_hover_missing",
+      "bk.tip_kinds",
+      "bk.tip_kinds_seen"
+    ],
+    "expect": {
+      "bk.tip_ok": 1
+    },
+    "note": "tooltips (bk_tip.h): through CPU turns every route, city, market card, the deck, the ticket pile, the station stand, every drawn plate and offered ticket, each company panel, its trains line, open hand and ticket lines, the map and turn box and the tunnel cards have words every frame, the pointer can rest on each, and every kind of the inventory is seen. Control: the cities lose their words, which must fail"
+  },
+  {
+    "name": "lampline-tips-rules",
+    "app": "lampline_auto",
+    "frames": 600,
+    "env": {
+      "BK_TIP_RULES": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "route 0"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_rules_ok",
+      "bk.tip_rules",
+      "bk.tip_rules_missing"
+    ],
+    "expect": {
+      "bk.tip_rules_ok": 1
+    },
+    "note": "the rules in words (bk_tip_rule_expect): every route says its cars, colour and points and whether it is a tunnel or a ferry with its engines, the engine card that it is wild and the whole draw, every ticket its points, from the map data the rules read. Control: the first route loses its words, which must fail"
   }
 ]

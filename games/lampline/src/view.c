@@ -9,6 +9,7 @@
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
+#include "tips.h"
 #include "cartwheel/audio.h"
 #include "cartwheel/debug.h"
 #include "cartwheel/pick3d.h"
@@ -455,6 +456,7 @@ void view_init(cw_tree *t) {
   V.snd_chime = synth(2);
   V.snd_thunk = synth(3);
   V.sound_ok = true;
+  ll_tips_init();
 }
 
 static void free_pieces(void) {
@@ -850,6 +852,7 @@ static void hud_seats(const tg_game *g, float u0) {
     float hw = shape == SHAPE_BESIDE ? BESIDE_W * u : w; /* the hand's width */
     bool turn = !g->over && s->cur == p;
     panel(x, y, w, h, 1);
+    LL_TIPGEO.seat[p] = (cw_rect){ x, y, w, h }, LL_TIPGEO.pieces[p] = (cw_rect){ x, y + 31 * u, w, 22 * u }, LL_TIPGEO.nticket[p] = 0; /* tips.c */
     cw_color sc = bk_seat_color(p);
     cw_r2d_round_rect((cw_rect){ snap(x), snap(y), snap(w), snap(7 * u) }, 3, 4, sc);
     if (turn) cw_r2d_round_rect_lines((cw_rect){ snap(x - 3 * u), snap(y - 3 * u), snap(w + 6 * u), snap(h + 6 * u) }, 12, 3 * u, 6, sc);
@@ -877,7 +880,9 @@ static void hud_seats(const tg_game *g, float u0) {
     float cw9 = (hw - 20 * u - (float)(per - 1) * 3 * u) / (float)per, ch = 24 * u, cy = y + 56 * u;
     for (int c = 0; c < LL_NCOL; c++) {
       int col = c == 0 ? 0 : c; /* the engine first */
-      mini_card(x + 10 * u + (float)(c % per) * (cw9 + 3 * u), cy + (float)(c / per) * (ch + 3 * u), cw9, ch, col, s->hand[p][col], 1);
+      float hx = x + 10 * u + (float)(c % per) * (cw9 + 3 * u), hy = cy + (float)(c / per) * (ch + 3 * u);
+      mini_card(hx, hy, cw9, ch, col, s->hand[p][col], 1);
+      LL_TIPGEO.hand[p][col] = (cw_rect){ hx, hy, cw9, ch };
     }
     /* tickets: two columns of short lines, a mark when joined */
     int tk[LL_MAX_TICKET], nt = 0;
@@ -898,6 +903,7 @@ static void hud_seats(const tg_game *g, float u0) {
       float tx = tx0 + (float)(i / rows) * colw, yy = ty0 + (float)(i % rows) * rowh;
       bool done = ll_ticket_joined(s, p, t);
       const ll_ticket *T = &LL_MAP->ticket[t];
+      if (LL_TIPGEO.nticket[p] < LL_TIP_TICKETS) LL_TIPGEO.ticket_id[p][LL_TIPGEO.nticket[p]] = t, LL_TIPGEO.ticket[p][LL_TIPGEO.nticket[p]++] = (cw_rect){ tx, yy, colw, rowh };
       snprintf(line, sizeof line, "%d", T->value);
       cw_r2d_round_rect((cw_rect){ tx, yy + 1 * u, 25 * u, 17 * u }, 3, 4, T->is_long ? hexc(0x7a4a1a, 1) : hexc(0x4a5a6a, 1));
       text_plain(line, tx + 12.5f * u, yy, 15 * u, hexc(0xfbf7ee, 1), CW_ALIGN_CENTER);
@@ -913,6 +919,8 @@ static void hud_seats(const tg_game *g, float u0) {
     }
     if (nt > shown) {
       snprintf(line, sizeof line, "+%d more tickets", nt - shown);
+      if (LL_TIPGEO.nticket[p] < LL_TIP_TICKETS)
+        LL_TIPGEO.ticket_id[p][LL_TIPGEO.nticket[p]] = -1, LL_TIPGEO.ticket[p][LL_TIPGEO.nticket[p]++] = (cw_rect){ tx0 + (float)(cols - 1) * colw, ty0 + (float)(rows - 1) * rowh, colw, rowh };
       text_plain(line, tx0 + (float)(cols - 1) * colw + (cols == 1 ? 0 : 0), ty0 + (float)(rows - 1) * rowh, 15 * u, INK_SOFT, CW_ALIGN_LEFT);
     }
     if (nt == 0) text_plain("no tickets yet", tx0, ty0, 14 * u, INK_SOFT, CW_ALIGN_LEFT);
@@ -1086,6 +1094,7 @@ static void hud_choice(const tg_game *g, float u) {
   float bw = fmaxf(560 * u, fmaxf(text_w(line, 16 * u), 0) + 40 * u);
   float cx = sz.x * 0.5f - 40 * u;
   dark_panel(cx - bw * 0.5f, by, bw, 56 * u, 1);
+  LL_TIPGEO.choice = (cw_rect){ cx - bw * 0.5f, by, bw, (person && !g->over ? 86 : 56) * u };
   seat_name(g, s->cur, nm, sizeof nm);
   if (g->over) snprintf(head, sizeof head, "The game is over");
   else if (!person) {
@@ -1117,6 +1126,7 @@ static void hud_top(const tg_game *g, float u) {
   snprintf(line, sizeof line, "%s   turn %d%s", LL_MAP->title, s->turns / (s->players ? s->players : 1) + 1, s->last_round ? "   last round" : "");
   float w = text_w(line, 17 * u) + 28 * u;
   dark_panel(10 * u, 8 * u, w, 30 * u, 1);
+  LL_TIPGEO.top = (cw_rect){ 10 * u, 8 * u, w, 30 * u };
   text(line, 24 * u, 12 * u, 17 * u, s->last_round ? hexc(0xffd080, 1) : hexc(0xfbf7ee, 1), CW_ALIGN_LEFT);
   (void)sz;
 }
@@ -1133,6 +1143,7 @@ static void hud_tunnel(const tg_game *g, float u) {
     float x = x0 + (float)k * (w + 12 * u);
     if (k < s->tun_shown) {
       int c = s->tun_card[k];
+      LL_TIPGEO.tunnel[k] = (cw_rect){ x, y, w, h }, LL_TIPGEO.ntunnel = k + 1;
       bool match = c == LL_ENGINE || (s->tun_col && c == s->tun_col);
       mini_card(x, y, w, h, c, match ? 1 : 0, 1);
       if (match) cw_r2d_round_rect_lines((cw_rect){ x - 3 * u, y - 3 * u, w + 6 * u, h + 6 * u }, 6, 3 * u, 4, hexc(0xf2b84b, 1));
@@ -1215,9 +1226,9 @@ static void hud_end(const tg_game *g, float u) {
 }
 
 void view_hud(const tg_game *g, float dt) {
-  (void)dt;
   cw_vec2 sz = cw_r2d_canvas_size();
   float u = sz.y / 720.0f;
+  memset(&LL_TIPGEO, 0, sizeof LL_TIPGEO); /* what the HUD draws this frame (tips.c) */
   if (g->mode == UI_SETUP) {
     hud_setup(g, u);
     hud_plates(g, u);
@@ -1239,5 +1250,8 @@ void view_hud(const tg_game *g, float dt) {
     }
     if (g->over) hud_end(g, u);
   }
+  ll_tips_draw(g, dt, g->help || g->mode == UI_SETUP);
   if (g->help) view_help(g, sz, true);
 }
+
+void view_target_words(const tg_game *g, const tg_target *t, char *buf, size_t cap) { describe(g, t, buf, cap); }

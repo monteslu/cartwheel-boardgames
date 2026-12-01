@@ -6,6 +6,7 @@
  *   LAMPLINE_RIVALS=1..3     CPU rivals for one person alone (the setup card's default); LAMPLINE_LEVEL=0..2 their level
  *   LAMPLINE_SEED=<n>        the match's seed (default from the frame the match began)
  *   LAMPLINE_FAST=1          short beats (a self-playing run)
+ *   LAMPLINE_NO_HELP=1       no how-to-play card at the start (the tooltip pictures)
  *   LAMPLINE_TEST_HIDE=<k>   the table never offers targets of kind k (TG_*: the moves test's control)
  *   BK_NO_HUD=1              the table alone (the launcher art's key frames, tools/make-art.sh)
  * The lampline_auto cart starts four Normal CPUs on Europe with short beats, match after match.
