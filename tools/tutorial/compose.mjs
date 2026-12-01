@@ -274,7 +274,8 @@ function drawCard(p, t) {
     ctx.fillStyle = ACCENT; ctx.font = '40px "Tut Sans"'; ctx.textBaseline = 'alphabetic';
     ctx.fillText('How to play', left, 330);
     if (art.logo) {
-      const lw = Math.min(maxW, art.logo.width), lh = lw * (art.logo.height / art.logo.width);
+      // at most 200 px tall, so a tall logo stays clear of the tagline under it
+      const lw = Math.min(maxW, art.logo.width, 200 * art.logo.width / art.logo.height), lh = lw * (art.logo.height / art.logo.width);
       ctx.drawImage(art.logo, left, 370, lw, lh);
     } else { ctx.fillStyle = '#fff4dc'; ctx.font = '110px "Tut Sans Bold"'; ctx.fillText(meta.title, left, 470); }
     if (meta.tagline) {
@@ -283,7 +284,8 @@ function drawCard(p, t) {
     }
   } else {
     if (art.logo) {
-      const lw = Math.min(1100, art.logo.width), lh = lw * (art.logo.height / art.logo.width);
+      // at most 230 px tall, so a tall logo stays clear of the line under it
+      const lw = Math.min(1100, art.logo.width, 230 * art.logo.width / art.logo.height), lh = lw * (art.logo.height / art.logo.width);
       ctx.drawImage(art.logo, (W - lw) / 2, 300, lw, lh);
     } else { ctx.fillStyle = '#fff4dc'; ctx.font = '110px "Tut Sans Bold"'; ctx.textAlign = 'center'; ctx.fillText(meta.title, W / 2, 420); ctx.textAlign = 'left'; }
     ctx.fillStyle = ACCENT; ctx.font = '120px "Tut Sans Bold"'; ctx.textAlign = 'center';
