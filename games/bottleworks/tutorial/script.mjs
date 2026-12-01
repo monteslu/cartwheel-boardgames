@@ -33,6 +33,7 @@ const fr = (s) => Math.round(s * 60);
 const PH = { pick: 2, bid: 3, pledge: 4, market: 5, extra: 6, build: 7, place: 8, hire: 9, run: 10, power: 11, over: 12 };
 const mine = (s) => s['bw.turn'] === 0 && !s['bw.help'] && s['bw.ntargets'] > 0 && s['bw.phase'] !== PH.over;
 const FRAMES = 10200;
+const ENDF = 4200; // the ending capture: five rounds with the computer at its fast pace, then the results card
 const HIRE = 13; // bw.tkind of a hire plate (game.c BW_KIND_KEYS)
 
 /** walk the cursor with the d-pad to target t, toward it on the screen (bw.tpx), one press every few frames */
@@ -169,24 +170,24 @@ export const captures = {
     seed: 1,
     env: { BOTTLEWORKS_SEATS: 'p,c1', BOTTLEWORKS_SEED: '11', BOTTLEWORKS_FAST: '1', BOTTLEWORKS_HELP: '0' },
     log: LOG,
-    frames: 1600,
-    pad: [[8, 'south'], [23, 'south'], [38, 'south'], [53, 'south'], [68, 'south'], [83, 'south'], [98, 'south'], [113, 'south'], [128, 'south'], [143, 'south'], [158, 'south'], [173, 'south'], [188, 'south'], [203, 'south'], [218, 'south'], [233, 'south'], [248, 'south'], [263, 'south'], [278, 'south'], [293, 'south'], [308, 'south'], [323, 'south'], [338, 'south'], [353, 'south'], [368, 'south'], [383, 'south'], [398, 'south'], [413, 'south'], [428, 'south'], [443, 'south'], [458, 'south'], [473, 'south'], [488, 'south'], [503, 'south'], [518, 'south'], [533, 'south'], [548, 'south'], [563, 'south'], [578, 'south'], [593, 'south'], [608, 'south'], [623, 'south'], [638, 'south'], [653, 'south'], [668, 'south'], [683, 'south'], [698, 'south'], [713, 'south'], [728, 'south'], [743, 'south'], [758, 'south'], [773, 'south'], [788, 'south'], [803, 'south'], [818, 'south'], [833, 'south'], [848, 'south'], [863, 'south'], [878, 'south'], [893, 'south'], [908, 'south'], [923, 'south'], [938, 'south'], [953, 'south'], [968, 'south'], [983, 'south'], [998, 'south'], [1013, 'south'], [1028, 'south'], [1043, 'south'], [1058, 'south'], [1073, 'south']],
+    frames: ENDF,
+    pad: [[48, 'south'], [97, 'south'], [146, 'south'], [195, 'south'], [244, 'south'], [298, 'south'], [347, 'south'], [396, 'south'], [456, 'south'], [505, 'south'], [554, 'south'], [603, 'south'], [652, 'south'], [701, 'south'], [750, 'south'], [799, 'south'], [878, 'south'], [927, 'south'], [976, 'south'], [1025, 'south'], [1074, 'south'], [1123, 'south'], [1172, 'south'], [1221, 'south'], [1283, 'south'], [1333, 'south'], [1382, 'south'], [1431, 'south'], [1480, 'south'], [1529, 'south'], [1578, 'south'], [1629, 'south'], [1678, 'south'], [1727, 'south'], [1776, 'south'], [1825, 'south'], [1874, 'south'], [1923, 'south'], [1972, 'south'], [2021, 'south'], [2070, 'south'], [2119, 'south'], [2168, 'south'], [2217, 'south'], [2266, 'south'], [2315, 'south'], [2364, 'south'], [2413, 'south'], [2462, 'south'], [2511, 'south'], [2560, 'south'], [2609, 'south'], [2659, 'south'], [2709, 'south'], [2758, 'south'], [2811, 'south'], [2860, 'south'], [2909, 'south'], [2958, 'south'], [3007, 'south'], [3077, 'south'], [3126, 'south'], [3175, 'south'], [3224, 'south'], [3273, 'south'], [3322, 'south'], [3371, 'south']],
     expect: [
-      { frame: 1600, state: { 'bw.phase': PH.over, 'bw.games_done': 1, 'bw.winner': (v) => v === 0 || v === 1 }, why: 'five rounds played, a winner' },
-      { frame: 1600, state: { 'bw.cash': (v) => v[0] > v[1] }, why: 'the person ends ahead, not a computer blowout' },
+      { frame: ENDF, state: { 'bw.phase': PH.over, 'bw.games_done': 1, 'bw.winner': (v) => v === 0 || v === 1 }, why: 'five rounds played, a winner' },
+      { frame: ENDF, state: { 'bw.cash': (v) => v[0] > v[1] }, why: 'the person ends ahead, not a computer blowout' },
     ],
-    shots: [800, 950, 1050, 1150, 1300, 1550],
+    shots: [600, 1000, 1400, ENDF - 300, ENDF - 60],
     async build(play) {
+      // presses only while the person is to choose (a press as the turn passes would land in one run and not another),
+      // each 40 frames into that choice (the recording's input lands a little later than the replay's), the cursor's sensible default confirmed
       for (;;) {
-        const f = await play.now();
-        await play.tapAt(f + 6, 'south', { settle: 6 });
-        const s = await play.state();
+        const s = await play.waitFor((x) => mine(x) || x['bw.phase'] === PH.over || x['bw.games_done'] > 0, { every: 1, limit: 3000, what: 'the person to choose, or the end' });
         if (s['bw.round'] === 5 && !play.r5) { play.r5 = true; await play.mark('round 5'); }
         if (s['bw.phase'] === PH.over || s['bw.games_done'] > 0) break;
-        if (f > 2500) throw new Error('build: the match did not end');
+        await play.tap('south', { after: 40, settle: 6 });
       }
       await play.mark('over');
-      await play.wait(420);
+      await play.until(ENDF);
       await play.mark('end');
     },
   },
@@ -258,7 +259,7 @@ export const scenes = [
     { text: 'Fifth, the pay. Ten for each batch you can both bottle and store, less your power times the price.', ring: 'panels', caption: 'bottom' },
     { text: 'Then the next round begins, with new order tiles.', ring: 'orderTiles' },
   ] },
-  { id: 'ending', clip: { capture: 'ending', from: 1000 }, lines: [
+  { id: 'ending', clip: { capture: 'ending', from: 3300 }, lines: [
     { text: 'After five rounds, the last one paying double, the most cash wins. A tie goes to the bigger last pay.', ring: 'results' },
     { text: 'The results card shows how much money each works has, and its last pay.', ring: 'results' },
   ] },

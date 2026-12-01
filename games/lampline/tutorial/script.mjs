@@ -19,6 +19,7 @@ export const meta = {
   logo: 'art/logo.png',
   background: 'art/background.jpg',
   voice: 'af_heart',
+  gameVolume: 1.1, gameDucked: 0.35, // the game's sounds are quiet, sparse clicks: lifted so they are heard under the voice (still 10 dB ducked)
   accent: '#f2b84b',
   heardAs: { ferries: ['fairies'] }, // said right; the recognizer spells the same sound another way
   tagline: 'Lay trains between real cities, with every hand and every ticket face up.',
@@ -263,7 +264,7 @@ export const scenes = [
     { text: 'Every route scores as you claim it, and tickets score at the end. Every hand and every ticket is face up.', ring: 'helpScore' },
     { text: 'Here, you play one company against one computer company.' },
   ] },
-  { id: 'tickets', clip: { capture: 'main', from: fromMark('main', 'scene tickets', 1000) }, lines: [
+  { id: 'tickets', clip: { capture: 'main', from: fromMark('main', 'scene tickets', 1000), to: fromMark('main', 'scene tickets', 1805, 812) }, lines: [
     { text: 'First, your tickets. Each one names two cities. Join them with your trains by the end, and you score its points. Miss, and you lose them.' },
     { text: 'You\'re offered one long ticket and three short ones. Keep at least two.' },
     { text: 'Rings on the map mark the cities on your tickets.', ring: 'map' },
@@ -297,7 +298,7 @@ export const scenes = [
     { text: 'Then every ticket you joined adds its points, and each one you missed takes them away. Each station you didn\'t build is worth four more, and the longest unbroken line is worth ten. The most points wins!', ring: 'results' },
     { text: 'A tie goes to whoever joined more tickets, then to the longest line.', ring: 'results' },
   ] },
-  { id: 'tips', clip: { capture: 'late', from: fromMark('late', 'scene tips', 4800) }, lines: [
+  { id: 'tips', clip: { capture: 'late', from: fromMark('late', 'scene tips', 4800), to: fromMark('late', 'scene tips', 5370, 456) }, lines: [
     { text: 'A few tips. Claim the routes your tickets need before your rival blocks them.', ring: 'map' },
     { text: 'Long routes score far more for each train than short ones.', ring: 'map' },
     { text: 'Read the open hands. They show what everyone is collecting.', ring: 'panels', caption: 'top' },
