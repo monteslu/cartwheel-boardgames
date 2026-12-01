@@ -483,13 +483,6 @@ void th_lands_words(const th_state *s, int v, char *buf, size_t cap) {
     else snprintf(buf + n, cap - n, "; a harbour: two %s for one", TH_RES_NAMES[s->harbour[v] - 2]);
   }
 }
-static const char *const CHART_TEXT[TH_CHARTS] = {
-  "Privateer: move the corsair to another land and take a random card from a player beside it. Three played: Largest Fleet, 2 points",
-  "Causeway: lay two paths for free",
-  "Bounty: take any two cards from the bank",
-  "Levy: name a resource; every other player gives you all of theirs",
-  "Landmark: one point, kept face up",
-};
 static void hand_words(const int8_t v[TH_RES], char *buf, size_t cap) {
   size_t n = 0;
   buf[0] = 0;
@@ -533,7 +526,12 @@ void th_choice_words(const th_state *s, int seat, bk_move m, char *l1, char *l2,
     snprintf(l2, cap, "Left in the pile: %d Privateer, %d Causeway, %d Bounty, %d Levy, %d Landmark", s->deck[0], s->deck[1], s->deck[2], s->deck[3], s->deck[4]);
     break;
   }
-  case TH_MV_PLAY: snprintf(l1, cap, "%s", CHART_TEXT[a]); snprintf(l2, cap, "One chart a turn; a chart drawn this turn waits for the next"); break;
+  case TH_MV_PLAY: {
+    char rule[160];
+    th_shown_chart_rule(a, rule, sizeof rule);
+    snprintf(l1, cap, "%s: %s", TH_CHART_NAMES[a], rule); snprintf(l2, cap, "One chart a turn; a chart drawn this turn waits for the next");
+    break;
+  }
   case TH_MV_BANK:
     if (a > 4) { snprintf(l1, cap, "The bank takes one kind at your rate (4, or 3 or 2 at your harbours) for one card"); break; }
     snprintf(l1, cap, "Trade %d %s to the bank for 1 %s", th_ratio(s, seat, a), TH_RES_NAMES[a], TH_RES_NAMES[b]);

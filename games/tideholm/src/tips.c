@@ -25,6 +25,7 @@
 
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_tip.h"
+#include "cartwheel/debug.h"
 #include "cartwheel/ui.h"
 #include "view_internal.h"
 
@@ -53,13 +54,13 @@ static const char *const LEVELS[3] = { "Computer, Easy", "Computer, Normal", "Co
 static const char *const RES_USE[TH_RES] = {
   "paths and hamlets", "paths and hamlets", "hamlets and charts", "hamlets, towns and charts", "towns and charts",
 };
-static const char *const CHART_DOES[TH_CHARTS] = {
-  "Sail the corsair to another land and take a card from a player there; three played make a fleet",
-  "Lay two paths free",
-  "Take any two cards from the bank",
-  "Name a kind of card: every other player hands you all of theirs",
-  "One point, kept face up",
-};
+static int32_t RULES_CHECKED, RULES_MISSING;
+
+void th_shown_chart_rule(int k, char *buf, size_t cap) {
+  const char *drop = cw_test_env("TIDEHOLM_TIP_RULES_DROP");
+  if (drop && !strcmp(drop, TH_CHART_NAMES[k])) { buf[0] = 0; return; }
+  th_chart_rule(k, buf, cap);
+}
 
 void th_choice_words(const th_state *s, int seat, bk_move m, char *l1, char *l2, size_t cap);
 void th_lands_words(const th_state *s, int v, char *buf, size_t cap);
@@ -162,12 +163,13 @@ static void say_harbour(const th_state *s, int h, bk_tip_text *t) {
   int k = s->harbour_kind[h], e = s->harbour_edge[h];
   t->kind = "harbour";
   if (k == 1) {
-    bk_tip_title(t, "Harbour, 3 for 1");
-    bk_tip_line(t, "Trade three cards of any one kind for any one card");
+    bk_tip_title(t, "Harbour, %d for 1", TH_HARBOUR_ANY);
   } else {
-    bk_tip_title(t, "%s harbour, 2 for 1", TH_RES_NAMES[k - 2]);
-    bk_tip_line(t, "Trade two %s for any one card", TH_RES_NAMES[k - 2]);
+    bk_tip_title(t, "%s harbour, %d for 1", TH_RES_NAMES[k - 2], TH_HARBOUR_ONE);
   }
+  char rule[112];
+  th_harbour_rule(k, rule, sizeof rule);
+  bk_tip_line(t, "%s", rule);
   bk_tip_line(t, "For whoever has a hamlet or town on one of the two corners its piers reach (the mooring posts)");
   char who[96];
   size_t n = 0;
@@ -177,7 +179,7 @@ static void say_harbour(const th_state *s, int h, bk_tip_text *t) {
     if (s->vbuild[v]) n += (size_t)snprintf(who + n, sizeof who - n, "%s%s", n ? " and " : "", TH_SEAT_NAMES[s->vowner[v]]);
   }
   bk_tip_line(t, n ? "Used by %s" : "Nobody has built there yet", who);
-  bk_tip_line(t, "Without a harbour, the bank takes four of a kind for one");
+  bk_tip_line(t, "Without a harbour, the bank takes %d of a kind for one", TH_BANK_RATIO);
   bk_tip_card(t, TH_FACE_HARBOUR0 + k);
   t->face_aspect = 1;
 }
@@ -274,7 +276,9 @@ static void say_seat(const th_state *s, int p, int field, bk_tip_text *t) {
     int k = field - 1 - TH_RES;
     t->kind = "chart";
     bk_tip_title(t, "%s's %s chart%s: %d", name, TH_CHART_NAMES[k], pl->charts[k] == 1 ? "" : "s", pl->charts[k]);
-    bk_tip_line(t, "%s", CHART_DOES[k]);
+    char rule[160];
+    th_shown_chart_rule(k, rule, sizeof rule);
+    bk_tip_line(t, "%s", rule);
     if (k != TH_C_LANDMARK) {
       bk_tip_line(t, "One chart a turn, never one drawn this turn");
       if (pl->fresh[k]) bk_tip_line(t, "%d drawn this turn: playable next turn", pl->fresh[k]);
@@ -328,7 +332,40 @@ static bool describe(int thing, bk_tip_text *t, void *user) {
   return true;
 }
 
+/* the rules in words: every chart's tooltip (in a hand) and its play plaque, and every harbour's tooltip, carry the
+ * rule the rules play it by (th_chart_rule, th_harbour_rule), not just a name and a face */
+static bool has_words(const bk_tip_text *t, const char *want) {
+  if (!want[0]) return false;
+  if (strstr(t->title, want)) return true;
+  for (int i = 0; i < t->nlines; i++)
+    if (strstr(t->lines[i], want)) return true;
+  return false;
+}
+static void rules_check(const th_state *s) {
+  RULES_CHECKED = RULES_MISSING = 0;
+  char want[160];
+  for (int k = 0; k < TH_CHARTS; k++) {
+    th_chart_rule(k, want, sizeof want);
+    bk_tip_text t;
+    memset(&t, 0, sizeof t);
+    describe(BK_TIP_REGION + R_SEAT0 + 1 + TH_RES + k, &t, NULL); /* the first seat's chart of this kind */
+    RULES_CHECKED++, RULES_MISSING += !has_words(&t, want);
+    char l1[256], l2[256];
+    th_choice_words(s, s->turn, th_mv(TH_MV_PLAY, k, 0), l1, l2, sizeof l1);
+    RULES_CHECKED++, RULES_MISSING += !(strstr(l1, want) && want[0]);
+  }
+  for (int h = 0; h < TH_HARBOURS; h++) {
+    th_harbour_rule(s->harbour_kind[h], want, sizeof want);
+    bk_tip_text t;
+    memset(&t, 0, sizeof t);
+    describe(BK_TIP_REGION + R_HARB0 + h, &t, NULL);
+    RULES_CHECKED++, RULES_MISSING += !has_words(&t, want);
+  }
+}
+
 void th_tips_init(void) {
+  cw_debug_i32("th.tip_rules_checked", &RULES_CHECKED);
+  cw_debug_i32("th.tip_rules_missing", &RULES_MISSING);
   TIP = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .face_kinds = FACES, .radius = 30 });
 }
 
@@ -346,6 +383,7 @@ void th_tips_draw(float dt, bool covered) {
     bk_tip_draw(TIP, TV.g->sel, p, dt);
     return;
   }
+  if (cw_test_env("BK_TIP_SWEEP")) rules_check(s);
   if (covered) { bk_tip_hide(TIP, dt); return; }
   const th_geo *G = th_geometry();
   /* the island: lands, then their tokens, the harbours, the paths, the buildings and the corsair (the later wins

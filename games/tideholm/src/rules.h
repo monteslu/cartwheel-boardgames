@@ -157,6 +157,26 @@ void th_edge_xz(int e, float *x, float *z, float *yaw);
 extern const char *const TH_RES_NAMES[TH_RES];
 extern const char *const TH_TERRAIN_NAMES[7];
 extern const char *const TH_CHART_NAMES[TH_CHARTS];
+/* What each chart does, as data the rules play it by (and its words are made from, th_chart_rule) */
+typedef struct th_chart_def {
+  int8_t corsair;    /* sail the corsair and take a card (a Privateer: counts toward the fleet) */
+  int8_t free_paths; /* paths laid free */
+  int8_t picks;      /* cards taken from the bank */
+  int8_t levy;       /* name a kind: every other player hands over all of theirs */
+  int8_t points;     /* points while held */
+} th_chart_def;
+extern const th_chart_def TH_CHART_DEFS[TH_CHARTS];
+#define TH_BANK_RATIO 4    /* the bank: four of a kind for one */
+#define TH_HARBOUR_ANY 3   /* an any-good harbour: three of a kind for one */
+#define TH_HARBOUR_ONE 2   /* a harbour of one good: two of it for one */
+#define TH_FLEET_MIN 3     /* Privateers played for Largest Fleet */
+#define TH_FLEET_POINTS 2
+#define TH_LONGEST_MIN 5   /* paths in a run for Longest Path */
+#define TH_LONGEST_POINTS 2
+/* a chart's rule in words, every number from TH_CHART_DEFS ("Sail the corsair ...") */
+void th_chart_rule(int chart, char *buf, size_t cap);
+/* a harbour's trade in words, from the ratio the rules charge (kind 1: any three; 2..6: two of that good) */
+void th_harbour_rule(int kind, char *buf, size_t cap);
 extern const int8_t TH_COST_PATH[TH_RES], TH_COST_HAMLET[TH_RES], TH_COST_TOWN[TH_RES], TH_COST_CHART[TH_RES];
 
 extern const bk_game TH_RULES[TH_MAX_PLAYERS + 1]; /* by player count (3 and 4) */

@@ -10,6 +10,27 @@
 const char *const TH_RES_NAMES[TH_RES] = { "Timber", "Clay", "Kelp", "Salt", "Basalt" };
 const char *const TH_TERRAIN_NAMES[7] = { "Sea", "Pinewood", "Clay pits", "Kelp shallows", "Salt flats", "Basalt cliffs", "Dunes" };
 const char *const TH_CHART_NAMES[TH_CHARTS] = { "Privateer", "Causeway", "Bounty", "Levy", "Landmark" };
+const th_chart_def TH_CHART_DEFS[TH_CHARTS] = {
+  [TH_C_PRIVATEER] = { .corsair = 1 },
+  [TH_C_CAUSEWAY] = { .free_paths = 2 },
+  [TH_C_BOUNTY] = { .picks = 2 },
+  [TH_C_LEVY] = { .levy = 1 },
+  [TH_C_LANDMARK] = { .points = 1 },
+};
+void th_chart_rule(int k, char *buf, size_t cap) {
+  const th_chart_def *d = &TH_CHART_DEFS[k];
+  if (d->corsair)
+    snprintf(buf, cap, "Sail the corsair to a new land, take a random card from a player there; %d played: Largest Fleet, %d points", TH_FLEET_MIN,
+             TH_FLEET_POINTS);
+  else if (d->free_paths) snprintf(buf, cap, "Lay %d paths free", d->free_paths);
+  else if (d->picks) snprintf(buf, cap, "Take any %d cards from the bank", d->picks);
+  else if (d->levy) snprintf(buf, cap, "Name a kind of card: every other player hands you all of theirs");
+  else snprintf(buf, cap, "%d point%s while held, kept face up; never played", d->points, d->points == 1 ? "" : "s");
+}
+void th_harbour_rule(int kind, char *buf, size_t cap) {
+  if (kind == 1) snprintf(buf, cap, "Trade %d cards of any one kind for any one card", TH_HARBOUR_ANY);
+  else snprintf(buf, cap, "Trade %d %s for any one card", TH_HARBOUR_ONE, TH_RES_NAMES[kind - 2]);
+}
 /* timber, clay, kelp, salt, basalt */
 const int8_t TH_COST_PATH[TH_RES] = { 1, 1, 0, 0, 0 };
 const int8_t TH_COST_HAMLET[TH_RES] = { 1, 1, 1, 1, 0 };
@@ -145,17 +166,17 @@ int th_cards(const th_state *s, int seat) {
 }
 int th_points(const th_state *s, int seat) {
   const th_player *p = &s->p[seat];
-  int pts = (TH_HAMLETS - p->hamlets_left) + 2 * (TH_TOWNS - p->towns_left) + p->charts[TH_C_LANDMARK];
-  if (s->longest == seat) pts += 2;
-  if (s->fleet == seat) pts += 2;
+  int pts = (TH_HAMLETS - p->hamlets_left) + 2 * (TH_TOWNS - p->towns_left) + p->charts[TH_C_LANDMARK] * TH_CHART_DEFS[TH_C_LANDMARK].points;
+  if (s->longest == seat) pts += TH_LONGEST_POINTS;
+  if (s->fleet == seat) pts += TH_FLEET_POINTS;
   return pts;
 }
 int th_ratio(const th_state *s, int seat, int res) {
-  int best = 4;
+  int best = TH_BANK_RATIO;
   for (int v = 0; v < G.nv; v++) {
     if (s->vowner[v] != seat || !s->harbour[v]) continue;
-    if (s->harbour[v] == 1 && best > 3) best = 3;
-    if (s->harbour[v] == 2 + res) best = 2;
+    if (s->harbour[v] == 1 && best > TH_HARBOUR_ANY) best = TH_HARBOUR_ANY;
+    if (s->harbour[v] == 2 + res) best = TH_HARBOUR_ONE;
   }
   return best;
 }
@@ -227,12 +248,12 @@ int th_longest_path(const th_state *s, int seat) {
 static void update_longest(th_state *s) {
   for (int p = 0; p < s->players; p++) s->p[p].path_len = (int8_t)th_longest_path(s, p);
   int h = s->longest;
-  if (h >= 0 && s->p[h].path_len < 5) h = -1;
+  if (h >= 0 && s->p[h].path_len < TH_LONGEST_MIN) h = -1;
   if (h >= 0) {
     for (int p = 0; p < s->players; p++)
       if (p != h && s->p[p].path_len > s->p[h].path_len) h = p;
   } else {
-    int best = 4, who = -1, ties = 0;
+    int best = TH_LONGEST_MIN - 1, who = -1, ties = 0;
     for (int p = 0; p < s->players; p++) {
       if (s->p[p].path_len > best) best = s->p[p].path_len, who = p, ties = 0;
       else if (s->p[p].path_len == best && who >= 0) ties++;
@@ -830,17 +851,17 @@ static void apply_cb(void *st, bk_move m, void *u) {
     switch (a) {
     case TH_C_PRIVATEER:
       p->played_privateers++;
-      if (p->played_privateers >= 3 && (s->fleet < 0 || p->played_privateers > s->p[s->fleet].played_privateers)) s->fleet = (int8_t)me;
+      if (p->played_privateers >= TH_FLEET_MIN && (s->fleet < 0 || p->played_privateers > s->p[s->fleet].played_privateers)) s->fleet = (int8_t)me;
       s->back_phase = s->phase == TH_PH_ROLL ? TH_PH_ROLL : TH_PH_MAIN;
       s->phase = TH_PH_CORSAIR;
       break;
     case TH_C_CAUSEWAY:
-      s->free_paths = (int8_t)(p->paths_left < 2 ? p->paths_left : 2);
+      s->free_paths = (int8_t)(p->paths_left < TH_CHART_DEFS[a].free_paths ? p->paths_left : TH_CHART_DEFS[a].free_paths);
       s->phase = s->free_paths > 0 && any_free_path(s) ? TH_PH_FREE_PATH : TH_PH_MAIN;
       if (s->phase == TH_PH_MAIN) s->free_paths = 0;
       break;
     case TH_C_BOUNTY:
-      s->picks = 2, s->pick_kind = PICK_BOUNTY;
+      s->picks = TH_CHART_DEFS[a].picks, s->pick_kind = PICK_BOUNTY;
       s->phase = bank_total(s) > 0 ? TH_PH_PICK : TH_PH_MAIN;
       break;
     case TH_C_LEVY:

@@ -213,5 +213,36 @@
       "bk.tip_zoom_missing": 0
     },
     "note": "every number token, harbour, plaque, card in a hand and chart held shows its face close up in its tooltip. Control: the cards in the hands lose their close-up, which must fail"
+  },
+  {
+    "name": "tideholm-tips-rules",
+    "app": "tideholm_auto",
+    "frames": 600,
+    "env": {
+      "TIDEHOLM_SEATS": "c1,c2,c0,c1",
+      "TIDEHOLM_SEED": "5",
+      "TIDEHOLM_MAP": "wild",
+      "BK_TIP_SWEEP": "1"
+    },
+    "controlEnv": {
+      "TIDEHOLM_SEATS": "c1,c2,c0,c1",
+      "TIDEHOLM_SEED": "5",
+      "TIDEHOLM_MAP": "wild",
+      "BK_TIP_SWEEP": "1",
+      "TIDEHOLM_TIP_RULES_DROP": "Levy"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "th.tip_rules_checked",
+      "th.tip_rules_missing"
+    ],
+    "expect": {
+      "th.tip_rules_checked": 19,
+      "th.tip_rules_missing": 0
+    },
+    "note": "the rules in words: every chart (in a hand, and its play plaque) and every harbour says in its tooltip and close look exactly what it does, in the words the rules make from their own chart and harbour data (every number from it), not just its name and face. Control: the Levy chart's words emptied, which must fail"
   }
 ]

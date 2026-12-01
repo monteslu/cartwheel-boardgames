@@ -83,6 +83,9 @@ int th_option_face(const th_state *s, bk_move m);         /* hud.c */
 cw_vec2 th_hud_res_point(int seat, int res);              /* hud.c: a resource's count in a seat's panel */
 cw_vec2 th_hud_vp_point(int seat);                        /* hud.c: a seat's points */
 void th_icon_res(int r, float cx, float cy, float rad);   /* hud.c: a resource's icon */
+/* tips.c: a chart's rule and a harbour's trade as shown (the rules' words; TIDEHOLM_TIP_RULES_DROP=<chart name> empties
+ * that chart's words: the control of the rules-in-words check) */
+void th_shown_chart_rule(int chart, char *buf, size_t cap);
 void th_tips_init(void);                                  /* tips.c: the tooltips (after the game's actions) */
 void th_tips_draw(float dt, bool covered);                /* tips.c: in the HUD pass, last */
 
