@@ -108,5 +108,30 @@
       "bk.tip_ok": 1
     },
     "note": "tooltips (bk_tip.h, the pointer alone: a shot is aimed, not chosen with a cursor): every disc on the board, ring number, side row, the round head and the power meter while a shot charges has words, the pointer can rest on each, and every kind is seen. Control: the discs lose their words, which must fail. No card or tile faces, so no close-up gate"
+  },
+  {
+    "name": "crokinole-tip-rules",
+    "app": "crokinole_auto",
+    "frames": 120,
+    "env": {
+      "BK_TIP_RULES": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "ring2"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_rules",
+      "bk.tip_rules_missing",
+      "bk.tip_rules_ok"
+    ],
+    "expect": {
+      "bk.tip_rules_ok": 1
+    },
+    "note": "the rules in words: every ring number on the board says what a disc resting there counts, and the hole what a disc dropped in scores, from CRK_RING_PTS, the points the count uses; a disc on a line counts the lower ring. Control: the 15 ring left without its rule words must fail"
   }
 ]

@@ -124,17 +124,19 @@ bool crk_opponent_on_board(const crk_state *s, int seat) {
 
 static float dist0(float x, float y) { return sqrtf(x * x + y * y); }
 
+const int CRK_RING_PTS[4] = { 5, 10, 15, 20 };
+
 int crk_disc_points(const crk_disc *d) {
   if (d->st != CRK_BOARD) return 0;
   float r = dist0(d->x, d->y);
-  if (r + CRK_R_DISC <= CRK_R_15) return 15;
-  if (r + CRK_R_DISC <= CRK_R_10) return 10;
-  if (r + CRK_R_DISC < CRK_R_5) return 5;
+  if (r + CRK_R_DISC <= CRK_R_15) return CRK_RING_PTS[2];
+  if (r + CRK_R_DISC <= CRK_R_10) return CRK_RING_PTS[1];
+  if (r + CRK_R_DISC < CRK_R_5) return CRK_RING_PTS[0];
   return 0;
 }
 
 void crk_count(const crk_state *s, int16_t pts[4]) {
-  for (int k = 0; k < 4; k++) pts[k] = (int16_t)(s->twenties[k] * 20);
+  for (int k = 0; k < 4; k++) pts[k] = (int16_t)(s->twenties[k] * CRK_RING_PTS[3]);
   for (int i = 0; i < CRK_NDISC; i++) pts[s->d[i].side] = (int16_t)(pts[s->d[i].side] + crk_disc_points(&s->d[i]));
 }
 

@@ -36,6 +36,7 @@
 #define CRK_R_HOLE 0.0175f
 #define CRK_R_DISC 0.0159f
 #define CRK_R_PEG 0.0056f   /* with its rubber sleeve */
+extern const int CRK_RING_PTS[4]; /* what a disc counts: the 5 region, the 10 ring, the 15 ring, the centre hole */
 #define CRK_NPEG 8
 #define CRK_NDISC 24
 #define CRK_VMAX 2.6f       /* the hardest flick, m/s */

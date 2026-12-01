@@ -755,6 +755,33 @@ static void draw_howto(cw_vec2 cs, bool over_play) {
 enum { TIP_DISC0 = 0, TIP_RING0 = TIP_DISC0 + CRK_NDISC, TIP_SIDE0 = TIP_RING0 + 4, TIP_ROUND = TIP_SIDE0 + 4, TIP_POWER, TIP_COUNT };
 static const char *const RING_WHERE[4] = { "between the shooting line and the 10 ring", "between the 10 and 15 rings", "inside the 15 ring", "the centre hole" };
 
+/* a ring's number in words, from the points the count uses (CRK_RING_PTS); the rules check's control leaves one out */
+static void ring_words(int i, bk_tip_text *t) {
+  char item[8];
+  snprintf(item, sizeof item, "ring%d", i);
+  t->kind = "ring";
+  bk_tip_title(t, "%d", CRK_RING_PTS[i]);
+  if (bk_tip_rule_dropped(item)) return;
+  if (i == 3) bk_tip_line(t, "Drop a disc into the hole: %d at once, and it leaves the board", CRK_RING_PTS[3]);
+  else bk_tip_line(t, "A disc resting %s counts %d at the round's end", RING_WHERE[i], CRK_RING_PTS[i]);
+  if (i < 3) bk_tip_line(t, "A disc touching a line counts the lower ring");
+}
+/* the rules check (BK_TIP_RULES=1): every ring number says what a disc there counts */
+static void tip_rules_check(void) {
+  bk_tip_rules_reset();
+  char item[8], need[48];
+  for (int i = 0; i < 4; i++) {
+    bk_tip_text t;
+    memset(&t, 0, sizeof t);
+    ring_words(i, &t);
+    snprintf(item, sizeof item, "ring%d", i);
+    if (i == 3) snprintf(need, sizeof need, "hole %d at once", CRK_RING_PTS[3]);
+    else snprintf(need, sizeof need, "counts %d", CRK_RING_PTS[i]);
+    bk_tip_rule_expect(&t, item, need);
+    if (i < 3) bk_tip_rule_expect(&t, item, "touching a line counts the lower ring");
+  }
+}
+
 static bool tip_describe(int thing, bk_tip_text *t, void *user) {
   (void)user;
   const game *g = &G.g;
@@ -773,13 +800,7 @@ static bool tip_describe(int thing, bk_tip_text *t, void *user) {
     return true;
   }
   if (r < TIP_SIDE0) {
-    static const int V[4] = { 5, 10, 15, 20 };
-    int i = r - TIP_RING0;
-    t->kind = "ring";
-    bk_tip_title(t, "%d", V[i]);
-    if (i == 3) bk_tip_line(t, "Drop a disc into the hole: 20 at once, and it leaves the board");
-    else bk_tip_line(t, "A disc resting %s counts %d at the round's end", RING_WHERE[i], V[i]);
-    if (i < 3) bk_tip_line(t, "A disc touching a line counts the lower ring");
+    ring_words(r - TIP_RING0, t);
     return true;
   }
   if (r < TIP_ROUND) {
@@ -818,6 +839,7 @@ static bool tip_describe(int thing, bk_tip_text *t, void *user) {
 static void tips(cw_vec2 cs, float u, float dt) {
   const game *g = &G.g;
   if (!G.tip) return;
+  if (bk_tip_rules_on()) tip_rules_check();
   if (!G.in_match || !g->m || G.overlay == OV_HOWTO || g->phase == GP_ROUND || g->phase == GP_OVER) { bk_tip_hide(G.tip, dt); return; }
   const crk_state *s = game_state(g), *vs = game_view_state(g);
   /* the score panel (as hud_scores lays it out) */
