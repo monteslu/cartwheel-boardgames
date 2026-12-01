@@ -1,5 +1,6 @@
 /* Tideholm match (game.h). */
 #include "game.h"
+#include "shore.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -26,7 +27,9 @@ t3_vec3 th_opt_at(int i, int n, int cols) {
   float gap = rows > 7 ? 0.92f : 1.0f;
   float x = 8.3f + (cols == 2 ? ((float)col - 0.5f) * 1.58f : 0.0f); /* on the dock (shore.h) */
   float z = -((float)rows - 1) * 0.5f * gap + (float)row * gap + 0.35f;
-  return (t3_vec3){ x, 0.21f, z };
+  /* high enough that the tilted plaque's near edge stays above the dock (TH_DOCK_TOP): at 0.21 it sank into the planks and cut
+   * off the foot of its words */
+  return (t3_vec3){ x, TH_DOCK_TOP + 0.14f, z };
 }
 
 static bool is_plaque(bk_move m) {
