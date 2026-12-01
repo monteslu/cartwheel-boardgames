@@ -88,6 +88,8 @@ static struct {
   /* the city names as drawn this frame (a badge keeps off them) and how many badges still cover a name or another badge */
   cw_rect label[FV_NCITY];
   int32_t badge_hits;
+  /* city names that still overlap an earlier city's name (0: every name reads on its own) */
+  int32_t label_hits;
   /* what the person's or computer's line under the map covers: cities (the dot and the name) and stacks; and the stacks
    * that another city's name covers */
   int32_t prompt_hits, stack_cover, stack_cover_at;
@@ -572,6 +574,7 @@ void view_init(cw_tree *t) {
   t3_release(tor), t3_release(mk);
   cw_debug_field("feverline.stacks", V.stack_px, CW_DBG_F32, FV_NCITY * FV_NCOL * 9);
   cw_debug_i32("feverline.badge_hits", &V.badge_hits);
+  cw_debug_i32("feverline.label_hits", &V.label_hits);
   cw_debug_i32("feverline.prompt_hits", &V.prompt_hits);
   cw_debug_i32("feverline.prompt_panel_hits", &V.prompt_panel_hits);
   cw_debug_i32("feverline.stack_cover", &V.stack_cover);
@@ -1165,6 +1168,7 @@ static void hud_labels(const tg_game *g, float u) {
   int t = tg_cursor(g);
   int hot = t >= 0 && t < g->ntargets && g->target[t].kind == TG_CITY && !tg_busy(g) ? g->target[t].city : -1;
   stack_cubes(s, u);
+  V.label_hits = 0;
   for (int i = 0; i < FV_N; i++) {
     cw_vec2 p = view_to_screen(v3(FV_CITIES[i].x, LY_BOARD_Y, FV_CITIES[i].z + 0.3f));
     bool big = i == hot;
@@ -1174,20 +1178,30 @@ static void hud_labels(const tg_game *g, float u) {
     float fs = (big ? 19 : 15) * u, lw = text_w(FV_CITIES[i].name, fs);
     /* under the dot; when that covers a stack of cubes (Novosibirsk's name ran over Lahore's stack), slid aside or a
      * little lower, the first place clear of every stack (and of the names placed before, when one is) */
-    static const float DX[9] = { 0, 0.3f, -0.3f, 0.5f, -0.5f, 0.7f, -0.7f, 0.9f, -0.9f }, DY[3] = { 0, 9, -27 }; /* -27: over the dot */
+    /* when no place is clear of every earlier name, the place that overlaps them least (Khartoum ran under Salalah when
+     * the first clashing place was taken); two more rows, a little lower and higher, give it room
+     * (FEVERLINE_TEST_OLD_LABELS=1: the first three rows and the first clashing place, as before: the control) */
+    static const float DX[9] = { 0, 0.3f, -0.3f, 0.5f, -0.5f, 0.7f, -0.7f, 0.9f, -0.9f }, DY[5] = { 0, 9, -27, 20, -40 }; /* -27: over the dot */
+    const bool old = cw_test_env("FEVERLINE_TEST_OLD_LABELS") != NULL;
+    const int nk = old ? 27 : 45;
     int pick = -1, loose = -1;
-    for (int k = 0; k < 27 && pick < 0; k++) {
+    float least = 1e30f;
+    for (int k = 0; k < nk && pick < 0; k++) {
       cw_rect r = { p.x + DX[k % 9] * lw - lw * 0.5f, p.y + (2 + DY[k / 9]) * u + fs * 0.12f, lw, fs * 1.02f };
       if (on_cubes(r, -1)) continue;
-      bool clash = false;
-      for (int q = 0; q < i && !clash; q++) clash = hits(r, V.label[q]);
-      if (!clash) pick = k;
-      else if (loose < 0) loose = k;
+      float over = 0;
+      for (int q = 0; q < i; q++)
+        if (hits(r, V.label[q]))
+          over += (fminf(r.x + r.w, V.label[q].x + V.label[q].w) - fmaxf(r.x, V.label[q].x)) *
+                  (fminf(r.y + r.h, V.label[q].y + V.label[q].h) - fmaxf(r.y, V.label[q].y));
+      if (over <= 0) pick = k;
+      else if (old ? loose < 0 : over < least) loose = k, least = over;
     }
     if (pick < 0) pick = loose >= 0 ? loose : 0;
     float lx = p.x + DX[pick % 9] * lw, ly = p.y + (2 + DY[pick / 9]) * u;
     text(FV_CITIES[i].name, lx, ly, fs, big ? rgba(0xfff0c0ff) : col, CW_ALIGN_CENTER);
     V.label[i] = (cw_rect){ lx - lw * 0.5f, ly + fs * 0.12f, lw, fs * 1.02f };
+    for (int q = 0; q < i; q++) V.label_hits += hits(V.label[i], V.label[q]);
   }
   hud_counts(s, u);
   /* the tracks' and decks' names on the left wing */

@@ -5,6 +5,7 @@
 //   - the badge over the stack: its digit, read by matching the glyph against Fira Sans (the engine's sans) digits
 //     drawn by ImageMagick, must equal the rules' count for that city and fever; the digit is the fever's colour and
 //     its contrast against the plate is measured from the pixels (WCAG, 4.5:1 or more);
+//   - no city's name overlaps another's (feverline.label_hits 0: where no place is clear, the least overlapping one);
 //   - no badge covers a city's name or another badge (feverline.badge_hits 0: a badge in the way of a name moves beside
 //     its stack's top); no city's name covers a stack (feverline.stack_cover 0); the person's line under the map covers
 //     no city and no stack (feverline.prompt_hits 0; its control, the old four-line stack, FEVERLINE_TEST_TALL_PROMPT=1,
@@ -55,7 +56,7 @@ async function capture(gpu, run) {
     st = await h.state();
     const png = join(OUT, `${gpu}-${run.tag}.png`);
     await h.shot(png);
-    const rec = { frame: h.frame, ncity: st['feverline.ncity'], turn: st['feverline.turn'], cubes: st['feverline.city_cubes'], stacks: st['feverline.stacks'], canvasW: st['feverline.canvas_w'], badgeHits: st['feverline.badge_hits'], promptHits: st['feverline.prompt_hits'], panelHits: st['feverline.prompt_panel_hits'], stackCover: st['feverline.stack_cover'], stackCoverAt: st['feverline.stack_cover_at'] };
+    const rec = { frame: h.frame, ncity: st['feverline.ncity'], turn: st['feverline.turn'], cubes: st['feverline.city_cubes'], stacks: st['feverline.stacks'], canvasW: st['feverline.canvas_w'], badgeHits: st['feverline.badge_hits'], labelHits: st['feverline.label_hits'], promptHits: st['feverline.prompt_hits'], panelHits: st['feverline.prompt_panel_hits'], stackCover: st['feverline.stack_cover'], stackCoverAt: st['feverline.stack_cover_at'] };
     writeFileSync(join(OUT, `${gpu}-${run.tag}.json`), JSON.stringify(rec));
     console.log(`info ${gpu} ${run.tag}: captured frame ${h.frame} (turn ${rec.turn})`);
   } finally {
@@ -226,6 +227,7 @@ for (const gpu of gpusArg(argv)) {
   say(a.total >= 10 && a.multi >= 3, `${gpu}: the seeded mid-game has ${a.total} stacks on the map, ${a.multi} of two or three cubes`);
   say(a.wrongBadge === 0, `${gpu}: every badge reads the count of its stack (${a.total - a.wrongBadge} of ${a.total}; digits ${a.minH} px tall or more)`);
   say(a.minRatio >= 4.5, `${gpu}: the badge digits stand out from their plates at ${a.minRatio.toFixed(2)}:1 or more (WCAG 4.5:1)`);
+  say(a.labelHits === 0, `${gpu}: no city's name overlaps another's (feverline.label_hits ${a.labelHits}; its control, FEVERLINE_TEST_OLD_LABELS=1, is in the final verify shots)`);
   say(a.badgeHits === 0, `${gpu}: no badge covers a city's name or another badge (feverline.badge_hits ${a.badgeHits})`);
   say(a.wrongCubes === 0, `${gpu}: every stack of cubes counts out to the rules count from the picture (${a.total - a.wrongCubes} of ${a.total})`);
   say(a.stackCover === 0, `${gpu}: no city's name covers a stack of cubes (feverline.stack_cover ${a.stackCover}${a.stackCover ? `, first city ${a.stackCoverAt >> 2} fever ${a.stackCoverAt & 3}` : ''})`);
