@@ -34,6 +34,15 @@
 #define FACE_BOARD 220
 #define FACE_DAWN 221
 #define FACE_BACK_DECK BK_FACE_BACK /* + deck */
+/* Face sizes in px (height). A face is sampled with no smaller copies of itself (no mip levels), so a face many times
+ * larger than the card's picture on screen skips texels and its symbols break up and blur. Each is sized for about one
+ * texel a pixel on a 4K screen at the table camera, about two on a 1080p one (where every texel still counts): a hand
+ * card is 57 to 95 px tall at 1080p, the board about 24 to 27 px a table unit, the dawn strip 42 to 67 px. */
+#define CARD_PX 176  /* hand cards, the visitor card, the ghost card */
+#define TRAY_PX 128  /* the tray's options and wine recipes */
+#define BOARD_PX 1280
+#define DAWN_PX 120
+#define DECK_PX 128
 
 static const uint32_t WINE_HEX[VW_WINES] = { 0x7a1630ff, 0xe8d98aff, 0xe58a9aff, 0xf3e6b0ff };
 static const uint32_t GRAPE_HEX[2] = { 0x4a1838ff, 0xb9c95aff };
@@ -194,92 +203,137 @@ static void text_fit(const char *s, float cx, float y, float size, float maxw, c
   cw_r2d_text(cw_ui_font_sans(), s, cw_v2(cx - w * 0.5f, y + (size - st.size) * 0.5f), &st);
 }
 
-static void g_coin(float x, float y, float r) {
-  cw_r2d_circle(cw_v2(x, y), r, 28, hexc(0x9a6a1aff));
-  cw_r2d_circle(cw_v2(x, y), r * 0.8f, 28, hexc(0xf0c25aff));
+/* Every glyph is drawn with these. Between halo_begin and halo_end each shape is drawn grown by the halo's width in
+ * the halo's dark ink instead of its own colour, so drawing a glyph twice (OUTLINED) gives it one dark rim around its
+ * whole silhouette and none inside: a light glyph (a white grape, a coin, a star, the sun) stands off a light card at
+ * 4.5:1 or more (tests/vinewright-contrast.mjs), and the rim is a few texels wide so it survives the card being drawn
+ * small on the table. */
+static float HALO;
+static const cw_color HALO_INK = { 0.11f, 0.07f, 0.05f, 1 }; /* 0x1c120d */
+static void halo_begin(float w) { HALO = w; }
+static void halo_end(void) { HALO = 0; }
+#define OUTLINED(w, call) do { halo_begin(w); call; halo_end(); call; } while (0)
+static float halo_w(float s) { return fmaxf(s * 0.07f, 2.5f); } /* a glyph of size s: its rim, never under 2.5 px of the face */
+static void d_circle(cw_vec2 c, float r, int seg, cw_color col) {
+  if (HALO > 0) cw_r2d_circle(c, r + HALO, seg, HALO_INK);
+  else cw_r2d_circle(c, r, seg, col);
 }
+static void d_line(cw_vec2 a, cw_vec2 b, float w, cw_color col) {
+  if (HALO > 0) {
+    cw_r2d_line(a, b, w + 2 * HALO, HALO_INK);
+    cw_r2d_circle(a, w * 0.5f + HALO, 12, HALO_INK), cw_r2d_circle(b, w * 0.5f + HALO, 12, HALO_INK);
+  } else cw_r2d_line(a, b, w, col);
+}
+static void d_rect(cw_rect r, cw_color col) {
+  if (HALO > 0) cw_r2d_round_rect(cw_rect_make(r.x - HALO, r.y - HALO, r.w + 2 * HALO, r.h + 2 * HALO), HALO, 4, HALO_INK);
+  else cw_r2d_rect(r, col);
+}
+static void d_rrect(cw_rect r, float rad, int seg, cw_color col) {
+  if (HALO > 0) cw_r2d_round_rect(cw_rect_make(r.x - HALO, r.y - HALO, r.w + 2 * HALO, r.h + 2 * HALO), rad + HALO, seg, HALO_INK);
+  else cw_r2d_round_rect(r, rad, seg, col);
+}
+static void halo_edges(const cw_vec2 *p, int n) {
+  cw_r2d_polygon_lines(p, n, 2 * HALO, HALO_INK);
+  for (int i = 0; i < n; i++) cw_r2d_circle(p[i], HALO, 10, HALO_INK);
+}
+static void d_poly(const cw_vec2 *p, int n, cw_color col) {
+  if (HALO > 0) { cw_r2d_polygon(p, n, HALO_INK); halo_edges(p, n); }
+  else cw_r2d_polygon(p, n, col);
+}
+static void d_fan(cw_vec2 c, const cw_vec2 *p, int n, bool closed, cw_color col) {
+  if (HALO > 0) { cw_r2d_fan(c, p, n, closed, HALO_INK); halo_edges(p, n); }
+  else cw_r2d_fan(c, p, n, closed, col);
+}
+
+/* a coin: its rim dark on a light face (the halo rims it too), light on the dark HUD plates */
+static void g_coin_rim(float x, float y, float r, cw_color rim) {
+  d_circle(cw_v2(x, y), r, 28, rim);
+  d_circle(cw_v2(x, y), r * 0.8f, 28, hexc(0xf0c25aff));
+}
+static void g_coin(float x, float y, float r) { g_coin_rim(x, y, r, hexc(0x8a5a12ff)); }
+static const cw_color HUD_COIN_RIM = { 0.85f, 0.6f, 0.2f, 1 }; /* a light rim: the HUD plates are dark */
 static void g_star(float x, float y, float r, cw_color c) {
   cw_vec2 p[10];
   for (int i = 0; i < 10; i++) {
     float a = -1.5708f + (float)i * 0.6283f, rr = i & 1 ? r * 0.45f : r;
     p[i] = cw_v2(x + cosf(a) * rr, y + sinf(a) * rr);
   }
-  cw_r2d_fan(cw_v2(x, y), p, 10, true, c);
+  d_fan(cw_v2(x, y), p, 10, true, c);
 }
 static void g_bunch(float x, float y, float s, cw_color c) {
   static const float B[10][2] = { { -0.3f, -0.3f }, { 0, -0.32f }, { 0.3f, -0.3f }, { -0.15f, -0.05f }, { 0.15f, -0.05f }, { -0.3f, -0.08f }, { 0.3f, -0.08f }, { 0, 0.18f }, { -0.14f, 0.36f }, { 0.12f, 0.36f } };
-  cw_r2d_line(cw_v2(x, y - s * 0.45f), cw_v2(x + s * 0.12f, y - s * 0.68f), s * 0.07f, hexc(0x5a3a1aff));
-  cw_r2d_circle(cw_v2(x + s * 0.24f, y - s * 0.58f), s * 0.14f, 14, hexc(0x5f9a3aff));
-  for (int i = 0; i < 10; i++) cw_r2d_circle(cw_v2(x + B[i][0] * s, y + B[i][1] * s), s * 0.17f, 14, c);
+  d_line(cw_v2(x, y - s * 0.45f), cw_v2(x + s * 0.12f, y - s * 0.68f), s * 0.07f, hexc(0x5a3a1aff));
+  d_circle(cw_v2(x + s * 0.24f, y - s * 0.58f), s * 0.14f, 14, hexc(0x5f9a3aff));
+  for (int i = 0; i < 10; i++) d_circle(cw_v2(x + B[i][0] * s, y + B[i][1] * s), s * 0.17f, 14, c);
 }
 static void g_bottle(float x, float y, float s, cw_color c) {
-  cw_r2d_round_rect(cw_rect_make(x - s * 0.22f, y - s * 0.15f, s * 0.44f, s * 0.62f), s * 0.12f, 6, c);
-  cw_r2d_rect(cw_rect_make(x - s * 0.08f, y - s * 0.48f, s * 0.16f, s * 0.36f), c);
-  cw_r2d_rect(cw_rect_make(x - s * 0.1f, y - s * 0.52f, s * 0.2f, s * 0.08f), hexc(0x3a2a1aff));
-  cw_r2d_round_rect(cw_rect_make(x - s * 0.17f, y + s * 0.02f, s * 0.34f, s * 0.2f), s * 0.03f, 4, hexc(0xf6efd8ff));
+  d_rrect(cw_rect_make(x - s * 0.22f, y - s * 0.15f, s * 0.44f, s * 0.62f), s * 0.12f, 6, c);
+  d_rect(cw_rect_make(x - s * 0.08f, y - s * 0.48f, s * 0.16f, s * 0.36f), c);
+  d_rect(cw_rect_make(x - s * 0.1f, y - s * 0.52f, s * 0.2f, s * 0.08f), hexc(0x3a2a1aff));
+  d_rrect(cw_rect_make(x - s * 0.17f, y + s * 0.02f, s * 0.34f, s * 0.2f), s * 0.03f, 4, hexc(0xf6efd8ff));
 }
 static void g_pawn(float x, float y, float s, cw_color c) {
-  cw_r2d_circle(cw_v2(x, y - s * 0.3f), s * 0.18f, 18, c);
+  d_circle(cw_v2(x, y - s * 0.3f), s * 0.18f, 18, c);
   cw_vec2 b[4] = { { x - s * 0.28f, y + s * 0.42f }, { x - s * 0.1f, y - s * 0.12f }, { x + s * 0.1f, y - s * 0.12f }, { x + s * 0.28f, y + s * 0.42f } };
-  cw_r2d_polygon(b, 4, c);
+  d_poly(b, 4, c);
 }
 static void g_house(float x, float y, float s, cw_color wall, cw_color roof) {
-  cw_r2d_rect(cw_rect_make(x - s * 0.42f, y - s * 0.05f, s * 0.84f, s * 0.5f), wall);
+  d_rect(cw_rect_make(x - s * 0.42f, y - s * 0.05f, s * 0.84f, s * 0.5f), wall);
   cw_vec2 t[3] = { { x - s * 0.55f, y - s * 0.03f }, { x, y - s * 0.5f }, { x + s * 0.55f, y - s * 0.03f } };
-  cw_r2d_polygon(t, 3, roof);
-  cw_r2d_rect(cw_rect_make(x - s * 0.09f, y + s * 0.18f, s * 0.18f, s * 0.27f), hexc(0x2a1c12ff));
+  d_poly(t, 3, roof);
+  d_rect(cw_rect_make(x - s * 0.09f, y + s * 0.18f, s * 0.18f, s * 0.27f), hexc(0x2a1c12ff));
 }
 static void g_card(float x, float y, float s, cw_color c) {
-  cw_r2d_round_rect(cw_rect_make(x - s * 0.3f, y - s * 0.42f, s * 0.6f, s * 0.84f), s * 0.08f, 6, hexc(0x2a1c12ff));
-  cw_r2d_round_rect(cw_rect_make(x - s * 0.26f, y - s * 0.38f, s * 0.52f, s * 0.76f), s * 0.06f, 6, c);
+  d_rrect(cw_rect_make(x - s * 0.3f, y - s * 0.42f, s * 0.6f, s * 0.84f), s * 0.08f, 6, hexc(0x2a1c12ff));
+  d_rrect(cw_rect_make(x - s * 0.26f, y - s * 0.38f, s * 0.52f, s * 0.76f), s * 0.06f, 6, c);
 }
 static void g_sprout(float x, float y, float s) {
-  cw_r2d_rect(cw_rect_make(x - s * 0.45f, y + s * 0.25f, s * 0.9f, s * 0.2f), hexc(0x6a4426ff));
-  cw_r2d_line(cw_v2(x, y + s * 0.28f), cw_v2(x, y - s * 0.2f), s * 0.08f, hexc(0x4f8a2aff));
-  cw_r2d_circle(cw_v2(x - s * 0.18f, y - s * 0.22f), s * 0.17f, 16, hexc(0x6fc04aff));
-  cw_r2d_circle(cw_v2(x + s * 0.18f, y - s * 0.32f), s * 0.17f, 16, hexc(0x6fc04aff));
+  d_rect(cw_rect_make(x - s * 0.45f, y + s * 0.25f, s * 0.9f, s * 0.2f), hexc(0x6a4426ff));
+  d_line(cw_v2(x, y + s * 0.28f), cw_v2(x, y - s * 0.2f), s * 0.08f, hexc(0x4f8a2aff));
+  d_circle(cw_v2(x - s * 0.18f, y - s * 0.22f), s * 0.17f, 16, hexc(0x6fc04aff));
+  d_circle(cw_v2(x + s * 0.18f, y - s * 0.32f), s * 0.17f, 16, hexc(0x6fc04aff));
 }
 static void g_basket(float x, float y, float s) {
   cw_vec2 b[4] = { { x - s * 0.45f, y - s * 0.05f }, { x + s * 0.45f, y - s * 0.05f }, { x + s * 0.32f, y + s * 0.4f }, { x - s * 0.32f, y + s * 0.4f } };
   g_bunch(x - s * 0.15f, y - s * 0.12f, s * 0.42f, hexc(GRAPE_HEX[0]));
   g_bunch(x + s * 0.17f, y - s * 0.1f, s * 0.42f, hexc(GRAPE_HEX[1]));
-  cw_r2d_polygon(b, 4, hexc(0xa8783aff));
-  for (int k = 0; k < 3; k++) cw_r2d_line(cw_v2(x - s * 0.4f + k * 0.04f * s, y + s * (0.05f + 0.12f * k)), cw_v2(x + s * 0.4f - k * 0.04f * s, y + s * (0.05f + 0.12f * k)), s * 0.03f, hexc(0x6a4a1aff));
+  d_poly(b, 4, hexc(0xa8783aff));
+  for (int k = 0; k < 3; k++) d_line(cw_v2(x - s * 0.4f + k * 0.04f * s, y + s * (0.05f + 0.12f * k)), cw_v2(x + s * 0.4f - k * 0.04f * s, y + s * (0.05f + 0.12f * k)), s * 0.03f, hexc(0x6a4a1aff));
 }
 static void g_glass(float x, float y, float s, cw_color c) {
   cw_vec2 bowl[5] = { { x - s * 0.28f, y - s * 0.42f }, { x + s * 0.28f, y - s * 0.42f }, { x + s * 0.22f, y - s * 0.05f }, { x, y + s * 0.05f }, { x - s * 0.22f, y - s * 0.05f } };
-  cw_r2d_polygon(bowl, 5, c);
-  cw_r2d_line(cw_v2(x, y + s * 0.02f), cw_v2(x, y + s * 0.38f), s * 0.06f, hexc(0x8a7a6aff));
-  cw_r2d_rect(cw_rect_make(x - s * 0.2f, y + s * 0.36f, s * 0.4f, s * 0.06f), hexc(0x8a7a6aff));
+  d_poly(bowl, 5, c);
+  d_line(cw_v2(x, y + s * 0.02f), cw_v2(x, y + s * 0.38f), s * 0.06f, hexc(0x8a7a6aff));
+  d_rect(cw_rect_make(x - s * 0.2f, y + s * 0.36f, s * 0.4f, s * 0.06f), hexc(0x8a7a6aff));
 }
 static void g_arrow_up(float x, float y, float s, cw_color c) {
   cw_vec2 a[7] = { { x, y - s * 0.45f }, { x + s * 0.38f, y }, { x + s * 0.14f, y }, { x + s * 0.14f, y + s * 0.42f }, { x - s * 0.14f, y + s * 0.42f }, { x - s * 0.14f, y }, { x - s * 0.38f, y } };
-  cw_r2d_polygon(a, 7, c);
+  d_poly(a, 7, c);
 }
 static void g_spade(float x, float y, float s) {
-  cw_r2d_line(cw_v2(x, y - s * 0.45f), cw_v2(x, y + s * 0.1f), s * 0.08f, hexc(0x7a5230ff));
-  cw_r2d_round_rect(cw_rect_make(x - s * 0.18f, y + s * 0.05f, s * 0.36f, s * 0.38f), s * 0.1f, 6, hexc(0x8a8f96ff));
-  cw_r2d_rect(cw_rect_make(x - s * 0.15f, y - s * 0.48f, s * 0.3f, s * 0.07f), hexc(0x7a5230ff));
+  d_line(cw_v2(x, y - s * 0.45f), cw_v2(x, y + s * 0.1f), s * 0.08f, hexc(0x7a5230ff));
+  d_rrect(cw_rect_make(x - s * 0.18f, y + s * 0.05f, s * 0.36f, s * 0.38f), s * 0.1f, 6, hexc(0x8a8f96ff));
+  d_rect(cw_rect_make(x - s * 0.15f, y - s * 0.48f, s * 0.3f, s * 0.07f), hexc(0x7a5230ff));
 }
 static void g_flag(float x, float y, float s) {
-  cw_r2d_line(cw_v2(x - s * 0.25f, y + s * 0.45f), cw_v2(x - s * 0.25f, y - s * 0.45f), s * 0.07f, hexc(0x5a3a1aff));
+  d_line(cw_v2(x - s * 0.25f, y + s * 0.45f), cw_v2(x - s * 0.25f, y - s * 0.45f), s * 0.07f, hexc(0x5a3a1aff));
   cw_vec2 f[3] = { { x - s * 0.22f, y - s * 0.45f }, { x + s * 0.4f, y - s * 0.25f }, { x - s * 0.22f, y - s * 0.05f } };
-  cw_r2d_polygon(f, 3, hexc(0xc0503aff));
+  d_poly(f, 3, hexc(0xc0503aff));
 }
 static void g_sun(float x, float y, float s) {
-  for (int i = 0; i < 8; i++) { float a = (float)i * 0.785f; cw_r2d_line(cw_v2(x + cosf(a) * s * 0.3f, y + sinf(a) * s * 0.3f), cw_v2(x + cosf(a) * s * 0.48f, y + sinf(a) * s * 0.48f), s * 0.08f, hexc(0xe89a2aff)); }
-  cw_r2d_circle(cw_v2(x, y), s * 0.24f, 24, hexc(0xf6c24aff));
+  for (int i = 0; i < 8; i++) { float a = (float)i * 0.785f; d_line(cw_v2(x + cosf(a) * s * 0.3f, y + sinf(a) * s * 0.3f), cw_v2(x + cosf(a) * s * 0.48f, y + sinf(a) * s * 0.48f), s * 0.08f, hexc(0xe89a2aff)); }
+  d_circle(cw_v2(x, y), s * 0.24f, 24, hexc(0xf6c24aff));
 }
 static void g_snow(float x, float y, float s) {
-  for (int i = 0; i < 3; i++) { float a = (float)i * 1.047f; cw_r2d_line(cw_v2(x - cosf(a) * s * 0.45f, y - sinf(a) * s * 0.45f), cw_v2(x + cosf(a) * s * 0.45f, y + sinf(a) * s * 0.45f), s * 0.08f, hexc(0x4a7ab8ff)); }
-  cw_r2d_circle(cw_v2(x, y), s * 0.1f, 12, hexc(0x4a7ab8ff));
+  for (int i = 0; i < 3; i++) { float a = (float)i * 1.047f; d_line(cw_v2(x - cosf(a) * s * 0.45f, y - sinf(a) * s * 0.45f), cw_v2(x + cosf(a) * s * 0.45f, y + sinf(a) * s * 0.45f), s * 0.08f, hexc(0x4a7ab8ff)); }
+  d_circle(cw_v2(x, y), s * 0.1f, 12, hexc(0x4a7ab8ff));
 }
 
 /* an icon by id, centred, s its size */
-static void icon(int id, float x, float y, float s) {
+static void icon_draw(int id, float x, float y, float s) {
   switch (id) {
   case I_COIN: g_coin(x, y, s * 0.42f); break;
-  case I_STAR: g_star(x, y, s * 0.48f, hexc(0xd99a1aff)); break;
+  case I_STAR: g_star(x, y, s * 0.48f, hexc(0xf0b030ff)); break;
   case I_VINE: g_card(x, y, s, hexc(0x8fc06aff)); g_bunch(x, y + s * 0.05f, s * 0.38f, hexc(GRAPE_HEX[0])); break;
   case I_ORDER: g_card(x, y, s, hexc(0xf3e6c8ff)); g_glass(x, y + s * 0.02f, s * 0.42f, hexc(WINE_HEX[0])); break;
   case I_VISITOR: g_card(x, y, s, hexc(0xc8a0d8ff)); g_pawn(x, y + s * 0.04f, s * 0.42f, hexc(0x3a2a4aff)); break;
@@ -296,6 +350,8 @@ static void icon(int id, float x, float y, float s) {
   default: break;
   }
 }
+/* an icon with its dark rim */
+static void icon(int id, float x, float y, float s) { OUTLINED(halo_w(s), icon_draw(id, x, y, s)); }
 
 static void big_number(const char *n, float cx, float cy, float size, cw_color c) {
   cw_text_style st = { .size = size, .color = c, .fixed_size = true, .own_backdrop = true };
@@ -315,17 +371,23 @@ static void paint_vine(int k, float w, float h) {
   cw_r2d_rect(cw_rect_make(0, 0, w, h * 0.1f), hexc(0x5f8a3aff));
   char num[8];
   if (v->red && v->white) {
-    g_bunch(w * 0.3f, h * 0.36f, w * 0.42f, hexc(GRAPE_HEX[0]));
-    g_bunch(w * 0.7f, h * 0.36f, w * 0.42f, hexc(GRAPE_HEX[1]));
-    big_number("1+1", w * 0.5f, h * 0.76f, h * 0.3f, INK);
+    OUTLINED(halo_w(w * 0.42f), g_bunch(w * 0.28f, h * 0.31f, w * 0.42f, hexc(GRAPE_HEX[0])));
+    OUTLINED(halo_w(w * 0.42f), g_bunch(w * 0.72f, h * 0.31f, w * 0.42f, hexc(GRAPE_HEX[1])));
+    big_number("1+1", w * 0.5f, h * 0.67f, h * 0.27f, INK);
   } else {
-    g_bunch(w * 0.5f, h * 0.36f, w * 0.6f, hexc(GRAPE_HEX[v->red ? 0 : 1]));
+    OUTLINED(halo_w(w * 0.52f), g_bunch(w * 0.5f, h * 0.32f, w * 0.52f, hexc(GRAPE_HEX[v->red ? 0 : 1])));
     snprintf(num, sizeof num, "%d", v->red + v->white);
-    big_number(num, w * 0.5f, h * 0.76f, h * 0.38f, INK);
+    big_number(num, w * 0.5f, h * 0.7f, h * 0.32f, INK);
   }
-  float y = h * 0.93f;
-  if (v->needs & (1u << S_TRELLIS)) { cw_r2d_line(cw_v2(w * 0.12f, y), cw_v2(w * 0.12f, y - h * 0.08f), w * 0.03f, INK); cw_r2d_line(cw_v2(w * 0.3f, y), cw_v2(w * 0.3f, y - h * 0.08f), w * 0.03f, INK); cw_r2d_line(cw_v2(w * 0.1f, y - h * 0.06f), cw_v2(w * 0.32f, y - h * 0.06f), w * 0.02f, INK); }
-  if (v->needs & (1u << S_CHANNEL)) cw_r2d_round_rect(cw_rect_make(w * 0.62f, y - h * 0.06f, w * 0.28f, h * 0.05f), h * 0.02f, 4, hexc(0x3a7ac8ff));
+  /* the structures it needs, in a strip along the foot under the number: a trellis (posts and a wire) and a water
+   * channel, bold enough to read small */
+  float y = h * 0.95f;
+  if (v->needs & (1u << S_TRELLIS)) {
+    d_line(cw_v2(w * 0.12f, y), cw_v2(w * 0.12f, y - h * 0.08f), w * 0.05f, INK);
+    d_line(cw_v2(w * 0.32f, y), cw_v2(w * 0.32f, y - h * 0.08f), w * 0.05f, INK);
+    d_line(cw_v2(w * 0.09f, y - h * 0.06f), cw_v2(w * 0.35f, y - h * 0.06f), w * 0.04f, INK);
+  }
+  if (v->needs & (1u << S_CHANNEL)) OUTLINED(halo_w(w * 0.3f), d_rrect(cw_rect_make(w * 0.6f, y - h * 0.065f, w * 0.3f, h * 0.05f), h * 0.02f, 4, hexc(0x2a6ab8ff)));
 }
 
 static void paint_order(int k, float w, float h) {
@@ -334,19 +396,20 @@ static void paint_order(int k, float w, float h) {
   char num[8];
   for (int i = 0; i < o->nwine; i++) {
     float y = h * (o->nwine == 1 ? 0.3f : 0.2f + 0.24f * (float)i);
-    g_bottle(w * 0.28f, y, h * 0.22f, hexc(WINE_HEX[o->kind[i]]));
-    if (o->kind[i] == W_SPARKLING) { cw_r2d_circle(cw_v2(w * 0.2f, y - h * 0.1f), h * 0.018f, 8, hexc(0xc8b060ff)); cw_r2d_circle(cw_v2(w * 0.34f, y - h * 0.12f), h * 0.014f, 8, hexc(0xc8b060ff)); }
+    float bs = h * (o->nwine == 1 ? 0.3f : 0.22f);
+    OUTLINED(halo_w(bs), g_bottle(w * 0.28f, y, bs, hexc(WINE_HEX[o->kind[i]])));
+    if (o->kind[i] == W_SPARKLING) OUTLINED(halo_w(h * 0.1f), (d_circle(cw_v2(w * 0.12f, y - h * 0.08f), h * 0.026f, 10, hexc(0xf6d860ff)), d_circle(cw_v2(w * 0.44f, y - h * 0.1f), h * 0.022f, 10, hexc(0xf6d860ff))));
     snprintf(num, sizeof num, "%d", o->min[i]);
-    big_number(num, w * 0.7f, y, h * 0.2f, INK);
+    big_number(num, w * 0.7f, y, h * (o->nwine == 1 ? 0.26f : 0.2f), INK);
   }
   cw_r2d_rect(cw_rect_make(0, h * 0.66f, w, h * 0.34f), hexc(0x3a1a22ff));
-  g_star(w * 0.24f, h * 0.83f, h * 0.1f, hexc(0xf0b83aff));
+  g_star(w * 0.22f, h * 0.83f, h * 0.12f, hexc(0xf6c040ff)); /* on the dark band: gold reads without a rim */
   snprintf(num, sizeof num, "%d", o->vp);
-  big_number(num, w * 0.5f, h * 0.83f, h * 0.2f, hexc(0xfff3d6ff));
+  big_number(num, w * (o->income ? 0.5f : 0.6f), h * 0.83f, h * 0.22f, hexc(0xfff3d6ff));
   if (o->income) {
     snprintf(num, sizeof num, "+%d", o->income);
-    g_arrow_up(w * 0.8f, h * 0.78f, h * 0.1f, hexc(0x8ad07aff));
-    text_at(num, w * 0.8f, h * 0.84f, h * 0.09f, hexc(0x8ad07aff), true);
+    g_arrow_up(w * 0.82f, h * 0.76f, h * 0.13f, hexc(0x9ae08aff));
+    text_at(num, w * 0.82f, h * 0.83f, h * 0.12f, hexc(0x9ae08aff), true);
   }
 }
 
@@ -354,31 +417,31 @@ static void paint_visitor(int v, float w, float h) {
   bool summer = v < VW_SUMMER_VIS;
   card_base(w, h, summer ? 0xfbefd2ff : 0xe6eef8ff, summer ? 0xd08a2aff : 0x3a6aa8ff);
   cw_r2d_rect(cw_rect_make(0, 0, w, h * 0.16f), hexc(summer ? 0xe8b04aff : 0x6a92c8ff));
-  if (summer) g_sun(w * 0.5f, h * 0.08f, h * 0.15f);
-  else g_snow(w * 0.5f, h * 0.08f, h * 0.15f);
+  if (summer) OUTLINED(halo_w(h * 0.15f), g_sun(w * 0.5f, h * 0.08f, h * 0.15f));
+  else OUTLINED(halo_w(h * 0.15f), g_snow(w * 0.5f, h * 0.08f, h * 0.15f));
   const vw_visitor_info *vi = &vw_visitor[v];
   char num[8];
   for (int o = 0; o < vi->noptions; o++) {
     const vw_option *op = &vi->opt[o];
     float y = vi->noptions == 1 ? h * 0.55f : h * (0.36f + 0.4f * (float)o);
-    icon(op->icon, w * 0.32f, y, h * (vi->noptions == 1 ? 0.3f : 0.22f));
+    icon(op->icon, w * (op->pay ? 0.38f : 0.3f), y, h * (vi->noptions == 1 ? 0.32f : 0.25f)); /* clear of the cost coin */
     snprintf(num, sizeof num, op->icon == I_COIN && op->num == 9 ? "?" : "%d", op->num);
-    big_number(num, w * 0.72f, y, h * (vi->noptions == 1 ? 0.3f : 0.22f), INK);
-    if (op->pay) { g_coin(w * 0.12f, y - h * 0.1f, h * 0.045f); }
+    big_number(num, w * 0.72f, y, h * (vi->noptions == 1 ? 0.32f : 0.25f), INK);
+    if (op->pay) OUTLINED(halo_w(h * 0.12f), g_coin(w * 0.1f, y - h * 0.1f, h * 0.05f)); /* it costs coins */
   }
-  if (vi->noptions == 2) cw_r2d_line(cw_v2(w * 0.1f, h * 0.56f), cw_v2(w * 0.9f, h * 0.56f), h * 0.01f, hexc(0x8a7a6aff));
+  if (vi->noptions == 2) cw_r2d_line(cw_v2(w * 0.1f, h * 0.56f), cw_v2(w * 0.9f, h * 0.56f), h * 0.014f, hexc(0x6a5a4aff));
 }
 
 /* an option on the tray: big, with its words */
 static void paint_option(int v, int o, float w, float h) {
   const vw_option *op = &vw_visitor[v].opt[o];
   card_base(w, h, 0xfdf6e6ff, v < VW_SUMMER_VIS ? 0xd08a2aff : 0x3a6aa8ff);
-  icon(op->icon, w * 0.2f, h * 0.3f, h * 0.36f);
+  icon(op->icon, w * 0.2f, h * 0.3f, h * 0.38f);
   char num[8];
   snprintf(num, sizeof num, op->icon == I_COIN && op->num == 9 ? "?" : "%d", op->num);
   big_number(num, w * 0.44f, h * 0.3f, h * 0.34f, INK);
   if (op->pay) {
-    g_coin(w * 0.75f, h * 0.3f, h * 0.15f);
+    OUTLINED(halo_w(h * 0.3f), g_coin(w * 0.75f, h * 0.3f, h * 0.15f));
     snprintf(num, sizeof num, "-%d", op->pay);
     big_number(num, w * 0.75f, h * 0.3f, h * 0.18f, INK);
   }
@@ -388,7 +451,7 @@ static void paint_option(int v, int o, float w, float h) {
 
 static void paint_recipe(int kind, int value, float w, float h) {
   card_base(w, h, 0xf6efe0ff, 0x5a3a2aff);
-  g_bottle(w * 0.3f, h * 0.5f, h * 0.7f, hexc(WINE_HEX[kind]));
+  OUTLINED(halo_w(h * 0.7f), g_bottle(w * 0.3f, h * 0.5f, h * 0.7f, hexc(WINE_HEX[kind])));
   char num[8];
   snprintf(num, sizeof num, "%d", value);
   big_number(num, w * 0.68f, h * 0.5f, h * 0.5f, INK);
@@ -406,7 +469,7 @@ static void paint_dawn(float w, float h) {
     snprintf(n, sizeof n, "%d", r + 1);
     big_number(n, x + cw * 0.22f, h * 0.3f, h * 0.36f, hexc(0x8a5a2aff));
     if (ICON[r] != I_NONE) icon(ICON[r], x + cw * 0.66f, h * 0.36f, h * 0.44f);
-    if (r == 4) { g_sun(x + cw * 0.86f, h * 0.18f, h * 0.18f); g_snow(x + cw * 0.86f, h * 0.36f, h * 0.16f); }
+    if (r == 4) { OUTLINED(halo_w(h * 0.2f), g_sun(x + cw * 0.86f, h * 0.2f, h * 0.2f)); OUTLINED(halo_w(h * 0.2f), g_snow(x + cw * 0.86f, h * 0.45f, h * 0.2f)); }
     if (r == 6) text_at("+1", x + cw * 0.86f, h * 0.1f, h * 0.2f, INK, true);
   }
 }
@@ -420,9 +483,9 @@ static void paint_board(float w, float h) {
   /* the seasons' columns */
   cw_r2d_round_rect(cw_rect_make(ox + (-11.0f) * u, oz + (-10.6f) * u, 10.8f * u, 15.6f * u), 0.4f * u, 8, hexc(0xf6dfa6ff));
   cw_r2d_round_rect(cw_rect_make(ox + (0.2f) * u, oz + (-10.6f) * u, 10.8f * u, 18.1f * u), 0.4f * u, 8, hexc(0xd5e2ecff));
-  g_sun(ox - 9.8f * u, oz - 10.0f * u, 1.0f * u);
+  OUTLINED(halo_w(1.0f * u), g_sun(ox - 9.8f * u, oz - 10.0f * u, 1.0f * u));
   text_at("Summer", ox - 5.6f * u, oz - 10.55f * u, 0.95f * u, hexc(0x8a4a1aff), true);
-  g_snow(ox + 1.4f * u, oz - 10.0f * u, 1.0f * u);
+  OUTLINED(halo_w(1.0f * u), g_snow(ox + 1.4f * u, oz - 10.0f * u, 1.0f * u));
   text_at("Winter", ox + 5.6f * u, oz - 10.55f * u, 0.95f * u, hexc(0x2a4a7aff), true);
   for (int a = 0; a < VW_BOARD_ACTIONS; a++) {
     ly_point p = ly_board_px(ly_plaque(a), w, h);
@@ -430,16 +493,16 @@ static void paint_board(float w, float h) {
     cw_rect r = { px - LY_PLAQUE_W * 0.5f * u, pz - 1.05f * u, LY_PLAQUE_W * u, 2.1f * u };
     cw_r2d_round_rect(r, 0.25f * u, 6, hexc(a < VW_SUMMER_ACTIONS ? 0xfff6e0ff : 0xf4f8fcff));
     cw_r2d_round_rect_lines(r, 0.25f * u, 0.07f * u, 6, hexc(a < VW_SUMMER_ACTIONS ? 0xc08a3aff : 0x5a7aa8ff));
-    icon(vw_action[a].icon, r.x + 1.0f * u, pz, 1.5f * u);
+    icon(vw_action[a].icon, r.x + 0.95f * u, pz, 1.4f * u);
     static const char *const SHORT[VW_BOARD_ACTIONS] = { "Vines", "Tours", "Build", "Visitor", "Market", "Plant", "Orders", "Harvest", "Train", "Visitor", "Wine", "Fill", "Jobs" };
-    text_fit(SHORT[a], r.x + 3.3f * u, pz - 0.55f * u, 1.1f * u, 3.4f * u, INK);
+    text_fit(SHORT[a], r.x + 3.4f * u, pz - 0.55f * u, 1.1f * u, 3.1f * u, INK); /* clear of the icon and its rim */
     /* places: a ring for each, the bonus with a star; odd jobs: room for everyone */
     int places = a == A_JOBS ? 1 : 2;
     for (int b = 0; b < places; b++) {
       ly_point sp = ly_board_px(ly_spot(a, b), w, h);
       cw_r2d_circle(cw_v2(sp.x, sp.z), 0.62f * u, 24, hexc(0xcbb48aff));
       cw_r2d_circle_lines(cw_v2(sp.x, sp.z), 0.62f * u, 0.07f * u, 24, hexc(0x7a5a3aff));
-      if (b == 1) g_star(sp.x + 0.45f * u, sp.z - 0.45f * u, 0.32f * u, hexc(0xd99a1aff));
+      if (b == 1) OUTLINED(halo_w(0.7f * u), g_star(sp.x + 0.45f * u, sp.z - 0.45f * u, 0.36f * u, hexc(0xf0b030ff)));
     }
     ly_point fb = ly_board_px(ly_spot(a, 2), w, h);
     cw_r2d_circle_lines(cw_v2(fb.x, fb.z), 0.55f * u, 0.05f * u, 24, hexc(0xa08a6aff));
@@ -459,10 +522,10 @@ static void paint(int face, cw_vec2 px, void *user) {
     static const uint32_t BG[VW_DECKS] = { 0x4f7a32ff, 0x6a1a2aff, 0xc8842aff, 0x2f5a8aff };
     cw_r2d_rect(cw_rect_make(0, 0, w, h), hexc(BG[d]));
     cw_r2d_rect_lines(cw_rect_make(w * 0.07f, w * 0.07f, w * 0.86f, h - w * 0.14f), w * 0.03f, hexc(0xf3e2b8ff));
-    if (d == D_VINE) g_bunch(w * 0.5f, h * 0.5f, w * 0.6f, hexc(0xf3e2b8ff));
-    else if (d == D_ORDER) g_glass(w * 0.5f, h * 0.5f, w * 0.6f, hexc(0xf3e2b8ff));
-    else if (d == D_SUMMER) g_sun(w * 0.5f, h * 0.5f, w * 0.7f);
-    else g_snow(w * 0.5f, h * 0.5f, w * 0.7f);
+    if (d == D_VINE) OUTLINED(halo_w(w * 0.6f), g_bunch(w * 0.5f, h * 0.5f, w * 0.6f, hexc(0xf3e2b8ff)));
+    else if (d == D_ORDER) OUTLINED(halo_w(w * 0.6f), g_glass(w * 0.5f, h * 0.5f, w * 0.6f, hexc(0xf3e2b8ff)));
+    else if (d == D_SUMMER) OUTLINED(halo_w(w * 0.7f), g_sun(w * 0.5f, h * 0.5f, w * 0.7f));
+    else OUTLINED(halo_w(w * 0.7f), g_snow(w * 0.5f, h * 0.5f, w * 0.7f));
     return;
   }
   if (face == FACE_BOARD) { paint_board(w, h); return; }
@@ -621,13 +684,13 @@ void view_init(cw_tree *t) {
   /* the shared board: a walnut tray with the painted board on top */
   t3_material *walnut = physical(0x3a2416, 0.55f, 0);
   box_at(V.root, "BoardRim", LY_BOARD_W + 0.5f, 0.16f, LY_BOARD_H + 0.5f, walnut, v3(0, 0.08f, 0), true);
-  V.board = card(V.root, "Board", LY_BOARD_W, LY_BOARD_CARD_D, FACE_BOARD, -1, 1536);
+  V.board = card(V.root, "Board", LY_BOARD_W, LY_BOARD_CARD_D, FACE_BOARD, -1, BOARD_PX);
   cw_node3d_set_position(V.board, v3(0, BOARD_TOP - 0.02f, LY_BOARD_CARD_Z));
-  cw_node dawn = card(V.root, "Dawn", 21.6f, 3.2f, FACE_DAWN, -1, 384);
+  cw_node dawn = card(V.root, "Dawn", 21.6f, 3.2f, FACE_DAWN, -1, DAWN_PX);
   cw_node3d_set_position(dawn, v3(0, BOARD_TOP - 0.02f, -12.5f));
   t3_release(walnut);
   for (int d = 0; d < VW_DECKS; d++) {
-    V.deck[d] = card(V.root, "Deck", LY_DECK_W, LY_DECK_H, FACE_BACK_DECK + d, -1, 256);
+    V.deck[d] = card(V.root, "Deck", LY_DECK_W, LY_DECK_H, FACE_BACK_DECK + d, -1, DECK_PX);
     cw_node3d_set_position(V.deck[d], at2(ly_deck(d), BOARD_TOP + 0.3f));
   }
   float sign[] = { 0, 0, 1.15f, 0, 1.2f, 0.06f, 1.12f, 0.14f, 0, 0.14f };
@@ -638,10 +701,10 @@ void view_init(cw_tree *t) {
   cw_node3d_set_position(V.pass_sign, at2(ly_pass(), BOARD_TOP));
   t3_release(sg);
   t3_release(sm);
-  V.vis_card = card(V.root, "Visitor", 2.6f, 3.7f, FACE_VIS, -1, 384);
+  V.vis_card = card(V.root, "Visitor", 2.6f, 3.7f, FACE_VIS, -1, CARD_PX);
   set_visible(V.vis_card, false);
   for (int i = 0; i < TRAY; i++) {
-    V.tray[i].node = card(V.root, "Tray", 3.6f, 2.5f, FACE_OPT, -1, 320);
+    V.tray[i].node = card(V.root, "Tray", 3.6f, 2.5f, FACE_OPT, -1, TRAY_PX);
     set_visible(V.tray[i].node, false);
   }
 
@@ -687,7 +750,7 @@ void view_init(cw_tree *t) {
   V.ghost_vine = make_vine(V.root, V_TWIN);
   if (bk_ghost_set(V.ghost_vine, 0.5f) <= 0) CW_FATAL("vinewright: the ghost vine has no meshes");
   set_visible(V.ghost_vine, false);
-  V.ghost_card = card(V.root, "GhostCard", LY_CARD_W, LY_CARD_H, FACE_VINE, -1, 256);
+  V.ghost_card = card(V.root, "GhostCard", LY_CARD_W, LY_CARD_H, FACE_VINE, -1, CARD_PX);
   if (bk_ghost_set(V.ghost_card, 0.5f) <= 0) CW_FATAL("vinewright: the ghost card has no meshes");
   set_visible(V.ghost_card, false);
 
@@ -809,7 +872,7 @@ static void make_estate(int seat) {
   for (int k = 0; k < VW_WINES; k++)
     for (int i = 0; i < 9; i++) piece_init(&e->wine[k][i], mesh_node(g, "Bottle", V.bottle_geo, V.bottle_mat[k], true, false));
   for (int i = 0; i < 7; i++) piece_init(&e->worker[i], mesh_node(g, i == 6 ? "Foreman" : "Worker", i == 6 ? V.foreman_geo : V.pawn_geo, i == 6 ? V.foreman_mat[seat] : V.pawn_mat[seat], true, false));
-  for (int i = 0; i < HAND_SHOWN; i++) piece_init(&e->card[i], card(g, "Card", LY_CARD_W, LY_CARD_H, FACE_VINE, -1, 320));
+  for (int i = 0; i < HAND_SHOWN; i++) piece_init(&e->card[i], card(g, "Card", LY_CARD_W, LY_CARD_H, FACE_VINE, -1, CARD_PX));
   float disc[] = { 0, 0, 0.5f, 0, 0.52f, 0.06f, 0.5f, 0.16f, 0, 0.16f };
   t3_geometry *dg = lathe(disc, 5, 24);
   piece_init(&e->dawn, mesh_node(g, "DawnMarker", dg, V.foreman_mat[seat], true, false));
@@ -1828,7 +1891,7 @@ void view_hud(const mg_game *g) {
     text(line, (cw_vec2){ plate.x + plate.w - 9 * u, plate.y + 1 * u }, 28 * u, cw_rgba(1, 0.86f, 0.5f, 1), CW_ALIGN_RIGHT);
     g_star(plate.x + plate.w - 24 * u - pw, plate.y + 17 * u, 13 * u, cw_rgba(0.96f, 0.74f, 0.25f, 1));
     float x = plate.x + 34 * u + text_w(mg_seat_name(i), 19 * u), y2 = plate.y + 17 * u;
-    g_coin(x, y2, 10 * u);
+    g_coin_rim(x, y2, 10 * u, HUD_COIN_RIM);
     snprintf(line, sizeof line, "%d", pl->coins);
     text(line, (cw_vec2){ x + 13 * u, y2 - 13 * u }, 19 * u, cream, CW_ALIGN_LEFT);
     x += 30 * u + text_w(line, 19 * u);
@@ -1871,7 +1934,7 @@ void view_hud(const mg_game *g) {
       ly_point p = ly_struct(&V.lay, i, st);
       cw_vec2 q = project(v3(p.x, EST_TOP + 0.1f, p.z));
       cw_r2d_round_rect((cw_rect){ q.x - 26 * u, q.y - 13 * u, 50 * u, 26 * u }, 13 * u, 6, cw_rgba(0.12f, 0.08f, 0.05f, 0.82f)); /* a dark chip: the cost reads on any turf */
-      g_coin(q.x - 12 * u, q.y, 9 * u);
+      g_coin_rim(q.x - 12 * u, q.y, 9 * u, HUD_COIN_RIM);
       snprintf(line, sizeof line, "%d", vw_struct[st].cost);
       put_text(line, (cw_vec2){ q.x + 2 * u, q.y - 11 * u }, (cw_text_style){ .size = 18 * u, .color = cw_rgba(1, 0.95f, 0.86f, 1) });
     }
