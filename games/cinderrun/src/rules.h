@@ -21,7 +21,7 @@
  * loose cinder (each step there costs two). A car with no hull left is wrecked and burns where it stopped, a wall
  * for everyone behind.
  *
- * Points: a car across the finish line scores 6, 5, 4, 3, 2 in the order cars cross, 1 after that; wrecking a rival
+ * Points: a car across the finish line scores 10, 8, 6, 5, 4, 3 in the order cars cross, 2 after that; wrecking a rival
  * car scores 3. A crew with every car wrecked or lost is knocked out; when only one crew is left in the race it
  * scores 5 for being the last crew standing and the race ends. The race also ends when no car is left running.
  * Most points wins; then most cars across the line; then it is a draw.
@@ -132,6 +132,20 @@ int cr_range(int kind);
 int cr_running(const cr_state *s, int team);
 /* the dice faces this die value moves a car of this kind */
 int cr_reach(int kind, int value);
+/* the hits a ram deals and the rammer takes, the steps a cell costs, the hits a damage die face does; a crash into a
+ * boulder or a wreck, and crossing a lava vent, cost the car these hits */
+int cr_ram_damage(int kind);
+int cr_ram_self(int kind);
+int cr_step_cost(int terrain);
+int cr_shot_hits(int face);
+#define CR_CRASH_HITS 1
+#define CR_VENT_HITS 1
+/* points: a car across the line by its place in the finish order (0 first), a rival car wrecked, the last crew
+ * standing, a boulder from the ridge that a car hits (a wreck it causes scores as a wreck) */
+int cr_home_points(int place);
+#define CR_WRECK_POINTS 3
+#define CR_LAST_POINTS 5
+#define CR_ROCK_POINTS 1
 /* the outcome of driving car c with value v and steer s from state s (nothing changed): fills *d; returns false when
  * the veer would leave the road's edge (illegal) */
 bool cr_simulate(const cr_state *s, int car, int value, int steer, cr_drive *d);

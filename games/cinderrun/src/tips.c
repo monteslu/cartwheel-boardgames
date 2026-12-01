@@ -104,17 +104,52 @@ static void car_face(int th, cw_rect r, void *user) {
   cr_car_icon(s->car[c].kind, r.x + (r.w - w) * 0.5f, r.y + (r.h - w * 0.5f) * 0.5f, w, body, cw_rgba(0.08f, 0.06f, 0.05f, 1));
 }
 
+/* what a kind of car does, every number from the rules */
+static void kind_rules(int kind, bk_tip_text *t) {
+  char item[8];
+  snprintf(item, sizeof item, "car%d", kind);
+  if (bk_tip_rule_dropped(item)) return; /* the rules check's control */
+  int extra = cr_reach(kind, 0);
+  if (extra) bk_tip_line(t, "Drives the die's number of rows and %d more", extra);
+  else bk_tip_line(t, "Drives the die's number of rows");
+  int self = cr_ram_self(kind);
+  if (self) bk_tip_line(t, "Ramming deals %d hit%s and takes %d", cr_ram_damage(kind), cr_ram_damage(kind) == 1 ? "" : "s", self);
+  else bk_tip_line(t, "Ramming deals %d hits and takes none", cr_ram_damage(kind));
+  if (kind == CR_STING) bk_tip_line(t, "Fires at a rival up to %d rows off (a lane either side): 4 or 5 is %d hit, 6 is %d", cr_range(CR_STING), cr_shot_hits(4), cr_shot_hits(6));
+}
+
 static void car_words(const cr_state *s, int c, bk_tip_text *t) {
   const cr_car *car = &s->car[c];
   t->kind = "car";
   t->accent = bk_seat_color(car->team);
   bk_tip_title(t, "%s's %s", CREW[car->team], KIND_NAME[car->kind]);
   bk_tip_line(t, "Hull %d of %d", car->hull, cr_hull_max(car->kind));
-  bk_tip_line(t, "%s", car->kind == CR_DART ? "Quick and light: one row further on every die" :
-                       car->kind == CR_HAMMER ? "Rams for two and takes nothing ramming" : "Carries the gun: fires at a car up to four rows off");
+  kind_rules(car->kind, t);
   if (car->moved && car->team == s->team) bk_tip_line(t, "Has driven this turn");
   if (car->row < CR_SEC_ROWS) bk_tip_line(t, "On the last section: the ash wind adds two rows; it falls away soon");
   t->face = car_face, t->face_aspect = 2.0f;
+}
+
+static const char *const HAZARD_ITEM[] = { [CR_T_ROCK] = "rock", [CR_T_WRECK] = "wreck", [CR_T_SLICK] = "slick", [CR_T_VENT] = "vent", [CR_T_CINDER] = "cinder" };
+/* a hazard on the road and what it does, every number from the rules */
+static bool hazard_words(int k, bk_tip_text *t) {
+  bool drop = k < (int)(sizeof HAZARD_ITEM / sizeof HAZARD_ITEM[0]) && HAZARD_ITEM[k] && bk_tip_rule_dropped(HAZARD_ITEM[k]);
+  if (k == CR_T_ROCK) bk_tip_title(t, "Boulder");
+  else if (k == CR_T_WRECK) bk_tip_title(t, "Burning wreck");
+  else if (k == CR_T_SLICK) bk_tip_title(t, "Ash slick");
+  else if (k == CR_T_VENT) bk_tip_title(t, "Lava vent");
+  else if (k == CR_T_CINDER) bk_tip_title(t, "Loose cinder");
+  else return false;
+  t->kind = k == CR_T_CINDER ? "road" : "hazard";
+  if (drop) return true;
+  if (k == CR_T_ROCK || k == CR_T_WRECK) bk_tip_line(t, "A car driving into it crashes: %d hit, and it stops before it", CR_CRASH_HITS);
+  else if (k == CR_T_SLICK) bk_tip_line(t, "A car that drives onto it spins and stops there");
+  else if (k == CR_T_VENT) bk_tip_line(t, "A car crossing it takes %d hit and drives on", CR_VENT_HITS);
+  else {
+    bk_tip_line(t, "The road's soft edge: each step on it costs %d", cr_step_cost(CR_T_CINDER));
+    bk_tip_line(t, "Shoved off past it, a car is wrecked");
+  }
+  return true;
 }
 
 static bool thing_words(thing x, bk_tip_text *t) {
@@ -167,32 +202,28 @@ static bool thing_words(thing x, bk_tip_text *t) {
     uint8_t b = s->terrain[x.a][x.b];
     int k = CR_TKIND(b), own = CR_TOWNER(b);
     t->kind = "hazard";
-    if (k == CR_T_ROCK) {
-      bk_tip_title(t, "Boulder");
-      bk_tip_line(t, "A car driving into it crashes: one hit, and it stops before it");
-      if (own >= 0) bk_tip_line(t, "Rolled down by %s: a car that hits it gives %s a point, three if it wrecks", CREW[own], CREW[own]), t->accent = bk_seat_color(own);
-    } else if (k == CR_T_WRECK) {
-      bk_tip_title(t, "Burning wreck");
-      bk_tip_line(t, "A wall: a car driving into it crashes for one hit and stops before it");
-    } else if (k == CR_T_SLICK) {
-      bk_tip_title(t, "Ash slick");
-      bk_tip_line(t, "A car that drives onto it spins and stops there");
-    } else if (k == CR_T_VENT) {
-      bk_tip_title(t, "Lava vent");
-      bk_tip_line(t, "A car crossing it takes one hit and drives on");
-    } else return false;
+    if (!hazard_words(k, t)) return false;
+    if (k == CR_T_ROCK && own >= 0) {
+      bk_tip_line(t, "Rolled down by %s: a car that hits it gives %s %d point (a wreck it causes, %d)", CREW[own], CREW[own], CR_ROCK_POINTS, CR_WRECK_POINTS);
+      t->accent = bk_seat_color(own);
+    }
     return true;
   }
   case TH_CINDER:
     t->kind = "road";
-    bk_tip_title(t, "Loose cinder");
-    bk_tip_line(t, "The road's soft edge: each step on it costs two");
-    bk_tip_line(t, "Shoved off past it, a car is wrecked");
+    hazard_words(CR_T_CINDER, t);
     return true;
   case TH_FINISH:
     t->kind = "road";
     bk_tip_title(t, "The finish line");
-    bk_tip_line(t, "Cars score by the order they cross it; the earlier, the more");
+    if (!bk_tip_rule_dropped("finish")) {
+      char pts[64] = "";
+      for (int i = 0; i < 6; i++) {
+        size_t l = strlen(pts);
+        snprintf(pts + l, sizeof pts - l, "%s%d", i ? ", " : "", cr_home_points(i));
+      }
+      bk_tip_line(t, "Cars across it score %s in the order they cross, %d after that", pts, cr_home_points(6));
+    }
     return true;
   case TH_CREW: {
     int c = x.a;
@@ -228,6 +259,44 @@ static bool thing_words(thing x, bk_tip_text *t) {
   }
 }
 
+/* the rules check (BK_TIP_RULES=1): each kind of car, each hazard and the finish say their rule, every number from
+ * the rules */
+static void rules_check(void) {
+  bk_tip_rules_reset();
+  char item[16], need[64];
+  bk_tip_text t;
+  for (int k = 0; k < CR_CARS_PER; k++) {
+    memset(&t, 0, sizeof t);
+    kind_rules(k, &t);
+    snprintf(item, sizeof item, "car%d", k);
+    if (cr_reach(k, 0)) snprintf(need, sizeof need, "rows %d more", cr_reach(k, 0)), bk_tip_rule_expect(&t, item, need);
+    else bk_tip_rule_expect(&t, item, "drives rows");
+    snprintf(need, sizeof need, "ramming deals %d hit", cr_ram_damage(k)), bk_tip_rule_expect(&t, item, need);
+    if (cr_ram_self(k)) snprintf(need, sizeof need, "ramming takes %d", cr_ram_self(k));
+    else snprintf(need, sizeof need, "ramming takes none");
+    bk_tip_rule_expect(&t, item, need);
+    if (k == CR_STING) {
+      snprintf(need, sizeof need, "fires up to %d rows", cr_range(CR_STING)), bk_tip_rule_expect(&t, item, need);
+      snprintf(need, sizeof need, "5 is %d hit 6 is %d", cr_shot_hits(5), cr_shot_hits(6)), bk_tip_rule_expect(&t, item, need);
+    }
+  }
+  static const int HZ[] = { CR_T_ROCK, CR_T_WRECK, CR_T_SLICK, CR_T_VENT, CR_T_CINDER };
+  for (int i = 0; i < 5; i++) {
+    int k = HZ[i];
+    memset(&t, 0, sizeof t);
+    hazard_words(k, &t);
+    const char *it = HAZARD_ITEM[k];
+    if (k == CR_T_ROCK || k == CR_T_WRECK) snprintf(need, sizeof need, "crashes %d hit stops", CR_CRASH_HITS);
+    else if (k == CR_T_SLICK) snprintf(need, sizeof need, "spins stops");
+    else if (k == CR_T_VENT) snprintf(need, sizeof need, "takes %d hit drives on", CR_VENT_HITS);
+    else snprintf(need, sizeof need, "step costs %d", cr_step_cost(CR_T_CINDER));
+    bk_tip_rule_expect(&t, it, need);
+  }
+  memset(&t, 0, sizeof t);
+  thing_words((thing){ TH_FINISH, 0, 0 }, &t);
+  for (int i = 0; i < 7; i++) snprintf(need, sizeof need, "score %d", cr_home_points(i)), bk_tip_rule_expect(&t, "finish", need);
+}
+
 static bool describe(int th, bk_tip_text *t, void *user) {
   (void)user;
   if (!T.g || !T.g->match) return false;
@@ -258,6 +327,7 @@ void cr_tips_hide(float dt) {
 
 void cr_tips_draw(const cr_game *g, float dt) {
   T.g = g;
+  if (bk_tip_rules_on()) rules_check();
   T.nregions = 0;
   const cr_state *s = view_table_state();
   cw_vec2 sz = cw_r2d_canvas_size();

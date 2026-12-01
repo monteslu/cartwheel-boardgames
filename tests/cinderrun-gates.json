@@ -110,5 +110,30 @@
       "bk.tip_zoom_missing": 0
     },
     "note": "every car tooltip shows the car drawn big. Control: the cars close-up removed must fail"
+  },
+  {
+    "name": "cinderrun-tip-rules",
+    "app": "cinderrun_auto",
+    "frames": 120,
+    "env": {
+      "BK_TIP_RULES": "1"
+    },
+    "controlEnv": {
+      "BK_TIP_RULES": "1",
+      "BK_TIP_DROP_RULE": "vent"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.tip_rules",
+      "bk.tip_rules_missing",
+      "bk.tip_rules_ok"
+    ],
+    "expect": {
+      "bk.tip_rules_ok": 1
+    },
+    "note": "the rules in words: each kind of car says how far it drives, what a ram deals and costs it and (the Sting) its range and shot hits; each hazard and the cinder edge say what they do; the finish says the points for each place; every number comes from the rules functions the drive and scoring use. Control: the lava vent left without its rule words must fail"
   }
 ]

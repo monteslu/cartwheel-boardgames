@@ -22,7 +22,14 @@ const char *const CR_LAYOUT[CR_LAYOUTS][CR_SEC_ROWS] = {
 int cr_hull_max(int kind) { return kind == CR_DART ? 4 : kind == CR_HAMMER ? 6 : 5; }
 int cr_range(int kind) { return kind == CR_STING ? 4 : 2; }
 int cr_reach(int kind, int value) { return value + (kind == CR_DART ? 1 : 0); }
-static int ram_damage(int kind) { return kind == CR_HAMMER ? 2 : 1; }
+int cr_ram_damage(int kind) { return kind == CR_HAMMER ? 2 : 1; }
+int cr_ram_self(int kind) { return kind == CR_HAMMER ? 0 : 1; }
+int cr_step_cost(int terrain) { return terrain == CR_T_CINDER ? 2 : 1; }
+int cr_shot_hits(int face) { return face <= 3 ? 0 : face <= 5 ? 1 : 2; }
+int cr_home_points(int place) {
+  static const int8_t HOME_POINTS[6] = { 10, 8, 6, 5, 4, 3 };
+  return place < 6 ? HOME_POINTS[place] : 2;
+}
 
 static int tkind(const cr_state *s, int r, int l) {
   if (l < 0 || l >= CR_LANES || r < 0 || r >= CR_ROWS) return CR_T_VOID;
@@ -164,7 +171,7 @@ bool cr_simulate(const cr_state *s, int c, int value, int steer, cr_drive *d) {
       break;
     }
     int k = tkind(s, nr, nl);
-    int cost = k == CR_T_CINDER ? 2 : 1;
+    int cost = cr_step_cost(k);
     int o = car_at(s, nr, nl);
     if (o >= 0) {
       const cr_car *oc = &s->car[o];
@@ -181,14 +188,14 @@ bool cr_simulate(const cr_state *s, int c, int value, int steer, cr_drive *d) {
           d->row[d->n] = (int8_t)nr, d->lane[d->n] = (int8_t)nl, d->n++;
         }
       } else {
-        d->bump = CR_B_RAM, d->hit_damage = (int8_t)ram_damage(car->kind);
-        d->self_damage += car->kind == CR_HAMMER ? 0 : 1;
+        d->bump = CR_B_RAM, d->hit_damage = (int8_t)cr_ram_damage(car->kind);
+        d->self_damage += cr_ram_self(car->kind);
       }
       if (d->hit_damage >= oc->hull) d->wrecked_hit = 1;
       break;
     }
     if (k == CR_T_ROCK || k == CR_T_WRECK || k == CR_T_VOID) {
-      d->bump = CR_B_CRASH, d->bump_row = (int8_t)nr, d->bump_lane = (int8_t)nl, d->self_damage++;
+      d->bump = CR_B_CRASH, d->bump_row = (int8_t)nr, d->bump_lane = (int8_t)nl, d->self_damage += CR_CRASH_HITS;
       if (k == CR_T_ROCK) d->rock_owner = (int8_t)CR_TOWNER(s->terrain[nr][nl]);
       break;
     }
@@ -198,7 +205,7 @@ bool cr_simulate(const cr_state *s, int c, int value, int steer, cr_drive *d) {
     d->row[d->n] = (int8_t)r, d->lane[d->n] = (int8_t)l, d->n++;
     if (k == CR_T_SLICK) { d->event[d->n - 1] = CR_E_SLICK; break; }
     if (k == CR_T_VENT) {
-      d->event[d->n - 1] = CR_E_VENT, d->self_damage++;
+      d->event[d->n - 1] = CR_E_VENT, d->self_damage += CR_VENT_HITS;
       if (hull - d->self_damage <= 0) break;
     }
   }
@@ -215,7 +222,7 @@ static void check_end(cr_state *s) {
     if (!out_of_race(s, t)) in++, last = t;
   }
   if (in == 1) {
-    s->points[last] += 5, s->last_standing = (int8_t)last, s->phase = CR_P_OVER;
+    s->points[last] += CR_LAST_POINTS, s->last_standing = (int8_t)last, s->phase = CR_P_OVER;
     s->events++;
     return;
   }
@@ -226,7 +233,7 @@ static void wreck(cr_state *s, int c, int by) {
   cr_car *car = &s->car[c];
   car->state = CR_WRECKED, car->hull = 0, car->by = (int8_t)by;
   if (car->lane >= 0 && car->lane < CR_LANES && car->row >= 0 && car->row < CR_ROWS) s->terrain[car->row][car->lane] = CR_T_WRECK;
-  if (by >= 0 && by != car->team) s->points[by] += 3, s->wrecks[by]++;
+  if (by >= 0 && by != car->team) s->points[by] += CR_WRECK_POINTS, s->wrecks[by]++;
 }
 
 static void damage(cr_state *s, int c, int n, int by) {
@@ -340,14 +347,13 @@ static void apply_drive(cr_state *s, const cr_drive *d) {
     car->state = CR_HOME;
     int place = s->homes++;
     car->by = (int8_t)place; /* a car home keeps its place in the finish order here */
-    static const int8_t HOME_POINTS[6] = { 10, 8, 6, 5, 4, 3 };
-    s->points[me] += place < 6 ? HOME_POINTS[place] : 2;
+    s->points[me] += cr_home_points(place);
     s->home_n[me]++;
   } else if (d->self_damage) {
     int owner = d->bump == CR_B_CRASH ? d->rock_owner : -1;
     if (owner >= 0 && owner != me) {
       if (d->wrecked_self) s->rock_hits[owner]++; /* the wreck's 3 points come through wreck() */
-      else s->points[owner] += 1, s->rock_hits[owner]++;
+      else s->points[owner] += CR_ROCK_POINTS, s->rock_hits[owner]++;
     }
     damage(s, d->car, d->self_damage, owner >= 0 ? owner : -1);
   }
@@ -495,7 +501,7 @@ static void g_apply(void *st, bk_move m, void *u) {
     if (kind != CR_M_DAMAGE) CW_FATAL("cinderrun: move %d on the damage die", kind);
     int f = CR_MV_A(m);
     s->last_face = (int8_t)f;
-    damage(s, s->target, f <= 3 ? 0 : f <= 5 ? 1 : 2, s->team);
+    damage(s, s->target, cr_shot_hits(f), s->team);
     s->events++;
     end_turn(s);
     break;
