@@ -17,7 +17,22 @@ export const pressPlan = (buttons, after = 20, lead = 3, port = 0) => {
   ports[port] = p;
   return [{ frames: lead }, { ports, frames: 3 }, { frames: Math.max(0, after - 3) }];
 };
-export const tapPlan = (x, y, frames = 12) => [{ pointer: { x, y, left: true }, frames: 2 }, { pointer: { x, y, left: false }, frames }];
+/* an old timeline relative to now ([[offset, buttons, len = 3]], run to `end`) as sequence steps */
+export const timelinePlan = (taps, end) => {
+  const steps = [];
+  let cur = 0;
+  for (const [o, b, len = 3] of [...taps].sort((p, q) => p[0] - q[0])) {
+    if (o < cur) throw new Error(`timelinePlan: presses overlap at ${o}`);
+    if (o > cur) steps.push({ frames: o - cur });
+    const p = {};
+    for (const x of Array.isArray(b) ? b : [b]) p[x] = true;
+    steps.push({ ports: [p], frames: len });
+    cur = o + len;
+  }
+  if (end > cur) steps.push({ frames: end - cur });
+  return steps;
+};
+export const tapPlan =(x, y, frames = 12) => [{ pointer: { x, y, left: true }, frames: 2 }, { pointer: { x, y, left: false }, frames }];
 
 /**
  * @param {object} h  an openCart host
@@ -49,6 +64,10 @@ export async function looker(h, prefixes, { strip = null, map = null } = {}) {
     /** a fixed plan of presses: [[buttons, after, lead?], ...] in one request */
     presses: (list, lead = 3) => d.seq(list.flatMap(([b, after, l]) => pressPlan(b, after, l ?? lead))),
     tap: (x, y, frames = 12) => d.seq(tapPlan(x, y, frames)),
+    /** the old h.timeline from now: [[offset, buttons, len = 3], ...] to `end` frames from now, in one request */
+    plan: (taps, end) => d.seq(timelinePlan(taps, end)),
+    /** the pointer resting at x, y (no press) for `frames` */
+    hover: (x, y, frames = 6) => d.seq([{ pointer: { x, y, left: false }, frames }]),
     /**
      * Wait in romdev until cond(state, F, A) holds (looked at every `every` frames, the first look before any frame,
      * as the old step-and-read loops did), at most `limit` frames: one request. cond is a self-contained function
