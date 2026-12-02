@@ -10,10 +10,13 @@
 // must end with a winner and the bot must have played all thirteen kinds of move (ki.kinds_used 13).
 // CONTROL that must fail: KITAMAE_TEST_HIDE=hire (the table never lights a hire spot): the bot never hires, so not
 // every kind is played.
+// The newcomer plays inside romdev (tests/lib/bot.mjs: input({op:'policy'}), the bot in kitamae-moves.mjs): a game is
+// one request, not one or two a look.
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openCart, gpusArg, ROOT } from './lib/romdev.mjs';
-import { KIND, K, driver, choose } from './kitamae-moves.mjs';
+import { runBot } from './lib/bot.mjs';
+import { KIND, K, BOT_SRC, kiFields } from './kitamae-moves.mjs';
 
 if (!process.env.CW_GPU_SUITE_INNER) {
   const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/with-gpu-suite.mjs'), 'kitamae-newcomer', process.execPath, ...process.argv.slice(1)],
@@ -25,30 +28,20 @@ const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (
 
 async function play(gpu, { control = false } = {}) {
   const h = await openCart('kitamae', { gpu, seed: 1, tag: `${gpu}-newcomer${control ? '-control' : ''}` });
-  const { st, press, walk } = await driver(h);
-  const tried = new Set();
   try {
     await h.command(`env KITAMAE_SEATS=p,c0 KITAMAE_SEED=11 KITAMAE_FAST=1${control ? ' KITAMAE_TEST_HIDE=hire' : ''}`);
-    await h.step(120);
-    let s = await st();
-    if (s.help) await press('south', 20);
-    let moves = 0;
-    for (let iter = 0; iter < (control ? 400 : 6000); iter++) {
-      s = await st();
-      if (s.winner >= 0) break;
-      if (s.turn !== 0 || s.ntargets === 0) { await h.step(30); continue; }
-      const need = new Set(KIND.map((_, i) => i).filter((i) => i && !tried.has(i)));
-      const { want, target } = choose(s, need);
-      if (!check(target >= 0 && await walk(target), `${gpu}: the pad reaches the ${KIND[want]} target`)) break;
-      await press('south', 6);
-      const a = await st();
-      if (a.decisions > s.decisions) tried.add(want), moves++;
-    }
-    s = await st();
+    const fields = await kiFields(h);
+    /* the whole game, one request: 120 frames, the card closed, then a choice at each look */
+    const r = await runBot(h, { src: BOT_SRC, args: { bot: 'newcomer', gpu, iters: control ? 400 : 6000 }, fields, maxFrames: 400000 });
+    const R = r.result;
+    for (const [ok, msg] of R.checks || []) check(ok, msg);
+    const s = {};
+    for (const [key, v] of Object.entries(r.fields)) if (key.startsWith('ki.')) s[key.slice(3)] = v;
     if (control) {
       check(s.kinds_used < 13 && s.pad_kinds[K.hire] === 0, `CONTROL ${gpu}: with the hire spots never lit the newcomer never hires (${s.kinds_used} kinds): caught`);
     } else {
-      check(s.winner >= 0 && s.games_done === 1, `${gpu}: the newcomer finishes a whole game on the pad (winner seat ${s.winner}, ${moves} of its moves, ${s.turns} turns)`);
+      check((R.reached || 0) > 0 && !(R.checks || []).length, `${gpu}: the pad reaches every target the newcomer chose (${R.reached || 0} reaches)`);
+      check(s.winner >= 0 && s.games_done === 1, `${gpu}: the newcomer finishes a whole game on the pad (winner seat ${s.winner}, ${R.moves} of its moves, ${s.turns} turns)`);
       check(s.kinds_used === 13, `${gpu}: the newcomer played every kind of move (${s.kinds_used} of 13: ${KIND.slice(1).map((n, i) => `${n} ${s.pad_kinds[i + 1]}`).join(', ')})`);
       check(s.pointer_picks === 0, `${gpu}: no pointer used (${s.pointer_picks})`);
     }
