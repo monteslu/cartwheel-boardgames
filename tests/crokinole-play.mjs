@@ -16,10 +16,13 @@
 // Both GPUs must end in the same state hash at the same frame. CONTROLS that must fail: the same replay with
 // CW_TEST_POINTER_UNRECORDED=1 (the pointer left out of the recording: the click, the drags and the tap are lost) must
 // not match, and with no seats switch the title stays.
+// Every action is one romdev request (tests/lib/play.mjs: an input sequence, a gesture included, with its fields read
+// in the same call; a wait for the person's turn is one policy call, the rest of the round one policy call).
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { openCart, gpusArg, ROOT } from './lib/romdev.mjs';
+import { player } from './lib/play.mjs';
 
 const argv = process.argv.slice(2);
 if (!process.env.CW_GPU_SUITE_INNER && !process.env.CW_SUITE_LOCK_HELD) { /* a pool job (or a suite) already holds its GPU */
@@ -33,29 +36,21 @@ mkdirSync(OUT, { recursive: true });
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; };
 const PH = { AIM: 0, FLIGHT: 1, RESULT: 2, ROUND: 3, OVER: 4 };
-const tapB = (frame, button, len = 3) => ({ frame, buttons: [button], until: frame + len });
 
 async function titlePages(gpu) {
   const h = await openCart('crokinole', { gpu, seed: 1, tag: `${gpu}-title` });
-  const sh = async () => { const s = await h.state(); return { screen: s['shell.screen'], page: s['shell.page'] }; };
+  const TT = await player(h, { prefixes: ['shell.'] });
   try {
-    await h.step(40);
-    let t = await sh();
+    let t = await TT.idle(40);
     check(t.screen === 1, `${gpu}: the title shows with no test switch (screen ${t.screen})`);
     await h.shot(join(OUT, `${gpu}-0-title.png`));
-    const a0 = await h.now();
-    await h.timeline([tapB(a0 + 5, 'down'), tapB(a0 + 20, 'south')], a0 + 50);
-    t = await sh();
+    t = await TT.taps([[5, 'down'], [20, 'south']], 50);
     check(t.screen === 6 && t.page === 0, `${gpu}: How to play opens its page (screen ${t.screen}, page ${t.page})`);
     await h.shot(join(OUT, `${gpu}-0-how-to-play.png`));
-    const a1 = await h.now();
-    await h.timeline([tapB(a1 + 5, 'east'), tapB(a1 + 25, 'down'), tapB(a1 + 40, 'south')], a1 + 70);
-    t = await sh();
+    t = await TT.taps([[5, 'east'], [25, 'down'], [40, 'south']], 70);
     check(t.screen === 6 && t.page === 1, `${gpu}: Credits opens its page (screen ${t.screen}, page ${t.page})`);
     await h.shot(join(OUT, `${gpu}-0-credits.png`));
-    const a2 = await h.now();
-    await h.timeline([tapB(a2 + 5, 'east')], a2 + 30);
-    t = await sh();
+    t = await TT.taps([[5, 'east']], 30);
     check(t.screen === 1, `${gpu}: back returns to the title (screen ${t.screen})`);
   } finally {
     await h.close();
@@ -64,39 +59,28 @@ async function titlePages(gpu) {
 
 async function play(gpu, { control = '' } = {}) {
   const h = await openCart('crokinole', { gpu, seed: 1, tag: `${gpu}${control ? '-' + control : ''}` });
-  const st = async () => h.state();
+  const RP = await player(h, { prefixes: ['game.', 'aim.', 'crk.', 'match.', 'board.', 'cw.three', 'shell.'] });
+  const st = async () => { await RP.st(); return RP.raw; }; /* the debug fields by their full names */
   const shot = async (name) => { if (!control) await h.shot(join(OUT, `${gpu}-${name}.png`)); };
-  const k = (h.loaded.fbWidth || 1280) / 1280;
-  const P = (v) => Math.round(v * k);
-  /* holds on absolute frames, then the frames up to `len` after the start, in one call */
-  const hold = async (button, frames, after = 20) => { const at = await h.now(); await h.timeline([{ frame: at + 2, buttons: [button], until: at + 2 + frames }], at + 2 + frames + after); };
-  /* a pointer gesture: down at the first point, moved through the rest (a few frames each), up after the last */
-  const gesture = async (pts, id = 0) => {
-    const finger = id > 0;
-    for (let i = 0; i < pts.length; i++) {
-      await call('input', { op: 'pointer', id, x: P(pts[i][0]), y: P(pts[i][1]), left: true, ...(finger ? { active: true } : {}) }, h.session);
-      await h.step(i === 0 ? 3 : 4);
-    }
-    const [x, y] = pts[pts.length - 1];
-    await call('input', { op: 'pointer', id, x: P(x), y: P(y), left: false, ...(finger ? { active: false } : {}) }, h.session);
-    await h.step(4);
-  };
-  /* wait (in ranges) until it is the person's turn to aim, or the round card is up */
+  const P = (v) => Math.round(v * RP.k);
+  /* a hold 2 frames in, `frames` long, then `after` frames */
+  const hold = (button, frames, after = 20) => RP.seq([{ frames: 2 }, { ports: [{ [button]: true }], frames }, { frames: after }]);
+  /* a pointer gesture: down at the first point, moved through the rest (a few frames each), up after the last: one sequence */
+  const down = (pts, id) => pts.map(([x, y], i) => ({ pointer: { id, x: P(x), y: P(y), left: true, right: false, active: true }, frames: i === 0 ? 3 : 4 }));
+  const up = (x, y, id) => ({ pointer: { id, x: P(x), y: P(y), left: false, right: false, active: id === 0 }, frames: 4 });
+  const gesture = (pts, id = 0) => { const [x, y] = pts[pts.length - 1]; return RP.seq([...down(pts, id), up(x, y, id)]); };
+  /* wait (one policy call, a look every 60 frames) until it is the person's turn to aim, or the round card is up */
   const myTurn = async () => {
-    for (let i = 0; i < 80; i++) {
-      const s = await st();
-      if (s['game.phase'] === PH.ROUND || s['game.phase'] === PH.OVER) return s;
-      if (s['game.phase'] === PH.AIM && s['game.turn'] === 0 && !s['aim.cpu'] && !s['game.overlay']) return s;
-      await h.step(60);
-    }
-    throw new Error(`${gpu}: the person's turn never came`);
+    let s = await st();
+    if (!mine(s, PH)) { await RP.bot(MY_TURN_SRC, { PH }, 80 * 60); s = RP.raw; }
+    if (!mine(s, PH)) throw new Error(`${gpu}: the person's turn never came`);
+    return s;
   };
-  const seq = async (steps) => { await call('input', { op: 'sequence', steps: steps.map(([b, n]) => ({ input: { ports: [b ? { [b]: true } : {}] }, frames: n })) }, h.session); await h.now(); };
-  const flick = async (frames) => { await hold('south', frames, 4); await h.step(30); };
+  const seq = (steps) => RP.seq(steps.map(([b, n]) => ({ ports: [b ? { [b]: true } : {}], frames: n })));
   try {
     const sw = control === 'pointer' ? ' CW_TEST_POINTER_UNRECORDED=1' : '';
     await h.command(control === 'nostart' ? 'env CRK_SEED=3' : `env CRK_SEATS=p,c1 CRK_SEED=3 CRK_TARGET=1 CRK_IDLE=0 CRK_SPIN=1${sw}`);
-    await h.step(60);
+    await RP.idle(60);
     if (control === 'nostart') {
       const t = (await st())['shell.screen'];
       check(t === 1, `CONTROL ${gpu}: with no seats switch the title stays (screen ${t}): caught`);
@@ -105,7 +89,7 @@ async function play(gpu, { control = '' } = {}) {
     let s = await st();
     check(s['game.overlay'] === 1 && s['game.spin_on'] === 1, `${gpu}: the how-to card is up at the start, Spin on (overlay ${s['game.overlay']}, spin ${s['game.spin_on']})`);
     await shot('1-howto');
-    await h.step(30);
+    await RP.idle(30);
     await gesture([[640, 360]]); /* a click on the card */
     s = await st();
     check(s['game.overlay'] === 0 && s['game.shots'] === 0, `${gpu}: a click closes the card without a shot (overlay ${s['game.overlay']}, shots ${s['game.shots']})`);
@@ -127,10 +111,8 @@ async function play(gpu, { control = '' } = {}) {
     await hold('down', 1);
     s = await st();
     check(s['aim.spin'] === 1, `${gpu}: down takes spin back (spin ${s['aim.spin']})`);
-    {
-      const at = await h.now(); /* south held, east while it charges: the charge is put down */
-      await h.timeline([{ frame: at + 2, buttons: ['south'], until: at + 40 }, { frame: at + 30, buttons: ['south', 'east'], until: at + 33 }], at + 60);
-    }
+    /* south held, east while it charges: the charge is put down (south frames 2 to 39, east 30 to 32, 60 in all) */
+    await RP.seq([{ frames: 2 }, { ports: [{ south: true }], frames: 28 }, { ports: [{ south: true, east: true }], frames: 3 }, { ports: [{ south: true }], frames: 7 }, { frames: 20 }]);
     s = await st();
     check(s['game.cancels'] === 1 && s['game.shots'] === 0 && s['aim.charging'] === 0, `${gpu}: east puts the charge down, no shot (cancels ${s['game.cancels']}, shots ${s['game.shots']})`);
     await seq([[null, 2], ['south', 64]]); /* the last frame still holds south: the charge is on screen */
@@ -140,7 +122,7 @@ async function play(gpu, { control = '' } = {}) {
     await seq([[null, 10]]);
     s = await st();
     check(s['game.pad_shots'] === 1, `${gpu}: letting go flicks (pad shots ${s['game.pad_shots']})`);
-    await h.step(40);
+    await RP.idle(40);
     await shot('3-flight');
 
     /* north: the last shot again */
@@ -165,28 +147,20 @@ async function play(gpu, { control = '' } = {}) {
     {
       /* the pull, held at its end for a picture of the charge it shows */
       const pts = [[ex, ey], [ex + 6, ey + 20], [ex + 12, ey + 45], [ex + 16, ey + 60]];
-      for (let i = 0; i < pts.length; i++) {
-        await call('input', { op: 'pointer', id: 1, x: P(pts[i][0]), y: P(pts[i][1]), left: true, active: true }, h.session);
-        await h.step(i === 0 ? 3 : 4);
-      }
+      await RP.seq(down(pts, 1));
       s = await st();
       check(s['aim.charging'] === 1 && s['aim.meter'] > 0, `${gpu}: a finger pulling back from the disc charges (meter ${s['aim.meter']})`);
       await shot('5-pull');
-      await call('input', { op: 'pointer', id: 1, x: P(ex + 16), y: P(ey + 60), left: false, active: false }, h.session);
-      await h.step(4);
+      await RP.seq([up(ex + 16, ey + 60, 1)]);
     }
     s = await st();
     check(s['game.pointer_shots'] === ps0 + 1, `${gpu}: letting go flicks by touch (pointer shots ${s['game.pointer_shots']})`);
 
     /* the rest of the round on the pad (firm shots straight in), then a tap on the card */
-    for (let i = 0; i < 30; i++) {
-      s = await myTurn();
-      if (s['game.phase'] === PH.ROUND || s['game.phase'] === PH.OVER) break;
-      await flick(110);
-    }
+    await RP.bot(REST_SRC, { PH }, 30 * (80 * 60 + 150)); /* one policy call */
     s = await myTurn();
     check(s['game.phase'] === PH.OVER && s['match.finished'] === 1, `${gpu}: the round is played out and the match won (phase ${s['game.phase']}, finished ${s['match.finished']}, score ${s['match.score']})`);
-    await h.step(100);
+    await RP.idle(100);
     await shot('6-result');
     const m0 = s['game.matches'];
     await gesture([[640, 400]], 1);
@@ -195,10 +169,10 @@ async function play(gpu, { control = '' } = {}) {
     check(s['cw.three.missing'] === 0, `${gpu}: every draw state has its program (missing ${s['cw.three.missing']})`);
 
     /* the replay of the whole session */
-    const hash = s['game.hash'], frame = h.frame;
+    const hash = s['game.hash'], frame = s['cw.frame'];
     await h.command('input_replay');
-    for (let i = 0; i < 40 && !(await st())['crk.replay_done']; i++) await h.step(300);
-    s = await st();
+    s = await RP.look().then(() => RP.raw);
+    if (!s['crk.replay_done']) { await RP.until('crk.replay_done', 1, 40 * 300); s = RP.raw; }
     if (control) check(s['crk.replay_done'] === 1 && !(s['crk.replay_match'] && s['crk.replay_hash_match']), `${gpu} CONTROL: with the pointer left out of the recording the replay differs (state ${s['crk.replay_match']}, input ${s['crk.replay_hash_match']}): caught`);
     else check(s['crk.replay_done'] === 1 && s['crk.replay_match'] === 1 && s['crk.replay_hash_match'] === 1, `${gpu}: the replay reaches the same state and input hash (done ${s['crk.replay_done']}, state ${s['crk.replay_match']}, input ${s['crk.replay_hash_match']})`);
     return { hash, frame };
@@ -206,6 +180,24 @@ async function play(gpu, { control = '' } = {}) {
     await h.close();
   }
 }
+
+/* the person's turn to aim, or the round card up (f: the debug fields by their full names) */
+const mine = (f, PH) => f['game.phase'] === PH.ROUND || f['game.phase'] === PH.OVER || (f['game.phase'] === PH.AIM && f['game.turn'] === 0 && !f['aim.cpu'] && !f['game.overlay']);
+/* the waits (tests/lib/play.mjs P.bot): a look every 60 frames until the person's turn; the rest of the round: firm
+ * flicks straight in (south held 110 frames 2 in, then 34 frames) on each of the person's turns */
+const MY_TURN_SRC = `const mine = ${mine};
+function* untilMine(f) { for (let i = 0; i < 80 && !mine(f, A.PH); i++) f = yield { steps: [{ frames: 60 }] }; return f; }
+function* main(A0, f, R) { yield* untilMine(f); }`;
+const REST_SRC = `const mine = ${mine};
+function* untilMine(f) { for (let i = 0; i < 80 && !mine(f, A.PH); i++) f = yield { steps: [{ frames: 60 }] }; return f; }
+function* main(A0, f, R) {
+  for (let i = 0; i < 30; i++) {
+    f = yield* untilMine(f);
+    if (!mine(f, A.PH)) return;
+    if (f['game.phase'] === A.PH.ROUND || f['game.phase'] === A.PH.OVER) break;
+    f = yield { steps: [{ frames: 2 }, { ports: [{ south: true }], frames: 110 }, { frames: 34 }] };
+  }
+}`;
 
 const gpus = gpusArg(process.argv);
 const runs = {};
