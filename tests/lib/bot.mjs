@@ -33,7 +33,8 @@ function __next(f) {
 return (f) => {
   if (!__q.length) {
     const q = __next(f);
-    if (!q) return { stop: true, result: __R };
+    /* a shot asked for last is taken with the stop (the policy op shoots before it stops) */
+    if (!q) { const out = { stop: true, result: __R }; if (__shot) { out.shot = true; out.log = { shot: __shot }; __shot = null; } return out; }
     __q = q;
   }
   const s = __q.shift();
