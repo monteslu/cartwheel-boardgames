@@ -2,7 +2,7 @@
   {
     "name": "mandible-cpu-game",
     "app": "mandible_auto",
-    "frames": 12000,
+    "frames": 7000,
     "hosts": [
       "native",
       "romdev"
@@ -20,7 +20,7 @@
       "game.games": 1,
       "game.human_moves": 0
     },
-    "note": "the self-playing cart: CPU Hard (Ivory) against CPU Normal (Ebony), every move entered by pressing the pad's actions; a full game ends with a legal result inside the frame budget and both GPU hosts reach the same state hash. Control: the same run stopped at frame 1000, mid-game (a finished game no longer changes in its last frame, so a run one frame short matched it)",
+    "note": "the self-playing cart: CPU Hard (Ivory) against CPU Normal (Ebony), every move entered by pressing the pad's actions; a full game ends with a legal result inside the frame budget (7000 frames: the first game ends near frame 4900 and the rematch near 10100, since the CPUs stopped shuffling into repeated positions) and both GPU hosts reach the same state hash. Control: the same run stopped at frame 1000, mid-game (a finished game no longer changes in its last frame, so a run one frame short matched it)",
     "controlFrames": 1000
   },
   {
