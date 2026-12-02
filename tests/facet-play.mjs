@@ -24,11 +24,14 @@
 // pile; a glow on every card (FACET_TEST_GLOW_ALL=1) disagrees with the rules; the replay with
 // CW_TEST_SET_UNRECORDED=1 (the guild's presses left out) and with CW_TEST_POINTER_UNRECORDED=1 (the pointer left
 // out) differs; with no seats switch the title stays.
-// Pictures: <out>/<gpu>-<step>.png. Each run takes the GPU lock (tools/with-gpu-suite.mjs) unless already inside one.
+// Every action is one romdev request (tests/lib/play.mjs: an input sequence with its fields read in the same call; a
+// wait is one policy call or one sequence with stopWhen; the play-on stretch, with its glow check at every look, is one
+// policy call). Pictures: <out>/<gpu>-<step>.png. Each run takes the GPU lock (tools/with-gpu-suite.mjs) unless already inside one.
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { openCart, gpusArg, ROOT } from './lib/romdev.mjs';
+import { player } from './lib/play.mjs';
 
 const argv = process.argv.slice(2);
 if (!process.env.CW_GPU_SUITE_INNER) {
@@ -42,30 +45,22 @@ mkdirSync(OUT, { recursive: true });
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; return ok; };
 const caught = (bad, msg) => check(bad, `CONTROL ${msg}: caught`);
-const tapB = (frame, button, len = 3) => ({ frame, buttons: [button], until: frame + len });
 const TG = { BANK: 0, CARD: 6, OK: 40 };
 const NT = 6; /* stones per seat in facet.tok: five colours and topaz */
 
 async function titlePages(gpu) {
   const h = await openCart('facet', { gpu, seed: 1, tag: `${gpu}-title` });
-  const sh = async () => { const s = await h.state(); return { screen: s['shell.screen'], page: s['shell.page'] }; };
+  const TT = await player(h, { prefixes: ['shell.'] });
   try {
-    await h.step(40);
-    let t = await sh();
+    let t = await TT.idle(40);
     check(t.screen === 1, `${gpu}: the title shows with no test switch (screen ${t.screen})`);
-    const a0 = await h.now();
-    await h.timeline([tapB(a0 + 5, 'down'), tapB(a0 + 20, 'south')], a0 + 50);
-    t = await sh();
+    t = await TT.taps([[5, 'down'], [20, 'south']], 50);
     check(t.screen === 6 && t.page === 0, `${gpu}: How to play opens its page (screen ${t.screen}, page ${t.page})`);
     await h.shot(join(OUT, `${gpu}-0-how-to-play.png`));
-    const a1 = await h.now();
-    await h.timeline([tapB(a1 + 5, 'east'), tapB(a1 + 25, 'down'), tapB(a1 + 40, 'south')], a1 + 70);
-    t = await sh();
+    t = await TT.taps([[5, 'east'], [25, 'down'], [40, 'south']], 70);
     check(t.screen === 6 && t.page === 1, `${gpu}: Credits opens its page (screen ${t.screen}, page ${t.page})`);
     await h.shot(join(OUT, `${gpu}-0-credits.png`));
-    const a2 = await h.now();
-    await h.timeline([tapB(a2 + 5, 'east')], a2 + 30);
-    t = await sh();
+    t = await TT.taps([[5, 'east']], 30);
     check(t.screen === 1, `${gpu}: back returns to the title (screen ${t.screen})`);
   } finally {
     await h.close();
@@ -75,36 +70,28 @@ async function titlePages(gpu) {
 async function play(gpu, { control = '' } = {}) {
   const h = await openCart('facet', { gpu, seed: 1, tag: `${gpu}${control ? `-${control}` : ''}` });
   const chk = (ok, msg) => (control ? ok : check(ok, msg)); /* a control run only reports what it must catch */
-  const fc = async () => { const s = await h.state(); const o = {}; for (const [k, v] of Object.entries(s)) if (k.startsWith('facet.') || k.startsWith('cw.three')) o[k.slice(k.indexOf('.') + 1)] = v; return o; };
+  const P = await player(h, { prefixes: ['facet.', 'cw.three'], alias: { screen: 'shell.screen', tip_shown: 'bk.tip_shown', tip_focus: 'bk.tip_focus', tip_pointer: 'bk.tip_pointer' } });
+  const fc = () => P.st();
   const shot = async (name) => { if (!control) await h.shot(join(OUT, `${gpu}-${name}.png`)); };
-  const press = async (button, frames = 24) => { const at = await h.now(); await h.timeline([tapB(at + 2, button)], at + frames); return fc(); };
-  const k = (h.loaded.fbWidth || 1280) / 1280; /* canvas px (1280 wide) to the cart's pixels */
-  const pointer = async (x, y, { right = false, frames = 14 } = {}) => {
-    const px = Math.round(x * k), py = Math.round(y * k);
-    await call('input', { op: 'pointer', x: px, y: py, left: !right, right }, h.session);
-    await h.step(3);
-    await call('input', { op: 'pointer', x: px, y: py, left: false, right: false }, h.session);
-    await h.step(frames);
-    return fc();
-  };
+  const press = (button, frames = 24) => P.press(button, frames, { lead: 2 });
+  const pointer = (x, y, { right = false, frames = 14 } = {}) => P.click(x, y, frames, { right, down: 3 });
   const xyOf = (s, target) => { const i = s.active.slice(0, s.active_n).indexOf(target); return i < 0 ? null : [s.active_xy[2 * i], s.active_xy[2 * i + 1]]; };
   const tapTarget = async (s, target) => { const p = xyOf(s, target); if (!p) throw new Error(`${gpu}: target ${target} is not on the table`); return pointer(p[0], p[1]); };
+  const mineNow = (s) => s.over || (s.seat === 0 && s.cpu_seat === 0 && s.flow === 1 && s.phase === 0);
   const waitMyTurn = async () => {
-    for (let i = 0; i < 40; i++) {
-      const s = await fc();
-      if (s.over || (s.seat === 0 && s.cpu_seat === 0 && s.flow === 1 && s.phase === 0)) return s;
-      await h.step(60);
-    }
-    throw new Error(`${gpu}: the guild never handed the turn back`);
+    let s = await fc();
+    if (!mineNow(s)) s = await P.wait(`${mineNow}`, {}, { every: 60, maxFrames: 40 * 60 });
+    if (!mineNow(s)) throw new Error(`${gpu}: the guild never handed the turn back`);
+    return s;
   };
   let glowSeen = false, glowBad = 0, glowChecks = 0;
   const glowCheck = (s) => { glowChecks++; if (s.glow_mismatch !== 0) glowBad++; };
   try {
     const sw = { rows: ' FACET_TEST_ROWS_OLD=1', set: ' CW_TEST_SET_UNRECORDED=1', pointer: ' CW_TEST_POINTER_UNRECORDED=1', cursor: ' FACET_TEST_CURSOR_FIRST=1', glow: ' FACET_TEST_GLOW_ALL=1' }[control] ?? '';
     await h.command(control === 'nostart' ? 'env FACET_SEED=7' : `env FACET_SEATS=p,c0 FACET_SEED=7${sw}`);
-    await h.step(60);
+    await P.idle(60);
     if (control === 'nostart') {
-      const t = (await h.state())['shell.screen'];
+      const t = (await fc()).screen;
       caught(t === 1, `${gpu}: with no seats switch the title stays (screen ${t})`);
       return null;
     }
@@ -141,12 +128,10 @@ async function play(gpu, { control = '' } = {}) {
     /* the tooltip (bk_tip.h): the pointer resting on a thing (the stack just taken from) shows its box at once,
      * picked by the pointer (bk.tip_pointer), and the box draws (bk.tip_shown counts up) */
     if (!control && pileXY) {
-      const before = (await h.state())['bk.tip_shown'];
-      await call('input', { op: 'pointer', x: Math.round(pileXY[0] * k), y: Math.round(pileXY[1] * k), left: false, right: false }, h.session);
-      await h.step(8);
-      const st = await h.state();
-      chk(st['bk.tip_pointer'] === 1 && st['bk.tip_focus'] >= 0 && st['bk.tip_shown'] > before,
-        `${gpu}: a pointer resting on a stack shows its tooltip (focus ${st['bk.tip_focus']}, by the pointer ${st['bk.tip_pointer']}, shown ${before} to ${st['bk.tip_shown']})`);
+      const before = (await fc()).tip_shown;
+      const st = await P.hover(pileXY[0], pileXY[1], 8);
+      chk(st.tip_pointer === 1 && st.tip_focus >= 0 && st.tip_shown > before,
+        `${gpu}: a pointer resting on a stack shows its tooltip (focus ${st.tip_focus}, by the pointer ${st.tip_pointer}, shown ${before} to ${st.tip_shown})`);
     } else if (!control) chk(false, `${gpu}: the stack's place on screen for the hover check`);
 
     /* the guild's turn */
@@ -166,8 +151,7 @@ async function play(gpu, { control = '' } = {}) {
     if (!control) chk(s.npick === 2 && s.ok_on === 1, `${gpu}: two more taps pick two of colour ${d} (picks ${s.npick})`);
     s = await tapTarget(s, TG.OK); /* the cursor already stands on Take: a tap there confirms */
     if (s.turns === 2) s = await tapTarget(s, TG.OK);
-    await h.step(30);
-    s = await fc();
+    s = await P.idle(30);
     if (!control) chk(s.turns === 3 && s.tok[d] === had + 2, `${gpu}: the pointer took two of colour ${d} (turns ${s.turns}, stones ${s.tok.slice(0, NT)})`);
 
     s = await waitMyTurn();
@@ -217,14 +201,13 @@ async function play(gpu, { control = '' } = {}) {
 
     /* play on: confirm whatever the cursor offers (a three-colour take, or the card the cursor is on) until a card
      * the person can fulfil is lit */
-    for (let guard = 0; guard < 160 && !s.over; guard++) {
-      s = await fc();
-      if (s.seat !== 0 || s.cpu_seat || s.flow !== 1) { glowCheck(s); await h.step(60); continue; }
-      glowCheck(s);
-      const lit = s.glow.reduce((a, b) => a + b, 0);
+    /* the stretch to a lit card: one policy call (PLAY_ON_SRC), the glow checked at each of its looks as before */
+    const on = await P.bot(PLAY_ON_SRC, {}, 160 * 60 + 100);
+    glowChecks += on.R.checks || 0, glowBad += on.R.bad || 0, s = on.s;
+    {
+      const lit = on.R.lit || 0;
       if (lit > 0 && !glowSeen) {
-        await h.step(45);
-        const t = await fc();
+        const t = await P.idle(45);
         glowCheck(t);
         chk(t.glow_lit >= lit, `${gpu}: ${lit} card(s) the person can fulfil glow (halos at half strength or more: ${t.glow_lit})`);
         await shot('5-glow');
@@ -235,22 +218,19 @@ async function play(gpu, { control = '' } = {}) {
         u = await tapTarget(u, tg);
         if (u.ok_on) u = await tapTarget(u, TG.OK);
         if (u.ok_on && u.turns === t.turns) u = await tapTarget(u, TG.OK);
-        await h.step(40);
-        u = await fc();
+        u = await P.idle(40);
         chk(u.turns > t.turns && u.cards[0] > t.cards[0], `${gpu}: the lit card was fulfilled with the pointer (cards ${u.cards[0]})`);
-        break;
       }
-      s = await press('south', 20);
     }
     chk(glowSeen, `${gpu}: a card the person could fulfil was lit at some point`);
     chk(glowBad === 0 && glowChecks > 5, `${gpu}: on every look (${glowChecks}) the glow was exactly the rules' fulfillable cards, none on the guild's turns (${glowBad} wrong)`);
     await shot('6-later');
     s = await fc();
     chk(s['three.missing'] === 0, `${gpu}: every draw state has its program (missing ${s['three.missing']})`);
-    const hash = [s.hash_lo, s.hash_hi].join(':'), frame = h.frame;
+    const hash = [s.hash_lo, s.hash_hi].join(':'), frame = s.frame;
     await h.command('replay');
-    for (let i = 0; i < 12 && !(await fc()).replay_done; i++) await h.step(300);
-    s = await fc();
+    s = await P.look();
+    if (!s.replay_done) s = await P.until('facet.replay_done', 1, 12 * 300);
     if (control) caught(s.replay_done === 1 && !(s.replay_match && s.replay_hash_match), `${gpu}: with ${control === 'set' ? 'set actions' : 'the pointer'} left out of the recording the replay differs (state ${s.replay_match}, input ${s.replay_hash_match})`);
     else chk(s.replay_done === 1 && s.replay_match === 1 && s.replay_hash_match === 1, `${gpu}: the replay reaches the same state and input hash (done ${s.replay_done}, state ${s.replay_match}, input ${s.replay_hash_match})`);
     return { hash, frame };
@@ -258,6 +238,21 @@ async function play(gpu, { control = '' } = {}) {
     await h.close();
   }
 }
+
+/* play on (tests/lib/play.mjs P.bot): confirm whatever the cursor offers until a card the person can fulfil is lit; at
+ * each look (a guild's look every 60 frames, the person's before each press) the glow is checked (R.checks, R.bad) */
+const PLAY_ON_SRC = `
+function* main(A0, f, R) {
+  R.checks = 0; R.bad = 0;
+  let s = MAP(f);
+  for (let guard = 0; guard < 160 && !s.over; guard++) {
+    R.checks++; if (s.glow_mismatch !== 0) R.bad++;
+    if (s.seat !== 0 || s.cpu_seat || s.flow !== 1) { s = MAP(yield { steps: [{ frames: 60 }] }); continue; }
+    const lit = s.glow.reduce((a, b) => a + b, 0);
+    if (lit > 0) { R.lit = lit; return; }
+    s = MAP(yield { steps: [{ frames: 2 }, { ports: [{ south: true }], frames: 3 }, { frames: 15 }] });
+  }
+}`;
 
 const gpus = gpusArg(process.argv);
 const runs = {};
