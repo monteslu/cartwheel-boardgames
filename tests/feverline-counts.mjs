@@ -19,11 +19,15 @@
 // must read wrong for some stack of two or more (no badge to read, and a stack with no bands reads as one block).
 // Pictures and crops: out/gate/feverline-counts/<gpu>-<run>.png and <gpu>-<run>-crops.png.
 //
+// In ranges (tests/lib/look.mjs): the frames to the card, its confirm and the wait for the person's turn (one
+// input({op:'policy'}) looking every 60 frames as before) are a request each, their fields read in the same call.
+//
 //   node tests/feverline-counts.mjs [--gpu gl|webgpu|gl,webgpu] [--analyze-only]
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gpusArg, openCart, ROOT } from './lib/romdev.mjs';
+import { looker } from './lib/look.mjs';
 import { readImage, writePng } from '../deps/cartwheel-engine/tools/lib/png.mjs';
 
 const argv = process.argv.slice(2);
@@ -43,22 +47,20 @@ async function capture(gpu, run) {
   const h = await openCart('feverline', { gpu, seed: 1, tag: `counts-${gpu}-${run.tag}` });
   try {
     await h.command(`env ${run.env}`);
-    await h.step(200 - h.frame);
-    await h.timeline([{ frame: 205, buttons: ['south'], until: 208 }], 240); // the how-to-play card closes
-    let st;
-    for (let i = 0; i < 60; i++) { // the CPUs' turns, then the person's agent waits with the table still
-      st = await h.state();
-      if (st['feverline.agent'] === 3 && st['feverline.busy'] === 0 && st['feverline.moving'] === 0 && st['feverline.help'] === 0) break;
-      await h.step(60);
-    }
+    const d = await looker(h, ['feverline.']);
+    await d.step(200 - h.frame);
+    await d.plan([[5, 'south']], 40); // the how-to-play card closes (frames 205 to 207, to 240)
+    /* the CPUs' turns, then the person's agent waits with the table still: a look now and every 60 frames, 60 at most */
+    await d.until("(s, F) => F['feverline.agent'] === 3 && F['feverline.busy'] === 0 && F['feverline.moving'] === 0 && F['feverline.help'] === 0", { every: 60, limit: 3600 });
+    let st = d.F;
     if (!(st['feverline.agent'] === 3 && st['feverline.busy'] === 0 && st['feverline.moving'] === 0)) throw new Error(`${gpu} ${run.tag}: the table never settled on the person's turn (agent ${st['feverline.agent']}, busy ${st['feverline.busy']}, moving ${st['feverline.moving']})`);
-    await h.step(20); // a few still frames more
-    st = await h.state();
+    await d.step(20); // a few still frames more
+    st = d.F;
     const png = join(OUT, `${gpu}-${run.tag}.png`);
     await h.shot(png);
-    const rec = { frame: h.frame, ncity: st['feverline.ncity'], turn: st['feverline.turn'], cubes: st['feverline.city_cubes'], stacks: st['feverline.stacks'], canvasW: st['feverline.canvas_w'], badgeHits: st['feverline.badge_hits'], labelHits: st['feverline.label_hits'], promptHits: st['feverline.prompt_hits'], panelHits: st['feverline.prompt_panel_hits'], stackCover: st['feverline.stack_cover'], stackCoverAt: st['feverline.stack_cover_at'] };
+    const rec = { frame: st['cw.frame'], ncity: st['feverline.ncity'], turn: st['feverline.turn'], cubes: st['feverline.city_cubes'], stacks: st['feverline.stacks'], canvasW: st['feverline.canvas_w'], badgeHits: st['feverline.badge_hits'], labelHits: st['feverline.label_hits'], promptHits: st['feverline.prompt_hits'], panelHits: st['feverline.prompt_panel_hits'], stackCover: st['feverline.stack_cover'], stackCoverAt: st['feverline.stack_cover_at'] };
     writeFileSync(join(OUT, `${gpu}-${run.tag}.json`), JSON.stringify(rec));
-    console.log(`info ${gpu} ${run.tag}: captured frame ${h.frame} (turn ${rec.turn})`);
+    console.log(`info ${gpu} ${run.tag}: captured frame ${st['cw.frame']} (turn ${rec.turn})`);
   } finally {
     await h.close();
   }
