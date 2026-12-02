@@ -11,11 +11,14 @@
 // bot must have played all eleven kinds of move (wo.kinds_used 11).
 // CONTROL that must fail: WORSTED_TEST_HIDE=develop (the table never lights a tile of the player's board to develop):
 // the bot never develops, so not every kind is played.
+// The newcomer plays inside romdev (tests/lib/bot.mjs: input({op:'policy'}), the bot in worsted-moves.mjs): a game is
+// one request, not one or two a look.
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openCart, gpusArg, ROOT } from './lib/romdev.mjs';
 import { K } from './worsted-play.mjs';
-import { KIND, driver, pick, towardDevelop } from './worsted-moves.mjs';
+import { runBot } from './lib/bot.mjs';
+import { KIND, BOT_SRC, woFields } from './worsted-moves.mjs';
 
 if (!process.env.CW_GPU_SUITE_INNER) {
   const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/with-gpu-suite.mjs'), 'worsted-newcomer', process.execPath, ...process.argv.slice(1)],
@@ -24,45 +27,24 @@ if (!process.env.CW_GPU_SUITE_INNER) {
 }
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; return ok; };
-const PREFER = [K.freedev, K.market, K.sell, K.stop, K.develop, K.scout, K.link, K.build, K.loan, K.pass, K.card];
 const SEATS = process.env.WORSTED_NEWCOMER_SEATS || 'p,c0,c0';
 const SEEDS = (process.env.WORSTED_NEWCOMER_SEED || '31').split(',');
 
 async function play(gpu, { control = false, SEED = SEEDS[0] } = {}) {
   const h = await openCart('worsted', { gpu, seed: 1, tag: `${gpu}-newcomer${control ? '-control' : ''}` });
-  const { st, press, walk } = await driver(h);
-  const tried = new Set();
   try {
     await h.command(`env WORSTED_SEATS=${SEATS} WORSTED_SEED=${SEED} WORSTED_FAST=1${control ? ' WORSTED_TEST_HIDE=develop' : ''}`);
-    await h.step(90);
-    let s = await st();
-    if (s.help) await press('south', 20);
-    let moves = 0;
-    for (let iter = 0; iter < 4000; iter++) {
-      s = await st();
-      if (s.winner >= 0) break;
-      if (s.turn !== 0 || s.ntargets === 0) { await h.step(30); continue; }
-      const kinds = s.tkind;
-      /* a kind not yet played when lit (a loan or a pass only late in the canal era, where a newcomer would try them) */
-      let want = PREFER.find((kd) => kinds.includes(kd) && !tried.has(kd) && !((kd === K.loan || kd === K.pass) && s.round < 6 && s.era === 0));
-      let target = want ? pick(s, want) : s.cursor;
-      /* curious about the free develop Manchester's label promises: lines and buildings toward it first */
-      if (!tried.has(K.freedev)) {
-        const tw = towardDevelop(s, want);
-        if (tw >= 0) target = tw;
-        else if (!want || want === K.card) { const tl = towardDevelop(s, K.link), tb = towardDevelop(s, K.build); if (tl >= 0 || tb >= 0) target = tl >= 0 ? tl : tb, want = kinds[target]; }
-      }
-      if (!want) want = kinds[target];
-      if (!check(await walk(target), `${gpu}: the pad reaches the ${KIND[want]} target`)) break;
-      await press('south', 6);
-      const a = await st();
-      if (a.decisions > s.decisions) tried.add(want), moves++;
-    }
-    s = await st();
+    const fields = await woFields(h);
+    /* the whole game, one request: 90 frames, the card closed, then a choice at each look */
+    const r = await runBot(h, { src: BOT_SRC, args: { bot: 'newcomer', gpu }, fields, maxFrames: 600000 });
+    const R = r.result, moves = R.moves;
+    for (const [ok, msg] of R.checks || []) check(ok, msg);
+    const s = {};
+    for (const [key, v] of Object.entries(r.fields)) if (key.startsWith('wo.')) s[key.slice(3)] = v;
     if (control) {
       check(s.kinds_used < 11 && s.pad_kinds[K.develop] === 0, `CONTROL ${gpu}: with the board's tiles never lit to develop the newcomer never develops (${s.kinds_used} kinds): caught`);
     } else {
-      check(s.winner >= 0 && s.games_done === 1, `${gpu} seed ${SEED}: the newcomer finishes a whole game on the pad (winner seat ${s.winner}, ${moves} of its moves, era ${s.era} round ${s.round})`);
+      check(s.winner >= 0 && s.games_done === 1, `${gpu} seed ${SEED}: the newcomer finishes a whole game on the pad (winner seat ${s.winner}, ${moves} of its moves, era ${s.era} round ${s.round}; the pad reached ${R.reached} targets)`);
       check(s.kinds_used === 11, `${gpu}: the newcomer played every kind of move (${s.kinds_used} of 11: ${KIND.slice(1).map((n, i) => `${n} ${s.pad_kinds[i + 1]}`).join(', ')})`);
       check(s.pointer_picks === 0, `${gpu}: no pointer used (${s.pointer_picks})`);
     }
