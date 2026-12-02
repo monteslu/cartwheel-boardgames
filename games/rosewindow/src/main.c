@@ -11,6 +11,8 @@
  *                              computer at that level (the self-playing cart rosewindow_auto seats c2,c1,c1,c0 itself)
  *   ROSEWINDOW_SEED=n          the game seed (default: a new one each match; the self-playing cart: 1)
  *   ROSEWINDOW_FAST=1          short waits between steps
+ *   ROSEWINDOW_TEST_OLD_SPILL=1  in play the lit panes throw their colour on the table as before (the near-table check's
+ *                              control: tests/rosewindow-near-table.mjs)
  *   ROSEWINDOW_NEWCOMER=1      a test player on seat 1 who uses only what the screen offers (=lost: never chooses); with
  *                              no seats switch it starts itself against a Normal computer
  * The debug request `replay` replays the match from its own input recording and compares (game.replay_match). */

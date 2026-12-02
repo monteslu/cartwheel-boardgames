@@ -79,21 +79,23 @@ const hex = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), pa
 
 // ── the table: honey oak planks, tileable ───────────────────────────
 function oak() {
-  const N = 1024, px = new Float32Array(N * N * 4);
+  /* drawn at 2048 (the same grain as at 1024, S times finer): the near table sits close to the camera, and at 1024 its
+   * grain was magnified into a soft blur */
+  const N = 2048, S = N / 1024, px = new Float32Array(N * N * 4);
   const dark = hex('#4a2c14'), mid = hex('#8a5a2e'), lite = hex('#c08a50');
   const planks = 5, ph = N / planks;
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
       const p = Math.floor(y / ph), py = (y % ph) / ph;
-      const seed = 70 + p * 11;
-      const figure = fbm(x / 256, y / 48, 4, seed, 3);
-      const streak = fbm(x / 160, y / 1.8 + figure * 7, 7, seed + 1, 4);
-      const fine = fbm(x / 36, y / 0.8, 29, seed + 2, 2);
-      const ray = Math.max(0, fbm(x / 12, y / 3, 86, seed + 3, 2) - 0.72) * 2.2; /* oak's flecks */
+      const seed = 70 + p * 11, X = x / S, Y = y / S;
+      const figure = fbm(X / 256, Y / 48, 4, seed, 3);
+      const streak = fbm(X / 160, Y / 1.8 + figure * 7, 7, seed + 1, 4);
+      const fine = fbm(X / 36, Y / 0.8, 29, seed + 2, 2);
+      const ray = Math.max(0, fbm(X / 12, Y / 3, 86, seed + 3, 2) - 0.72) * 2.2; /* oak's flecks */
       let t = clamp(0.5 + (streak - 0.5) * 0.85 + (fine - 0.5) * 0.3 + (figure - 0.5) * 0.45 + ray * 0.6);
       const seam = Math.min(py, 1 - py) * ph;
       const c = t < 0.5 ? [0, 1, 2].map((i) => mix(dark[i], mid[i], t * 2)) : [0, 1, 2].map((i) => mix(mid[i], lite[i], (t - 0.5) * 2));
-      const k = seam < 2.5 ? 0.5 : 1;
+      const k = seam < 2.5 * S ? 0.5 : 1;
       const o = (y * N + x) * 4;
       px[o] = c[0] * k; px[o + 1] = c[1] * k; px[o + 2] = c[2] * k; px[o + 3] = 255;
     }

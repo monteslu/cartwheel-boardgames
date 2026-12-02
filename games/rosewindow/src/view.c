@@ -835,6 +835,13 @@ static void pane_cell(int code, float *u0, float *v0) {
   *v0 = (float)(k / 4) / 2.0f;
 }
 
+/* the near-table check's control (tests/rosewindow-near-table.mjs): ROSEWINDOW_TEST_OLD_SPILL=1, the lit panes'
+ * light thrown on the table in play as before */
+static bool spill_old(void) {
+  const char *e = cw_test_env("ROSEWINDOW_TEST_OLD_SPILL");
+  return e && strcmp(e, "0") != 0;
+}
+
 /* window w with frame f: lead came, an oak frame and easel, the panes (open panes frosted, colour marks in their
  * glass, number marks etched), each lit from behind; for a seat's window the glows and the light it throws */
 static void build_window(int w, int f, bool seat) {
@@ -1205,7 +1212,9 @@ void view_frame(const mg_game *g, float dt) {
       float t = wv->glow_t[i];
       bool on = t > 0.01f;
       show(wv->glow[i], on);
-      show(wv->spill[i], on);
+      /* in play the panes glow in their windows and throw no light on the table: the patches of colour they threw ran
+       * together under the windows into a smeared band over the near table (the title table keeps them) */
+      show(wv->spill[i], on && spill_old());
       if (!on) continue;
       V.lit_panes += t > 0.5f;
       t3_color gc = glass_rgb(wv->glow_colour[i]);
