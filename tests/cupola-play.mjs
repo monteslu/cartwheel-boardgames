@@ -19,10 +19,13 @@
 // recording) must not match; with CW_TEST_POINTER_UNRECORDED=1 (the taps left out) must not match; with no seats
 // switch the title stays put.
 // Pictures: <out>/<gpu>-<step>.png. Each run takes the GPU lock (tools/with-gpu-suite.mjs) unless already inside one.
+// Every action is one romdev request (tests/lib/play.mjs: an input sequence with its fields read in the same call; the
+// replay one sequence with stopWhen).
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { openCart, gpusArg, ROOT } from './lib/romdev.mjs';
+import { player } from './lib/play.mjs';
 
 const argv = process.argv.slice(2);
 if (!process.env.CW_GPU_SUITE_INNER) {
@@ -35,33 +38,24 @@ const OUT = resolve(ROOT, outIdx >= 0 ? argv[outIdx + 1] : 'out/cupola');
 mkdirSync(OUT, { recursive: true });
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; };
-const tap = (frame, button, len = 3) => ({ frame, buttons: [button], until: frame + len });
 const T_TARGETS = 29, OP_PLAY = 1, OP_PICK = 2;
 
 async function titlePages(gpu) {
   const h = await openCart('cupola', { gpu, seed: 1, tag: `${gpu}-title` });
-  const sh = async () => { const s = await h.state(); return { screen: s['shell.screen'], page: s['shell.page'] }; };
+  const TT = await player(h, { prefixes: ['shell.'] });
   const shot = async (name) => h.shot(join(OUT, `${gpu}-${name}.png`));
   try {
-    await h.step(40);
-    let t = await sh();
+    let t = await TT.idle(40);
     check(t.screen === 1, `${gpu}: the title shows with no test switch (screen ${t.screen})`);
-    const a0 = await h.now();
-    await h.timeline([tap(a0 + 5, 'down'), tap(a0 + 20, 'south')], a0 + 50);
-    t = await sh();
+    t = await TT.taps([[5, 'down'], [20, 'south']], 50);
     check(t.screen === 6 && t.page === 0, `${gpu}: How to play opens its page (screen ${t.screen}, page ${t.page})`);
     await shot('0-how-to-play');
-    const ap = await h.now();
-    await h.timeline([tap(ap + 5, 'right')], ap + 30);
+    await TT.taps([[5, 'right']], 30);
     await shot('0-how-to-play-2');
-    const a1 = await h.now();
-    await h.timeline([tap(a1 + 5, 'east'), tap(a1 + 25, 'down'), tap(a1 + 40, 'south')], a1 + 70);
-    t = await sh();
+    t = await TT.taps([[5, 'east'], [25, 'down'], [40, 'south']], 70);
     check(t.screen === 6 && t.page === 1, `${gpu}: Credits opens its page (screen ${t.screen}, page ${t.page})`);
     await shot('0-credits');
-    const a2 = await h.now();
-    await h.timeline([tap(a2 + 5, 'east')], a2 + 30);
-    t = await sh();
+    t = await TT.taps([[5, 'east']], 30);
     check(t.screen === 1, `${gpu}: back returns to the title (screen ${t.screen})`);
   } finally {
     await h.close();
@@ -70,18 +64,11 @@ async function titlePages(gpu) {
 
 async function play(gpu, { control = '' } = {}) {
   const h = await openCart('cupola', { gpu, seed: 1, tag: `${gpu}${control ? `-${control}` : ''}` });
-  const g = async () => { const s = await h.state(); const o = {}; for (const [k, v] of Object.entries(s)) if (k.startsWith('cu.') || k.startsWith('cw.three')) o[k.slice(k.indexOf('.') + 1)] = v; return o; };
+  const P = await player(h, { prefixes: ['cu.', 'cw.three'], alias: { screen: 'shell.screen', tip_shown: 'bk.tip_shown', tip_focus: 'bk.tip_focus', tip_pointer: 'bk.tip_pointer' } });
+  const g = () => P.st();
   const shot = async (name) => { if (!control) await h.shot(join(OUT, `${gpu}-${name}.png`)); };
-  const k = (h.loaded.fbWidth || 1280) / 1280; /* canvas px (1280 wide) to the cart's pixels */
-  const press = async (button, frames = 14) => { const at = await h.now(); await h.timeline([tap(at + 2, button)], at + frames); };
-  const point = async (i, frames = 14) => {
-    const px = (await g()).target_px;
-    const x = Math.round(px[2 * i] * k), y = Math.round(px[2 * i + 1] * k);
-    await call('input', { op: 'pointer', x, y, left: true }, h.session);
-    await h.step(2);
-    await call('input', { op: 'pointer', x, y, left: false }, h.session);
-    await h.step(frames);
-  };
+  const press = (button, frames = 14) => P.press(button, frames, { lead: 2 });
+  const point = async (i, frames = 14) => { const px = (await g()).target_px; return P.click(px[2 * i], px[2 * i + 1], frames); };
   /* tap to look, tap again to take */
   const take = async (i) => { if ((await g()).cursor !== i) await point(i); await point(i, 24); };
   const lit = (s, op, want = () => true) => s.target_op.findIndex((o, i) => i < 25 && o === op && want(i));
@@ -89,24 +76,18 @@ async function play(gpu, { control = '' } = {}) {
     const sw = { set: ' CW_TEST_SET_UNRECORDED=1', pointer: ' CW_TEST_POINTER_UNRECORDED=1' }[control] ?? '';
     await h.command(control === 'nostart' ? 'env CUPOLA_SEED=7' : `env CUPOLA_SEATS=p:c1 CUPOLA_SEED=7${sw}`);
     if (control === 'nostart') {
-      await h.step(60);
-      const sc = (await h.state())['shell.screen'];
+      const sc = (await P.idle(60)).screen;
       check(sc === 1, `CONTROL ${gpu}: with no seats switch the title stays (screen ${sc}): caught`);
       return null;
     }
-    await h.step(60);
-    let s = await g();
+    let s = await P.idle(60);
     check(s.setup === 1 && s.setup_cursor === 2, `${gpu}: the setup card is up, the cursor on Begin (setup ${s.setup}, cursor ${s.setup_cursor})`);
     /* two taps on With gifts */
     {
       const px = s.target_px, i = T_TARGETS + 1;
-      for (let n = 0; n < 2; n++) {
-        const x = Math.round(px[2 * i] * k), y = Math.round(px[2 * i + 1] * k);
-        await call('input', { op: 'pointer', x, y, left: true }, h.session);
-        await h.step(2);
-        await call('input', { op: 'pointer', x, y, left: false }, h.session);
-        await h.step(14);
-      }
+      const x = Math.round(px[2 * i] * P.k), y = Math.round(px[2 * i + 1] * P.k);
+      const tp = [{ pointer: { x, y, left: true }, frames: 2 }, { pointer: { x, y, left: false }, frames: 14 }];
+      await P.seq([...tp, ...tp]); /* the two taps: one sequence */
     }
     s = await g();
     check(s.gifts === 1 && s.setup === 1, `${gpu}: two taps on With gifts turn gifts on (gifts ${s.gifts})`);
@@ -129,8 +110,7 @@ async function play(gpu, { control = '' } = {}) {
     await press('south', 30);
     s = await g();
     check(s.person_moves === 2 && s.seat === 1, `${gpu}: both builders set out with the pad (person moves ${s.person_moves}, seat ${s.seat})`);
-    await h.step(500);
-    s = await g();
+    s = await P.idle(500);
     check(s.cpu_moves === 2 && s.seat === 0 && s.phase === 2, `${gpu}: the CPU set out its two through the pad's actions (cpu moves ${s.cpu_moves}, phase ${s.phase})`);
     await shot('3-set-out');
     /* the pad: choose, back out, choose again, hop, step, build */
@@ -157,20 +137,17 @@ async function play(gpu, { control = '' } = {}) {
     await press('south', 50);
     s = await g();
     check(s.person_moves === 4 && s.seat === 1 && s.heights.reduce((a, b) => a + b, 0) === hb + 1, `${gpu}: built with the pad (person moves ${s.person_moves}, levels ${hb} -> ${s.heights.reduce((a, b) => a + b, 0)})`);
-    await h.step(600);
-    s = await g();
+    s = await P.idle(600);
     check(s.cpu_moves === 4 && s.seat === 0, `${gpu}: the CPU stepped and built through the pad's actions (cpu moves ${s.cpu_moves})`);
     await shot('6-after-cpu');
     /* a hover alone (no press) on a space nothing can be done with: its tooltip shows at once, picked by the pointer,
      * and the rules do not move (bk_tip.h) */
     {
       const free = s.target_op.findIndex((o, i) => i < 25 && o === 0 && s.heights[i] < 4);
-      const t0 = await h.state();
-      await call('input', { op: 'pointer', x: Math.round(s.target_px[2 * free] * k), y: Math.round(s.target_px[2 * free + 1] * k), left: false }, h.session);
-      await h.step(4);
-      const t1 = await h.state();
-      check(free >= 0 && t1['bk.tip_pointer'] === 1 && t1['bk.tip_focus'] >= 0 && t1['bk.tip_shown'] > t0['bk.tip_shown'] && t1['cu.hash'] === t0['cu.hash'],
-        `${gpu}: pointer: resting on a space shows its tooltip and changes no rules (space ${free}, focus ${t1['bk.tip_focus']}, by the pointer ${t1['bk.tip_pointer']}, frames shown ${t0['bk.tip_shown']} to ${t1['bk.tip_shown']})`);
+      const t0 = await g();
+      const t1 = await P.hover(s.target_px[2 * free], s.target_px[2 * free + 1], 4);
+      check(free >= 0 && t1.tip_pointer === 1 && t1.tip_focus >= 0 && t1.tip_shown > t0.tip_shown && t1.hash === t0.hash,
+        `${gpu}: pointer: resting on a space shows its tooltip and changes no rules (space ${free}, focus ${t1.tip_focus}, by the pointer ${t1.tip_pointer}, frames shown ${t0.tip_shown} to ${t1.tip_shown})`);
       s = await g();
     }
     /* the pointer: a builder, a space, a build */
@@ -185,17 +162,15 @@ async function play(gpu, { control = '' } = {}) {
     check(s.person_moves === 5 && s.phase === 4, `${gpu}: two taps on a lit space step there (person moves ${s.person_moves}, phase ${s.phase})`);
     const pbld = lit(s, OP_PLAY);
     await take(pbld);
-    await h.step(30);
-    s = await g();
+    s = await P.idle(30);
     check(s.person_moves === 6 && s.pointer_picks === picks0 + 3, `${gpu}: two taps on a lit space build there (person moves ${s.person_moves}, pointer choices ${picks0} -> ${s.pointer_picks}: builder, step, build)`);
-    await h.step(600);
-    s = await g();
+    s = await P.idle(600);
     await shot('7-later');
     check(s['three.missing'] === 0, `${gpu}: every draw state has its program (missing ${s['three.missing']})`);
-    const hash = s.hash, frame = h.frame;
+    const hash = s.hash, frame = s.frame;
     await h.command('replay');
-    for (let i = 0; i < 8 && !(await g()).replay_done; i++) await h.step(300);
-    s = await g();
+    s = await P.look();
+    if (!s.replay_done) s = await P.until('cu.replay_done', 1, 8 * 300);
     if (control) check(s.replay_done === 1 && !(s.replay_match && s.replay_hash_match), `${gpu} CONTROL: with ${control === 'set' ? 'the CPU presses' : 'the taps'} left out of the recording the replay differs (state ${s.replay_match}, input ${s.replay_hash_match}): caught`);
     else check(s.replay_done === 1 && s.replay_match === 1 && s.replay_hash_match === 1, `${gpu}: the replay reaches the same state and input hash (done ${s.replay_done}, state ${s.replay_match}, input ${s.replay_hash_match})`);
     return { hash, frame };
