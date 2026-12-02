@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0
+
+A polish release on engine v0.93.1.
+
+- **Ashlar:** bigger icons on the city cards, and the hand lifted for a pick finds a spot that covers no built card.
+- **Bottleworks:** the market belt folds away while the market is empty, and a calmer cover.
+- **Facet:** the first guild's stones sit clear of its name bar.
+- **Northlight Fair:** bid stones pass behind the name plates, and the how-to card's control line reads as plain ink.
+- **Mandible:** computer players no longer shuffle into a repetition draw a few moves in; the levels play as before.
+- **Rose Window:** the near table under the windows is clean, sharp oak in play; the coloured light no longer smears
+  across it.
+
 ## 0.6.0
 
 Three new games, so the collection holds thirty, and a polish pass over every game, on engine v0.93.1.
