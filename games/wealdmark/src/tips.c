@@ -317,7 +317,7 @@ static void rules_audit(void) {
 
 void tips_init(void) {
   /* the west button turns the tile in this game: the look closer action takes the pad's Back button */
-  T.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .face_kinds = FACES, .look_bind = "pad:back, key:v", .radius = 36 });
+  T.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .face_kinds = FACES, .look_bind = "pad:back", .radius = 36 });
 }
 
 void tips_draw(const mg_game *g, float dt) {

@@ -891,6 +891,7 @@ static void hud(void) {
 
 
 static void render(void *u, double alpha) {
+  bk_prompt_pad(); /* a keyboard or mouse seat reads the pad's glyphs: the game binds no keys */
   (void)u, (void)alpha;
   const float dt = 1.0f / 60.0f;
   if (G.built) {

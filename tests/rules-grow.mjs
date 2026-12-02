@@ -4,7 +4,7 @@
 //   node tests/rules-grow.mjs [game ...] [--gpu gl|webgpu|gl,webgpu] [--probe-only] [--no-probe] [--shots]
 //
 // The probe (one cart, BK_RULES_PROBE=1): four prompt lines on a black panel, each with the rules glyph in it (left,
-// centred, right aligned, and on the second line of two; a pad's glyph and a keyboard's), and the rects the kit worked
+// centred, right aligned, and on the second line of two; players 0 and 1 on the pad: the games bind no keys), and the rects the kit worked
 // out for them (bk.rules_probe). On the screenshot the glyph's lit pixels must lie inside each rect (2 px slack) and
 // cover most of it, with no lit pixel in the empty spaces either side of it. CONTROLS that must fail: each rect moved
 // right by its own width, and the first line's rect worked out the naive way (the text before the token measured as

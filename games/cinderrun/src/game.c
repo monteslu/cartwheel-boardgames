@@ -106,9 +106,9 @@ void cr_game_init(cr_game *g) {
   memset(g, 0, sizeof *g);
   static const char *const NAMES[6] = { "left", "right", "up", "down", "ok", "back" };
   static const char *const BINDS[6] = {
-    "pad:left, axis:lx-@0.5, key:left, key:a", "pad:right, axis:lx+@0.5, key:right, key:d",
-    "pad:up, axis:ly-@0.5, key:up, key:w", "pad:down, axis:ly+@0.5, key:down, key:s",
-    "pad:south, key:space, key:return", "pad:east, key:backspace",
+    "pad:left, axis:lx-@0.5", "pad:right, axis:lx+@0.5",
+    "pad:up, axis:ly-@0.5", "pad:down, axis:ly+@0.5",
+    "pad:south", "pad:east",
   };
   cw_action *acts[6] = { &g->left, &g->right, &g->up, &g->down, &g->ok, &g->back };
   for (int i = 0; i < 6; i++) {

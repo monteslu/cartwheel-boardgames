@@ -34,9 +34,10 @@
  * words as they are now, and a thing gone from the table takes its box at once.
  *
  * Look closer: the "look" action (its glyph on the seat's device; the pad's button when the seat has no device yet),
- * the mouse's right button (unless a game's own action has that button, a back: then the look key, so one click
- * never does two things), or a finger held still on the thing. The box's look closer line shows the control for
- * whoever pointed: the right button or the look key for the mouse, the look action for the pad cursor.
+ * the mouse's right button (unless a game's own action has that button, a back: then the pad's look button, so one
+ * click never does two things), or a finger held still on the thing. The box's look closer line shows the control for
+ * whoever pointed: the right button or the pad's look button for the mouse, the look action for the pad cursor (the
+ * pad's button for a seat on the keyboard: games bind no keys, every host maps the keyboard to pad 0).
  *
  * Test switches (cw_test_env; the per-game tooltip gates):
  *   BK_TIP_SWEEP=1          every frame, describe every target and every HUD region: count the things with no words,
@@ -96,7 +97,7 @@ typedef struct bk_tip_desc {
   void *user;
   const char *const *kinds;      /* NULL-terminated: every kind of icon-bearing thing the game shows */
   const char *const *face_kinds; /* NULL-terminated: the kinds that show a close-up (cards, tiles) */
-  const char *look_bind;         /* the look action's bindings (NULL: "pad:west, key:v"; a game that has west
+  const char *look_bind;         /* the look action's bindings (NULL: "pad:west"; a game that has west
                                     taken names another button) */
   cw_font font;                  /* (cw_ui_font_sans) */
   float radius;                  /* a target's half size about its point, canvas px at 1080 high, when describe gives

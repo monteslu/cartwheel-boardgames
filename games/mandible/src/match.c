@@ -22,15 +22,15 @@ static sw_match *g_cpu_match; /* the match next_press reads */
 void match_bind_actions(cw_action act[A_COUNT]) {
   static const char *const NAMES[A_COUNT] = { "left", "right", "up", "down", "confirm", "back", "next", "prev", "help", "point" };
   static const char *const BINDS[A_COUNT] = {
-    "key:left, key:a, pad:left, axis:lx-@0.5",
-    "key:right, key:d, pad:right, axis:lx+@0.5",
-    "key:up, key:w, pad:up, axis:ly-@0.5",
-    "key:down, key:s, pad:down, axis:ly+@0.5",
-    "key:space, key:return, pad:south",
-    "key:backspace, key:x, pad:east, mouse:right",
-    "key:e, key:tab, pad:rshoulder",
-    "key:q, pad:lshoulder",
-    "key:h, key:f1, pad:north",
+    "pad:left, axis:lx-@0.5",
+    "pad:right, axis:lx+@0.5",
+    "pad:up, axis:ly-@0.5",
+    "pad:down, axis:ly+@0.5",
+    "pad:south",
+    "pad:east, mouse:right",
+    "pad:rshoulder",
+    "pad:lshoulder",
+    "pad:north",
     "",
   };
   for (int a = 0; a < A_COUNT; a++) {

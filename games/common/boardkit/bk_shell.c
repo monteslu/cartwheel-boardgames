@@ -147,6 +147,17 @@ void bk_title_desc(cw_shell_desc *d, const bk_title *t) {
   if (d->pause_item && d->pause_item != pause_item) GAME_PAUSE_ITEM = d->pause_item, d->pause_item = pause_item;
 }
 
+void bk_prompt_pad(void) {
+  static bool as_pad[CW_INPUT_MAX_PLAYERS];
+  for (int p = 0; p < CW_INPUT_MAX_PLAYERS; p++) {
+    /* undo the kit's own forcing (left alone when a test forced another device since) */
+    if (as_pad[p] && cw_prompt_device_of(p) == CW_PROMPT_PAD) cw_prompt_force_device(p, CW_PROMPT_NONE);
+    as_pad[p] = false;
+    cw_prompt_device d = cw_prompt_device_of(p);
+    if (d == CW_PROMPT_KEYBOARD || d == CW_PROMPT_MOUSE) cw_prompt_force_device(p, CW_PROMPT_PAD), as_pad[p] = true;
+  }
+}
+
 bool bk_hud_hidden(void) {
   const char *v = cw_test_env("BK_NO_HUD");
   return v && *v && strcmp(v, "0") != 0;

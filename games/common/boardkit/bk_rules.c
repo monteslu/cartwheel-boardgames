@@ -219,7 +219,7 @@ static void probe(void) {
   float s = sz.y * 0.034f;
   cw_r2d_rect((cw_rect){ sz.x * 0.04f, sz.y * 0.04f, sz.x * 0.92f, sz.y * 0.5f }, cw_rgba(0, 0, 0, 1));
   cw_prompt_force_device(0, CW_PROMPT_PAD);
-  cw_prompt_force_device(1, CW_PROMPT_KEYBOARD);
+  cw_prompt_force_device(1, CW_PROMPT_PAD); /* games bind no keys: every host maps the keyboard to pad 0 */
   char a[160], b[160], c[160], d[200];
   snprintf(a, sizeof a, "a line       {%s}       how to play", tok);
   snprintf(b, sizeof b, "the rules are one press away:       {%s}       rules", tok);

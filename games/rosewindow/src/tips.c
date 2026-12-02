@@ -458,7 +458,7 @@ void rw_tips_init(void) {
   cw_debug_i32("rw.tip_rule_kinds", &RULE_KINDS);
   TIP = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .face_kinds = FACES, .radius = 34,
                                    /* west opens the cards panel and north the rules here: look closer on the right shoulder */
-                                   .look_bind = "pad:rshoulder, key:v" });
+                                   .look_bind = "pad:rshoulder" });
 }
 
 /* the screen rectangle of a box in the world (its corners projected) */

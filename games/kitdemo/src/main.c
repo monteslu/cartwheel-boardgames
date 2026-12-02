@@ -526,6 +526,7 @@ static void tips(float dt) {
 }
 
 static void render(void *user, double alpha) {
+  bk_prompt_pad(); /* a keyboard or mouse seat reads the pad's glyphs: the game binds no keys */
   (void)user, (void)alpha;
   static double last;
   double now = cw_time();

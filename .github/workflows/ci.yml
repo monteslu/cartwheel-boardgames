@@ -47,6 +47,9 @@ jobs:
         run: |
           # shellcheck disable=SC2086,SC2046 # the game list splits into words on purpose
           for g in $GAMES; do node deps/cartwheel-engine/tools/check-prompts.mjs games/$g || exit 1; done
+      # the games bind and name no keys (every host maps the keyboard to pad 0), with its control fixture
+      - name: No game keys
+        run: node tests/no-game-keys.mjs
       # the board-game kit's headless tests, each with a control that must fail
       - name: Kit tests
         run: node tests/boardkit.mjs

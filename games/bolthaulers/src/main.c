@@ -577,9 +577,9 @@ static void init(void *user) {
   bh_actions act;
   static const char *const NAMES[7] = { "left", "right", "up", "down", "ok", "back", "turn" };
   static const char *const BINDS[7] = {
-    "pad:left, axis:lx-@0.5, key:left, key:a", "pad:right, axis:lx+@0.5, key:right, key:d",
-    "pad:up, axis:ly-@0.5, key:up, key:w", "pad:down, axis:ly+@0.5, key:down, key:s",
-    "pad:south, key:space, key:return", "pad:east, key:backspace, key:escape", "pad:west, pad:rshoulder, key:r",
+    "pad:left, axis:lx-@0.5", "pad:right, axis:lx+@0.5",
+    "pad:up, axis:ly-@0.5", "pad:down, axis:ly+@0.5",
+    "pad:south", "pad:east", "pad:west, pad:rshoulder",
   };
   cw_action *acts[7] = { &act.left, &act.right, &act.up, &act.down, &act.ok, &act.back, &act.turn };
   for (int i = 0; i < 7; i++) {
@@ -1411,6 +1411,7 @@ static void tips(float dt) {
 }
 
 static void render(void *user, double alpha) {
+  bk_prompt_pad(); /* a keyboard or mouse seat reads the pad's glyphs: the game binds no keys */
   (void)user, (void)alpha;
   static double last;
   double now = cw_time();

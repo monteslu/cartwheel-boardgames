@@ -278,6 +278,7 @@ static void update(void *user, double dt) {
 }
 
 static void render(void *user, double alpha) {
+  bk_prompt_pad(); /* a keyboard or mouse seat reads the pad's glyphs: the game binds no keys */
   (void)user, (void)alpha;
   cw_r2d_begin(&(cw_r2d_pass_desc){ .clear = false });
   if (M.started && cw_shell_hud_shown() && !bk_hud_hidden()) view_hud(&M.g, 1.0f / 60.0f);

@@ -5,7 +5,7 @@ each under `games/`, sharing one board-game kit (`games/common/boardkit`, guide:
 against the prebuilt engine SDKs pinned in `scripts/deps.lock` and ship as dual GL + WebGPU carts (`.wasc`).
 
 Every game: one shared screen (up to four players, never a second screen or hidden hands), gamepad first, touch
-second, the keyboard only a fallback; playable solo against CPU seats; little or no hidden information.
+second; the keyboard reaches a game as pad 0 through the host (see "The keyboard" below); playable solo against CPU seats; little or no hidden information.
 
 ## Rules for every game
 
@@ -104,12 +104,30 @@ version's `CHANGELOG.md` section as notes. CHANGELOG.md holds releases only (no 
 
 Prompts use the engine's button prompts (`cartwheel/prompt.h`): text names the
 action, and the engine draws the glyph for the device each player holds. A pad
-gets a diamond of four dots with the button to press solid, a keyboard a keycap,
-a touch screen the on-screen control.
+gets a diamond of four dots with the button to press solid, a touch screen the
+on-screen control.
+
+### The keyboard
+
+Every wasmcart host (the play site, wasmcart-native, the libretro core, romdev's
+playtest) maps the keyboard to pad 0 with one common keymap, the same for every
+cart. So games read the controller only:
+
+- Bind no keys: no `key:` in a binding string or a project.cwproj input map, no
+  raw keyboard reads (`cw_input_raw()->keys`, `CW_EVENT_KEY`). Every action
+  has a pad binding; mouse and touch bindings stay.
+- Name no keys: no "Space", "Enter", "Esc", "Tab", "WASD", "arrow keys", key
+  letters or `{key:...}` markup in any prompt, tip, help or rules text, and no
+  branch on `CW_PROMPT_KEYBOARD` with keyboard-only lines.
+- A keyboard player reads the pad's glyphs: `bk_prompt_pad()` (boardkit, called
+  first in every game's render) draws a seat the engine sees on the keyboard or
+  the mouse as the pad. Call it in a new game too.
+- `node tests/no-game-keys.mjs` checks the first two (CI runs it), with a control
+  that must fail.
 
 - Never write a button's name or colour in text or art: `{jump}: hop a gap`, not
   a letter or "the green button". Different pads put different letters and
-  colours on the same button, and a keyboard or phone has none. The word "Start"
+  colours on the same button, and a phone has none. The word "Start"
   is the one exception.
 - Text says what the button does; the glyph says which one. Draw text that holds
   prompts with `cw_prompt_text` (markup: `{action}`, `{left|right}` for a pair,
@@ -129,6 +147,6 @@ a touch screen the on-screen control.
 
 `check-prompts.mjs` fails on the usual slips in string literals ("A: jump",
 "(B)", "press X", "LB / RB", "RT: gas"). It cannot see letters drawn in art or in
-code, so review those by hand, and move keyboard hints such as "W / S: gas" to
-the markup too. A line that really means it carries `prompt-ok: <reason>` on it
+code, so review those by hand; keyboard hints such as "W / S: gas" have no place
+at all (the keyboard is pad 0). A line that really means it carries `prompt-ok: <reason>` on it
 or on the line above.

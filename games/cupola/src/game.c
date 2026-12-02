@@ -79,10 +79,10 @@ void cg_init(cg_game *g) {
   memset(g, 0, sizeof *g);
   static const char *const NAMES[A_COUNT] = { "left", "right", "up", "down", "ok", "back", "help", "next", "prev" };
   static const char *const BINDS[A_COUNT] = {
-    "pad:left, axis:lx-@0.5, key:left, key:a", "pad:right, axis:lx+@0.5, key:right, key:d",
-    "pad:up, axis:ly-@0.5, key:up, key:w", "pad:down, axis:ly+@0.5, key:down, key:s",
-    "pad:south, key:space, key:return", "pad:east, key:backspace, mouse:right", "pad:north, key:h, key:f1",
-    "pad:rshoulder, key:e, key:tab", "pad:lshoulder, key:q",
+    "pad:left, axis:lx-@0.5", "pad:right, axis:lx+@0.5",
+    "pad:up, axis:ly-@0.5", "pad:down, axis:ly+@0.5",
+    "pad:south", "pad:east, mouse:right", "pad:north",
+    "pad:rshoulder", "pad:lshoulder",
   };
   for (int i = 0; i < A_COUNT; i++) {
     g->act[i] = cw_action_add(NAMES[i], 0.5f);

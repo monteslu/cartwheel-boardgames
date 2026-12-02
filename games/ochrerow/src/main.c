@@ -1541,7 +1541,7 @@ static void init(void *user) {
   a_up = cw_action_find("ui_up"), a_down = cw_action_find("ui_down"), a_left = cw_action_find("ui_left");
   a_right = cw_action_find("ui_right"), a_pick = cw_action_find("ui_accept"), a_back = cw_action_find("ui_back");
   a_hands = cw_action_add("hands", 0.5f);
-  cw_action_bind_text(a_hands, "pad:north, key:tab");
+  cw_action_bind_text(a_hands, "pad:north");
   if (a_pick < 0 || a_back < 0 || a_left < 0) CW_FATAL("ochrerow: the shell's ui actions are missing");
   V.serif = cw_font_load("fonts/Marcellus-Regular.ttf", NULL);
   CREDITS.font = V.serif;
@@ -1633,6 +1633,7 @@ static void fixed_update(void *user, double dt) {
 }
 
 static void render(void *user, double alpha) {
+  bk_prompt_pad(); /* a keyboard or mouse seat reads the pad's glyphs: the game binds no keys */
   (void)user, (void)alpha;
   float dt = 1.0f / 60.0f;
   V.t += dt;

@@ -111,9 +111,9 @@ void sv_game_init(sv_game *g, cw_node parent) {
   memset(g, 0, sizeof *g);
   static const char *const NAMES[7] = { "left", "right", "up", "down", "ok", "back", "how_to_play" };
   static const char *const BINDS[7] = {
-    "pad:left, axis:lx-@0.5, key:left, key:a", "pad:right, axis:lx+@0.5, key:right, key:d",
-    "pad:up, axis:ly-@0.5, key:up, key:w", "pad:down, axis:ly+@0.5, key:down, key:s",
-    "pad:south, key:space, key:return", "pad:east, key:backspace", "pad:north, key:h",
+    "pad:left, axis:lx-@0.5", "pad:right, axis:lx+@0.5",
+    "pad:up, axis:ly-@0.5", "pad:down, axis:ly+@0.5",
+    "pad:south", "pad:east", "pad:north",
   };
   cw_action *acts[7] = { &g->left, &g->right, &g->up, &g->down, &g->ok, &g->back, &g->help };
   for (int i = 0; i < 7; i++) {

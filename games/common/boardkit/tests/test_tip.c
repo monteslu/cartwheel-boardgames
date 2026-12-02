@@ -6,8 +6,10 @@
  * Among other things (bk_tip_place_among): the box for one card of a row hides no other card, a seat panel's box keeps
  * off the next seat's panel, a tall box in a crowded corner covers other things before the person's own plate, and a box
  * beside a thing just under the person's plate at the canvas edge goes past the plate.
- * The look closer line: a seat with no device yet and no seat at all get the pad's look button, a seat on the keyboard
- * its own device's, the mouse its right button (the look key when a game's back has that button), a finger words.
+ * The look closer line: a seat with no device yet, no seat at all and a seat on the keyboard get the pad's look button
+ * (games bind no keys: every host maps the keyboard to pad 0), a seat on the pad its own device's look action, the
+ * mouse its right button (the pad's look button when a game's back has that button), a finger words.
+ * bk_prompt_pad: a seat the engine sees on the keyboard or mouse draws the pad's glyphs, a forced touch seat stays.
  * Contrast: the box's ink on its paper is at least WCAG 4.5:1.
  * Audit: a game whose describe gives every thing words, and its face kinds a close-up, passes (bk.tip_ok 1) with
  * every inventory kind seen; HUD regions the pointer rests on count.
@@ -16,10 +18,12 @@
  * mid grey on mid grey is under 4.5:1; one kind's words removed from describe, and one face kind's close-up
  * removed, each drop bk.tip_ok to 0; a kind left out of the inventory drops it too; the place made without the others
  * covers neighbouring cards and the next seat's panel, the four centred sides cover the person's plate; the look action
- * for every seat, with no seat holding a device, draws no glyph (the line before); a back on the right button is seen. */
+ * for every seat, with no seat holding a device, draws no glyph (the line before); a back on the right button is seen;
+ * a keyboard seat without bk_prompt_pad draws no glyph for the look action (it has no key). */
 #include <math.h>
 #include <string.h>
 
+#include "boardkit/bk_shell.h"
 #include "boardkit/bk_tip.h"
 #include "cartwheel/prompt.h"
 #include "check.h"
@@ -211,18 +215,32 @@ int main(void) {
   CHECK(cw_prompt_glyph_code(wb) != 0, "the pad's look button is a glyph");
   cw_prompt_force_device(0, CW_PROMPT_KEYBOARD);
   bk_tip_look_prompt(tip, 0, false, false, pr, sizeof pr);
-  CHECK(!strcmp(pr, "{look} look closer"), "a seat on the keyboard: the look action on its device (%s)", pr);
+  CHECK(!strcmp(pr, "{pad:west} look closer"), "a seat on the keyboard: the pad's look button (%s)", pr);
+  CONTROL(cw_prompt_action_codes(&lk, 1, 0, codes, 4) == 0, "a keyboard seat's look action draws no glyph (it has no key)");
+  bk_prompt_pad();
+  CHECK(cw_prompt_device_of(0) == CW_PROMPT_PAD, "bk_prompt_pad: a keyboard seat draws as the pad (%d)", (int)cw_prompt_device_of(0));
+  CHECK(cw_prompt_action_codes(&lk, 1, 0, codes, 4) > 0, "bk_prompt_pad: the keyboard seat's look action draws the pad's glyph");
+  cw_prompt_force_device(0, CW_PROMPT_MOUSE);
+  bk_prompt_pad();
+  CHECK(cw_prompt_device_of(0) == CW_PROMPT_PAD, "bk_prompt_pad: a mouse seat draws as the pad (%d)", (int)cw_prompt_device_of(0));
+  cw_prompt_force_device(0, CW_PROMPT_TOUCH);
+  bk_prompt_pad();
+  bk_prompt_pad();
+  CHECK(cw_prompt_device_of(0) == CW_PROMPT_TOUCH, "bk_prompt_pad: a touch seat a test forced stays touch (%d)", (int)cw_prompt_device_of(0));
+  cw_prompt_force_device(0, CW_PROMPT_PAD);
+  bk_tip_look_prompt(tip, 0, false, false, pr, sizeof pr);
+  CHECK(!strcmp(pr, "{look} look closer"), "a seat on the pad: the look action on its device (%s)", pr);
   cw_prompt_force_device(-1, CW_PROMPT_NONE);
   bk_tip_look_prompt(tip, -1, true, false, pr, sizeof pr);
   CHECK(!strcmp(pr, "{mouse:right} look closer") && !bk_tip_right_button_taken(tip), "the mouse: its right button (%s)", pr);
   bk_tip_look_prompt(tip, 0, true, true, pr, sizeof pr);
   CHECK(strstr(pr, "finger") && !strchr(pr, '{'), "a finger: words, no glyph (%s)", pr);
-  /* a game's back on the right button: the right button no longer looks closer, the look key does */
+  /* a game's back on the right button: the right button no longer looks closer, the pad's look button does */
   cw_action back = cw_action_add("back", 0.5f);
-  cw_action_bind_text(back, "pad:east, key:backspace, mouse:right");
+  cw_action_bind_text(back, "pad:east, mouse:right");
   CONTROL(bk_tip_right_button_taken(tip), "a back on the right button takes the button from the look");
   bk_tip_look_prompt(tip, -1, true, false, pr, sizeof pr);
-  CHECK(!strcmp(pr, "{key:v} look closer"), "the mouse with the right button taken: the look key (%s)", pr);
+  CHECK(!strcmp(pr, "{pad:west} look closer"), "the mouse with the right button taken: the pad's look button (%s)", pr);
   /* no_look: a game without the close look adds no look action (the one above, the control, has one) */
   CONTROL(!(bk_tip_look_action(tip) < 0), "a tooltip with the close look has no look action");
   bk_tip *plain = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = KINDS, .no_look = true });

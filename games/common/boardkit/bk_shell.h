@@ -53,6 +53,14 @@ bool bk_lobby_started_by_test(void);
  * screenshots keep their HUD (capture them without the switch). */
 bool bk_hud_hidden(void);
 
+/* Prompts for a keyboard or mouse player: the games bind no keys (every wasmcart host maps the keyboard to pad 0
+ * with its own keymap, the same for every cart), so a player the engine sees on the keyboard (a raw key a host passes
+ * outside its keymap) or on the mouse is shown the pad's glyphs: an action with no key or mouse binding would draw
+ * nothing there. The kit's look closer line still names the mouse's own button for a pointer ({mouse:right}).
+ * Call once a frame from update or render (never fixed_update), before any prompt is drawn. It undoes only its own
+ * forcing, so a device a test forced to the pad or touch stands. */
+void bk_prompt_pad(void);
+
 /* ── credits ── */
 typedef struct bk_credits bk_credits;
 struct bk_credits {

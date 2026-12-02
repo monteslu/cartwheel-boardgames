@@ -180,11 +180,11 @@ pointer's second button, or a finger held still) enlarges it in the middle of th
   and a canvas corner is used only to spare a keep-out. While it fades out it shows the thing's words as they are
   now (a computer's move may have changed them), and a thing gone from the table takes its box at once. Its ink is
   13:1 or better on its paper.
-- `bk_tip_new` adds the action `look` (`pad:west, key:v` unless `look_bind` names another button, for a game
+- `bk_tip_new` adds the action `look` (`pad:west` unless `look_bind` names another button, for a game
   whose west button is taken). Prompts name it as `{look}`. The box's "look closer" line draws the control for
   whoever pointed: the look action on the seat's device for the pad cursor (the pad's button when the seat has no
-  device yet), the mouse's right button for the pointer. A game that binds the right button to its own action (a back)
-  keeps it: the kit sees the binding, the right button never looks closer there, and the line shows the look key
+  device yet or is on the keyboard: games bind no keys, every host maps the keyboard to pad 0), the mouse's right button for the pointer. A game that binds the right button to its own action (a back)
+  keeps it: the kit sees the binding, the right button never looks closer there, and the line shows the pad's look button
   instead, so one click never does two things. A game whose things read at the table camera (or whose second button
   is its own) sets `no_look`: no look action, and the second button and a held finger do nothing.
 - The check: a gate on the game's self-playing cart with `BK_TIP_SWEEP=1` describes every target and region every

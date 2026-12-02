@@ -559,6 +559,7 @@ static void draw_help(cw_vec2 sz, bool prompt) {
     "1. Order: bid free crew for the order tiles. Low numbers act first; 4 and up take cash off every buy.",
     "2. Market: in order, bring one tile to market for each free crew: the cheapest of any column.",
     "3. Build: each free crew buys one market tile for a bay, or tears one down. Kept tiles go in for free. Then hire temps for next round.",
+    /* keys-ok: "Shift" is the round's phase (a work shift), no key */
     "4. Shift: pick which machines run. Bottlers need crew; robots run beside a bottler; one crew always stays free. Then the power price rises.",
     "Keep bottling and storing even, and watch the power you draw.",
   };

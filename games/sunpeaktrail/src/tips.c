@@ -187,6 +187,7 @@ static void say_hex(int h, int target, bk_tip_text *t) {
   case SP_JUNGLE: case SP_WATER: case SP_VILLAGE: {
     const char *what = e->kind == SP_JUNGLE ? "a jungle card" : e->kind == SP_WATER ? "a water card" : "a coin card";
     bk_tip_title(t, "%s%s, strength %d", e->kind == SP_JUNGLE ? "Jungle" : e->kind == SP_WATER ? "Water" : "Village", e->start != SP_NO ? " (the landing)" : "", e->need);
+    /* keys-ok: "Enter" is the verb (to step onto the space), no key */
     bk_tip_line(t, "Enter with %s (or a wild card) of %d or more, counting every hex of the move", what, e->need);
     break;
   }

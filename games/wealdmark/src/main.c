@@ -408,6 +408,7 @@ static void fixed_update(void *user, double dt) {
 }
 
 static void render(void *user, double alpha) {
+  bk_prompt_pad(); /* a keyboard or mouse seat reads the pad's glyphs: the game binds no keys */
   (void)user, (void)alpha;
   /* animation steps a fixed sixtieth a frame, never the wall clock: every host draws the same frame N */
   float dt = 1.0f / 60.0f;

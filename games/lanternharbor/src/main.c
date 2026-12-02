@@ -407,6 +407,7 @@ static void backdrop(cw_shell_screen screen, cw_vec2 canvas, void *user) {
 }
 
 static void render(void *user, double alpha) {
+  bk_prompt_pad(); /* a keyboard or mouse seat reads the pad's glyphs: the game binds no keys */
   (void)user;
   if (!M.in_match || !M.g.match) view_attract();
   if (M.in_match && M.g.match) {

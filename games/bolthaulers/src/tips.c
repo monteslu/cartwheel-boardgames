@@ -383,7 +383,7 @@ static cw_rect around(t3_vec3 p, float hx, float hz) {
 }
 
 void tips_init(void) {
-  T.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = TIP_KINDS, .face_kinds = TIP_FACES, .look_bind = "pad:north, key:v" });
+  T.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = TIP_KINDS, .face_kinds = TIP_FACES, .look_bind = "pad:north" });
 }
 
 void tips_frame(const bh_tips_view *v, float dt) {

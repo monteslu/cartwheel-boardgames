@@ -23,9 +23,9 @@ static void event(mg_game *g, mg_event e) {
 void mg_actions_init(mg_game *g) {
   static const char *const NAMES[A_COUNT] = { "left", "right", "up", "down", "choose", "back", "how_to_play" };
   static const char *const BINDS[A_COUNT] = {
-    "key:left, key:a, pad:left, axis:lx-@0.5", "key:right, key:d, pad:right, axis:lx+@0.5",
-    "key:up, key:w, pad:up, axis:ly-@0.5", "key:down, key:s, pad:down, axis:ly+@0.5",
-    "key:space, key:return, pad:south", "key:backspace, pad:east", "key:h, pad:north",
+    "pad:left, axis:lx-@0.5", "pad:right, axis:lx+@0.5",
+    "pad:up, axis:ly-@0.5", "pad:down, axis:ly+@0.5",
+    "pad:south", "pad:east", "pad:north",
   };
   for (int a = 0; a < A_COUNT; a++) {
     g->act[a] = cw_action_add(NAMES[a], 0.5f);

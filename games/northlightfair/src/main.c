@@ -1336,6 +1336,7 @@ static void update(void *user, double dt) {
 }
 
 static void render(void *user, double alpha) {
+  bk_prompt_pad(); /* a keyboard or mouse seat reads the pad's glyphs: the game binds no keys */
   (void)user, (void)alpha;
   bool play = cw_shell_screen_now() == CW_SHELL_PLAY || cw_shell_screen_now() == CW_SHELL_PAUSE;
   if (V.in_match && play && cw_shell_hud_shown() && !bk_hud_hidden()) hud(1.0f / 60.0f);

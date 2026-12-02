@@ -195,7 +195,7 @@ bk_tip *bk_tip_new(const bk_tip_desc *d) {
   if (t->d.no_look) t->look = -1;
   else {
     t->look = cw_action_add("look", 0.5f);
-    cw_action_bind_text(t->look, t->d.look_bind ? t->d.look_bind : "pad:west, key:v");
+    cw_action_bind_text(t->look, t->d.look_bind ? t->d.look_bind : "pad:west");
   }
   t->last_pad = -2;
   t->focus = -1, t->shown_thing = -1;
@@ -351,15 +351,13 @@ bool bk_tip_right_button_taken(const bk_tip *t) {
   }
   return false;
 }
-/* the look action's first binding on a pad (desk false) or on the keyboard and mouse (desk true), as markup */
-static bool look_binding(const bk_tip *t, bool desk, char *out, size_t cap) {
+/* the look action's first pad binding, as markup (games bind no keys: every host maps the keyboard to pad 0) */
+static bool look_binding(const bk_tip *t, char *out, size_t cap) {
   if (t->look < 0) return false;
   cw_binding b[CW_INPUT_MAX_BINDINGS];
   int k = cw_action_bindings(t->look, b, CW_INPUT_MAX_BINDINGS);
   for (int i = 0; i < k; i++) {
-    bool is_desk = b[i].kind == CW_BIND_KEY || b[i].kind == CW_BIND_MOUSE;
-    bool is_pad = b[i].kind == CW_BIND_PAD_BUTTON || b[i].kind == CW_BIND_PAD_AXIS;
-    if (desk ? !is_desk : !is_pad) continue;
+    if (b[i].kind != CW_BIND_PAD_BUTTON && b[i].kind != CW_BIND_PAD_AXIS) continue;
     char name[48];
     cw_binding_format(b[i], name, sizeof name);
     snprintf(out, cap, "{%s}", name);
@@ -370,15 +368,17 @@ static bool look_binding(const bk_tip *t, bool desk, char *out, size_t cap) {
 const char *bk_tip_look_prompt(const bk_tip *t, int seat, bool pointer, bool touch, char *buf, size_t cap) {
   char g[64] = "";
   if (pointer && touch) snprintf(buf, cap, "Keep a finger on it to look closer");
-  else if (pointer) { /* the mouse: its right button, or the look key when the game's own action has that button */
+  else if (pointer) { /* the mouse: its right button, or the pad's look button when the game's own action has that button */
     if (!bk_tip_right_button_taken(t)) snprintf(g, sizeof g, "{mouse:right}");
-    else if (!look_binding(t, true, g, sizeof g)) snprintf(g, sizeof g, "{look}");
+    else if (!look_binding(t, g, sizeof g)) snprintf(g, sizeof g, "{look}");
     snprintf(buf, cap, "%s look closer", g);
   } else {
     /* the pad cursor: the look action on that seat's device; a seat with no device known yet (none plugged in, a
-     * computer's turn) is shown the pad's button, the device every seat has */
+     * computer's turn), or on the keyboard or mouse (the host maps the keyboard to pad 0; the game binds no keys), is
+     * shown the pad's button, the device every seat has */
     cw_prompt_device dev = seat >= 0 ? cw_prompt_device_of(seat) : CW_PROMPT_NONE;
-    if (dev == CW_PROMPT_NONE && look_binding(t, false, g, sizeof g)) snprintf(buf, cap, "%s look closer", g);
+    bool padless = dev == CW_PROMPT_NONE || dev == CW_PROMPT_KEYBOARD || dev == CW_PROMPT_MOUSE;
+    if (padless && look_binding(t, g, sizeof g)) snprintf(buf, cap, "%s look closer", g);
     else snprintf(buf, cap, "{look} look closer");
   }
   return buf;

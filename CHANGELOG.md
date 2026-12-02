@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.1
+
+The keyboard plays every game as the first pad: every wasmcart host maps the keyboard to pad 0 with one common keymap,
+so the games read the controller only and name no keys.
+
+- **Every game:** no game binds a key any more (the binding tables in each game, Crokinole's project input map, the
+  kit's look action, Ochre Row's hands); every action keeps its pad, mouse and touch bindings, and none was key-only.
+- **Every game:** a player on the keyboard (or the mouse) is shown the pad's buttons in every prompt, tip line, help
+  and rules screen, where keycaps such as Space, A / D and V showed before (the kit's `bk_prompt_pad`, once a frame).
+- **Tooltips:** the look closer line shows the pad's look button for a keyboard player, and for the mouse when the game
+  has the right button for its own back.
+- **Checks:** `tests/no-game-keys.mjs` (in CI) fails on a key binding, a raw keyboard read or a key named in player
+  text, with a control fixture that must be reported exactly; the kit's tooltip test covers the keyboard, mouse and a
+  forced touch seat, with a keyboard seat drawing nothing for the look action as its control.
+
 ## 0.7.0
 
 A polish release on engine v0.93.1.
