@@ -32,8 +32,9 @@ convert -size 3000x700 xc:none -font "$FONT" -pointsize 330 -gravity center \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 cp "$ROOT/games/bottleworks/tools/art.json" "$ART/art.json" # (the manifest goes in with the pictures: a build with it and no pictures fails)
 for i in 1 2 3 4; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$i.jpg"; done
-# the cover: a portrait over two works and the belt above them, the name across the top
-convert "$OUT/key-0.png" -resize 3840x2160! -crop ${COVER_W:-1440}x2160+${COVER_X:-1200}+0 +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
+# the cover: a portrait of one whole works (bays, machines, crew and the canteen), from below the supply shelf so no
+# label row is cut at an edge, the name across the top over the floor
+convert "$OUT/key-0.png" -resize 3840x2160! -crop ${COVER_W:-992}x${COVER_H:-1488}+${COVER_X:-56}+${COVER_Y:-672} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
 "$COVER_NAME" "$ART/cover.jpg" "$ART/logo.png"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -18x-5 -quality 90 "$ART/background.jpg"
 convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -25x-5 -fill "rgba(0,0,0,0.5)" -draw "rectangle 0,390 1920,690" \

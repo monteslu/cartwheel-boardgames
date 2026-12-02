@@ -230,5 +230,33 @@
       "bk.tip_rules_ok": 1
     },
     "note": "the rules in words: every factory tile says what it bottles, stores, draws and needs (each number from the tile data the rules read), where it goes and the robot limit; every order tile says that lower numbers act first and its discount. Control: one tile left without its rule words must fail"
+  },
+  {
+    "name": "bottleworks-belt",
+    "app": "bottleworks_auto",
+    "frames": 1100,
+    "env": {
+      "BOTTLEWORKS_SEATS": "c1,c2,c0,c1",
+      "BOTTLEWORKS_SEED": "5",
+      "BOTTLEWORKS_TEST_BELT_OLD": ""
+    },
+    "controlEnv": {
+      "BOTTLEWORKS_SEATS": "c1,c2,c0,c1",
+      "BOTTLEWORKS_SEED": "5",
+      "BOTTLEWORKS_TEST_BELT_OLD": "1"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bw.belt_empty",
+      "bw.round",
+      "bw.nmarket"
+    ],
+    "expect": {
+      "bw.belt_empty": 0
+    },
+    "note": "four CPUs through a whole game: the market belt folds shut while the market is empty (bidding, building with everything bought, the shift), so no bare strip of belt stands on the table; bw.belt_empty counts the frames it stood open over an empty market a second after it emptied. Control: the old belt (BOTTLEWORKS_TEST_BELT_OLD=1), a row of bare belt whatever the market holds, must fail"
   }
 ]

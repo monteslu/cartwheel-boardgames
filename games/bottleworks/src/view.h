@@ -9,6 +9,7 @@
 
 typedef struct bw_view_stats {
   int32_t tiles_landed, crew_moved, ghost_shown, machines_running, label_overlaps, focus_shown;
+  int32_t belt_empty; /* frames the market belt stood open and empty, a second after the market emptied */
 } bw_view_stats;
 
 void bw_view_init(cw_tree *tree, cw_node world, cw_node cam, bw_game *g);

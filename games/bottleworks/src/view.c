@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "boardkit/bk_card.h"
+#include "cartwheel/debug.h"
 #include "cartwheel/render3d.h"
 #include "cartwheel/resource.h"
 #include "geom.h"
@@ -49,8 +50,8 @@ static struct {
   int works_for; /* the player count the works were laid for */
   cw_node bulb;
   t3_material *bulb_mat;
-  cw_node belt, belt_rail[2]; /* the market belt: as deep as the rows of tiles on it (belt_rows, easing) */
-  float belt_rows;
+  cw_node belt, belt_rail[2]; /* the market belt: as deep as the rows of tiles on it (belt_rows, easing), shut while empty */
+  float belt_rows, belt_closed_t;
   cw_node plate[LY_OPTS];
   t3_material *hint_mat[LY_TARGETS];
   cw_node hint[LY_TARGETS];
@@ -374,7 +375,7 @@ static void build_table(void) {
   t3_release(tg), t3_release(floor);
   bw_gb *b = bw_gb_new();
   /* the market belt: a long rubber belt with rollers at its ends, one row of tiles deep (belt_sync stretches it to the
-   * rows the market holds, so no empty strip of belt shows) */
+   * rows the market holds and folds it shut while the market is empty, so no empty strip of belt shows) */
   {
     float half = (float)LY_MARKET_ROW * 0.5f * LY_MARKET_PITCH + 0.25f;
     bw_gb *bb = bw_gb_new();
@@ -571,19 +572,36 @@ static bool step_piece(piece *p, float dt, float dur, float lift) {
 }
 
 /* where every tile belongs now */
-/* the belt as deep as rows of tiles, row 0 under ly_market(0..LY_MARKET_ROW-1) */
+/* the belt as deep as rows of tiles, row 0 under ly_market(0..LY_MARKET_ROW-1); below one row it folds toward its
+ * middle line, rollers and rails with it, and at none it is gone */
 static void belt_place(float rows) {
-  float halfd = LY_BELT_HALF + 0.5f * LY_MARKET_PITCH * (rows - 1), zc = LY_MARKET_Z0 + 0.5f * LY_MARKET_PITCH * (rows - 1);
+  float open = fminf(fmaxf(rows, 0), 1), more = fmaxf(rows - 1, 0);
+  float halfd = LY_BELT_HALF * open + 0.5f * LY_MARKET_PITCH * more, zc = LY_MARKET_Z0 + 0.5f * LY_MARKET_PITCH * more;
+  bool on = open > 0.02f;
+  show(V.belt, on);
+  for (int i = 0; i < 2; i++) show(V.belt_rail[i], on);
+  if (!on) return;
   cw_node3d_set_position(V.belt, v3(LY_MARKET_X, 0, zc));
   cw_node3d_set_scale(V.belt, v3(1, 1, halfd / LY_BELT_HALF));
   for (int i = 0; i < 2; i++) cw_node3d_set_position(V.belt_rail[i], v3(LY_MARKET_X, 0, zc + (i ? 1.0f : -1.0f) * (halfd + 0.02f)));
 }
+/* the rows the belt holds: the market's, one while tiles are moved onto it (the market phases), none when the market
+ * is empty. Test switch BOTTLEWORKS_TEST_BELT_OLD=1 (the belt check's control): an empty market keeps a row of bare
+ * belt. */
 static void belt_sync(const bw_state *s, float dt) {
-  int rows = s->nmarket <= LY_MARKET_ROW ? 1 : (s->nmarket + LY_MARKET_ROW - 1) / LY_MARKET_ROW;
+  static int old = -1;
+  if (old < 0) {
+    const char *e = cw_test_env("BOTTLEWORKS_TEST_BELT_OLD");
+    old = e && *e == '1';
+  }
+  bool filling = s->phase == BW_PH_MARKET || s->phase == BW_PH_EXTRA;
+  int rows = s->nmarket > 0 ? (s->nmarket + LY_MARKET_ROW - 1) / LY_MARKET_ROW : (filling || old) ? 1 : 0;
   float k = 1.0f - expf(-dt * 6.0f);
   V.belt_rows += ((float)rows - V.belt_rows) * k;
   if (fabsf(V.belt_rows - (float)rows) < 0.002f) V.belt_rows = (float)rows;
   belt_place(V.belt_rows);
+  V.belt_closed_t = s->nmarket == 0 && !filling ? V.belt_closed_t + dt : 0;
+  if (V.belt_closed_t > 1.0f && V.belt_rows > 0.02f) BV.stats.belt_empty++;
 }
 
 static void sync_tiles(const bw_state *s, float dt) {

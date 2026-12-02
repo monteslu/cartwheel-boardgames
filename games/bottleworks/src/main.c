@@ -36,7 +36,7 @@ static struct {
       games_done, winner, help, target, target_kind, target_px[2], players, ntargets, cursor, last_kind, kinds_used;
   int32_t tkind[LY_TARGETS], tval[LY_TARGETS], tpx[LY_TARGETS * 2];
   int32_t pad_kinds[BW_MV_KINDS], pointer_kinds[BW_MV_KINDS];
-  int32_t tiles_landed, crew_moved, ghost_shown, machines_running, focus_shown, sounds, sound_kinds;
+  int32_t tiles_landed, crew_moved, ghost_shown, machines_running, focus_shown, sounds, sound_kinds, belt_empty;
   uint32_t hash;
   int32_t replaying, replay_done, replay_match, replay_hash_match;
   uint32_t want_hash, want_input;
@@ -181,6 +181,7 @@ static void init(void *user) {
   cw_debug_i32("bw.tiles_landed", &V.tiles_landed);
   cw_debug_i32("bw.crew_moved", &V.crew_moved);
   cw_debug_i32("bw.ghost_shown", &V.ghost_shown);
+  cw_debug_i32("bw.belt_empty", &V.belt_empty); /* frames the market belt stood open with the market empty (it folds shut) */
   cw_debug_i32("bw.machines_running", &V.machines_running);
   cw_debug_i32("bw.focus_shown", &V.focus_shown);
   cw_debug_i32("bw.sounds", &V.sounds);
@@ -263,7 +264,7 @@ static void update(void *user, double dt) {
   bw_view_update((float)dt);
   const bw_view_stats *st = bw_view_stats_get();
   V.tiles_landed = st->tiles_landed, V.crew_moved = st->crew_moved, V.ghost_shown = st->ghost_shown;
-  V.machines_running = st->machines_running, V.focus_shown = st->focus_shown;
+  V.machines_running = st->machines_running, V.focus_shown = st->focus_shown, V.belt_empty = st->belt_empty;
   V.sounds = bw_sound_count(), V.sound_kinds = bw_sound_kinds();
 }
 
