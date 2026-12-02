@@ -36,10 +36,24 @@ function post(tool, args, session, timeoutMs) {
 
 export class RomdevError extends Error {}
 
+// Feedback for whoever runs a gate: every call is counted and the count printed when the run ends (romdev calls: N),
+// and romdev's floodWarning (a session looping small calls instead of ranges or the policy op) is printed once, on stderr.
+let calls = 0, warned = false;
+export const romdevCalls = () => calls;
+process.on("exit", () => { if (calls) process.stderr.write(`romdev calls: ${calls}\n`); });
+function flood(body) {
+  if (warned || !body || typeof body !== "object") return;
+  let w = body.floodWarning;
+  if (!w && Array.isArray(body.content)) { const t = body.content.find((c) => c.type === "text" && /^note: this session made/.test(c.text)); w = t && t.text; }
+  if (w) { warned = true; process.stderr.write(`romdev: ${w}\n`); }
+}
+
 export async function call(tool, args, session, { timeoutMs = 600000 } = {}) {
+  calls++;
   const r = await post(tool, args, session, timeoutMs);
   let body = r.data;
   try { body = JSON.parse(r.data); } catch { /* text */ }
+  flood(body);
   if (body && Array.isArray(body.content)) {
     const t = body.content.find((c) => c.type === 'text');
     if (body.isError) throw new RomdevError(`romdev ${tool} ${JSON.stringify(args).slice(0, 200)}: ${t ? t.text : JSON.stringify(body)}`);

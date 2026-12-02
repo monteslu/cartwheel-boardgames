@@ -20,10 +20,10 @@
 // player who cannot read the line would. It fouls on most shots against discs it cannot hit straight on.
 //
 //   node tests/crokinole-newcomer.mjs [--gpu gl|webgpu|both] [--seed N] [--no-control] [--max-frames N]
-import { request as httpRequest } from 'node:http';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { call as rcall } from './lib/romdev.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -35,34 +35,9 @@ const MAX_FOUL_SHARE = 0.34;
 const OUT = join(ROOT, 'out/gate/crokinole-newcomer');
 mkdirSync(OUT, { recursive: true });
 const CART = join(resolve(ROOT, process.env.BG_CART_DIR || 'build/cart-wgpu/carts'), 'crokinole.wasc');
-const ROMDEV = new URL(process.env.ROMDEV_URL || 'http://127.0.0.1:7331');
 
-function call(tool, args, session, timeoutMs = 900000) {
-  const body = JSON.stringify(args || {});
-  return new Promise((res, rej) => {
-    const req = httpRequest({ host: ROMDEV.hostname, port: +ROMDEV.port || 80, path: `/tool/${tool}`, method: 'POST', agent: false,
-      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), 'x-romdev-session': session } }, (r) => {
-      let data = '';
-      r.setEncoding('utf8');
-      r.on('data', (c) => { data += c; });
-      r.on('end', () => {
-        let b = data;
-        try { b = JSON.parse(data); } catch { /* text */ }
-        if (b && Array.isArray(b.content)) {
-          const t = b.content.find((c) => c.type === 'text');
-          if (b.isError) return rej(new Error(`romdev ${tool}: ${t ? t.text : data}`));
-          try { return res(JSON.parse(t.text)); } catch { return res(t ? t.text : b); }
-        }
-        if (r.statusCode !== 200 || (b && (b.isError || b.error))) return rej(new Error(`romdev ${tool}: http ${r.statusCode} ${data.slice(0, 500)}`));
-        res(b);
-      });
-    });
-    const timer = setTimeout(() => req.destroy(new Error(`romdev ${tool}: no reply in ${timeoutMs} ms`)), timeoutMs);
-    req.on('error', (e) => { clearTimeout(timer); rej(e); });
-    req.on('close', () => clearTimeout(timer));
-    req.end(body);
-  });
-}
+/* the shared client (tests/lib/romdev.mjs): it counts the calls and prints romdev's flood warning */
+const call = (tool, args, session, timeoutMs = 900000) => rcall(tool, args, session, { timeoutMs });
 
 function rng(seed) {
   let a = seed >>> 0;

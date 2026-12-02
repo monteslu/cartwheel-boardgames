@@ -17,6 +17,7 @@
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
+import { call as rcall } from './lib/romdev.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -24,7 +25,6 @@ const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] :
 const CART = resolve(opt('--cart', join(ROOT, 'build/cart-wgpu/carts/facet.wasc')));
 const GPUS = opt('--gpu', 'both') === 'both' ? ['gl', 'webgpu'] : [opt('--gpu', 'webgpu')];
 const FRAMES_MAX = +opt('--frames-max', 60000);
-const PORT = process.env.ROMDEV_PORT || 7331;
 if (!existsSync(CART)) { console.error(`FAIL no cart ${CART} (scripts/build.sh facet)`); process.exit(1); }
 
 const TG = { BANK: 0, CARD: 6, DECK: 18, RES: 21, HAND: 24, PATRON: 30, OK: 40, ALT: 41 };
@@ -32,14 +32,8 @@ const FIELDS = ['facet.flow', 'facet.seat', 'facet.turns', 'facet.over', 'facet.
   'facet.npick', 'facet.ok_on', 'facet.alt_on', 'facet.active_n', 'facet.active', 'facet.active_xy', 'facet.afford', 'facet.points', 'facet.moves', 'facet.players',
   'facet.bank_rules', 'facet.glow_mismatch'];
 
-async function call(session, tool, args) {
-  const r = await fetch(`http://127.0.0.1:${PORT}/tool/${tool}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-romdev-session': session }, body: JSON.stringify(args) });
-  const t = await r.text();
-  let j;
-  try { j = JSON.parse(t); } catch { throw new Error(`romdev ${tool}: ${t.slice(0, 300)}`); }
-  if (!r.ok || j.error) throw new Error(`romdev ${tool}: ${t.slice(0, 300)}`);
-  return j;
-}
+/* the shared client (tests/lib/romdev.mjs): it counts the calls and prints romdev's flood warning */
+const call = (session, tool, args) => rcall(tool, args, session);
 
 /* the cursor's hop (cartwheel/cursor.h defaults): of the targets ahead the way held, the lowest along + 2.2 x side */
 function hop(pts, from, dx, dy) {
