@@ -14,10 +14,13 @@
 // Both GPUs must end in the same state hash at the same frame. CONTROLS that must fail: the same replay with
 // CW_TEST_SET_UNRECORDED=1 (the computers' presses left out of the recording) and with CW_TEST_POINTER_UNRECORDED=1
 // (the pointer left out), and with no seats switch the title stays put.
+// In ranges (tests/lib/look.mjs): a press, a tap or a run of them is one romdev request with its look, and a wait for
+// the person's turn or the replay's end is one input({op:'policy'}) looking every 30 frames, as the old loop did.
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { openCart, gpusArg, ROOT } from './lib/romdev.mjs';
+import { looker } from './lib/look.mjs';
 
 const argv = process.argv.slice(2);
 if (!process.env.CW_GPU_SUITE_INNER) {
@@ -30,29 +33,22 @@ const OUT = resolve(ROOT, outIdx >= 0 ? argv[outIdx + 1] : 'out/ashlar');
 mkdirSync(OUT, { recursive: true });
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; };
-const tap = (frame, button, len = 3) => ({ frame, buttons: [button], until: frame + len });
 const PICK = 3, ACT = 4; // rules.h AS_PH_*
 
 async function titlePages(gpu) {
   const h = await openCart('ashlar', { gpu, seed: 1, tag: `${gpu}-title` });
-  const sh = async () => { const s = await h.state(); return { screen: s['shell.screen'], page: s['shell.page'] }; };
+  const d = await looker(h, ['shell.'], { strip: 'shell.' });
   try {
-    await h.step(40);
-    let t = await sh();
+    let t = await d.step(40);
     check(t.screen === 1, `${gpu}: the title shows with no test switch (screen ${t.screen})`);
-    const a0 = await h.now();
-    await h.timeline([tap(a0 + 5, 'down'), tap(a0 + 20, 'south')], a0 + 50);
-    t = await sh();
+    /* the old timelines: a press at +5 and +20, to +50 (one request) */
+    t = await d.presses([['down', 15, 5], ['south', 30, 0]]);
     check(t.screen === 6 && t.page === 0, `${gpu}: How to play opens its page (screen ${t.screen}, page ${t.page})`);
     await h.shot(join(OUT, `${gpu}-0-how-to-play.png`));
-    const a1 = await h.now();
-    await h.timeline([tap(a1 + 5, 'east'), tap(a1 + 25, 'down'), tap(a1 + 40, 'south')], a1 + 70);
-    t = await sh();
+    t = await d.presses([['east', 20, 5], ['down', 15, 0], ['south', 30, 0]]);
     check(t.screen === 6 && t.page === 1, `${gpu}: Credits opens its page (screen ${t.screen}, page ${t.page})`);
     await h.shot(join(OUT, `${gpu}-0-credits.png`));
-    const a2 = await h.now();
-    await h.timeline([tap(a2 + 5, 'east')], a2 + 30);
-    t = await sh();
+    t = await d.press('east', 25, 5);
     check(t.screen === 1, `${gpu}: back returns to the title (screen ${t.screen})`);
   } finally {
     await h.close();
@@ -61,33 +57,24 @@ async function titlePages(gpu) {
 
 async function play(gpu, { control = '' } = {}) {
   const h = await openCart('ashlar', { gpu, seed: 1, tag: `${gpu}${control ? `-${control}` : ''}` });
-  const st = async () => { const s = await h.state(); const o = {}; for (const [k, v] of Object.entries(s)) if (k.startsWith('as.')) o[k.slice(3)] = v; return o; };
   const shot = async (name) => { if (!control) await h.shot(join(OUT, `${gpu}-${name}.png`)); };
-  const untilMine = async (limit = 6000) => {
-    let s = await st();
-    for (let n = 0; s.turn !== 0 && s.winner < 0 && n < limit; n += 30) { await h.step(30); s = await st(); }
-    return s;
-  };
+  let d;
+  const st = () => d.s;
+  const untilMine = (limit = 6000) => d.until('(s) => s.turn === 0 || s.winner >= 0', { every: 30, limit });
   const k = (h.loaded.fbWidth || 1280) / 1280;
-  const pt = async (i, frames = 12) => {
-    const px = (await st()).tpx;
-    const x = Math.round(px[2 * i] * k), y = Math.round(px[2 * i + 1] * k);
-    await call('input', { op: 'pointer', x, y, left: true }, h.session);
-    await h.step(2);
-    await call('input', { op: 'pointer', x, y, left: false }, h.session);
-    await h.step(frames);
-  };
-  const press = async (button, after = 20) => { const at = await h.now(); await h.timeline([tap(at + 3, button)], at + 3 + after); return st(); };
+  const pt = (i, frames = 12) => { const px = st().tpx; return d.tap(Math.round(px[2 * i] * k), Math.round(px[2 * i + 1] * k), frames); };
+  const press = (button, after = 20) => d.press(button, after, 3);
   try {
     const sw = { set: ' CW_TEST_SET_UNRECORDED=1', pointer: ' CW_TEST_POINTER_UNRECORDED=1' }[control] ?? '';
     await h.command(control === 'nostart' ? 'env ASHLAR_SEED=3' : `env ASHLAR_SEATS=p,c1,c1 ASHLAR_SEED=3${sw}`);
-    await h.step(90);
+    d = await looker(h, ['as.', 'shell.'], { strip: 'as.' });
+    await d.step(90);
     if (control === 'nostart') {
-      const t = (await h.state())['shell.screen'];
+      const t = d.F['shell.screen'];
       check(t === 1, `CONTROL ${gpu}: with no seats switch the title stays (screen ${t}): caught`);
       return null;
     }
-    let s = await st();
+    let s = st();
     if (!control) {
       check(s.help === 1 && s.turn === 0, `${gpu}: the match opens on the how-to-play card, the person to pick (help ${s.help}, turn ${s.turn})`);
       await shot('1-help');
@@ -112,16 +99,13 @@ async function play(gpu, { control = '' } = {}) {
     await shot('4-played');
     s = await untilMine();
     check(s.turn === 0 && s.cpu_moves >= 4 && s.pick === 1, `${gpu}: the computers pick in turn through the pad's actions (cpu moves ${s.cpu_moves}, pick ${s.pick + 1})`);
-    await h.step(60);
+    s = await d.step(60);
     await shot('5-passed');
     /* the pointer: a tap on another card moves the cursor, a second tap picks it, two taps on a lit plaque play it */
-    s = await st();
     const tc = s.tkind.findIndex((x, i) => i < TB && x > 0 && i !== s.target);
-    await pt(tc);
-    s = await st();
+    s = await pt(tc);
     check(s.target === tc && s.phase === PICK, `${gpu}: a tap on a card moves the cursor there (cursor ${s.target})`);
-    await pt(tc, 30);
-    s = await st();
+    s = await pt(tc, 30);
     if (!control || control === 'pointer') check(s.phase === ACT, `${gpu}: a second tap picks it (phase ${s.phase})`);
     const tpq = s.tkind.findIndex((x, i) => i >= TB && x > 0);
     const d1 = s.decisions, p1 = s.pointer_picks, hp = s.hand[0];
@@ -129,20 +113,19 @@ async function play(gpu, { control = '' } = {}) {
       if (s.target !== tpq) await pt(tpq);
       await pt(tpq, 40);
     }
-    s = await st();
+    s = st();
     if (!control || control === 'pointer') check(s.decisions >= d1 + 1 && s.pointer_picks === p1 + 1 && s.hand[0] === hp - 1, `${gpu}: taps on a plaque play the card (decisions ${d1} to ${s.decisions}: the computer next may have picked too; pointer picks ${p1} to ${s.pointer_picks}, hand ${hp} to ${s.hand[0]})`);
     await shot('6-pointer');
     s = await untilMine();
-    await h.step(30);
-    s = await st();
+    s = await d.step(30);
     const want = s.hash;
     const r = await h.command('replay', 8);
     check(r && r.state === s.hash >>> 0, `${gpu}${control ? ` (${control})` : ''}: replay starts from the recording (${r && r.bytes} bytes)`);
-    let rs = await st();
-    for (let n = 0; n < 60 && !rs.replay_done; n++) { await h.step(30); rs = await st(); }
+    /* the replay's end: a look now, then every 30 frames, 60 at most */
+    let rs = await d.until('(s) => !!s.replay_done', { every: 30, limit: 1800 });
     if (!control) check(rs.replay_done && rs.replay_match === 1 && rs.replay_hash_match === 1, `${gpu}: the replay reaches the same state and input hash (${rs.replay_match}, ${rs.replay_hash_match})`);
     else check(rs.replay_done && rs.replay_match === 0, `CONTROL ${gpu}: with ${control === 'set' ? "the computers' presses" : 'the pointer'} left out of the recording the replay differs (match ${rs.replay_match}): caught`);
-    return { hash: want >>> 0, frame: h.frame };
+    return { hash: want >>> 0, frame: d.F['cw.frame'] };
   } finally {
     await h.close();
   }
