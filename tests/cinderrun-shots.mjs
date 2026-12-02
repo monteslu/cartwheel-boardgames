@@ -10,6 +10,7 @@ import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openCart, ROOT } from './lib/romdev.mjs';
+import { stepTo } from './lib/ranges.mjs';
 
 const argv = process.argv.slice(2);
 if (!process.env.CW_GPU_SUITE_INNER) {
@@ -38,16 +39,14 @@ try {
   const ev = opt('--event', null);
   if (ev) {
     const after = opt('--after', '4,14,40').split(',').map(Number);
-    let base = (await h.state())[ev];
-    for (let n = 0; n < 3000; n++) {
-      await h.step(6);
-      const v = (await h.state())[ev];
-      if (v > base) break;
-    }
-    const f0 = h.frame;
+    const base = (await h.state())[ev];
+    /* one step that stops (on a 6-frame beat) once the field grows */
+    const r = await stepTo(h, 3000 * 6, { stopWhen: { field: ev, atLeast: base + 1, every: 6 } });
+    const f0 = h.frame + r.framesRun;
+    let frame = f0;
     for (const a of after) {
-      if (f0 + a > h.frame) await h.step(f0 + a - h.frame);
-      const file = join(OUT, `${tag}-event-${String(h.frame).padStart(5, '0')}.png`);
+      if (f0 + a > frame) { await h.step(f0 + a - frame); frame = f0 + a; }
+      const file = join(OUT, `${tag}-event-${String(frame).padStart(5, '0')}.png`);
       await h.shot(file);
       console.log(file);
     }

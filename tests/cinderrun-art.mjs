@@ -13,6 +13,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openCart, ROOT } from './lib/romdev.mjs';
+import { seq, stepTo, tapPlan, waitUntil } from './lib/ranges.mjs';
 
 if (!process.env.CW_GPU_SUITE_INNER) {
   const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/with-gpu-suite.mjs'), 'cinderrun-art', process.execPath, ...process.argv.slice(1)],
@@ -28,15 +29,14 @@ async function open(app, env) {
   const h = await openCart(app, { gpu, seed: null, tag: `art-${app}`, load: size });
   await h.command(`env ${env}`);
   const st = async () => { const s = await h.state(); const o = {}; for (const [k, v] of Object.entries(s)) if (k.startsWith('cr.')) o[k.slice(3)] = v; return o; };
-  /* step in short ranges until a field grows */
+  /* one step that stops (on a 6-frame beat) once a field grows */
   const until = async (field, limit = 30000) => {
     const base = (await st())[field];
-    for (let n = 0; n < limit; n += 6) { await h.step(6); if ((await st())[field] > base) return true; }
-    return false;
+    return !!(await stepTo(h, limit, { stopWhen: { field: `cr.${field}`, atLeast: base + 1, every: 6 } })).stopped;
   };
   return { h, st, until };
 }
-const shot = async (h, name) => { await h.shot(join(OUT, `${name}.png`)); console.log(`${name}: frame ${h.frame}`); };
+const shot = async (h, name) => { await h.shot(join(OUT, `${name}.png`)); console.log(`${name}: frame ${(await h.state())['cw.frame']}`); };
 
 { /* play-1: four crews mid-race */
   const { h } = await open('cinderrun_auto', 'CINDERRUN_SEATS=c1,c2,c0,c1 CINDERRUN_SEED=3');
@@ -45,15 +45,12 @@ const shot = async (h, name) => { await h.shot(join(OUT, `${name}.png`)); consol
   await h.close();
 }
 { /* play-2: a person (the third crew, after two CPUs have driven) choosing the way */
-  const { h, st } = await open('cinderrun', 'CINDERRUN_SEATS=c1,c2,p CINDERRUN_SEED=9 CINDERRUN_FAST=1 CINDERRUN_IDLE=0');
-  const tap = async (b) => { const at = await h.now(); await h.timeline([{ frame: at + 2, buttons: [b], until: at + 5 }], at + 12); };
+  const { h } = await open('cinderrun', 'CINDERRUN_SEATS=c1,c2,p CINDERRUN_SEED=9 CINDERRUN_FAST=1 CINDERRUN_IDLE=0');
   await h.step(90);
-  await tap('south'); /* the how-to card */
-  for (let n = 0; n < 6000; n += 20) { const s = await st(); if (!s.busy && s.turn === 2 && s.phase === 2) break; await h.step(20); }
-  await tap('south'); /* the die */
-  await tap('south'); /* the car */
-  await tap('right'); /* the way: off the suggestion */
-  await h.step(20);
+  await seq(h, tapPlan([[2, 'south']], 12)); /* the how-to card */
+  await waitUntil(h, { fields: ['cr.busy', 'cr.turn', 'cr.phase'], test: "(f) => !f['cr.busy'] && f['cr.turn'] === 2 && f['cr.phase'] === 2", every: 20, maxFrames: 6000 });
+  /* the die, the car, the way (off the suggestion) */
+  await seq(h, tapPlan([[2, 'south'], [14, 'south'], [26, 'right']], 56));
   await shot(h, 'play-2');
   await h.close();
 }
@@ -83,8 +80,9 @@ const shot = async (h, name) => { await h.shot(join(OUT, `${name}.png`)); consol
   await h.close();
 }
 { /* play-5: the results */
-  const { h, st } = await open('cinderrun_auto', 'CINDERRUN_SEATS=c2,c0 CINDERRUN_SEED=4');
-  for (let n = 0; n < 20000; n += 300) { await h.step(300); const s = await st(); if (s.over && !s.busy) break; }
+  const { h } = await open('cinderrun_auto', 'CINDERRUN_SEATS=c2,c0 CINDERRUN_SEED=4');
+  await h.step(300);
+  await waitUntil(h, { fields: ['cr.over', 'cr.busy'], test: "(f) => f['cr.over'] && !f['cr.busy']", every: 300, maxFrames: 20000 });
   await h.step(200);
   await shot(h, 'play-5');
   await h.close();
