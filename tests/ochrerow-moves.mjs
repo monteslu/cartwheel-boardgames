@@ -13,79 +13,77 @@
 // played through each input.
 // CONTROL that must fail: OCHREROW_TEST_HIDE=refine (the rules allow refining but the table never offers it): refine
 // is never played, by either input.
+// The driver runs inside romdev as a bot (tests/lib/bot.mjs: input({op:'policy'}), one request a stretch). The policy
+// op takes pads only (romdev 0.159.0), so the run stops for each pointer play, plays it here (one input sequence a tap,
+// its look in the same call) and goes on; a kind both inputs have played goes by the pad.
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { fieldNames, PAD_SRC, runLegs } from './lib/bot.mjs';
+import { looker } from './lib/seqlook.mjs';
 
 export const TG = { COMM: 0, ROW: 5, HAND: 11, GOOD: 35, REST: 39, OK: 40, ALT: 41, ALT2: 42 };
 export const MV = { gather: 1, refine: 2, swap: 3, take: 4, claim: 5, rest: 6, drop: 7 };
 /* the kinds this test counts: take split into the free card and a paid one; undo a put-back taken back */
 export const KINDS = ['gather', 'refine', 'swap', 'free', 'paid', 'claim', 'rest', 'drop', 'undo'];
-const tap = (frame, buttons, len = 3) => ({ frame, buttons, until: frame + len });
 
-export async function driver(h) {
-  const st = async () => {
-    const s = await h.state();
-    const o = {};
-    for (const [k, v] of Object.entries(s)) if (k.startsWith('or.')) o[k.slice(3)] = v;
-    o.list = o.active.slice(0, o.active_n);
-    return o;
-  };
-  const k = (h.loaded.fbWidth || 1280) / 1280; /* canvas units (1280 wide) to the cart's pixels */
-  const pressWay = async (buttons, frames = 8) => { const at = await h.now(); await h.timeline([tap(at + 2, buttons)], at + frames); };
-  const press = (button, frames = 8) => pressWay([button], frames);
-  const xy = (s, target) => { const i = s.list.indexOf(target); return i < 0 ? null : [s.active_xy[2 * i], s.active_xy[2 * i + 1]]; };
-  const tapAt = async (s, target, frames = 8) => {
-    const p = xy(s, target);
-    if (!p) return false;
-    const x = Math.round(p[0] * k), y = Math.round(p[1] * k);
-    await call('input', { op: 'pointer', x, y, left: true }, h.session);
-    await h.step(2);
-    await call('input', { op: 'pointer', x, y, left: false }, h.session);
-    await h.step(frames);
-    return true;
-  };
-  /* the pad: walk the cursor to a target with the direction buttons as a person reading the screen would: the way (of
-   * eight) pointing nearest the target first, the next nearest when that one does not move the cursor */
-  const WAYS = [['right'], ['right', 'down'], ['down'], ['left', 'down'], ['left'], ['left', 'up'], ['up'], ['right', 'up']];
-  const walk = async (target) => {
-    const seen = new Set();
-    for (let n = 0; n < 60; n++) {
-      const s = await st();
-      if (s.cursor === target) return true;
-      const to = xy(s, target), from = xy(s, s.cursor);
-      if (!to || !from) return false;
-      seen.add(s.cursor);
-      const ang = Math.atan2(to[1] - from[1], to[0] - from[0]);
-      const order = WAYS.map((w, i) => ({ w, d: Math.abs(((ang - (i * Math.PI) / 4 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) })).sort((p, q) => p.d - q.d);
-      let moved = false;
-      for (const { w, d } of order) {
-        if (d > Math.PI / 2 + 0.01) break;
-        await pressWay(w);
-        const now = (await st()).cursor;
-        if (now !== s.cursor) { moved = true; break; }
-      }
-      if (!moved) return false;
-    }
-    return (await st()).cursor === target;
-  };
-  /* choose a target: the pad walks there and accepts; the pointer taps it (and again, when the first tap only moved the cursor) */
-  const choose = async (via, target) => {
-    let s = await st();
-    if (via === 'pad') {
-      if (!(await walk(target))) return false;
-      await press('south', 6);
-      return true;
-    }
-    if (s.cursor !== target) {
-      if (!(await tapAt(s, target, 4))) return false;
-      s = await st();
-    }
-    return tapAt(s, target, 6);
-  };
-  return { st, press, choose, walk };
+/* THE DRIVER, as a bot (tests/lib/bot.mjs): generator functions that run inside romdev's sandbox (input({op:'policy'}),
+ * one request for a whole stretch) or here (a pointer play: the policy op takes pads only). F is the latest look;
+ * every action yields its input steps and gets the look after them. */
+let F = null;
+const st = () => {
+  const o = {};
+  for (const key in F) if (key.startsWith('or.')) o[key.slice(3)] = F[key];
+  o.list = o.active.slice(0, o.active_n);
+  return o;
+};
+function* act(steps) { F = yield { steps }; }
+function* pressWay(buttons, frames = 8) { yield* act(pressSteps(buttons, frames)); }
+function* press(button, frames = 8) { yield* pressWay([button], frames); }
+const xy = (s, target) => { const i = s.list.indexOf(target); return i < 0 ? null : [s.active_xy[2 * i], s.active_xy[2 * i + 1]]; };
+function* tapAt(s, target, frames = 8) {
+  const p = xy(s, target);
+  if (!p) return false;
+  yield* act(tapSteps(Math.round(p[0] * A.k), Math.round(p[1] * A.k), frames));
+  return true;
 }
+/* the pad: walk the cursor to a target with the direction buttons as a person reading the screen would: the way (of
+ * eight) pointing nearest the target first, the next nearest when that one does not move the cursor */
+const WAYS = [['right'], ['right', 'down'], ['down'], ['left', 'down'], ['left'], ['left', 'up'], ['up'], ['right', 'up']];
+function* walk(target) {
+  for (let n = 0; n < 60; n++) {
+    const s = st();
+    if (s.cursor === target) return true;
+    const to = xy(s, target), from = xy(s, s.cursor);
+    if (!to || !from) return false;
+    const ang = Math.atan2(to[1] - from[1], to[0] - from[0]);
+    const order = WAYS.map((w, i) => ({ w, d: Math.abs(((ang - (i * Math.PI) / 4 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) })).sort((p, q) => p.d - q.d);
+    let moved = false;
+    for (const { w, d } of order) {
+      if (d > Math.PI / 2 + 0.01) break;
+      yield* pressWay(w);
+      if (st().cursor !== s.cursor) { moved = true; break; }
+    }
+    if (!moved) return false;
+  }
+  return st().cursor === target;
+}
+/* choose a target: the pad walks there and accepts; the pointer taps it (and again, when the first tap only moved the cursor) */
+function* choose(via, target) {
+  let s = st();
+  if (via === 'pad') {
+    if (!(yield* walk(target))) return false;
+    yield* press('south', 6);
+    return true;
+  }
+  if (s.cursor !== target) {
+    if (!(yield* tapAt(s, target, 4))) return false;
+    s = st();
+  }
+  return yield* tapAt(s, target, 6);
+}
+function note(R, ok, msg) { R.checks.push([ok ? 1 : 0, msg]); return ok; }
 
 const sum = (a, seat) => a.goods.slice(seat * 4, seat * 4 + 4).reduce((x, y) => x + y, 0);
 const grade = (a, seat) => a.goods.slice(seat * 4, seat * 4 + 4).reduce((x, y, i) => x + y * (i + 1), 0);
@@ -121,9 +119,9 @@ export function offered(s) {
 }
 
 /* finish a choice that needs more steps (refine, swap, a paid take) the way a person would, through the same input */
-export async function finish(d, via, check, dec0) {
+function* finish(via, check, dec0) {
   for (let n = 0; n < 20; n++) {
-    const s = await d.st();
+    const s = st();
     if (s.ui_mode === 0 || s.decisions > dec0) return true; /* done (the next seat's choices are not ours) */
     let t = null;
     if (s.ui_mode === 1) { /* refine: raise the first cube offered, then Refine */
@@ -135,99 +133,169 @@ export async function finish(d, via, check, dec0) {
       t = s.list.includes(TG.OK) ? TG.OK : s.list.find((x) => x >= TG.GOOD && x < TG.REST);
     }
     if (t === null || t === undefined) return check(false, `no next step in mode ${s.ui_mode} (${s.list})`);
-    if (!(await d.choose(via, t))) return check(false, `${via} could not reach target ${t} in mode ${s.ui_mode}`);
+    if (!(yield* choose(via, t))) return check(false, `${via} could not reach target ${t} in mode ${s.ui_mode}`);
   }
   return check(false, 'a choice that never finished');
 }
 
-let failed = 0;
-const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; return ok; };
-
 /* the rarest first: a kind that comes up seldom is taken whenever it is offered */
 const PREFER = ['undo', 'drop', 'claim', 'rest', 'refine', 'swap', 'paid', 'free', 'gather'];
 
+/* one move of `want` through `via`, checked against the rules (false: stop) */
+function* playOne(R, want, via) {
+  const s = st(), seat = s.seat, before = s, used = R.used;
+  if (want === 'undo') {
+    if (via === 'pad') yield* press('east', 8);
+    else yield* act([{ pointer: { x: 20, y: 20, right: true }, frames: 2 }, { pointer: { x: 20, y: 20, right: false }, frames: 6 }]);
+    const after = st();
+    R.undoPending = false;
+    if (!note(R, effect('undo', before, after, seat), `${A.gpu}: undo by ${via} for seat ${seat}: a put-back taken back (cubes ${sum(before, seat)} to ${sum(after, seat)})`)) return false;
+    used[via].undo = (used[via].undo || 0) + 1;
+    return true;
+  }
+  const off = offered(s), targets = off[want];
+  if (!targets) { note(R, false, `${A.gpu}: nothing of kind ${want} offered`); return false; }
+  const target = want === 'paid' ? targets[targets.length > 1 ? 1 : 0] : targets[0];
+  if (!note(R, yield* choose(via, target), `${A.gpu}: ${via} chooses a ${want} target (${target})`)) return false;
+  if (!(yield* finish(via, (ok, m) => note(R, ok, `${A.gpu}: ${want}: ${m}`), before.decisions))) return false;
+  const after = st();
+  const fx = effect(want, before, after, seat);
+  const ok = after.decisions === before.decisions + 1 && after.last_via === (via === 'pad' ? 0 : 1) && fx;
+  if (!note(R, ok, `${A.gpu}: ${want} by ${via} for seat ${seat}: decisions ${before.decisions} to ${after.decisions}, rules ${fx ? 'changed as expected' : 'NOT changed as expected'}`)) return false;
+  const fresh = !used[via][want];
+  used[via][want] = (used[via][want] || 0) + 1;
+  if (want === 'drop' && after.phase === 1 && after.seat === seat) R.undoPending = true;
+  if (fresh && !A.control && R.shots < 24) { R.shots++; yield { shot: `${A.gpu}-${String(R.shots).padStart(2, '0')}-${want}-${via}` }; if (A.policy) yield* act([{ frames: 1 }]); } /* (the policy op takes a shot with the next step: one frame, so a leg that ends here keeps it) */
+  return true;
+}
+const allUsed = (R) => KINDS.every((n) => R.used.pad[n] && R.used.pointer[n]);
+
+/* THE MOVES BOT (A.bot 'moves'): state in R (JSON); a pointer play stops the policy leg (R.pending), A.once plays it */
+function* movesMain(R) {
+  if (A.once) {
+    const p = R.pending; R.pending = null;
+    if (!(yield* playOne(R, p.want, 'pointer')) || allUsed(R)) R.done = true;
+    return;
+  }
+  const used = R.used;
+  for (; R.iter < A.maxDecisions; R.iter++) {
+    const s = st();
+    if (s.over || s.flow !== 1) break;
+    const seat = s.seat, off = offered(s);
+    for (const n of Object.keys(off)) R.offeredN[n] = (R.offeredN[n] || 0) + 1;
+    const lacks = (n) => !used.pad[n] || !used.pointer[n];
+    let want;
+    if (s.phase === 1) want = R.undoPending && lacks('undo') ? 'undo' : 'drop';
+    else {
+      want = PREFER.find((n) => n !== 'drop' && n !== 'undo' && off[n] && lacks(n));
+      /* to see a put-back, fill the chest past ten with a gather */
+      const chest = sum(s, seat);
+      if ((lacks('drop') || lacks('undo')) && chest >= 8 && off.gather && !(want === 'claim')) want = 'gather';
+      if (!want) want = off.claim ? 'claim' : off.refine ? 'refine' : off.swap ? 'swap' : off.rest && s.hands[seat] < 2 ? 'rest' : off.gather ? 'gather' : off.free ? 'free' : Object.keys(off)[0];
+    }
+    /* a kind both inputs have played goes by the pad (the pointer's own plays are the ones it still lacks) */
+    const via = !used.pad[want] ? 'pad' : !used.pointer[want] ? 'pointer' : 'pad';
+    if (via === 'pointer' && A.policy) { R.pending = { want }; R.iter++; return; }
+    if (!(yield* playOne(R, want, via))) { R.done = true; return; }
+    if (want !== 'undo' && allUsed(R)) break;
+  }
+  R.done = true;
+}
+
+/* THE NEWCOMER (A.bot 'newcomer', tests/ochrerow-newcomer.mjs): seat 0 on one pad against an Easy trader */
+function* newcomerMain(R) {
+  const used = {};
+  yield* act([{ frames: 90 }]);
+  R.flow0 = st().flow;
+  yield* press('south', 20);
+  R.flow1 = st().flow;
+  let decisions = 0, shot = 0, s;
+  R.reached = 0;
+  for (let iter = 0; iter < 900; iter++) {
+    s = st();
+    if (s.over || s.flow === 2) break;
+    if (s.seat !== 0) { yield* act([{ frames: 30 }]); continue; } /* the Easy trader's turn */
+    const off = offered(s);
+    if (!Object.keys(off).length) { yield* act([{ frames: 4 }]); continue; }
+    let want;
+    if (s.phase === 1) want = 'drop';
+    else if (off.claim) want = 'claim';
+    else {
+      want = ['rest', 'refine', 'swap', 'paid', 'free', 'gather'].find((n) => off[n] && !used[n]);
+      if (!used.drop && sum(s, 0) >= 8 && off.gather) want = 'gather';
+      if (!want) want = off.refine ? 'refine' : off.swap ? 'swap' : off.rest && s.hands[0] < 2 ? 'rest' : off.gather ? 'gather' : off.free ? 'free' : Object.keys(off)[0];
+    }
+    const target = want === 'paid' ? off.paid[0] : off[want][0];
+    const before = s;
+    /* (every reach and every move is judged; a miss is reported, the rest counted) */
+    if (!(yield* choose('pad', target))) { note(R, false, `${A.gpu}: the pad reaches a lit ${want} target (${target})`); break; }
+    R.reached++;
+    if (!(yield* finish('pad', (ok, m) => note(R, ok, `${A.gpu}: ${want}: ${m}`), before.decisions))) break;
+    const after = st();
+    if (!(after.decisions > before.decisions && effect(want, before, after, 0))) { note(R, false, `${A.gpu}: ${want}: the rules changed as expected (decisions ${before.decisions} to ${after.decisions})`); break; }
+    used[want] = (used[want] || 0) + 1;
+    decisions++;
+    if (decisions % 25 === 0 && shot < 4) { yield { shot: `${A.gpu}-mid-${++shot}` }; yield* act([{ frames: 1 }]); }
+  }
+  for (let i = 0; i < 40 && !st().finished; i++) yield* act([{ frames: 60 }]);
+  R.used = used; R.decisions = decisions;
+}
+
+function* main(A0, f, R) {
+  F = f;
+  if (A.bot === 'moves') { yield* movesMain(R); return; }
+  yield* newcomerMain(R);
+}
+
+/* the bot's source: the constants, the rules helpers and the driver above, for romdev's sandbox */
+export const BOT_SRC = [
+  `const TG = ${JSON.stringify(TG)}, MV = ${JSON.stringify(MV)}, KINDS = ${JSON.stringify(KINDS)}, PREFER = ${JSON.stringify(PREFER)};`,
+  PAD_SRC,
+  `let F = null; const st = ${st}; ${act} ${pressWay} ${press} const xy = ${xy}; ${tapAt} const WAYS = ${JSON.stringify(WAYS)}; ${walk} ${choose} ${note}`,
+  `const sum = ${sum}; const grade = ${grade};`, effect, offered, finish,
+  playOne, `const allUsed = ${allUsed};`, movesMain, newcomerMain, main,
+].join('\n');
+export const orFields = (h) => fieldNames(h, 'or.');
+export const kOf = (h) => (h.loaded.fbWidth || 1280) / 1280;
+
+let failed = 0;
+const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; return ok; };
+
 async function drive(gpu, OUT, { control = false, maxDecisions = 220 } = {}) {
   const h = await openCart('ochrerow', { gpu, seed: 1, tag: `${gpu}-moves${control ? '-control' : ''}` });
-  const d = await driver(h);
-  const used = { pad: {}, pointer: {} };
-  const offeredN = {};
-  let shots = 0;
   try {
     await h.command(`env OCHREROW_SEATS=h,h OCHREROW_SEED=5${control ? ' OCHREROW_TEST_HIDE=refine' : ''}`);
-    await h.step(90);
-    let s = await d.st();
-    if (s.flow === 0) { await d.press('south', 20); s = await d.st(); }
+    const fields = await orFields(h);
+    /* each step below is one input sequence with its look (tests/lib/seqlook.mjs) */
+    const L = looker(h, [...fields, 'bk.tip_focus', 'bk.tip_pointer', 'bk.tip_shown'], 'or.');
+    let s = await L.run([{ frames: 90 }]);
+    if (s.flow === 0) s = await L.run([{ frames: 2 }, { ports: [{ south: true }], frames: 3 }, { frames: 15 }]);
     check(s.flow === 1 && s.in_match === 1, `${gpu}: the match is open, the card closed (flow ${s.flow}, in match ${s.in_match}, players ${s.players})`);
     if (!control) {
       /* the tooltip follows the pointer at rest: on an empty corner nothing (the control: the pad cursor's box would show if
        * the pointer were ignored), on a thing of the table its words, at once */
-      const k = (h.loaded.fbWidth || 1280) / 1280;
-      const rest = async (x, y) => { await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: false }, h.session); await h.step(6); };
-      await rest(1279, 1);
-      let t = await d.st();
-      const tf = async () => { const x = await h.state(); return [x['bk.tip_focus'], x['bk.tip_pointer'], x['bk.tip_shown']]; };
-      let [f0] = await tf();
+      const k = kOf(h);
+      const rest = (x, y) => L.run([{ pointer: { x: Math.round(x * k), y: Math.round(y * k), left: false }, frames: 6 }]);
+      const t = await rest(1279, 1);
+      const list = t.active.slice(0, t.active_n);
+      const f0 = t['bk.tip_focus'], shown0 = t['bk.tip_shown'];
       check(f0 === -1, `CONTROL ${gpu}: the pointer resting on an empty corner shows no tooltip (focus ${f0}): caught`);
-      const i = t.list.findIndex((x) => x !== t.cursor);
-      const [, , shown0] = await tf();
-      await rest(t.active_xy[2 * i], t.active_xy[2 * i + 1]);
-      const [f1, p1, shown1] = await tf();
-      check(f1 >= 0 && p1 === 1 && shown1 > shown0, `${gpu}: the pointer resting on target ${t.list[i]} shows its tooltip (focus ${f1}, by the pointer ${p1}, shown frames ${shown0} to ${shown1})`);
+      const i = list.findIndex((x) => x !== t.cursor);
+      const u = await rest(t.active_xy[2 * i], t.active_xy[2 * i + 1]);
+      const [f1, p1, shown1] = [u['bk.tip_focus'], u['bk.tip_pointer'], u['bk.tip_shown']];
+      check(f1 >= 0 && p1 === 1 && shown1 > shown0, `${gpu}: the pointer resting on target ${list[i]} shows its tooltip (focus ${f1}, by the pointer ${p1}, shown frames ${shown0} to ${shown1})`);
       await rest(1279, 1);
     }
-    let undoPending = false;
-    for (let iter = 0; iter < maxDecisions; iter++) {
-      s = await d.st();
-      if (s.over || s.flow !== 1) break;
-      const seat = s.seat, off = offered(s);
-      for (const n of Object.keys(off)) offeredN[n] = (offeredN[n] || 0) + 1;
-      const lacks = (n) => !used.pad[n] || !used.pointer[n];
-      let want;
-      if (s.phase === 1) want = undoPending && lacks('undo') ? 'undo' : 'drop';
-      else {
-        want = PREFER.find((n) => n !== 'drop' && n !== 'undo' && off[n] && lacks(n));
-        /* to see a put-back, fill the chest past ten with a gather */
-        const chest = sum(s, seat);
-        if ((lacks('drop') || lacks('undo')) && chest >= 8 && off.gather && !(want === 'claim')) want = 'gather';
-        if (!want) want = off.claim ? 'claim' : off.refine ? 'refine' : off.swap ? 'swap' : off.rest && s.hands[seat] < 2 ? 'rest' : off.gather ? 'gather' : off.free ? 'free' : Object.keys(off)[0];
-      }
-      const via = !used.pad[want] ? 'pad' : !used.pointer[want] ? 'pointer' : iter % 2 ? 'pad' : 'pointer';
-      const before = s;
-      if (want === 'undo') {
-        if (via === 'pad') await d.press('east', 8);
-        else {
-          await call('input', { op: 'pointer', x: 20, y: 20, right: true }, h.session);
-          await h.step(2);
-          await call('input', { op: 'pointer', x: 20, y: 20, right: false }, h.session);
-          await h.step(6);
-        }
-        const after = await d.st();
-        undoPending = false;
-        if (!check(effect('undo', before, after, seat), `${gpu}: undo by ${via} for seat ${seat}: a put-back taken back (cubes ${sum(before, seat)} to ${sum(after, seat)})`)) break;
-        used[via].undo = (used[via].undo || 0) + 1;
-        continue;
-      }
-      const targets = off[want];
-      if (!targets) { check(false, `${gpu}: nothing of kind ${want} offered`); break; }
-      const target = want === 'paid' ? targets[targets.length > 1 ? 1 : 0] : targets[0];
-      if (!check(await d.choose(via, target), `${gpu}: ${via} chooses a ${want} target (${target})`)) break;
-      if (!(await finish(d, via, (ok, m) => check(ok, `${gpu}: ${want}: ${m}`), before.decisions))) break;
-      const after = await d.st();
-      const fx = effect(want, before, after, seat);
-      const ok = after.decisions === before.decisions + 1 && after.last_via === (via === 'pad' ? 0 : 1) && fx;
-      if (!check(ok, `${gpu}: ${want} by ${via} for seat ${seat}: decisions ${before.decisions} to ${after.decisions}, rules ${fx ? 'changed as expected' : 'NOT changed as expected'}`)) break;
-      const fresh = !used[via][want];
-      used[via][want] = (used[via][want] || 0) + 1;
-      if (want === 'drop' && after.phase === 1 && after.seat === seat) undoPending = true;
-      if (fresh && !control && shots < 24) { shots++; await h.shot(join(OUT, `${gpu}-${String(shots).padStart(2, '0')}-${want}-${via}.png`)); }
-      if (KINDS.every((n) => used.pad[n] && used.pointer[n])) break;
-    }
+    const R0 = { used: { pad: {}, pointer: {} }, offeredN: {}, undoPending: false, shots: 0, iter: 0, checks: [], pending: null };
+    const { R, calls } = await runLegs(h, { src: BOT_SRC, args: { bot: 'moves', gpu, control, maxDecisions, k: kOf(h) }, fields, R: R0, shotDir: control ? null : OUT });
+    for (const [ok, msg] of R.checks) check(ok, msg);
+    const used = R.used, offeredN = R.offeredN;
     const missing = [];
     for (const n of KINDS) for (const via of ['pad', 'pointer']) if (!used[via][n]) missing.push(`${n} by ${via}`);
     if (control) check(!used.pad.refine && !used.pointer.refine && !offeredN.refine && (used.pad.gather || 0) + (used.pointer.gather || 0) > 0,
       `CONTROL ${gpu}: with refine left off the table it is never played (pad ${used.pad.refine || 0}, pointer ${used.pointer.refine || 0}, offered ${offeredN.refine || 0}): caught`);
     else check(missing.length === 0, `${gpu}: every move kind played through the pad and the pointer${missing.length ? ` (missing: ${missing.join(', ')})` : ''}`);
-    console.log(`${gpu}${control ? ' control' : ''}: pad ${KINDS.map((n) => `${n} ${used.pad[n] || 0}`).join(', ')}; pointer ${KINDS.map((n) => `${n} ${used.pointer[n] || 0}`).join(', ')}`);
+    console.log(`${gpu}${control ? ' control' : ''}: pad ${KINDS.map((n) => `${n} ${used.pad[n] || 0}`).join(', ')}; pointer ${KINDS.map((n) => `${n} ${used.pointer[n] || 0}`).join(', ')} (${calls} bot requests)`);
   } finally {
     await h.close();
   }
