@@ -22,6 +22,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gpusArg, openCart, ROOT } from './lib/romdev.mjs';
+import { looker } from './lib/look.mjs';
 import { readImage, writePng } from '../deps/cartwheel-engine/tools/lib/png.mjs';
 
 if (!process.env.CW_GPU_SUITE_INNER && !process.argv.includes('--measure')) {
@@ -93,15 +94,14 @@ async function capture(app, gpu, frame, tag, env = '', untilPrompt = false) {
   const file = join(OUT, `${gpu}-${tag}.png`);
   try {
     if (env) await h.command(`env ${env}`);
-    await h.step(frame - h.frame);
+    /* the frames to ${frame} in one request with the fields read at its end (tests/lib/look.mjs), then the prompt's wait as
+     * one input({op:'policy'}) looking now and every 10 frames, 30 at most */
+    const d = await looker(h, ['game.look_px', 'game.players', 'game.round']);
+    await d.step(frame - h.frame);
     const PROMPT = ROWS.indexOf('prompt') * 4;
-    for (let k = 0; untilPrompt && k < 30; k++) {
-      const look = (await h.state())['game.look_px'] || [];
-      if (look[PROMPT] >= 0) break;
-      await h.step(10);
-    }
+    if (untilPrompt) await d.until(`(s, F) => (F['game.look_px'] || [])[${PROMPT}] >= 0`, { every: 10, limit: 300 });
     await h.shot(file);
-    const st = await h.state();
+    const st = d.F;
     const c = { file, look: st['game.look_px'] || [], players: st['game.players'], round: st['game.round'] };
     writeFileSync(file.replace(/\.png$/, '.json'), JSON.stringify(c));
     return { ...c, im: readImage(file) };
