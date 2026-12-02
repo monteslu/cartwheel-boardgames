@@ -14,10 +14,14 @@
 //   - the pointer: a tap on the wind, a tap on the ship, a tap on the square.
 // After each move the count of that kind (game.person_kinds) must have gone up by one and no other.
 // CONTROL that must fail: a sail checked as a sinking; the sinking count does not move, so the check must report it.
+// In ranges: the pad's walk to a pick (a press and a look each) is one policy bot inside romdev (tests/lib/bot.mjs), a tap
+// one input sequence with its look, a wait one step with its look (tests/lib/look.mjs).
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { openCart, gpusArg, ROOT } from './lib/romdev.mjs';
+import { looker } from './lib/look.mjs';
+import { PAD_SRC, runBot } from './lib/bot.mjs';
 import { tipHover } from './lib/tiphover.mjs';
 
 const argv = process.argv.slice(2);
@@ -31,7 +35,6 @@ const OUT = resolve(ROOT, outIdx >= 0 ? argv[outIdx + 1] : 'out/tramontane-moves
 mkdirSync(OUT, { recursive: true });
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; };
-const tap = (frame, button, len = 3) => ({ frame, buttons: [button], until: frame + len });
 
 const SAIL = 0, SINK = 1, HARBOUR = 2, PASS = 3;
 const KINDS = ['sail onto open water', 'sink an enemy ship', 'lead boat into the other harbour', 'give a wind away'];
@@ -46,61 +49,64 @@ const WANT = {
 };
 const drove = (before, after, k) => after.every((v, i) => v === before[i] + (i === k ? 1 : 0));
 
+/* the pad: the shoulder steps the cursor through the lit picks until it is on A.i (a look after each press, A.max presses
+ * at most), then choose (A.confirm): a policy bot inside romdev (tests/lib/bot.mjs), one request */
+const PAD_PICK = `${PAD_SRC}
+function* main(A, f, R) {
+  let F = f;
+  for (let n = 0; n < A.max && F['game.cursor'] !== A.i; n++) F = yield { steps: pressSteps('r', 12) };
+  R.ok = F['game.cursor'] === A.i;
+  if (R.ok && A.confirm) yield { steps: pressSteps('south', 20) };
+}`;
+
 async function run(gpu) {
   const h = await openCart('tramontane', { gpu, seed: 1, tag: `${gpu}-moves` });
-  const g = async () => { const s = await h.state(); const o = {}; for (const [k, v] of Object.entries(s)) if (k.startsWith('game.')) o[k.slice(5)] = v; return o; };
+  let d;
+  const g = () => d.s;
   const k = (h.loaded.fbWidth || 1280) / 1280;
-  const press = async (button, frames = 12) => { const at = await h.now(); await h.timeline([tap(at + 2, button)], at + frames); };
+  const padWalk = async (i, max, confirm) => {
+    const r = await runBot(h, { src: PAD_PICK, args: { i, max, confirm }, fields: d.names, maxFrames: (max + 1) * 20 });
+    d.F = r.fields;
+    return !!r.result.ok;
+  };
   const pick = async (how, i) => {
-    if (how === 'pad') {
-      let s = await g();
-      for (let n = 0; n < 40 && s.cursor !== i; n++) { await press('r'); s = await g(); }
-      if (s.cursor !== i) return false;
-      await press('south', 20);
-      return true;
-    }
-    const px = (await g()).pick_px;
-    const x = Math.round(px[2 * i] * k), y = Math.round(px[2 * i + 1] * k);
-    await call('input', { op: 'pointer', x, y, left: true }, h.session);
-    await h.step(2);
-    await call('input', { op: 'pointer', x, y, left: false }, h.session);
-    await h.step(20);
+    if (how === 'pad') return padWalk(i, 40, true);
+    const px = g().pick_px;
+    await d.tap(Math.round(px[2 * i] * k), Math.round(px[2 * i + 1] * k), 20);
     return true;
   };
   const find = (s, want) => s.pick_code.findIndex((c, i) => i < s.picks && c >= 0 && want(c));
   let s;
   try {
     await h.command('env TRAMONTANE_SEATS=p:p TRAMONTANE_SEED=2026');
-    await h.step(60);
-    s = await g();
+    d = await looker(h, ['game.'], { strip: 'game.' });
+    s = await d.step(60);
     check(s.phase === 1 && s.turn === 0, `${gpu}: a match of two people is in play, Crimson to move (phase ${s.phase}, turn ${s.turn})`);
     await h.command('setup moves'); /* the card closed, Crimson to choose */
-    await h.step(10);
+    await d.step(10);
     await tipHover(h, check, `${gpu}: the Cobalt panel`, 0.88, 0.09);
     const enter = async (how, kind) => {
       await h.command(`setup ${kind === PASS ? 'pass' : 'moves'}`);
-      await h.step(10);
-      s = await g();
+      s = await d.step(10);
       const before = [...s.person_kinds];
       const w = WANT[kind];
       const wi = find(s, (c) => c >= 100 && c < 200 && (w.wind < 0 || c === 100 + w.wind));
       if (wi < 0 || !(await pick(how, wi))) return { ok: false, before, after: before, why: `no lit wind for it (${s.pick_code.slice(0, s.picks)})` };
       if (kind !== PASS) {
-        s = await g();
+        s = g();
         const si = find(s, (c) => c === w.ship);
         if (s.phase !== 2 || si < 0 || !(await pick(how, si))) return { ok: false, before, after: before, why: `no lit ship for it (phase ${s.phase}, ${s.pick_code.slice(0, s.picks)})` };
-        s = await g();
+        s = g();
         const ti = find(s, (c) => c === w.target);
         if (s.phase !== 3 || ti < 0) return { ok: false, before, after: before, why: `no lit square for it (phase ${s.phase}, ${s.pick_code.slice(0, s.picks)})` };
         if (kind === SINK && how === 'pad') {
           /* the cursor on the red square, the ghost over the ship it would sink */
-          for (let n = 0; n < 10 && (await g()).cursor !== ti; n++) await press('r');
+          await padWalk(ti, 10, false);
           await h.shot(join(OUT, `${gpu}-sink-ghost.png`));
         }
         if (!(await pick(how, ti))) return { ok: false, before, after: before, why: 'the square could not be reached' };
       }
-      await h.step(40);
-      s = await g();
+      s = await d.step(40);
       return { ok: drove(before, s.person_kinds, kind), before, after: s.person_kinds, why: '' };
     };
     for (const how of ['pad', 'pointer'])
@@ -108,7 +114,7 @@ async function run(gpu) {
         const r = await enter(how, kind);
         check(r.ok, `${gpu} ${how}: ${KINDS[kind]} (kinds ${r.before} -> ${r.after}) ${r.why}`);
         if (kind === HARBOUR) {
-          s = await g();
+          s = g();
           check(s.result === 1 && s.end_reason === 2, `${gpu} ${how}: the harbour wins the game for Crimson (result ${s.result}, reason ${s.end_reason})`);
           await h.shot(join(OUT, `${gpu}-${how}-harbour.png`));
         }
