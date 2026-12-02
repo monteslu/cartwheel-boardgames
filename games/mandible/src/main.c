@@ -10,7 +10,8 @@
  *                     (the self-playing build, mandible_auto, starts "2,1" by itself)
  *   MANDIBLE_SEED=n      the match seed (default 2026)
  *   MANDIBLE_HELP=0      no how-to card when a match begins (pictures)
- * Debug state: game.* fields (turn, ply, result, phase, picks, wins, cpu_moves, stray, state_hash). */
+ *   MANDIBLE_REPEATS_FREE=1   the CPUs' evaluation before the repeat cost (a control: CPUs shuffle into an early draw)
+ * Debug state: game.* fields (turn, ply, result, phase, picks, wins, cpu_moves, stray, state_hash, tiles, rep_draws). */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -69,6 +70,8 @@ static struct {
   bool cam_set;
   bool fresh, started_by_env;
   int32_t ticks, phase, picks, turn, ply, result, cursor, state_hash, last_click;
+  int32_t tiles;     /* pieces on the table */
+  int32_t rep_draws; /* games that ended in a repetition draw */
   float frame_dt;
   int32_t start_seats, start_cpu[2];
   int32_t replaying, replay_done, replay_match, replay_hash_match, pointer_picks;
@@ -402,6 +405,8 @@ static void begin_match(int players) {
   }
   if (players < 2) cpu[1] = CW_SHELL_CPU_NORMAL; /* alone at the table: a CPU takes the dark pieces */
   match_start(&G.m, players < 2 ? 1 : 2, cpu, match_seed(), MANDIBLE_AUTO != 0);
+  const char *rf = cw_test_env("MANDIBLE_REPEATS_FREE");
+  sw_repeats_free = rf && rf[0] == '1';
   const char *hl = cw_test_env("MANDIBLE_HELP"); /* 0: no how-to card at the start (pictures) */
   if (hl && hl[0] == '0') G.m.help = 0;
   for (int i = 0; i < SW_PIECES; i++) G.shown[i] = rest_pos(&G.m.st, i);
@@ -636,7 +641,7 @@ static void fixed_update(void *user, double dt) {
       start_anim(&ev);
       say_move(&ev.before, ev.move, G.last_label, sizeof G.last_label);
     }
-    if (ev.game_over) G.banner_t = 0;
+    if (ev.game_over) G.banner_t = 0, G.rep_draws += sw_drawn_by_repetition(&G.m.st);
     if (ev.started) {
       for (int i = 0; i < SW_PIECES; i++) G.shown[i] = rest_pos(&G.m.st, i);
       G.last_label[0] = 0;
@@ -655,6 +660,8 @@ static void fixed_update(void *user, double dt) {
   G.turn = G.m.st.to_move;
   G.ply = G.m.st.ply;
   G.result = G.m.st.result;
+  G.tiles = 0;
+  for (int i = 0; i < SW_PIECES; i++) G.tiles += G.m.st.p[i].placed;
   G.phase = G.m.phase;
   G.cursor = G.m.cursor;
   G.state_hash = (int32_t)match_hash(&G.m);
@@ -1061,6 +1068,8 @@ static void init(void *user) {
   cw_debug_i32("game.turn", &G.turn);
   cw_debug_i32("game.ply", &G.ply);
   cw_debug_i32("game.result", &G.result);
+  cw_debug_i32("game.tiles", &G.tiles);
+  cw_debug_i32("game.rep_draws", &G.rep_draws);
   cw_debug_i32("game.phase", &G.phase);
   cw_debug_i32("game.picks", &G.picks);
   cw_debug_i32("game.cursor", &G.cursor);

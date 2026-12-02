@@ -404,10 +404,18 @@ static bool can_move_at_all(sw_state *s, int id) {
   return any;
 }
 
+bool sw_repeats_free = false;
+
 void sw_evaluate(const sw_state *cs, float score[2]) {
+  /* the side that just moved pays for bringing a position back (a placement never does) */
+  int mover = cs->to_move ^ 1;
+  float repeat = sw_repeats_free || cs->reps < 2 ? 0 : cs->reps >= 3 ? 2 * SW_REPEAT_COST : SW_REPEAT_COST;
   if (cs->result != SW_ONGOING) {
     float w = SW_WIN - (float)cs->ply;
-    if (cs->result == SW_DRAW) score[0] = score[1] = 0;
+    if (cs->result == SW_DRAW) {
+      score[0] = score[1] = 0;
+      if (sw_drawn_by_repetition(cs)) score[mover] -= repeat, score[mover ^ 1] += repeat;
+    }
     else if (cs->result == SW_WHITE_WINS) { score[0] = w; score[1] = -w; }
     else { score[0] = -w; score[1] = w; }
     return;
@@ -447,6 +455,7 @@ void sw_evaluate(const sw_state *cs, float score[2]) {
   }
   /* the side to move gets a small tempo bonus */
   v[s->to_move] += 1.5f;
+  v[mover] -= repeat;
   score[0] = v[0] - v[1];
   score[1] = v[1] - v[0];
 }
@@ -521,7 +530,9 @@ static void bk_evaluate_cb(const void *st, float score[BK_MAX_SEATS], void *u) {
 }
 static uint64_t bk_hash_cb(const void *st, void *u) {
   (void)u;
-  return ((const sw_state *)st)->key;
+  /* the repeat count is part of the value (sw_evaluate), so it keys the table too; a first visit keeps the plain key */
+  const sw_state *s = st;
+  return s->key ^ (s->reps > 1 ? (uint64_t)(s->reps - 1) * 0x9e3779b97f4a7c15ull : 0);
 }
 static float bk_priority_cb(const void *st, bk_move m, void *u) {
   (void)u;

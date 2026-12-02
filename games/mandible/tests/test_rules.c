@@ -1,5 +1,7 @@
 /* Mandible rules tests: perft, each movement rule with a control that must come out the other way, random
- * games with undo round trips, seeded CPU games, and the level ladder (argument: games per pair). */
+ * games with undo round trips, seeded CPU games, two Easy CPUs playing on past the opening (no early repetition draw), and the level ladder
+ * (argument: games per pair; "easy N": N Easy against Easy games one by one; MANDIBLE_REPEATS_FREE=1: the evaluation
+ * before the repeat cost). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -337,6 +339,104 @@ static int play(int lw, int lb, uint64_t seed, int *plies, uint64_t *final_key) 
   return s.result;
 }
 
+/* pieces on the table */
+static int tiles_down(const sw_state *s) {
+  int n = 0;
+  for (int i = 0; i < SW_PIECES; i++) n += s->p[i].placed;
+  return n;
+}
+
+/* one CPU game at levels lw / lb as play() does, stopping at max_ply (0: the end); reports the plies, the tiles down
+ * at the end, whether it ended in a repetition draw, and the tiles down at ply at_ply */
+static int play_to(int lw, int lb, uint64_t seed, int max_ply, int at_ply, int *plies, int *tiles, bool *rep, int *tiles_at) {
+  const bk_game *g = mandible_bk_game();
+  sw_state s;
+  sw_init(&s);
+  *tiles_at = -1;
+  while (!sw_terminal(&s) && (max_ply <= 0 || s.ply < max_ply)) {
+    if (s.ply == at_ply) *tiles_at = tiles_down(&s);
+    cw_search_options o;
+    mandible_level_options(s.to_move == 0 ? lw : lb, &o);
+    o.seed = seed * 0x9e3779b97f4a7c15ull ^ s.key;
+    cw_search *ss = cw_search_new(g, &o);
+    bk_move m = BK_MOVE_NONE;
+    if (!ss || !cw_search_run(ss, &s, &m)) m = BK_MOVE_NONE;
+    cw_search_free(ss);
+    if (m == BK_MOVE_NONE || !sw_is_legal(&s, m)) {
+      fails++;
+      fprintf(stderr, "FAIL illegal cpu move at ply %d\n", s.ply);
+      break;
+    }
+    sw_apply(&s, m);
+  }
+  if (*tiles_at < 0) *tiles_at = tiles_down(&s);
+  *plies = s.ply;
+  *tiles = tiles_down(&s);
+  *rep = sw_drawn_by_repetition(&s);
+  return s.result;
+}
+
+/* Easy against Easy over n seeded games: how many end in an early repetition draw (by ply 60; returned), and how
+ * many tiles are down (verbose: each game) */
+static int probe_easy(int n, bool verbose) {
+  int reps = 0, early = 0, tsum = 0, t30 = 0, psum = 0, res[4] = { 0 };
+  for (int g = 0; g < n; g++) {
+    int plies, tiles, ta;
+    bool rep;
+    int r = play_to(0, 0, 500 + (uint64_t)g, 0, 30, &plies, &tiles, &rep, &ta);
+    res[r]++;
+    reps += rep;
+    early += rep && plies <= 60;
+    tsum += tiles, t30 += ta, psum += plies;
+    if (verbose) printf("EASY game %d: result %d after %d plies, %d tiles down (%d at ply 30)%s\n", g, r, plies, tiles, ta, rep ? ", repetition draw" : "");
+  }
+  printf("EASY vs EASY%s over %d games: %d white, %d black, %d draws; %d repetition draws (%d by ply 60); avg %.1f plies, %.1f tiles at the end, %.1f at ply 30\n",
+         sw_repeats_free ? " (repeats free)" : "", n, res[1], res[2], res[3], reps, early, (double)psum / n, (double)tsum / n, (double)t30 / n);
+  return early;
+}
+
+/* the game's own CPU seats (match.c make_cpus, bk_cpu): match seed m, side seed m + side, each decision's search
+ * seeded from bk_seed_mix(side seed ^ side, the position's hash); levels lw / lb; returns the result, the plies and
+ * the tiles down at the end */
+static int play_as_game(uint64_t mseed, int lw, int lb, int *plies, int *tiles) {
+  const bk_game *g = mandible_bk_game();
+  sw_state s;
+  sw_init(&s);
+  while (!sw_terminal(&s)) {
+    int side = s.to_move;
+    cw_search_options o;
+    mandible_level_options(side == 0 ? lw : lb, &o);
+    o.seed = bk_seed_mix((mseed + (uint64_t)side) ^ (uint64_t)side, g->hash(&s, g->user));
+    cw_search *ss = cw_search_new(g, &o);
+    bk_move m = BK_MOVE_NONE;
+    if (!ss || !cw_search_run(ss, &s, &m) || !sw_is_legal(&s, m)) {
+      fails++;
+      fprintf(stderr, "FAIL the game's CPU found no legal move at ply %d\n", s.ply);
+      cw_search_free(ss);
+      break;
+    }
+    cw_search_free(ss);
+    sw_apply(&s, m);
+  }
+  *plies = s.ply;
+  *tiles = tiles_down(&s);
+  return sw_drawn_by_repetition(&s) ? 4 : s.result;
+}
+
+/* two Easy CPUs play on instead of shuffling into an early repetition draw (every level pays SW_REPEAT_COST for
+ * bringing a position back); CONTROL: the evaluation before the repeat cost draws early in many games */
+static void test_easy_progress(void) {
+  bool was = sw_repeats_free;
+  sw_repeats_free = false;
+  int early = probe_easy(40, false);
+  CHECK(early <= 1, "two Easy CPUs drew by repetition by ply 60 in %d of 40 games", early);
+  sw_repeats_free = true;
+  int ctl = probe_easy(40, false);
+  sw_repeats_free = was;
+  if (ctl >= 5) printf("CONTROL with repeats free two Easy CPUs draw by repetition by ply 60 in %d of 40 games: caught\n", ctl);
+  else { fails++; fprintf(stderr, "FAIL control: with repeats free only %d early repetition draws\n", ctl); }
+}
+
 /* a CPU game ends with a legal winner, and the same seed plays the same game */
 static void test_cpu_game(void) {
   int plies = 0, plies2 = 0;
@@ -388,6 +488,18 @@ static void test_controls(void) {
 }
 
 int main(int argc, char **argv) {
+  if (getenv("MANDIBLE_REPEATS_FREE")) sw_repeats_free = true; /* the evaluation before the repeat cost */
+  if (argc > 3 && strcmp(argv[1], "seeds") == 0) { /* Easy against Easy as the game seats them, match seeds a..b */
+    for (uint64_t sd = strtoull(argv[2], NULL, 10); sd <= strtoull(argv[3], NULL, 10); sd++) {
+      int plies, tiles, r = play_as_game(sd, 0, 0, &plies, &tiles);
+      printf("SEED %llu: %s after %d plies, %d tiles down\n", (unsigned long long)sd, r == 4 ? "repetition draw" : r == SW_DRAW ? "draw" : r == SW_WHITE_WINS ? "Ivory wins" : "Ebony wins", plies, tiles);
+    }
+    return fails ? 1 : 0;
+  }
+  if (argc > 2 && strcmp(argv[1], "easy") == 0) { /* the Easy against Easy games one by one */
+    probe_easy(atoi(argv[2]), true);
+    return fails ? 1 : 0;
+  }
   test_perft();
   test_gate();
   test_one_group();
@@ -399,6 +511,7 @@ int main(int argc, char **argv) {
   test_controls();
   test_random_games(200);
   test_cpu_game();
+  test_easy_progress();
   int lv = argc > 1 ? atoi(argv[1]) : 0;
   if (lv > 0) test_levels(lv);
   if (fails) {

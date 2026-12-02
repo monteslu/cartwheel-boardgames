@@ -116,6 +116,11 @@ void sw_pinned(const sw_state *s, uint8_t out[SW_PIECES]);
  * give the win/loss bands minus the plies played */
 #define SW_WIN 1.0e6f
 void sw_evaluate(const sw_state *s, float score[2]);
+/* what bringing a position back costs the side that moved into it (every level's CPU): a second time SW_REPEAT_COST,
+ * the third (the repetition draw) twice that, so CPUs play on instead of shuffling into an early draw */
+#define SW_REPEAT_COST 12.0f
+/* test switch: the evaluation before the repeat cost (a repetition draw worth 0 to both sides) */
+extern bool sw_repeats_free;
 /* move ordering for the search: higher first (moves toward the other Empress, moves that free your own) */
 float sw_priority(const sw_state *s, sw_move m);
 

@@ -51,6 +51,38 @@
     "note": "a CPU (Normal) on Ivory and a person on Ebony who never touches the pad (the how-to-play card still open): the CPU plays its opening under the card and the game waits for the person. Control: the person takes Ivory instead, the idle seat moves first, and nothing is played (ply 0)"
   },
   {
+    "name": "mandible-easy-progress",
+    "app": "mandible",
+    "frames": 2400,
+    "env": {
+      "MANDIBLE_SEATS": "0,0",
+      "MANDIBLE_SEED": "2023"
+    },
+    "controlEnv": {
+      "MANDIBLE_SEATS": "0,0",
+      "MANDIBLE_SEED": "2023",
+      "MANDIBLE_REPEATS_FREE": "1"
+    },
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "game.ply",
+      "game.tiles",
+      "game.result",
+      "game.games",
+      "game.rep_draws",
+      "game.cpu_moves",
+      "game.state_hash"
+    ],
+    "expect": {
+      "game.rep_draws": 0
+    },
+    "note": "two Easy CPUs (seed 2023) play on past the opening: no game ends in a repetition draw by frame 2400 (every level pays for bringing a position back). Control: the evaluation before the repeat cost (MANDIBLE_REPEATS_FREE=1), where the same two shuffle into a repetition draw after 16 plies with 4 tiles down (mandible_test_rules seeds 2023 2023 plays both headless)"
+  },
+  {
     "name": "mandible-newcomer",
     "app": "mandible",
     "frames": 1500,
@@ -140,5 +172,31 @@
     },
     "note": "the rules in words: each kind of piece, on the table and in a tray, says how it moves (sw_kind_rule, beside the movement code and its own step count), and the Empress hexes say all six surrounded loses. Control: the Weaver left without its move words must fail"
   },
-  {"name":"mandible-rules-hint","app":"mandible","frames":104,"env":{"MANDIBLE_SEATS":"p,c1"},"controlEnv":{"MANDIBLE_SEATS":"p,c1","BK_RULES_IGNORE_HINT":"1"},"input":"mandible-rules-hint.json","hosts":["native","romdev"],"webgpu":true,"fields":["bk.rules_from","bk.rules_opens"],"expect":{"bk.rules_from":1},"maxGt16":0.02,"note":"the how-to-play card grows out of the button hint that opens it (bk_rules.h): a person against a CPU, the rules hint's button pressed while the hint is on screen; the kit's field says the card opened from that glyph (bk.rules_from 1), the last frame is the card at rest. Control: BK_RULES_IGNORE_HINT=1 (the glyph never used) opens it from the bottom middle, which must fail"}
+  {
+    "name": "mandible-rules-hint",
+    "app": "mandible",
+    "frames": 104,
+    "env": {
+      "MANDIBLE_SEATS": "p,c1"
+    },
+    "controlEnv": {
+      "MANDIBLE_SEATS": "p,c1",
+      "BK_RULES_IGNORE_HINT": "1"
+    },
+    "input": "mandible-rules-hint.json",
+    "hosts": [
+      "native",
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "bk.rules_from",
+      "bk.rules_opens"
+    ],
+    "expect": {
+      "bk.rules_from": 1
+    },
+    "maxGt16": 0.02,
+    "note": "the how-to-play card grows out of the button hint that opens it (bk_rules.h): a person against a CPU, the rules hint's button pressed while the hint is on screen; the kit's field says the card opened from that glyph (bk.rules_from 1), the last frame is the card at rest. Control: BK_RULES_IGNORE_HINT=1 (the glyph never used) opens it from the bottom middle, which must fail"
+  }
 ]
