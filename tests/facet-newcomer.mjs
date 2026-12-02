@@ -6,7 +6,7 @@
 // It moves the cursor with the d-pad the way the cursor hops (cartwheel/cursor.h: the target most nearly the way
 // held), picks with the confirm button and steps back with back. It fulfils a card when one is affordable, else
 // takes stones, sets a card aside when no take is possible, and answers hand-backs and patrons as they come.
-// One romdev request per decision, never one per frame.
+// The bot plays inside romdev (input({op:'policy'}), tests/lib/bot.mjs runBot): a whole match is one request.
 //
 // Every third turn it takes two of a kind when a pile of four or more allows it (a stone, then the same pile again).
 // On each of its looks the glow under the cards must be the rules' fulfillable set (facet.glow_mismatch 0).
@@ -18,6 +18,7 @@ import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { call as rcall } from './lib/romdev.mjs';
+import { runBot } from './lib/bot.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -93,50 +94,63 @@ function choose(f, turnNo) {
   return card !== undefined ? card : TG.OK;
 }
 
-async function press(session, button) {
-  const steps = [{ input: { ports: [{ [button]: true }] }, frames: 2 }, { input: { ports: [{}] }, frames: 4 }];
-  const r = await call(session, 'input', { op: 'sequence', steps, fields: FIELDS });
-  return r.fields;
+/* THE NEWCOMER, as a bot (tests/lib/bot.mjs): it runs in romdev's sandbox, F the latest look */
+let F = null;
+function* act(steps) { F = yield { steps }; }
+/* a press: 2 frames held, 4 released */
+function* press(button) { yield* act([{ ports: [{ [button]: true }], frames: 2 }, { frames: 4 }]); }
+function* main(A0, f, R) {
+  F = f;
+  const control = A.control;
+  let frames = 0, presses = 0, stuck = 0, myTurns = 0, lastMoves = -1, twoKinds = 0, glowLooks = 0, glowWrong = 0, pick0 = -1;
+  const save = () => Object.assign(R, { myTurns, presses, frames, twoKinds, glowLooks, glowWrong });
+  yield* act([{ frames: 90 }]);
+  frames += 90;
+  while (frames < A.framesMax) {
+    save();
+    if (F['facet.finished'] >= 1) break;
+    if (F['facet.flow'] === 0) { yield* press('south'); frames += 6; continue; } /* the how-to card */
+    if (F['facet.seat'] !== 0 || F['facet.flow'] !== 1) { /* the guild's turn: wait for ours (or the end), a look a frame */
+      let n = 0;
+      while (n < 1200 && F['facet.seat'] !== 0) { yield* act([{ frames: 1 }]); n++; }
+      frames += n || 1200;
+      continue;
+    }
+    const f1 = F;
+    if (f1['facet.moves'] !== lastMoves) { lastMoves = f1['facet.moves']; myTurns++; stuck = 0; }
+    glowLooks++;
+    if (f1['facet.glow_mismatch'] !== 0) glowWrong++;
+    if (f1['facet.npick'] === 0) pick0 = -1;
+    f1['facet.pick0'] = pick0;
+    if (++stuck > 60) { R.stuck = `stuck: 60 presses on one turn (mode ${f1['facet.ui_mode']}, cursor ${f1['facet.cursor']})`; save(); return; }
+    const want = control ? null : choose(f1, myTurns);
+    let button;
+    if (control) button = ['right', 'down', 'left', 'up'][presses % 4];
+    else if (want === 'back' || want === undefined) button = 'east';
+    else if (f1['facet.cursor'] === want) {
+      button = 'south';
+      if (want < TG.CARD && f1['facet.npick'] === 0) pick0 = want;
+      else if (want < TG.CARD && f1['facet.npick'] === 1 && want === pick0) twoKinds++;
+    }
+    else button = wayToward(f1, want) || 'east';
+    yield* press(button);
+    presses++;
+    frames += 6;
+  }
+  save();
 }
+const BOT_SRC = [`const TG = ${JSON.stringify(TG)}, WAYS = ${JSON.stringify(WAYS)};`, hop, wayToward, choose, `let F = null; ${act} ${press} ${main}`].join('\n');
 
 async function play(gpu, control) {
   const session = `facet-newcomer-${gpu}-${control ? 'control' : 'run'}-${process.pid}`;
   const loaded = await call(session, 'loadMedia', { platform: 'wasmcart', path: CART, deterministicSeed: 1, deterministicStepMs: 1000 / 60, gpuPower: 'low-power', wgpu: gpu === 'webgpu', firstCommand: 'env FACET_SEATS=p,c0 FACET_SEED=7' });
   if (gpu === 'gl' && loaded.gpu !== 'gl') throw new Error(`asked for GL, the cart runs on ${loaded.gpu}`);
-  let frames = 0, presses = 0, stuck = 0, myTurns = 0, lastMoves = -1, twoKinds = 0, glowLooks = 0, glowWrong = 0, pick0 = -1;
   try {
-    let f = (await call(session, 'input', { op: 'sequence', steps: [{ input: { ports: [{}] }, frames: 90 }], fields: FIELDS })).fields;
-    frames += 90;
-    while (frames < FRAMES_MAX) {
-      if (f['facet.finished'] >= 1) break;
-      if (f['facet.flow'] === 0) { f = await press(session, 'south'); frames += 6; continue; } /* the how-to card */
-      if (f['facet.seat'] !== 0 || f['facet.flow'] !== 1) { /* the guild's turn: wait for ours (or the end) */
-        const r = await call(session, 'input', { op: 'sequence', steps: [{ input: { ports: [{}] }, frames: 1200 }], fields: FIELDS, stopWhen: { field: 'facet.seat', equals: 0 } });
-        f = r.fields;
-        frames += r.framesRun || 1200;
-        continue;
-      }
-      if (f['facet.moves'] !== lastMoves) { lastMoves = f['facet.moves']; myTurns++; stuck = 0; }
-      glowLooks++;
-      if (f['facet.glow_mismatch'] !== 0) glowWrong++;
-      if (f['facet.npick'] === 0) pick0 = -1;
-      f['facet.pick0'] = pick0;
-      if (++stuck > 60) throw new Error(`stuck: 60 presses on one turn (mode ${f['facet.ui_mode']}, cursor ${f['facet.cursor']})`);
-      const want = control ? null : choose(f, myTurns);
-      let button;
-      if (control) button = ['right', 'down', 'left', 'up'][presses % 4];
-      else if (want === 'back' || want === undefined) button = 'east';
-      else if (f['facet.cursor'] === want) {
-        button = 'south';
-        if (want < TG.CARD && f['facet.npick'] === 0) pick0 = want;
-        else if (want < TG.CARD && f['facet.npick'] === 1 && want === pick0) twoKinds++;
-      }
-      else button = wayToward(f, want) || 'east';
-      f = await press(session, button);
-      presses++;
-      frames += 6;
-    }
-    return { finished: f['facet.finished'], winners: f['facet.winners'], points: f['facet.points'], turns: f['facet.turns'], myTurns, presses, frames, players: f['facet.players'], twoKinds, glowLooks, glowWrong };
+    /* the whole match: one request (the frame budget with room for the presses' frames) */
+    const r = await runBot({ session }, { src: BOT_SRC, args: { control, framesMax: FRAMES_MAX }, fields: FIELDS, maxFrames: FRAMES_MAX + 2000 });
+    const R = r.result, f = r.fields;
+    if (R.stuck) throw new Error(R.stuck);
+    return { finished: f['facet.finished'], winners: f['facet.winners'], points: f['facet.points'], turns: f['facet.turns'], myTurns: R.myTurns, presses: R.presses, frames: R.frames, players: f['facet.players'], twoKinds: R.twoKinds, glowLooks: R.glowLooks, glowWrong: R.glowWrong };
   } finally {
     await call(session, 'host', { op: 'shutdown' }).catch(() => {});
   }
