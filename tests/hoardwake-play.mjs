@@ -21,6 +21,8 @@
 //           checks; then `replay` must reach the same state and input hash. CONTROL: the replay with the pointer left out
 //           of the recording (CW_TEST_POINTER_UNRECORDED=1) must differ.
 // GL and WebGPU must agree: the newcomer game ends in the same state hash on both.
+// d-pad bounce: over every press of the pad parts no way sends the cursor back and forth between two targets, and the
+// walk never hops straight back (with a made-up bounce as the control that must be counted).
 // Pictures: <out>/<gpu>-<name>.png. Each run takes the GPU lock (tools/with-gpu-suite.mjs) unless already inside one.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -118,6 +120,8 @@ async function drive(gpu, { tag, env, inputs, maxDecisions = 1500, shots = true,
     await call('input', { op: 'pointer', x, y, left: false }, h.session);
     await h.step(frames);
   };
+  /* every d-pad press the walks made: [from, way, to] (the cursor before and after), for the bounce checks */
+  const hops = [];
   const walk = async (i) => {
     for (let n = 0; n < 30; n++) {
       const s = await st();
@@ -130,9 +134,12 @@ async function drive(gpu, { tag, env, inputs, maxDecisions = 1500, shots = true,
       const order = diag ? [[h1, v1], ax >= ay ? h1 : v1, ax >= ay ? v1 : h1] : ax >= ay ? [h1, [h1, v1], v1] : [v1, [v1, h1], h1];
       const dist = (q) => Math.hypot(q.target_px[2 * i] - q.target_px[2 * q.cursor], q.target_px[2 * i + 1] - q.target_px[2 * q.cursor + 1]);
       const d0 = dist(s);
+      let from = c;
       for (const way of order) {
         await press(way);
         const q = await st();
+        hops.push([from, [].concat(way).join('+'), q.cursor]);
+        from = q.cursor;
         if (q.cursor === i || (q.cursor >= 0 && dist(q) < d0)) break;
       }
     }
@@ -235,6 +242,7 @@ async function drive(gpu, { tag, env, inputs, maxDecisions = 1500, shots = true,
     hash = s.hash;
     await shot('4-end');
     const missing = (x) => ALL.filter((kk) => !used[x].has(kk)).map((kk) => NAME[kk]);
+    if (checks && !control && inputs.includes('pad')) hopChecks(gpu, tag, hops);
     if (!checks) { /* a short run for a replay control */ } else if (control) {
       check(!used[inputs[0]].has(M.SHOP), `CONTROL ${gpu} ${tag}: with the shops hidden, shopping is never played (played: ${[...used[inputs[0]]].map((x) => NAME[x]).join(' ')}): caught`);
     } else {
@@ -246,6 +254,30 @@ async function drive(gpu, { tag, env, inputs, maxDecisions = 1500, shots = true,
   } finally {
     if (!keep) await h.close();
   }
+}
+
+/* the d-pad presses of a game: engine, presses of one way that send the cursor back where it came by the same way (A
+ * to B, then the same way from B to A; the engine's hop rule takes only targets ahead along the way, so never); walker,
+ * presses that hop straight back to the target the cursor was on before the last press (A to B, then B to A) */
+function bounces(hops) {
+  const way = new Map();
+  let engine = 0, walker = 0;
+  for (const [a, w, b] of hops) {
+    if (a < 0 || b < 0 || a === b) continue;
+    if (way.get(`${b}:${w}`) === a) engine++;
+    way.set(`${a}:${w}`, b);
+  }
+  for (let k = 1; k < hops.length; k++) if (hops[k][0] === hops[k - 1][2] && hops[k][2] === hops[k - 1][0] && hops[k][0] !== hops[k][2]) walker++;
+  return { engine, walker };
+}
+/* the d-pad never bounces: no way sends the cursor back and forth between two targets, and the walk never hops straight
+ * back to where it came from; CONTROL: a made-up bounce (3 right to 4, 4 right back to 3) is counted by both */
+function hopChecks(gpu, tag, hops) {
+  const b = bounces(hops);
+  check(b.engine === 0, `${gpu} ${tag}: no way sends the cursor back and forth between two targets (${b.engine} of ${hops.length} presses)`);
+  check(b.walker === 0, `${gpu} ${tag}: the walk never hops straight back to where it came from (${b.walker} of ${hops.length} presses)`);
+  const fake = bounces([[3, 'right', 4], [4, 'right', 3], [4, 'left', 3]]);
+  check(fake.engine === 1 && fake.walker === 1, `CONTROL ${gpu} ${tag}: a made-up bounce (3 right to 4, 4 right back to 3) is counted (back and forth ${fake.engine}, straight back ${fake.walker}): caught`);
 }
 
 async function replay(gpu, h, { pointerOff = false } = {}) {
