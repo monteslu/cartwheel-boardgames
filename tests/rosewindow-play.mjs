@@ -22,10 +22,13 @@
 // Both GPUs must end in the same state hash at the same frame. CONTROLS that must fail: the same replay with
 // CW_TEST_SET_UNRECORDED=1 (set actions, so the computer's presses, left out of the recording) or
 // CW_TEST_POINTER_UNRECORDED=1 (the pointer left out) must not match; with no seats switch the title stays put.
+// Every action is one romdev request (tests/lib/play.mjs: an input sequence with its fields read in the same call; a
+// wait is one policy call or one sequence with stopWhen; the pad's hops to a choice are one policy call).
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { openCart, gpusArg, ROOT } from './lib/romdev.mjs';
+import { player } from './lib/play.mjs';
 
 const argv = process.argv.slice(2);
 if (!process.env.CW_GPU_SUITE_INNER) {
@@ -38,7 +41,6 @@ const OUT = resolve(ROOT, outIdx >= 0 ? argv[outIdx + 1] : 'out/rosewindow');
 mkdirSync(OUT, { recursive: true });
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; };
-const tap = (frame, button, len = 3) => ({ frame, buttons: [button], until: frame + len });
 // the game's choice kinds (src/game.h) and move kinds (src/rules.h)
 const DIE = 1, PANE = 2, TOOL = 3, BELL = 4, FRAME = 6, BACK = 7;
 const KIND = (id) => id >> 8;
@@ -50,24 +52,17 @@ const undoable = (s, i) => UNDOABLE.has(s.tool_kinds[s.target_code[i] & 0xff]);
 
 async function titlePages(gpu) {
   const h = await openCart('rosewindow', { gpu, seed: 1, tag: `${gpu}-title` });
-  const sh = async () => { const s = await h.state(); return { screen: s['shell.screen'], page: s['shell.page'] }; };
+  const TT = await player(h, { prefixes: ['shell.'] });
   try {
-    await h.step(40);
-    let t = await sh();
+    let t = await TT.idle(40);
     check(t.screen === 1, `${gpu}: the title shows with no test switch (screen ${t.screen})`);
-    const a0 = await h.now();
-    await h.timeline([tap(a0 + 5, 'down'), tap(a0 + 20, 'south')], a0 + 50);
-    t = await sh();
+    t = await TT.taps([[5, 'down'], [20, 'south']], 50);
     check(t.screen === 6 && t.page === 0, `${gpu}: How to play opens its page (screen ${t.screen}, page ${t.page})`);
     await h.shot(join(OUT, `${gpu}-0-how-to-play.png`));
-    const a1 = await h.now();
-    await h.timeline([tap(a1 + 5, 'east'), tap(a1 + 25, 'down'), tap(a1 + 40, 'south')], a1 + 70);
-    t = await sh();
+    t = await TT.taps([[5, 'east'], [25, 'down'], [40, 'south']], 70);
     check(t.screen === 6 && t.page === 1, `${gpu}: Credits opens its page (screen ${t.screen}, page ${t.page})`);
     await h.shot(join(OUT, `${gpu}-0-credits.png`));
-    const a2 = await h.now();
-    await h.timeline([tap(a2 + 5, 'east')], a2 + 30);
-    t = await sh();
+    t = await TT.taps([[5, 'east']], 30);
     check(t.screen === 1, `${gpu}: back returns to the title (screen ${t.screen})`);
   } finally {
     await h.close();
@@ -76,42 +71,26 @@ async function titlePages(gpu) {
 
 async function play(gpu, { control = '' } = {}) {
   const h = await openCart('rosewindow', { gpu, seed: 1, tag: `${gpu}${control ? `-${control}` : ''}` });
-  const st = async () => {
-    const s = await h.state(); const o = {};
-    for (const [k, v] of Object.entries(s)) if (k.startsWith('game.') || k.startsWith('cw.three')) o[k.slice(k.indexOf('.') + 1)] = v;
-    o.screen = s['shell.screen'];
-    return o;
-  };
+  const P = await player(h, { prefixes: ['game.', 'cw.three'], alias: { screen: 'shell.screen', tip_shown: 'bk.tip_shown', tip_focus: 'bk.tip_focus', tip_pointer: 'bk.tip_pointer' } });
+  const st = () => P.st();
   const shot = async (name) => { if (!control) await h.shot(join(OUT, `${gpu}-${name}.png`)); };
   const targets = (s, kind) => { const out = []; for (let i = 0; i < s.ntargets; i++) if (KIND(s.target_code[i]) === kind) out.push(i); return out; };
   /* step in ranges until `seat` may choose (its turn, nothing moving, nothing chosen yet) */
   const until = async (seat, limit = 6000) => {
-    let s = await st();
-    for (let n = 0; (s.players !== 3 || s.ntargets === 0 || s.turn !== seat || s.busy || s.over || s.plen !== 0 || s.help) && n < limit; n += 30) { await h.step(30); s = await st(); }
-    return s;
+    const s = await st();
+    if (!(s.players !== 3 || s.ntargets === 0 || s.turn !== seat || s.busy || s.over || s.plen !== 0 || s.help)) return s;
+    return P.wait('(s, A) => !(s.players !== 3 || s.ntargets === 0 || s.turn !== A.seat || s.busy || s.over || s.plen !== 0 || s.help)', { seat }, { every: 30, maxFrames: limit });
   };
   /* the pad (seat 1): a press, then frames for it to play out */
-  const pad = async (button, frames = 20) => { const at = await h.now(); await h.timeline([tap(at + 3, button)], at + frames); return st(); };
+  const pad = (button, frames = 20) => P.press(button, frames);
   /* the pad: hop the cursor to target i (toward its canvas point) */
   const padTo = async (i) => {
-    let s = await st();
-    const want = s.target_code[i];
-    for (let n = 0; n < 24 && s.cursor !== want; n++) {
-      const ci = s.target_code.indexOf(s.cursor);
-      const dx = s.target_px[2 * i] - s.target_px[2 * ci], dy = s.target_px[2 * i + 1] - s.target_px[2 * ci + 1];
-      s = await pad(Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'), 12);
-    }
-    return s;
+    const s = await st();
+    if (s.cursor === s.target_code[i]) return s;
+    return (await P.bot(PADTO_SRC, { i, want: s.target_code[i] }, 4000)).s; /* the hops: one policy call */
   };
   /* the pointer: a click at canvas point (x, y) */
-  const k = (h.loaded.fbWidth || 1280) / 1280;
-  const click = async (x, y, frames = 16) => {
-    await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: true }, h.session);
-    await h.step(2);
-    await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: false }, h.session);
-    await h.step(frames);
-    return st();
-  };
+  const click = (x, y, frames = 16) => P.click(x, y, frames);
   const tapTarget = async (s, i, frames) => click(s.target_px[2 * i], s.target_px[2 * i + 1], frames);
   /* the pointer: choose target i (one tap if the cursor is on it already, else aim then choose) */
   const ptChoose = async (i, frames = 30) => {
@@ -132,16 +111,16 @@ async function play(gpu, { control = '' } = {}) {
         const i = [...Array(s.ntargets).keys()].find((j) => KIND(s.target_code[j]) !== BACK);
         s = await ptChoose(i);
       }
-      for (let w = 0; s.busy && w < 300; w += 20) { await h.step(20); s = await st(); }
+      if (s.busy) s = await P.wait('(s) => !s.busy', {}, { every: 20, maxFrames: 300 });
     }
     return s;
   };
   try {
     const sw = { set: ' CW_TEST_SET_UNRECORDED=1', pointer: ' CW_TEST_POINTER_UNRECORDED=1' }[control] ?? '';
     await h.command(control === 'nostart' ? 'env ROSEWINDOW_SEED=5' : `env ROSEWINDOW_SEATS=p,h,c1 ROSEWINDOW_SEED=5${sw}`);
+    await P.look();
     if (control === 'nostart') {
-      await h.step(200);
-      const s = await st();
+      const s = await P.idle(200);
       check(s.screen === 1 && !s.players, `CONTROL ${gpu}: with no seats switch the title stays (screen ${s.screen}, players ${s.players}): caught`);
       return null;
     }
@@ -202,12 +181,10 @@ async function play(gpu, { control = '' } = {}) {
     const tl = process.env.RW_PLAY_ANY_TOOL ? tools.find((i) => s.target_code[i] !== s.cursor) : tools.find((i) => undoable(s, i) && s.target_code[i] !== s.cursor) ?? tools.find((i) => undoable(s, i));
     check(tl !== undefined, `${gpu}: a tool that can be taken back is lit for seat 2 (kinds ${s.tool_kinds})`);
     /* a hover alone (no press) on the tool card: its tooltip shows at once, picked by the pointer (bk_tip.h) */
-    const t0 = await h.state();
-    await call('input', { op: 'pointer', x: Math.round(s.target_px[2 * tl] * k), y: Math.round(s.target_px[2 * tl + 1] * k), left: false }, h.session);
-    await h.step(4);
-    const t1 = await h.state();
-    check(t1['bk.tip_pointer'] === 1 && t1['bk.tip_focus'] >= 0 && t1['bk.tip_shown'] > t0['bk.tip_shown'] && still(a, await st()),
-      `${gpu}: pointer: resting on a tool card shows its tooltip and changes no rules (focus ${t1['bk.tip_focus']}, by the pointer ${t1['bk.tip_pointer']}, frames shown ${t0['bk.tip_shown']} to ${t1['bk.tip_shown']})`);
+    const t0 = await st();
+    const t1 = await P.hover(s.target_px[2 * tl], s.target_px[2 * tl + 1], 4);
+    check(t1.tip_pointer === 1 && t1.tip_focus >= 0 && t1.tip_shown > t0.tip_shown && still(a, t1),
+      `${gpu}: pointer: resting on a tool card shows its tooltip and changes no rules (focus ${t1.tip_focus}, by the pointer ${t1.tip_pointer}, frames shown ${t0.tip_shown} to ${t1.tip_shown})`);
     s = await tapTarget(s, tl, 12);
     check(still(a, s) && s.plen === 0 && s.cursor === s.target_code[tl], `${gpu}: pointer: a first tap on a tool card aims at it (its tooltip shows the card large)`);
     await shot('6-tool-focus');
@@ -257,15 +234,15 @@ async function play(gpu, { control = '' } = {}) {
     s = await padTo(pb[0]);
     s = await pad('south', 40);
     check(pb.length === 1 && moved(a, s, 'pass'), `${gpu}: pad: the bell passes (passes by people ${s.person_kinds[MV.pass]})`);
-    await h.step(120);
-    s = await st();
+    s = await P.idle(120);
     await shot('10-after');
     check(s.lit_panes >= 2, `${gpu}: the panes with dice light up (${s.lit_panes} lit)`);
     check(s['three.missing'] === 0, `${gpu}: every draw state has its program (missing ${s['three.missing']})`);
-    const hash = s.state_hash, frame = h.frame;
+    const hash = s.state_hash, frame = s.frame;
     await h.command('replay');
     try {
-      for (let i = 0; i < 40 && !(await st()).replay_done; i++) await h.step(300);
+      await P.look();
+      if (!P.s.replay_done) await P.until('game.replay_done', 1, 40 * 300);
     } catch (e) { /* a trap in the replay: what the cart said last */
       const ev = await h.events().catch(() => null);
       const last = JSON.stringify(ev).slice(-1500);
@@ -286,6 +263,19 @@ async function play(gpu, { control = '' } = {}) {
     await h.close();
   }
 }
+
+/* the pad's hops toward choice A.i (tests/lib/play.mjs P.bot): toward its canvas point, the bigger axis first; a hop
+ * is 3 frames released, 3 held, 6 released */
+const PADTO_SRC = `
+function* main(A0, f, R) {
+  let s = MAP(f);
+  for (let n = 0; n < 24 && s.cursor !== A.want; n++) {
+    const ci = s.target_code.indexOf(s.cursor);
+    const dx = s.target_px[2 * A.i] - s.target_px[2 * ci], dy = s.target_px[2 * A.i + 1] - s.target_px[2 * ci + 1];
+    const b = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    s = MAP(yield { steps: [{ frames: 3 }, { ports: [{ [b]: true }], frames: 3 }, { frames: 6 }] });
+  }
+}`;
 
 const gpus = gpusArg(process.argv);
 const runs = {};
