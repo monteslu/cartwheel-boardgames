@@ -23,5 +23,6 @@
     "expect": { "bk.tip_zoom_missing": 0 },
     "note": "every card's tooltip shows the card's face big. Control: the cards' close-up removed must fail"
   },
-  {"name":"kit-rules-grow","script":"tests/rules-grow.mjs","note":"the how-to-play card grows out of the button hint that opens it (bk_rules.h), through romdev: the probe (the kit's glyph rects against the drawn glyphs, with a rect moved by its own width and the naive measure as controls that must fail), every game with a rules hint opening its card from that glyph and closing it back, every other game's card growing from where it opens; control: a hint game with BK_RULES_IGNORE_HINT=1 must not open from its hint"}
+  {"name":"kit-rules-grow","script":"tests/rules-grow.mjs","note":"the how-to-play card grows out of the button hint that opens it (bk_rules.h), through romdev: the probe (the kit's glyph rects against the drawn glyphs, with a rect moved by its own width and the naive measure as controls that must fail), every game with a rules hint opening its card from that glyph and closing it back, every other game's card growing from where it opens; control: a hint game with BK_RULES_IGNORE_HINT=1 must not open from its hint"},
+  {"name":"gates-gpu-option","script":"tests/gpus-arg.mjs","webgpu":false,"note":"headless: a romdev gate leg asked for one backend (--gpu gl or webgpu) renders that backend alone, also when --gpu is the first of its arguments (gates that pass sliced arguments); control: the old reading (i > 0) must get those argument lists wrong"}
 ]
