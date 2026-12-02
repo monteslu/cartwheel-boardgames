@@ -14,10 +14,15 @@
 // Both GPUs must end in the same state hash at the same frame. CONTROLS that must fail: the same replay with
 // CW_TEST_SET_UNRECORDED=1 (the CPU's presses left out of the recording) must not match; with
 // CW_TEST_POINTER_UNRECORDED=1 (the pointer channel left out) neither; and with no seats switch the title stays.
+// The pad's decisions run inside romdev as a bot (tests/lib/bot.mjs: input({op:'policy'}), one request); the rest is one
+// input sequence a step with its look.
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { openCart, gpusArg, ROOT } from './lib/romdev.mjs';
+import { fieldNames, PAD_SRC, runBot } from './lib/bot.mjs';
+import { looker, planSteps, tapSteps } from './lib/seqlook.mjs';
+/* every input below is one input sequence with its look (tests/lib/seqlook.mjs): a press and the state after it, one call */
 import { tipHover } from './lib/tiphover.mjs';
 
 const argv = process.argv.slice(2);
@@ -33,99 +38,104 @@ let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; };
 const PH = { BID: 0, ACTION: 1, BUILD: 3, EXIT: 4, HAUL: 7, OVER: 11 };
 
-const tapB = (frame, button, len = 3) => ({ frame, buttons: [button], until: frame + len });
 
 // the title's pages, on a load of their own (the seats switch is read on every menu tick, so a play run sends it first)
 async function titlePages(gpu) {
   const h = await openCart('smokestack', { gpu, seed: 1, tag: `${gpu}-title` });
-  const sh = async () => { const s = await h.state(); return { screen: s['shell.screen'], page: s['shell.page'] }; };
   const shot = async (name) => h.shot(join(OUT, `${gpu}-${name}.png`));
+  const L = looker(h, ['shell.screen', 'shell.page']);
+  const sh = (f) => ({ screen: f['shell.screen'], page: f['shell.page'] });
   try {
-    await h.step(40);
-    let t = await sh();
+    let t = sh(await L.run([{ frames: 40 }]));
     check(t.screen === 1, `${gpu}: the title shows with no test switch (screen ${t.screen})`);
-    const a0 = await h.now();
-    await h.timeline([tapB(a0 + 5, 'down'), tapB(a0 + 20, 'south')], a0 + 50);
-    t = await sh();
+    t = sh(await L.run(planSteps([[5, 'down'], [20, 'south']], 50)));
     check(t.screen === 6 && t.page === 0, `${gpu}: How to play opens its page (screen ${t.screen}, page ${t.page})`);
     await shot('0-how-to-play');
-    const a1 = await h.now();
-    await h.timeline([tapB(a1 + 5, 'east'), tapB(a1 + 25, 'down'), tapB(a1 + 40, 'south')], a1 + 70);
-    t = await sh();
+    t = sh(await L.run(planSteps([[5, 'east'], [25, 'down'], [40, 'south']], 70)));
     check(t.screen === 6 && t.page === 1, `${gpu}: Credits opens its page (screen ${t.screen}, page ${t.page})`);
     await shot('0-credits');
-    const a2 = await h.now();
-    await h.timeline([tapB(a2 + 5, 'east')], a2 + 30);
-    t = await sh();
+    t = sh(await L.run(planSteps([[5, 'east']], 30)));
     check(t.screen === 1, `${gpu}: back returns to the title (screen ${t.screen})`);
   } finally {
     await h.close();
   }
 }
 
+/* the pad's part, as a bot (tests/lib/bot.mjs, run in the policy op): confirm what the cursor offers, decision after
+ * decision, and take one tile back while choosing its exit; F is the latest look */
+let F = null;
+const rl = () => { const o = {}; for (const key in F) if (key.startsWith('rl.')) o[key.slice(3)] = F[key]; return o; };
+function* act(steps) { F = yield { steps }; }
+function* press(button, frames = 26) { yield* act(pressSteps(button, frames)); }
+function* main(A0, f, R) {
+  F = f;
+  let ghostShot = false, trainShot = false, undone = false, guard = 0;
+  R.checks = [];
+  while (guard++ < 120) {
+    const s = rl();
+    if (s.phase === PH.OVER || (s.pad_moves >= 24 && undone && trainShot)) break;
+    if (s.turn !== 0) { yield* act([{ frames: 60 }]); continue; }
+    if (s.phase === PH.EXIT && !ghostShot) { if (A.shots) yield { shot: `${A.gpu}-3-ghost` }; ghostShot = true; } /* (taken before the next step) */
+    if (s.phase === PH.EXIT && !undone) {
+      yield* press('east');
+      const t = rl();
+      R.checks.push([t.undos === 1 && t.phase === PH.BUILD ? 1 : 0, `${A.gpu}: back takes the tile back before it is laid (undos ${t.undos}, phase ${t.phase})`]);
+      undone = true;
+      continue;
+    }
+    yield* press('south');
+    const t = rl();
+    if (!trainShot && t.trains_run > 0) {
+      yield* act([{ frames: 40 }]);
+      if (A.shots) yield { shot: `${A.gpu}-4-train` };
+      yield* act([{ frames: 1 }]); /* (the policy op takes a shot with the next step: one frame, in every run) */
+      trainShot = true;
+    }
+  }
+  R.ghostShot = ghostShot; R.trainShot = trainShot;
+}
+const BOT_SRC = [`const PH = ${JSON.stringify(PH)};`, PAD_SRC, `let F = null; const rl = ${rl}; ${act} ${press} ${main}`].join('\n');
+
 async function play(gpu, { control = '' } = {}) {
   const h = await openCart('smokestack', { gpu, seed: 1, tag: `${gpu}${control ? '-control' : ''}` });
-  const rl = async () => { const s = await h.state(); const o = {}; for (const [k, v] of Object.entries(s)) if (k.startsWith('rl.') || k.startsWith('cw.three')) o[k.slice(k.indexOf('.') + 1)] = v; return o; };
   const shot = async (name) => { if (!control) await h.shot(join(OUT, `${gpu}-${name}.png`)); };
-  const press = async (button, frames = 26) => { const at = await h.now(); await h.timeline([{ frame: at + 2, buttons: [button], until: at + 5 }], at + frames); };
   try {
     const sw = { set: ' CW_TEST_SET_UNRECORDED=1', pointer: ' CW_TEST_POINTER_UNRECORDED=1' }[control] ?? '';
     await h.command(control === 'nostart' ? 'env SMOKESTACK_SEED=7' : `env SMOKESTACK_SEATS=p,c1 SMOKESTACK_SEED=7${sw}`);
-    await h.step(60);
     if (control === 'nostart') {
-      const t = (await h.state())['shell.screen'];
+      const t = (await looker(h, ['shell.screen']).run([{ frames: 60 }]))['shell.screen'];
       check(t === 1, `CONTROL ${gpu}: with no seats switch the title stays (screen ${t}): caught`);
       return null;
     }
-    let s = await rl();
+    const fields = await fieldNames(h, 'rl.');
+    const L = looker(h, [...fields, 'cw.three.missing'], 'rl.');
+    let s = await L.run([{ frames: 60 }]);
     check(s.help === 1 && s.phase === PH.BID && s.turn === 0, `${gpu}: the how-to-play card is up, seat 1 to bid (help ${s.help}, phase ${s.phase}, turn ${s.turn})`);
     await shot('1-help');
-    await press('south', 30);
-    s = await rl();
+    s = await L.run(planSteps([[2, 'south']], 30));
     check(s.help === 0 && s.decisions === 0, `${gpu}: confirm closes the card without playing a move (help ${s.help}, decisions ${s.decisions})`);
     await shot('2-auction');
-    if (!control) await tipHover(h, check, `${gpu}: the second seat's money`, 0.26, 0.085);
-    /* the pointer: tap the highlighted plaque twice (look, then play) */
+    if (!control) { await tipHover(h, check, `${gpu}: the second seat's money`, 0.26, 0.085); s = await L.look(); }
+    /* the pointer: tap the highlighted plaque twice (look, then play); each tap one sequence with its look */
     const k = (h.loaded.fbWidth || 1280) / 1280;
-    const tap = async () => {
-      const px = (await rl()).target_px;
-      await call('input', { op: 'pointer', x: Math.round(px[0] * k), y: Math.round(px[1] * k), left: true }, h.session);
-      await h.step(2);
-      await call('input', { op: 'pointer', x: Math.round(px[0] * k), y: Math.round(px[1] * k), left: false }, h.session);
-      await h.step(10);
-    };
+    const tap = async () => { s = await L.run(tapSteps(Math.round(s.target_px[0] * k), Math.round(s.target_px[1] * k), 10)); };
     await tap();
     await tap();
-    s = await rl();
     check(s.pointer_picks === 1 && s.phase !== PH.BID, `${gpu}: two taps on the highlighted plaque play it (pointer picks ${s.pointer_picks}, phase ${s.phase})`);
-    /* the pad: confirm what the cursor offers; take one tile back while choosing its exit */
-    let ghostShot = false, trainShot = false, undone = false, guard = 0;
-    while (guard++ < 120) {
-      s = await rl();
-      if (s.phase === PH.OVER || (s.pad_moves >= 24 && undone && trainShot)) break;
-      if (s.turn !== 0) { await h.step(60); continue; }
-      if (s.phase === PH.EXIT && !ghostShot) { await shot('3-ghost'); ghostShot = true; }
-      if (s.phase === PH.EXIT && !undone) {
-        await press('east');
-        const t = await rl();
-        check(t.undos === 1 && t.phase === PH.BUILD, `${gpu}: back takes the tile back before it is laid (undos ${t.undos}, phase ${t.phase})`);
-        undone = true;
-        continue;
-      }
-      await press('south');
-      const t = await rl();
-      if (!trainShot && t.trains_run > 0) { await h.step(40); await shot('4-train'); trainShot = true; }
-    }
-    s = await rl();
+    /* the pad: one policy run */
+    const r = await runBot(h, { src: BOT_SRC, args: { gpu, shots: !control }, fields, maxFrames: 120 * 80, shotDir: control ? null : OUT });
+    for (const [ok, msg] of r.result.checks || []) check(ok, msg);
+    s = await L.look();
     check(s.pad_moves >= 12 && s.cpu_moves >= 6, `${gpu}: the person and the CPU both play (pad moves ${s.pad_moves}, CPU moves ${s.cpu_moves})`);
-    check(ghostShot && s.ghost_shown > 0, `${gpu}: a tile's ghost shows before it is laid (ghost frames ${s.ghost_shown})`);
+    check(r.result.ghostShot && s.ghost_shown > 0, `${gpu}: a tile's ghost shows before it is laid (ghost frames ${s.ghost_shown})`);
     check(s.tiles_landed > 0 && s.trains_run > 0, `${gpu}: tiles land and a train runs (tiles ${s.tiles_landed}, trains ${s.trains_run})`);
     await shot('5-later');
-    check(s['three.missing'] === 0, `${gpu}: every draw state has its program (missing ${s['three.missing']})`);
-    const hash = s.hash, frame = h.frame;
+    check(s['cw.three.missing'] === 0, `${gpu}: every draw state has its program (missing ${s['cw.three.missing']})`);
+    const hash = s.hash, frame = L.frameCount;
     await h.command('replay');
-    for (let i = 0; i < 10 && !(await rl()).replay_done; i++) await h.step(300);
-    s = await rl();
+    /* one range that stops when the replay is done (looked at every 300 frames, 10 at most, as before) */
+    s = await L.look();
+    if (!s.replay_done) s = await L.run([{ frames: 3000 }], { field: 'rl.replay_done', equals: 1, every: 300 });
     if (control) check(s.replay_done === 1 && !(s.replay_match && s.replay_hash_match), `${gpu} CONTROL: with ${control === 'set' ? 'set actions' : 'the pointer'} left out of the recording the replay differs (state ${s.replay_match}, input ${s.replay_hash_match}): caught`);
     else check(s.replay_done === 1 && s.replay_match === 1 && s.replay_hash_match === 1, `${gpu}: the replay reaches the same state and input hash (done ${s.replay_done}, state ${s.replay_match}, input ${s.replay_hash_match})`);
     return { hash, frame };
