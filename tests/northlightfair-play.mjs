@@ -17,12 +17,17 @@
 // (NF_TEST_HIDE=bid: no bid is ever played, by either input); the replay with the computer's presses left out of the
 // recording (CW_TEST_SET_UNRECORDED=1) and with the pointer left out (CW_TEST_POINTER_UNRECORDED=1) differs; a ledger
 // that never follows the rules (NF_TEST_STALE_LEDGER=1) is caught.
+// The moves run inside romdev as a bot (tests/lib/bot.mjs: input({op:'policy'}), one request a stretch); the policy op
+// takes pads only, so the run stops for each pointer play, plays it here (one input sequence a tap, its look in the same
+// call) and goes on (runLegs). The other presses, hovers and waits are one request each (tests/lib/look.mjs).
 // Pictures: <out>/<gpu>-<step>.png. Takes the GPU lock (tools/with-gpu-suite.mjs) unless already inside one (the pool).
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
-import { TG, KIND, FLOW, PHASE, fields, lit, press, padTo, tap, pointTo, kindOfTarget, waitPerson } from './lib/northlightfair.mjs';
+import { openCart, gpusArg, ROOT } from './lib/romdev.mjs';
+import { KIND, FLOW, NF_SRC, fieldsOf } from './lib/northlightfair.mjs';
+import { runLegs } from './lib/bot.mjs';
+import { looker } from './lib/look.mjs';
 
 const argv = process.argv.slice(2);
 if (!process.env.CW_GPU_SUITE_INNER) {
@@ -36,27 +41,23 @@ mkdirSync(OUT, { recursive: true });
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; return ok; };
 const caught = (bad, msg) => check(bad, `CONTROL ${msg}: caught`);
-const tapB = (frame, button, len = 3) => ({ frame, buttons: [button], until: frame + len });
 
 async function titlePages(gpu) {
   const h = await openCart('northlightfair', { gpu, seed: 1, tag: `${gpu}-title` });
-  const sh = async () => { const s = await h.state(); return { screen: s['shell.screen'], page: s['shell.page'] }; };
+  const d = await looker(h, ['shell.'], { strip: 'shell.' });
+  const sh = () => d.s;
   try {
-    await h.step(40);
-    let t = await sh();
+    let t = await d.step(40);
     check(t.screen === 1, `${gpu}: the title shows with no seats switch (screen ${t.screen})`);
-    const a0 = await h.now();
-    await h.timeline([tapB(a0 + 5, 'down'), tapB(a0 + 20, 'south')], a0 + 50);
+    await d.plan([[5, 'down'], [20, 'south']], 50);
     t = await sh();
     check(t.screen === 6 && t.page === 0, `${gpu}: How to play opens its page (screen ${t.screen}, page ${t.page})`);
     await h.shot(join(OUT, `${gpu}-0-how-to-play.png`));
-    const a1 = await h.now();
-    await h.timeline([tapB(a1 + 5, 'east'), tapB(a1 + 25, 'down'), tapB(a1 + 40, 'south')], a1 + 70);
+    await d.plan([[5, 'east'], [25, 'down'], [40, 'south']], 70);
     t = await sh();
     check(t.screen === 6 && t.page === 1, `${gpu}: Credits opens its page (screen ${t.screen}, page ${t.page})`);
     await h.shot(join(OUT, `${gpu}-0-credits.png`));
-    const a2 = await h.now();
-    await h.timeline([tapB(a2 + 5, 'east')], a2 + 30);
+    await d.plan([[5, 'east']], 30);
     t = await sh();
     check(t.screen === 1, `${gpu}: back returns to the title (screen ${t.screen})`);
   } finally {
@@ -76,86 +77,103 @@ function landed(kind, a, b, seat) {
 
 const CORNER = [1279, 719]; /* a corner of the screen with nothing on it (canvas px, 1280 wide) */
 
+/* THE MOVES, as a bot: at each person's look a kind still lacking an input (the rarest first), by that input; its state
+ * in R (JSON) so a run that stops for a pointer play (A.policy) goes on from R; A.once plays R.pending here */
+function* movesMain(A0, f0, R) {
+  F = f0;
+  const done = R.done_;
+  const need = () => KIND.flatMap((_, k) => ['pad', 'pointer'].filter((i) => done[i][k] === 0).map((i) => [k, i]));
+  function* move(p) {
+    const { kind, input, t, seat } = p;
+    const before = fl();
+    const after = input === 'pad' ? yield* padTo(before, t) : yield* pointTo(before, t);
+    if (!after) { R.bad.push(`${KIND[kind]} by ${input}: the cursor never reached target ${t}`); return; }
+    /* the match counted a move of that kind from that input; when nothing else moved since, the rules show it too */
+    const by = input === 'pad' ? 'by_pad' : 'by_pointer';
+    const counted = after[by][kind] === before[by][kind] + 1;
+    if (counted && (after.moves !== before.moves + 1 || landed(kind, before, after, seat))) done[input][kind]++;
+    else R.bad.push(`${KIND[kind]} by ${input} on target ${t}: the rules did not show it (moves ${before.moves} to ${after.moves}, phase ${after.phase})`);
+  }
+  if (A.once) { const p = R.pending; R.pending = null; yield* move(p); return; }
+  const control = A.control;
+  for (; R.guard < 240 && need().length; R.guard++) {
+    let f = yield* waitPerson();
+    if (f.flow === FLOW.RESULTS) break;
+    if (f.flow === FLOW.SEASON) { yield* act([{ frames: 70 }]); yield* press('south', 20); continue; }
+    if (f.flow !== FLOW.PLAY) { yield* act([{ frames: 30 }]); continue; }
+    R.looks++;
+    const on = lit(f);
+    /* only legal targets lit: in a sale the bidder's own stones above the best bid and Pass; else the bag and the bell */
+    const okLit = on.every((t) => (f.phase === PHASE.BID ? (t === TG.PASS || (t >= TG.STONE0 && Math.floor((t - TG.STONE0) / 4) === f.bidder)) : t === TG.BAG || t === TG.BELL));
+    if (!okLit || on.length === 0) R.wrongLight++;
+    for (let p = 0; p < f.players; p++) if (f.track_n > 0 && f.worth_shown[p] !== f.worth[p]) R.worthWrong++;
+    if (f.ledger_mismatch) R.ledgerWrong++;
+    if ((control === 'stale' || control === 'hide') && R.looks > 24) break;
+    if ((control === 'set' || control === 'pointer') && R.looks > 16) break;
+    const seat = f.turn;
+    /* a kind still lacking an input, offered now (the rarest first) */
+    const offered = new Map();
+    for (const t of on) { const k = kindOfTarget(t, f.phase); if (k >= 0 && !offered.has(k)) offered.set(k, t); }
+    let pick = need().find(([k]) => offered.has(k));
+    if (!pick) pick = [offered.has(0) ? 0 : offered.has(3) ? 3 : [...offered.keys()][0], 'pad'];
+    if (pick[0] === undefined) { R.bad.push(`nothing offered to seat ${f.turn} in phase ${f.phase}`); break; }
+    /* a sale is worth having: ring once the row holds two goods */
+    if (f.phase === PHASE.ACT && f.track_n >= 2 && offered.has(1) && (done.pad[1] === 0 || done.pointer[1] === 0)) pick = [1, done.pad[1] === 0 ? 'pad' : 'pointer'];
+    const [kind, input] = pick;
+    let t = offered.get(kind);
+    if (kind === 2) { /* the lowest stone that bids */
+      const mine = on.filter((x) => x >= TG.STONE0);
+      t = mine[0];
+    }
+    if (t === TG.BAG && !R.ghostSeen) {
+      const g0 = f.ghost_shown;
+      const g = yield* padTo(f, TG.BAG, { confirm: false });
+      if (g) { const g2 = yield* act([{ frames: 4 }]); R.ghostSeen = g2.ghost_shown > g0; f = g2; }
+      if (R.ghostSeen && R.shotsTaken++ < 1 && !control) yield { shot: A.gpu + '-2-ghost' };
+    }
+    if (f.phase === PHASE.BID && !R.lotSeen) { R.lotSeen = fl().lot_panel > 0; if (R.lotSeen && !control) yield { shot: A.gpu + '-3-bidding' }; }
+    if (input === 'pointer' && A.policy) { R.pending = { kind, input, t, seat }; R.guard++; return; }
+    yield* move({ kind, input, t, seat });
+  }
+  R.done = true;
+}
+const BOT_SRC = [NF_SRC, `const landed = ${landed};`, movesMain.toString().replace('function* movesMain', 'function* main')].join('\n');
+
 async function play(gpu, { control = '' } = {}) {
   const h = await openCart('northlightfair', { gpu, seed: 1, tag: `${gpu}${control ? `-${control}` : ''}` });
   const chk = (ok, msg) => (control ? ok : check(ok, msg));
   const shot = async (name) => { if (!control) await h.shot(join(OUT, `${gpu}-${name}.png`)); };
-  const done = { pad: [0, 0, 0, 0], pointer: [0, 0, 0, 0] };
-  let wrongLight = 0, looks = 0, worthWrong = 0, ledgerWrong = 0, ghostSeen = false, lotSeen = false, bad = [];
   try {
     const sw = { hide: ' NF_TEST_HIDE=bid', set: ' CW_TEST_SET_UNRECORDED=1', pointer: ' CW_TEST_POINTER_UNRECORDED=1', stale: ' NF_TEST_STALE_LEDGER=1' }[control] ?? '';
     const seats = control === 'hide' ? 'h,h' : 'h,h,c0';
     await h.command(`env NF_SEATS=${seats} NF_SEED=3 NF_FAST=1${sw}`);
-    await h.step(60);
-    let f = await fields(h);
+    const d = await looker(h, ['nf.', 'bk.', 'shell.', 'cw.three.missing'], { map: fieldsOf });
+    let f = await d.step(60);
     if (!control) chk(f.flow === FLOW.HOWTO, `${gpu}: the how-to card is up at the start (flow ${f.flow})`);
     await shot('1-how-to-play');
-    f = await press(h, 'south', 30);
+    f = await d.press('south', 28, 2);
     if (!control) chk(f.flow === FLOW.PLAY && f.moves === 0, `${gpu}: confirm closes the card without a move (flow ${f.flow}, moves ${f.moves})`);
+    const k = (h.loaded.fbWidth || 1280) / 1280;
     if (!control) {
       /* the tooltip follows the pointer at rest: on an empty corner nothing (the control: the pad cursor's box would show if
        * the pointer were ignored), on the target the cursor is not on (the bag or the bell) its words, at once */
-      const k = (h.loaded.fbWidth || 1280) / 1280;
-      const rest = async (x, y) => { await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: false }, h.session); await h.step(6); };
+      const rest = (x, y) => d.hover(Math.round(x * k), Math.round(y * k), 6);
       await rest(CORNER[0], CORNER[1]);
-      const tf = async () => { const x = await h.state(); return [x['bk.tip_focus'], x['bk.tip_pointer'], x['bk.tip_shown']]; };
-      let g = await fields(h);
-      const [f0] = await tf();
+      const tf = () => { const x = d.F; return [x['bk.tip_focus'], x['bk.tip_pointer'], x['bk.tip_shown']]; };
+      const g = d.s;
+      const [f0] = tf();
       chk(f0 === -1, `CONTROL ${gpu}: the pointer resting on an empty corner shows no tooltip (focus ${f0}): caught`);
-      const t = g.cursor === TG.BAG ? TG.BELL : TG.BAG, [, , shown0] = await tf();
+      const t = g.cursor === 0 ? 1 : 0 /* the bag, else the bell */, [, , shown0] = tf();
       await rest(g.target_px[2 * t], g.target_px[2 * t + 1]);
-      const [f1, p1, shown1] = await tf();
+      const [f1, p1, shown1] = tf();
       chk(f1 >= 0 && p1 === 1 && shown1 > shown0, `${gpu}: the pointer resting on target ${t} shows its tooltip (focus ${f1}, by the pointer ${p1}, shown frames ${shown0} to ${shown1})`);
       await rest(CORNER[0], CORNER[1]);
     }
-    const need = () => KIND.flatMap((_, k) => ['pad', 'pointer'].filter((i) => done[i][k] === 0).map((i) => [k, i]));
-    let shotsTaken = 0;
-    for (let guard = 0; guard < 240 && need().length; guard++) {
-      f = await waitPerson(h);
-      if (f.flow === FLOW.RESULTS) break;
-      if (f.flow === FLOW.SEASON) { await h.step(70); f = await press(h, 'south', 20); continue; }
-      if (f.flow !== FLOW.PLAY) { await h.step(30); continue; }
-      looks++;
-      const on = lit(f);
-      /* only legal targets lit: in a sale the bidder's own stones above the best bid and Pass; else the bag and the bell */
-      const okLit = on.every((t) => (f.phase === PHASE.BID ? (t === TG.PASS || (t >= TG.STONE0 && Math.floor((t - TG.STONE0) / 4) === f.bidder)) : t === TG.BAG || t === TG.BELL));
-      if (!okLit || on.length === 0) wrongLight++;
-      for (let p = 0; p < f.players; p++) if (f.track_n > 0 && f.worth_shown[p] !== f.worth[p]) worthWrong++;
-      if (f.ledger_mismatch) ledgerWrong++;
-      if ((control === 'stale' || control === 'hide') && looks > 24) break;
-      if ((control === 'set' || control === 'pointer') && looks > 16) break;
-      const seat = f.turn;
-      /* a kind still lacking an input, offered now (the rarest first) */
-      const offered = new Map();
-      for (const t of on) { const k = kindOfTarget(t, f.phase); if (k >= 0 && !offered.has(k)) offered.set(k, t); }
-      let pick = need().find(([k]) => offered.has(k));
-      if (!pick) pick = [offered.has(0) ? 0 : offered.has(3) ? 3 : [...offered.keys()][0], 'pad'];
-      if (pick[0] === undefined) { bad.push(`nothing offered to seat ${f.turn} in phase ${f.phase}`); break; }
-      /* a sale is worth having: ring once the row holds two goods */
-      if (f.phase === PHASE.ACT && f.track_n >= 2 && offered.has(1) && (done.pad[1] === 0 || done.pointer[1] === 0)) pick = [1, done.pad[1] === 0 ? 'pad' : 'pointer'];
-      const [kind, input] = pick;
-      let t = offered.get(kind);
-      if (kind === 2) { /* the lowest stone that bids */
-        const mine = on.filter((x) => x >= TG.STONE0);
-        t = mine[0];
-      }
-      if (t === TG.BAG && !ghostSeen) {
-        const g0 = f.ghost_shown;
-        const g = await padTo(h, f, TG.BAG, { confirm: false });
-        if (g) { await h.step(4); const g2 = await fields(h); ghostSeen = g2.ghost_shown > g0; f = g2; }
-        if (ghostSeen && shotsTaken++ < 1) await shot('2-ghost');
-      }
-      if (f.phase === PHASE.BID && !lotSeen) { lotSeen = (await fields(h)).lot_panel > 0; if (lotSeen) await shot('3-bidding'); }
-      const before = f;
-      const after = input === 'pad' ? await padTo(h, f, t) : await pointTo(h, f, t);
-      if (!after) { bad.push(`${KIND[kind]} by ${input}: the cursor never reached target ${t}`); continue; }
-      /* the match counted a move of that kind from that input; when nothing else moved since, the rules show it too */
-      const by = input === 'pad' ? 'by_pad' : 'by_pointer';
-      const counted = after[by][kind] === before[by][kind] + 1;
-      if (counted && (after.moves !== before.moves + 1 || landed(kind, before, after, seat))) done[input][kind]++;
-      else bad.push(`${KIND[kind]} by ${input} on target ${t}: the rules did not show it (moves ${before.moves} to ${after.moves}, phase ${after.phase})`);
-    }
-    f = await fields(h);
+    const R0 = { done_: { pad: [0, 0, 0, 0], pointer: [0, 0, 0, 0] }, guard: 0, looks: 0, wrongLight: 0, worthWrong: 0, ledgerWrong: 0, ghostSeen: false, lotSeen: false, shotsTaken: 0, bad: [], pending: null };
+    const { R, fields: last } = await runLegs(h, { src: BOT_SRC, args: { gpu, control, k }, fields: d.names, R: R0, shotDir: control ? null : OUT });
+    const done = R.done_, { wrongLight, looks, worthWrong, ledgerWrong, ghostSeen, lotSeen, bad } = R;
+    d.F = last;
+    f = d.s;
     if (control === 'hide') { caught(done.pad[2] === 0 && done.pointer[2] === 0, `${gpu}: a table that never offers a bid: no bid played (pad ${done.pad[2]}, pointer ${done.pointer[2]})`); return null; }
     if (control === 'stale') { caught(ledgerWrong > 0, `${gpu}: a ledger that never follows the rules disagrees on ${ledgerWrong} looks`); return null; }
     if (!control) {
@@ -171,10 +189,10 @@ async function play(gpu, { control = '' } = {}) {
       chk(f.missing === 0, `${gpu}: every draw state has its program (missing ${f.missing})`);
     }
     await shot('4-later');
-    const hash = `${f.hash_hi}:${f.hash_lo}`, frame = h.frame;
+    const hash = `${f.hash_hi}:${f.hash_lo}`, frame = d.F['cw.frame'];
     await h.command('replay');
-    for (let i = 0; i < 20 && !(await fields(h)).replay_done; i++) await h.step(300);
-    f = await fields(h);
+    /* a look now and every 300 frames, 20 at most (one request) */
+    f = await d.until('(s) => !!s.replay_done', { every: 300, limit: 6000 });
     if (control) caught(f.replay_done === 1 && !(f.replay_match && f.replay_hash_match), `${gpu}: with ${control === 'set' ? 'the computer\'s presses' : 'the pointer'} left out of the recording the replay differs (state ${f.replay_match}, input ${f.replay_hash_match})`);
     else chk(f.replay_done === 1 && f.replay_match === 1 && f.replay_hash_match === 1, `${gpu}: the replay reaches the same state and input hash (done ${f.replay_done}, state ${f.replay_match}, input ${f.replay_hash_match})`);
     return { hash, frame };
