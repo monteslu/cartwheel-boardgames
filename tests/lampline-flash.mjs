@@ -12,9 +12,9 @@
 //        first turn) and the game's state at each, of the fixed run, the old (control) run or both, under
 //        out/gate/lampline-flash/shots-<gpu>-<fixed|old>/ to look at
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gpusArg, openCart, ROOT } from './lib/romdev.mjs';
+import { call, gpusArg, openCart, ROOT } from './lib/romdev.mjs';
 
 if (!process.env.CW_GPU_SUITE_INNER) {
   const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/with-gpu-suite.mjs'), 'lampline-flash', process.execPath, ...process.argv.slice(1)],
@@ -41,6 +41,8 @@ function check(gpu, env, tag) {
   return { res, status: r.status, worst: w ? `${w.regions} flashes (red ${w.regionsRed}) in frames ${FROM + w.from}-${FROM + w.to}` : 'no flash' };
 }
 
+/* the window's frames and the state at each, in ONE request: input({op:'policy'}) plays the tutorial's presses on the host's
+ * frame count (as the timeline op did) and takes a shot and a log every 3rd frame of 1742..1901 */
 async function shots(gpu, env, tag) {
   const dir = join(OUT, `shots-${gpu}-${tag}`);
   rmSync(dir, { recursive: true, force: true });
@@ -48,22 +50,27 @@ async function shots(gpu, env, tag) {
   const tl = JSON.parse(readFileSync(INPUT, 'utf8')).filter((e) => e.buttons.length).map((e) => ({ frame: e.frame, buttons: e.buttons, until: e.frame + 3 }));
   const h = await openCart('lampline', { gpu, seed: 1, tag: `ll-flash-${tag}` });
   const log = [];
+  const F = ['lampline.seat', 'lampline.phase', 'lampline.decisions', 'lampline.busy', 'lampline.tickets'];
   try {
     await h.command('env ' + Object.entries(env).map(([k, v]) => `${k}=${v}`).join(' '));
-    let f = await h.now();
-    for (let at = 1742; at <= 1901; at += 3) {
-      const span = tl.filter((e) => e.frame >= f && e.frame < at);
-      if (span.length) await h.timeline(span, at); else await h.step(at - f);
-      f = await h.now();
-      const s = await h.state();
-      log.push({ frame: f, seat: s['lampline.seat'], phase: s['lampline.phase'], decisions: s['lampline.decisions'], busy: s['lampline.busy'], tickets: s['lampline.tickets'] });
-      await h.shot(join(dir, `f${String(f).padStart(5, '0')}.png`));
+    const script = `(() => { const TL = ${JSON.stringify(tl)};
+      return (f, hist, t) => {
+        const fr = t.frameCount, pad = {};
+        for (const e of TL) if (fr >= e.frame && fr < e.until) for (const b of e.buttons) pad[b] = true;
+        if (fr > 1901) return { stop: true };
+        const at = fr >= 1742 && (fr - 1742) % 3 === 0;
+        return { ports: [pad], hold: 1, ...(at ? { shot: true, log: { frame: fr, seat: f['lampline.seat'], phase: f['lampline.phase'], decisions: f['lampline.decisions'], busy: f['lampline.busy'], tickets: f['lampline.tickets'] } } : {}) };
+      }; })()`;
+    const r = await call('input', { op: 'policy', script, fields: F, every: 1, maxFrames: 2000, shots: { dir, prefix: 'look' } }, h.session, { timeoutMs: 900000 });
+    const logs = r.logs || [];
+    for (const sh of r.shots || []) {
+      const m = /-look(\d+)\.png$/.exec(sh.path), l = m && logs.find((x) => x.look === +m[1] - 1);
+      if (l) { renameSync(sh.path, join(dir, `f${String(l.log.frame).padStart(5, '0')}.png`)); log.push(l.log); }
     }
   } finally { await h.close(); }
   writeFileSync(join(dir, 'state.json'), JSON.stringify(log, null, 1));
   console.log(`shots ${gpu} ${tag}: ${log.length} frames in ${dir}`);
 }
-
 let failed = 0;
 for (const gpu of gpusArg(process.argv)) {
   const a = check(gpu, ENV, 'fixed'), b = check(gpu, OLD, 'old');

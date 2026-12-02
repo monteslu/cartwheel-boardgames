@@ -18,7 +18,9 @@
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { openCart, gpusArg, ROOT } from './lib/romdev.mjs';
+import { fieldNames } from './lib/bot.mjs';
+import { looker, planSteps, tapSteps } from './lib/seqlook.mjs';
 
 const argv = process.argv.slice(2);
 if (!process.env.CW_GPU_SUITE_INNER) {
@@ -31,28 +33,22 @@ const OUT = resolve(ROOT, outIdx >= 0 ? argv[outIdx + 1] : 'out/lampline');
 mkdirSync(OUT, { recursive: true });
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; };
-const tap = (frame, button, len = 3) => ({ frame, buttons: [button], until: frame + len });
+/* every input below is one input sequence with its look (tests/lib/seqlook.mjs): a press and the state after it, one call */
 
 async function titlePages(gpu) {
   const h = await openCart('lampline', { gpu, seed: 1, tag: `${gpu}-title` });
-  const sh = async () => { const s = await h.state(); return { screen: s['shell.screen'], page: s['shell.page'] }; };
+  const L = looker(h, ['shell.screen', 'shell.page']);
+  const sh = (f) => ({ screen: f['shell.screen'], page: f['shell.page'] });
   try {
-    await h.step(40);
-    let t = await sh();
+    let t = sh(await L.run([{ frames: 40 }]));
     check(t.screen === 1, `${gpu}: the title shows with no test switch (screen ${t.screen})`);
-    const a0 = await h.now();
-    await h.timeline([tap(a0 + 5, 'down'), tap(a0 + 20, 'south')], a0 + 50);
-    t = await sh();
+    t = sh(await L.run(planSteps([[5, 'down'], [20, 'south']], 50)));
     check(t.screen === 6 && t.page === 0, `${gpu}: How to play opens its page (screen ${t.screen}, page ${t.page})`);
     await h.shot(join(OUT, `${gpu}-0-how-to-play.png`));
-    const a1 = await h.now();
-    await h.timeline([tap(a1 + 5, 'east'), tap(a1 + 25, 'down'), tap(a1 + 40, 'south')], a1 + 70);
-    t = await sh();
+    t = sh(await L.run(planSteps([[5, 'east'], [25, 'down'], [40, 'south']], 70)));
     check(t.screen === 6 && t.page === 1, `${gpu}: Credits opens its page (screen ${t.screen}, page ${t.page})`);
     await h.shot(join(OUT, `${gpu}-0-credits.png`));
-    const a2 = await h.now();
-    await h.timeline([tap(a2 + 5, 'east')], a2 + 30);
-    t = await sh();
+    t = sh(await L.run(planSteps([[5, 'east']], 30)));
     check(t.screen === 1, `${gpu}: back returns to the title (screen ${t.screen})`);
   } finally {
     await h.close();
@@ -61,79 +57,57 @@ async function titlePages(gpu) {
 
 async function play(gpu, { control = '' } = {}) {
   const h = await openCart('lampline', { gpu, seed: 1, tag: `${gpu}${control ? `-${control}` : ''}` });
-  const g = async () => { const s = await h.state(); const o = {}; for (const [k, v] of Object.entries(s)) if (k.startsWith('lampline.') || k.startsWith('cw.three')) o[k.slice(k.indexOf('.') + 1)] = v; return o; };
   const shot = async (name) => { if (!control) await h.shot(join(OUT, `${gpu}-${name}.png`)); };
   try {
     const sw = { set: ' CW_TEST_SET_UNRECORDED=1', pointer: ' CW_TEST_POINTER_UNRECORDED=1' }[control] ?? '';
     await h.command(control === 'nostart' ? 'env LAMPLINE_MAP=0 LAMPLINE_SEED=9' : `env LAMPLINE_SEATS=p:c1 LAMPLINE_MAP=0 LAMPLINE_SEED=9${sw}`);
-    await h.step(150);
-    let s = await g();
+    const L = looker(h, [...await fieldNames(h, 'lampline.'), 'cw.three.missing', 'shell.screen', 'bk.tip_shown', 'bk.tip_pointer', 'bk.tip_focus'], 'lampline.');
+    let s = await L.run([{ frames: 150 }]);
     if (control === 'nostart') {
-      const st = await h.state();
-      check(st['shell.screen'] === 1 && !s.matches, `CONTROL ${gpu}: with no seats switch the title stays (screen ${st['shell.screen']}, matches ${s.matches}): caught`);
+      check(s['shell.screen'] === 1 && !s.matches, `CONTROL ${gpu}: with no seats switch the title stays (screen ${s['shell.screen']}, matches ${s.matches}): caught`);
       return null;
     }
     check(s.help === 1 && s.seat === 0 && s.decisions === 0, `${gpu}: the match opens on the how-to card, the person to move (help ${s.help}, seat ${s.seat})`);
     await shot('1-card');
-    let at = await h.now();
-    await h.timeline([tap(at + 5, 'south')], at + 40);
-    s = await g();
+    s = await L.run(planSteps([[5, 'south']], 40));
     check(s.help === 0 && s.decisions === 0 && s.mode === 4, `${gpu}: confirm closes the card and plays nothing; the opening tickets are on offer (help ${s.help}, decisions ${s.decisions}, mode ${s.mode})`);
     const k = (h.loaded.fbWidth || 1280) / 1280;
-    const pt = async (i, frames = 12) => {
-      const px = (await g()).target_px;
-      const x = Math.round(px[2 * i] * k), y = Math.round(px[2 * i + 1] * k);
-      await call('input', { op: 'pointer', x, y, left: true }, h.session);
-      await h.step(2);
-      await call('input', { op: 'pointer', x, y, left: false }, h.session);
-      await h.step(frames);
-    };
+    const at = (i) => ({ x: Math.round(s.target_px[2 * i] * k), y: Math.round(s.target_px[2 * i + 1] * k) });
+    const pt = (i, frames = 12) => { const p = at(i); return L.run(tapSteps(p.x, p.y, frames)); };
     /* the pointer: a ticket the cursor is not on (keep targets are kind 9) */
-    s = await g();
     const keeps = s.target_kind.map((kd, i) => (kd === 9 && i < s.targets ? i : -1)).filter((i) => i >= 0);
     const pick = keeps.find((i) => i !== s.cursor);
 
     {
       /* the tooltip (bk_tip.h): the pointer resting on a ticket (no button) shows its box at once, picked by the pointer
        * (bk.tip_pointer), and plays nothing */
-      const px = (await g()).target_px, was = await h.state();
-      await call('input', { op: 'pointer', x: Math.round(px[2 * pick] * k), y: Math.round(px[2 * pick + 1] * k), left: false }, h.session);
-      await h.step(8);
-      const st = await h.state(), now = await g();
-      check(st['bk.tip_pointer'] === 1 && st['bk.tip_focus'] >= 0 && st['bk.tip_shown'] > was['bk.tip_shown'] && now.decisions === 0,
-        `${gpu}: a pointer resting on a ticket shows its tooltip and plays nothing (focus ${st['bk.tip_focus']}, by the pointer ${st['bk.tip_pointer']}, shown ${was['bk.tip_shown']} to ${st['bk.tip_shown']}, decisions ${now.decisions})`);
+      const was = s;
+      s = await L.run([{ pointer: { ...at(pick), left: false }, frames: 8 }]);
+      check(s['bk.tip_pointer'] === 1 && s['bk.tip_focus'] >= 0 && s['bk.tip_shown'] > was['bk.tip_shown'] && s.decisions === 0,
+        `${gpu}: a pointer resting on a ticket shows its tooltip and plays nothing (focus ${s['bk.tip_focus']}, by the pointer ${s['bk.tip_pointer']}, shown ${was['bk.tip_shown']} to ${s['bk.tip_shown']}, decisions ${s.decisions})`);
     }
-    await pt(pick, 30);
-    s = await g();
+    s = await pt(pick, 30);
     check(s.decisions === 0 && s.cursor === pick, `${gpu}: a tap on a ticket puts the cursor there (cursor ${s.cursor}, decisions ${s.decisions})`);
     await shot('2-pointer-ticket');
-    await pt(pick, 60);
-    s = await g();
+    s = await pt(pick, 60);
     check(s.decisions === 1 && s.tickets[0] === 1, `${gpu}: a second tap keeps it (decisions ${s.decisions}, tickets ${s.tickets[0]})`);
     /* the pad: hop the cursor and confirm what it lands on */
-    at = await h.now();
     const before = s.cursor;
-    await h.timeline([tap(at + 5, 'down')], at + 30);
-    s = await g();
+    s = await L.run(planSteps([[5, 'down']], 30));
     check(s.cursor !== before, `${gpu}: the pad moves the cursor (${before} to ${s.cursor})`);
     await shot('3-pad-cursor');
-    at = await h.now();
-    await h.timeline([tap(at + 5, 'south')], at + 60);
-    s = await g();
+    s = await L.run(planSteps([[5, 'south']], 60));
     check(s.decisions === 2, `${gpu}: confirm plays the target under the cursor (decisions ${s.decisions})`);
-    /* confirms finish the opening choice and a first turn; the CPU keeps its tickets and plays */
-    at = await h.now();
-    const presses = [];
-    for (let i = 0; i < 8; i++) presses.push(tap(at + 10 + i * 80, 'south'));
-    await h.timeline(presses, at + 2400);
-    s = await g();
+    /* confirms finish the opening choice and a first turn; the CPU keeps its tickets and plays (one plan, one call) */
+    s = await L.run(planSteps(Array.from({ length: 8 }, (_, i) => [10 + i * 80, 'south']), 2400));
     check(s.cpu_moves >= 3 && s.turns >= 2, `${gpu}: the CPU kept tickets and played its turn through the pad's actions (cpu moves ${s.cpu_moves}, decisions ${s.decisions}, turns ${s.turns})`);
     await shot('4-after-cpu');
-    check(s['three.missing'] === 0, `${gpu}: every draw state has its program (missing ${s['three.missing']})`);
-    const hash = s.hash, frame = h.frame;
+    check(s['cw.three.missing'] === 0, `${gpu}: every draw state has its program (missing ${s['cw.three.missing']})`);
+    const hash = s.hash, frame = L.frameCount;
     await h.command('replay');
-    for (let i = 0; i < 8 && !(await g()).replay_done; i++) await h.step(400);
-    s = await g();
+    /* one range that stops when the replay is done (looked at every 400 frames, 8 at most, as before) */
+    s = await L.look();
+    if (!s.replay_done) s = await L.run([{ frames: 3200 }], { field: 'lampline.replay_done', equals: 1, every: 400 });
     if (control) check(s.replay_done === 1 && !(s.replay_match && s.replay_hash_match), `CONTROL ${gpu}: with ${control === 'set' ? 'set actions' : 'the pointer'} left out of the recording the replay differs (state ${s.replay_match}, input ${s.replay_hash_match}): caught`);
     else check(s.replay_done === 1 && s.replay_match === 1 && s.replay_hash_match === 1, `${gpu}: the replay reaches the same state and input hash (done ${s.replay_done}, state ${s.replay_match}, input ${s.replay_hash_match})`);
     return { hash, frame };
