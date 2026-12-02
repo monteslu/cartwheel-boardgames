@@ -12,10 +12,13 @@
 // and naming a capital exist only in a game of three or more, and the capitals game is too short to hold every other.
 // CONTROL that must fail: ATLASMARCH_TEST_HIDE=keep (the table never offers keeping the cards): the bot never keeps
 // them, so not every kind is played.
+// The newcomer plays inside romdev (tests/lib/bot.mjs: input({op:'policy'}), the bot in atlasmarch-moves.mjs): a
+// game is one request, not one or two a look.
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openCart, gpusArg, ROOT } from './lib/romdev.mjs';
-import { KIND, K, PH, driver, playKind, offered } from './atlasmarch-moves.mjs';
+import { runBot } from './lib/bot.mjs';
+import { KIND, K, BOT_SRC, amFields, kOf } from './atlasmarch-moves.mjs';
 
 if (!process.env.CW_GPU_SUITE_INNER) {
   const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/with-gpu-suite.mjs'), 'atlasmarch-newcomer', process.execPath, ...process.argv.slice(1)],
@@ -24,41 +27,17 @@ if (!process.env.CW_GPU_SUITE_INNER) {
 }
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; return ok; };
-const PREFER = [K.mode, K.capital, K.keep, K.trade, K.occupy, K.blitz, K.attack, K.fortify, K.stop, K.end, K.place, K.setup];
 
 async function game(gpu, seats, seed, { control = false } = {}) {
   const h = await openCart('atlasmarch', { gpu, seed: 1, tag: `${gpu}-newcomer-${seats.length}${control ? '-control' : ''}` });
-  const d = await driver(h);
-  const tried = new Set(), failedAt = {};
-  let s;
   try {
     await h.command(`env ATLASMARCH_SEATS=${seats.join(',')} ATLASMARCH_SEED=${seed} ATLASMARCH_FAST=1${control ? ' ATLASMARCH_TEST_HIDE=keep' : ''}`);
-    await h.step(90);
-    s = await d.st();
-    if (s.help) await d.press('south', 20);
-    let moves = 0, attacks = 0;
-    for (let iter = 0; iter < 6000; iter++) {
-      s = await d.st();
-      if (s.winner >= 0) break;
-      if (s.turn !== 0 || s.ntargets === 0) { await h.step(30); continue; }
-      const off = offered(s);
-      let want = PREFER.find((kd) => off.has(kd) && !tried.has(kd) && failedAt[kd] !== s.decisions && !(kd === K.stop && s.took === 0) && !(kd === K.end && off.has(K.fortify)));
-      if (s.phase === PH.attack && s.stage === 0) attacks++;
-      /* a newcomer stops attacking after a while even when the suggestion would go on */
-      if (!want && s.phase === PH.attack && s.stage === 0 && attacks > 12 && s.took > 0) want = K.stop;
-      const before = s.decisions;
-      let ok = false;
-      if (want) ok = await playKind(d, want, 'pad', { goal: seats.length >= 3 ? 'capitals' : 'world' });
-      if (want && !ok) failedAt[want] = (await d.st()).decisions;
-      if (!want || (!ok && (await d.st()).decisions === before)) await d.press('south', 8);
-      const a = await d.st();
-      if (a.decisions > before) {
-        moves++;
-        if (a.last_kind) tried.add(a.last_kind);
-        if (a.phase !== PH.attack) attacks = 0;
-      }
-    }
-    s = await d.st();
+    const fields = await amFields(h);
+    /* the whole game, one request: 90 frames, the card closed, then a choice at each look (6000 at most) */
+    const r = await runBot(h, { src: BOT_SRC, args: { bot: 'newcomer', seats: seats.length, k: kOf(h) }, fields, maxFrames: 400000 });
+    const s = {};
+    for (const [key, v] of Object.entries(r.fields)) s[key.slice(3)] = v;
+    const moves = r.result.moves || 0;
     if (s.winner < 0) console.log('  (stuck: ' + JSON.stringify({ phase: s.phase, stage: s.stage, turn: s.turn, cursor: s.cursor, kind: s.target_kind, decisions: s.decisions, pending: s.pending, cards: s.cards, round: s.round, lit: s.tkind.map((k, i) => (k ? [i, k, s.targ[i]] : null)).filter(Boolean) }) + ')');
     check(s.winner >= 0 && s.games_done === 1, `${gpu}: the newcomer finishes a whole game on the pad with ${seats.length} seats (winner ${s.winner}, ${moves} of its moves, round ${s.round + 1})`);
     check(s.pointer_picks === 0, `${gpu}: no pointer used (${s.pointer_picks})`);
