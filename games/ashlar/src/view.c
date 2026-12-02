@@ -103,6 +103,8 @@ static struct {
   int32_t checked, floating, worst_gap_um;
 } WD;
 static struct { int32_t checked, over_px, clear, min_px_w; } HC;
+static struct { int32_t checked, over_px, clear; } LC; /* the lifted hand against the cities (lift_check) */
+float LY_LIFT_Z = 0.7f, LY_LIFT_S = 1.0f;
 static void show(cw_node n, bool on) { cw_node_set(n, "visible", cw_val_bool(on)); }
 static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 static float ease(float k, float dt) { return 1.0f - expf(-k * dt); }
@@ -198,6 +200,9 @@ void as_view_init(cw_tree *tree, cw_node world, cw_node cam, as_game *g) {
   cw_debug_i32("ashlar.hand_over_px", &HC.over_px);   /* the most any waiting card ran under a panel, canvas px */
   cw_debug_i32("ashlar.hand_clear", &HC.clear);       /* checked, and never under a panel */
   cw_debug_i32("ashlar.hand_px_w", &HC.min_px_w);     /* the narrowest waiting card on screen now, canvas px */
+  cw_debug_i32("ashlar.lift_checked", &LC.checked);   /* frames of a choice the lifted hand was checked against the cities */
+  cw_debug_i32("ashlar.lift_over_px", &LC.over_px);   /* the deepest a lifted card (or plaque) ran over a city card's band, canvas px */
+  cw_debug_i32("ashlar.lift_clear", &LC.clear);       /* never over a band */
   for (int p = 0; p < AS_MAX_P; p++) {
     AV.plinth[p] = as_mesh_node(world, "Plinth", pg, &vc, 1, true);
     show(AV.plinth[p], false);
@@ -369,8 +374,108 @@ static float under_panels(const as_state *s, const cw_view3d *v, t3_vec3 pos, fl
   return worst;
 }
 
+/* The lifted hand keeps clear of the built cards' bands, the part of a city card that shows its icon
+ * (tests/ashlar-gates.json, ashlar-lift-clear): each frame of a pick the lifted cards' screen boxes (where they come to
+ * rest) are measured against every city card's band, and the deepest overlap (canvas px) is kept. Test switch
+ * ASHLAR_TEST_LIFT_OLD=1 (the control): the hand lifted where it always was. */
+static void box_of(const cw_view3d *v, t3_vec3 c, t3_quat q, float hw, float hd, float *b) {
+  b[0] = b[1] = 1e9f, b[2] = b[3] = -1e9f;
+  for (int k = 0; k < 4; k++) {
+    t3_vec3 l = v3(k & 1 ? hw : -hw, 0, k & 2 ? hd : -hd);
+    /* the local corner turned by q (q v q*) */
+    t3_vec3 u = v3(q.x, q.y, q.z), t = v3(2 * (u.y * l.z - u.z * l.y), 2 * (u.z * l.x - u.x * l.z), 2 * (u.x * l.y - u.y * l.x));
+    t3_vec3 w = v3(c.x + l.x + q.w * t.x + (u.y * t.z - u.z * t.y), c.y + l.y + q.w * t.y + (u.z * t.x - u.x * t.z),
+                   c.z + l.z + q.w * t.z + (u.x * t.y - u.y * t.x));
+    cw_vec2 p = cw_camera3d_world_to_screen(v->camera, v->rect, w, NULL);
+    b[0] = fminf(b[0], p.x), b[1] = fminf(b[1], p.y), b[2] = fmaxf(b[2], p.x), b[3] = fmaxf(b[3], p.y);
+  }
+}
+static void lift_check(const as_state *s, const card_place *out, const cw_view3d *v) {
+  if (bk_match_over(AV.g->match) || s->phase != AS_PH_PICK) return;
+  float up[AS_INSTANCES][4];
+  int n = 0;
+  for (int i = 0; i < AS_INSTANCES; i++)
+    if (out[i].shown && out[i].code >= 4000 && out[i].code < 5000)
+      box_of(v, out[i].pos, out[i].rot, LY_CARD_W * 0.5f * out[i].scale, LY_CARD_H * 0.5f * out[i].scale, up[n++]);
+  if (!n) return;
+  float worst = 0;
+  for (int i = 0; i < AS_INSTANCES; i++) {
+    if (!out[i].shown || out[i].code < 1000 || out[i].code >= 2000) continue;
+    float sc = out[i].scale, b[4];
+    /* the band: the card's top LY_STRIP of its depth, the part a city column shows */
+    box_of(v, v3(out[i].pos.x, out[i].pos.y, out[i].pos.z - LY_CARD_H * 0.5f * sc + LY_STRIP * 0.5f * sc), FLAT, LY_CARD_W * 0.5f * sc,
+           LY_STRIP * 0.5f * sc, b);
+    for (int k = 0; k < n; k++) {
+      float ox = fminf(b[2], up[k][2]) - fmaxf(b[0], up[k][0]), oy = fminf(b[3], up[k][3]) - fmaxf(b[1], up[k][1]);
+      if (ox > 2 && oy > 0) worst = fmaxf(worst, oy);
+    }
+  }
+  LC.checked++;
+  LC.over_px = (int32_t)fmaxf((float)LC.over_px, ceilf(worst));
+  LC.clear = LC.over_px == 0;
+}
+
+/* where the lifted hand goes for this choice: the depth (and, if it must, the smaller size) at which its cards cover the
+ * least of the built cards' bands, none where it can; chosen once as each choice begins, so the hand never wanders */
+static void choose_lift(const as_state *s) {
+  static int key = -1;
+  const char *e = cw_test_env("ASHLAR_TEST_LIFT_OLD");
+  if (e && *e == '1') {
+    LY_LIFT_Z = 0.7f, LY_LIFT_S = 1.0f;
+    return;
+  }
+  int turn = bk_match_over(AV.g->match) ? -1 : bk_match_turn(AV.g->match);
+  if (turn < 0 || s->phase != AS_PH_PICK) return;
+  int k = ((s->age * 16 + s->pick) * 8 + turn) * 8 + s->players;
+  cw_view3d v;
+  if (k == key || cw_canvas_views3d(AV.tree, &v, 1) != 1 || v.rect.w <= 0) return;
+  key = k;
+  /* every built card's band on screen */
+  static float band[AS_INSTANCES][4];
+  int nb = 0;
+  for (int p = 0; p < s->players; p++) {
+    const as_player *pl = &s->p[p];
+    int per[AS_KINDS] = { 0 }, of[AS_KINDS] = { 0 };
+    for (int i = 0; i < pl->city_n; i++) of[AS_CARDS[as_type(pl->city[i])].kind]++;
+    for (int i = 0; i < pl->city_n && nb < AS_INSTANCES; i++) {
+      int kd = AS_CARDS[as_type(pl->city[i])].kind;
+      t3_vec3 c = ly_city(p, kd, per[kd], of[kd]);
+      per[kd]++;
+      float sc = ly_city_scale(p);
+      box_of(&v, v3(c.x, c.y, c.z - LY_CARD_H * 0.5f * sc + LY_STRIP * 0.5f * sc), FLAT, LY_CARD_W * 0.5f * sc, LY_STRIP * 0.5f * sc, band[nb++]);
+    }
+  }
+  int n = s->p[as_decider(s)].hand_n;
+  static const float SIZES[] = { 1.0f, 0.92f, 0.84f, 0.76f, 0.68f };
+  float best = 1e30f, bz = 0.45f, bs = 1.0f;
+  for (int si = 0; si < 5 && best > 0; si++)
+    for (int zi = 0; zi <= 16; zi++) {
+      /* depths from the middle out: 0.45 first, then a step nearer and a step farther in turn */
+      float z = 0.45f + (zi % 2 ? 1.0f : -1.0f) * 0.15f * (float)((zi + 1) / 2);
+      float w = LY_BIG_W * SIZES[si], step = w + 0.12f, area = 0;
+      for (int i = 0; i < n; i++) {
+        float b[4], h[4], x = ((float)i - (float)(n - 1) * 0.5f) * step;
+        box_of(&v, v3(x, 3.0f, z), tilt(0.58f), w * 0.5f, w * LY_CARD_H / LY_CARD_W * 0.5f, b);
+        /* and raised under the cursor (place_cards) */
+        box_of(&v, v3(x, 3.3f, z - 0.25f), tilt(0.58f), w * 0.53f, w * 1.06f * LY_CARD_H / LY_CARD_W * 0.5f, h);
+        b[0] = fminf(b[0], h[0]), b[1] = fminf(b[1], h[1]), b[2] = fmaxf(b[2], h[2]), b[3] = fmaxf(b[3], h[3]);
+        for (int j = 0; j < nb; j++) {
+          float ox = fminf(b[2], band[j][2]) - fmaxf(b[0], band[j][0]), oy = fminf(b[3], band[j][3]) - fmaxf(b[1], band[j][1]);
+          if (ox > -1 && oy > -3) area += (ox + 2) * (oy + 4); /* a few px of margin: the cards ease in, and a raised one leans */
+        }
+      }
+      if (area < best - 0.5f) best = area, bz = z, bs = SIZES[si];
+      if (best <= 0) break;
+    }
+  if (bz != LY_LIFT_Z || bs != LY_LIFT_S) {
+    LY_LIFT_Z = bz, LY_LIFT_S = bs;
+    as_game_move_targets(AV.g);
+  }
+}
+
 static void place_cards(const as_state *s, card_place *out) {
   memset(out, 0, sizeof(card_place) * AS_INSTANCES);
+  choose_lift(s);
   int turn = bk_match_over(AV.g->match) ? -1 : bk_match_turn(AV.g->match);
   int hover = turn >= 0 ? bk_select_target(AV.g->sel, turn) : -1;
   cw_view3d v3d;
@@ -399,10 +504,10 @@ static void place_cards(const as_state *s, card_place *out) {
       int inst = pl->hand[i];
       if (p == turn && (s->phase == AS_PH_PICK || s->phase == AS_PH_ACT)) {
         if (s->phase == AS_PH_ACT && i == s->slot) {
-          out[inst] = (card_place){ true, ly_chosen(), tilt(0.58f), LY_BIG_W / LY_CARD_W * 1.08f, 3000 + p, true };
+          out[inst] = (card_place){ true, ly_chosen(), tilt(0.58f), ly_big_w() / LY_CARD_W * 1.08f, 3000 + p, true };
           continue;
         }
-        float sc = LY_BIG_W / LY_CARD_W;
+        float sc = ly_big_w() / LY_CARD_W;
         t3_vec3 at = ly_lifted(i, pl->hand_n);
         if (s->phase == AS_PH_ACT) at = ly_backed(i - (i > s->slot), pl->hand_n - 1), sc *= 0.72f; /* the rest of the hand drops back */
         else if (hover == LY_T_HAND0 + i) at.y += 0.3f, at.z -= 0.25f, sc *= 1.06f;
@@ -419,6 +524,7 @@ static void place_cards(const as_state *s, card_place *out) {
     HC.checked++;
     HC.over_px = (int32_t)fmaxf((float)HC.over_px, ceilf(over));
     HC.clear = HC.checked > 0 && HC.over_px == 0;
+    lift_check(s, out, view);
   }
   for (int k = 0; k < s->discard_n; k++) out[s->discard[k]] = (card_place){ true, ly_discard(k), FLAT, 1.0f, 6000 + k, true };
 }
@@ -720,7 +826,7 @@ void as_view_update(float dt) {
   if (mark) {
     t3_vec3 at = as_target_pos(AV.g, hover);
     float bob = 0.04f * sinf((float)cw_time() * 2.2f);
-    if (hover < AS_HAND) at.z += LY_BIG_H * 0.5f * cosf(0.58f) * 1.06f + 0.05f, at.y += 0.3f - LY_BIG_H * 0.5f * sinf(0.58f) - 0.12f;
+    if (hover < AS_HAND) at.z += ly_big_h() * 0.5f * cosf(0.58f) * 1.06f + 0.05f, at.y += 0.3f - ly_big_h() * 0.5f * sinf(0.58f) - 0.12f;
     else at.z += LY_PLAQUE_H * 0.55f + 0.1f, at.y += 0.05f;
     cw_node3d_set_position(AV.marker, v3(at.x, at.y + bob, at.z));
     cw_color c = as_rgb(as_city_rgb(turn), 1);
@@ -733,7 +839,7 @@ void as_view_update(float dt) {
     AV.stats.small_px_w = (int32_t)lroundf(fabsf(b.x - a.x) * LY_CARD_W / LY_COL);
     AV.stats.seat_cover = (int32_t)lroundf(seat_cover() * 1000);
     cw_vec2 c = as_view_screen(ly_lifted(0, 7)), d = as_view_screen(ly_lifted(1, 7));
-    AV.stats.lifted_px_w = (int32_t)lroundf(fabsf(d.x - c.x) * LY_BIG_W / (LY_BIG_W + 0.12f));
+    AV.stats.lifted_px_w = (int32_t)lroundf(fabsf(d.x - c.x) * ly_big_w() / (ly_big_w() + 0.12f));
   }
   bk_deltas_update(&AV.deltas, dt);
   bk_select_update(AV.g->sel, dt);

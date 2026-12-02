@@ -91,6 +91,11 @@ static int target_for(bk_move m) {
   return -1;
 }
 
+void as_game_move_targets(as_game *g) {
+  for (int t = 0; t < LY_TARGETS; t++)
+    if (g->tmove[t] != BK_MOVE_NONE) cw_node3d_set_position(g->target[t], as_target_pos(g, t));
+}
+
 static void layout_targets(as_game *g) {
   const as_state *s = as_game_state(g);
   int turn = bk_match_turn(g->match);

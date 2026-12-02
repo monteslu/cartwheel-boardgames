@@ -46,6 +46,8 @@ bool as_game_any_person(const as_game *g);
 /* the seat given the near side of the table at three cities or fewer: the first person's (seat 0 when none) */
 int as_game_near_seat(const as_game *g);
 int as_game_target_of(const as_game *g, bk_move m);
+/* the enabled targets set again where they lie now (the view moved the lifted hand) */
+void as_game_move_targets(as_game *g);
 /* the person-move kind a target's move would count as now (0 none) */
 int as_target_kind(const as_game *g, int t);
 /* where the targets stand: the lifted hand and the plaques (the view moves the cards to the same places) */

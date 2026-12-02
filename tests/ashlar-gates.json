@@ -133,6 +133,36 @@
     "note": "four seats: every frame of a whole game, no card of a waiting hand runs under any seat panel (each card's corners on screen against the panels' rectangles; the near seats' rows along the foot fit between the panels). Control: the old rows (ASHLAR_TEST_HAND_OLD=1), which ran under the near panels at both ends, must fail. (At three seats no panel stands at the near right and the near seat's hand lies beside its city: the old rows measured 0 px under a panel there too, so that table has no control that could fail and no gate.)"
   },
   {
+    "name": "ashlar-lift-clear",
+    "app": "ashlar_auto",
+    "frames": 900,
+    "env": {
+      "ASHLAR_SEATS": "c1,c2,c0,c1",
+      "ASHLAR_SEED": "5",
+      "ASHLAR_ONE_MATCH": "1",
+      "ASHLAR_TEST_LIFT_OLD": ""
+    },
+    "controlEnv": {
+      "ASHLAR_SEATS": "c1,c2,c0,c1",
+      "ASHLAR_SEED": "5",
+      "ASHLAR_ONE_MATCH": "1",
+      "ASHLAR_TEST_LIFT_OLD": "1"
+    },
+    "hosts": [
+      "romdev"
+    ],
+    "webgpu": true,
+    "fields": [
+      "ashlar.lift_checked",
+      "ashlar.lift_over_px",
+      "ashlar.lift_clear"
+    ],
+    "expect": {
+      "ashlar.lift_clear": 1
+    },
+    "note": "four seats: every frame of every pick of a whole game, the lifted hand (where each card comes to rest, and raised under the cursor) covers no built card's band, the part of a city card that shows its icon (screen boxes of the lifted cards against every city card's band); each choice the hand takes the depth, and only if it must a smaller size, that leaves the cities clear. Control: the old fixed spot (ASHLAR_TEST_LIFT_OLD=1), which ran over the near cities' oldest cards, must fail"
+  },
+  {
     "name": "ashlar-idle-seat",
     "app": "ashlar",
     "frames": 700,

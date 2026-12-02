@@ -21,7 +21,7 @@
 #define LY_HAND_SCALE 1.3f /* a waiting hand's cards, a little larger */
 #define LY_BIG_W 1.62f /* a card in the lifted hand */
 #define LY_BIG_H (LY_BIG_W * LY_CARD_H / LY_CARD_W)
-#define LY_STRIP 0.57f /* how much of a card shows under the next in a city column: its band */
+#define LY_STRIP 0.62f /* how much of a card shows under the next in a city column: its band (hud.c, 0.46 of its depth) */
 #define LY_CARD_T 0.014f
 #define LY_COL 1.02f /* city columns apart */
 
@@ -85,10 +85,16 @@ static inline t3_vec3 ly_hand(int seat, int i, int n) {
   p.y = 0.012f;
   return p;
 }
-/* the hand of the seat choosing, lifted toward the camera in the middle of the table */
+/* the hand of the seat choosing, lifted toward the camera in the middle of the table. Where the cities leave room:
+ * as each choice begins the view picks the depth (LY_LIFT_Z) and, only when no depth is clear, a smaller size (LY_LIFT_S,
+ * a share of LY_BIG_W) at which the lifted cards cover no built card's band (view.c, ashlar-lift-clear); the targets
+ * follow. Test switch ASHLAR_TEST_LIFT_OLD=1 (the check's control): always the old spot, z 0.7 at full size. */
+extern float LY_LIFT_Z, LY_LIFT_S;
+static inline float ly_big_w(void) { return LY_BIG_W * LY_LIFT_S; }
+static inline float ly_big_h(void) { return ly_big_w() * LY_CARD_H / LY_CARD_W; }
 static inline t3_vec3 ly_lifted(int i, int n) {
-  float step = LY_BIG_W + 0.12f;
-  return (t3_vec3){ ((float)i - (float)(n - 1) * 0.5f) * step, 3.0f, 0.7f };
+  float step = ly_big_w() + 0.12f;
+  return (t3_vec3){ ((float)i - (float)(n - 1) * 0.5f) * step, 3.0f, LY_LIFT_Z };
 }
 /* the card chosen, lifted higher while its action is chosen, and the three plaques under it */
 /* (in a row: the card on the left, then build, raise and sell; the rest of the hand drops back behind) */

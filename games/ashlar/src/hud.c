@@ -176,12 +176,13 @@ static void paint_card(int card, float w, float h) {
   cw_r2d_rect(cw_rect_make(0, 0, w, h), as_rgb(0x2a2018, 1));
   float m = w * 0.03f;
   cw_r2d_round_rect(cw_rect_make(m, m, w - 2 * m, h - 2 * m), w * 0.05f, 6, as_rgb(0xf3ead6, 1));
-  /* the band: the kind's colour, the effect on a pale inset */
-  float band = h * 0.42f;
+  /* the band: the kind's colour, the effect on a pale inset as big as the band allows (it is all a city column shows
+   * of a card: LY_STRIP of its depth) */
+  float band = h * 0.46f;
   cw_r2d_round_rect(cw_rect_make(m, m, w - 2 * m, band), w * 0.05f, 6, as_rgb(AS_KIND_RGB[c->kind], 1));
   cw_r2d_rect(cw_rect_make(m, band * 0.5f, w - 2 * m, band * 0.5f + m), as_rgb(AS_KIND_RGB[c->kind], 1));
-  cw_r2d_round_rect(cw_rect_make(w * 0.07f, band * 0.14f, w * 0.86f, band * 0.82f), w * 0.05f, 6, as_rgb(0xfbf5e6, 1));
-  paint_effect(card, w * 0.09f, w * 0.91f, band * 0.55f, band * 0.8f); /* as big as the inset holds: it is all a city shows of a card */
+  cw_r2d_round_rect(cw_rect_make(w * 0.05f, band * 0.08f, w * 0.9f, band * 0.88f), w * 0.05f, 6, as_rgb(0xfbf5e6, 1));
+  paint_effect(card, w * 0.06f, w * 0.94f, band * 0.52f, band * 0.86f); /* as big as the inset holds */
   /* the body: the cost (empty: free) */
   float y0 = band + h * 0.05f, y1 = h * 0.83f;
   const as_parsed *pc = as_card_parsed(card);
