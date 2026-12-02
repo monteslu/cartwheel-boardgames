@@ -54,7 +54,7 @@ t3_vec3 gm_res_pos(int players, int seat, int r) {
 t3_vec3 gm_hand_pos(int players, int seat, int colour) {
   t3_vec3 m = gm_mat_pos(players, seat);
   float s = gm_mat_scale(players, seat);
-  return (t3_vec3){m.x + (-2.1f + 0.6f * (float)colour) * s, 0.0f, m.z - 0.45f * s};
+  return (t3_vec3){m.x + (-2.1f + 0.6f * (float)colour) * s, 0.0f, m.z - GM_STONE_DZ * s};
 }
 t3_vec3 gm_patron_pos(const gm_state *st, int patron) {
   int slot = 0;

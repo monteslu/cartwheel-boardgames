@@ -114,6 +114,7 @@ static struct {
       match_no, cpu_seat, phase, nres[BK_MAX_SEATS], hand[BK_MAX_SEATS], cards[BK_MAX_SEATS], ok_on, alt_on, excess;
   uint32_t hash_lo, hash_hi;
   float seat_cover, seat_scale[BK_MAX_SEATS]; /* the share of the screen the seats' mats (with their name bars) cover; each mat's scale */
+  int32_t bar_gap; /* the least gap, canvas px, between a mat's name bar and the tops of its stones (any seat), this frame */
   /* what the screen offers the seat to move: the targets the cursor may stand on, where they are on screen
    * (canvas px), and which cards it could pay for now (what the card panel says on each) */
   int32_t active_n, active[TG_COUNT], afford[TG_COUNT], finished;
@@ -181,6 +182,7 @@ static void debug_register(void) {
   cw_debug_i32("facet.glow_lit", &D.glow_lit);
   cw_debug_f32_array("facet.mat_row_y", D.mat_row_y, 3);
   cw_debug_f32("bk.seat_cover", &D.seat_cover);
+  cw_debug_i32("facet.bar_gap", &D.bar_gap);
   cw_debug_f32_array("bk.seat_scale", D.seat_scale, BK_MAX_SEATS);
   cw_debug_i32("facet.prompt_back", &D.prompt_back);
   cw_debug_field("facet.tok", D.tok, CW_DBG_I32, BK_MAX_SEATS * GM_NTOK);
@@ -1076,8 +1078,18 @@ static void hud_mats(const gm_state *st, float u0) {
     cw_color sc = bk_seat_color(s);
     bool turn = s == st->seat && !gm_game_over(&V.g);
     char b[64];
-    float y = tl.y - 30 * u;
-    y -= 4 * u;
+    /* the name bar sits over the mat, and over its stones: on a far mat (short on screen) the stacks' tops reach the
+     * mat's far edge, so the bar rises clear of the tallest stack, up to the mat above (or the table, for the first) */
+    float gem_top = tl.y;
+    for (int c = 0; c < GM_NTOK; c++) {
+      int n = st->s[s].tok[c] > 0 ? st->s[s].tok[c] : 1;
+      t3_vec3 g = {gm_hand_pos(st->players, s, c).x, 0.05f + (0.075f * (float)(n - 1) + 0.22f) * ms, m.z - GM_STONE_DZ * ms - 0.12f * ms};
+      gem_top = fminf(gem_top, screen_of(g).y);
+    }
+    float y_lo = s > 0 ? screen_of((t3_vec3){m.x, 0, gm_mat_pos(st->players, s - 1).z + gm_mat_h(st->players, s - 1) * 0.5f}).y + 3 * u
+                       : tl.y - 90 * u;
+    float y = fmaxf(y_lo, fminf(tl.y - 4 * u, gem_top - 8 * u) - 30 * u);
+    D.bar_gap = s == 0 ? (int32_t)lroundf(gem_top - (y + 30 * u)) : (int32_t)fminf((float)D.bar_gap, roundf(gem_top - (y + 30 * u)));
     cw_r2d_round_rect(cw_rect_make(tl.x, y, 330 * u, 30 * u), 6 * u, 6, cw_rgba(0.05f, 0.03f, 0.02f, turn ? 0.9f : 0.6f));
     V.seat_bar[s] = cw_rect_make(tl.x, y, 470 * u, 30 * u);
     cw_r2d_rect(cw_rect_make(tl.x, y, 6 * u, 30 * u), sc);
@@ -1091,7 +1103,7 @@ static void hud_mats(const gm_state *st, float u0) {
     t3_vec3 m3 = gm_mat_pos(st->players, s);
     /* the three rows share the screen space between the stacks and the mat's bottom edge evenly, so a far mat (smaller
      * on screen) keeps its lines apart */
-    float y_top = screen_of((t3_vec3){m3.x, 0, m3.z - 0.45f * ms}).y + 24 * u, y_bot = screen_of((t3_vec3){m3.x, 0, m3.z + mh * 0.5f - 0.04f}).y;
+    float y_top = screen_of((t3_vec3){m3.x, 0, m3.z - GM_STONE_DZ * ms}).y + 24 * u, y_bot = screen_of((t3_vec3){m3.x, 0, m3.z + mh * 0.5f - 0.04f}).y;
     float yr[3];
     for (int r = 0; r < 3; r++) yr[r] = y_top + ((float)r + 0.5f) * (y_bot - y_top) / 3.0f;
     /* the rows, top to bottom: the stones (right under their stacks), the cards' bonus, the buys. What row k counts:
@@ -1113,7 +1125,7 @@ static void hud_mats(const gm_state *st, float u0) {
       bool empty = bonus == 0 && tok == 0;
       float x = gm_hand_pos(st->players, s, c).x;
       if (tok == 0) { /* no stack: the colour's stone, dimmed */
-        cw_vec2 ps = screen_of((t3_vec3){x, 0.05f, m3.z - 0.45f * ms});
+        cw_vec2 ps = screen_of((t3_vec3){x, 0.05f, m3.z - GM_STONE_DZ * ms});
         cw_r2d_circle(ps, 15 * u, 20, cw_rgba(0.05f, 0.03f, 0.02f, 0.35f));
         printed_gem(c, ps, 24 * u);
         cw_r2d_circle(ps, 16 * u, 20, cw_rgba(0.13f, 0.07f, 0.04f, 0.55f));

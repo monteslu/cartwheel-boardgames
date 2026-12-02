@@ -84,6 +84,7 @@ t3_vec3 gm_mat_pos(int players, int seat);
 #define GM_MAT_W 4.6f
 #define GM_MAT_H 1.8f
 #define GM_MAT_D 1.62f /* a mat's depth at scale 1 (four seats) */
+#define GM_STONE_DZ 0.38f /* the stone stacks' row, this far toward the mat's far edge from its middle (scaled with the mat): clear of the name bar */
 /* how much seat s's mat (and what lies on it) is grown: 1 at four seats, more at two and three (bk_seat_areas) */
 float gm_mat_scale(int players, int seat);
 static inline float gm_mat_h(int players, int seat) { return GM_MAT_D * gm_mat_scale(players, seat); }
