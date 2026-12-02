@@ -323,7 +323,7 @@
   {
     "name": "tideholm-cpu-game-saltwaste",
     "app": "tideholm_auto",
-    "frames": 1800,
+    "frames": 2160,
     "env": {
       "TIDEHOLM_SEATS": "c1,c2,c0",
       "TIDEHOLM_MAP": "saltwaste"
@@ -347,7 +347,7 @@
       "th.games_done": 1,
       "th.pad_moves": 0
     },
-    "note": "the self-playing cart on the Saltwaste (a big island cut by a belt of dunes, a far coast past it and two islets, 12 points, one bonus point at most): 3 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target (frame 1640); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: another seed (9, one frame short) deals another game, which must differ (one frame short alone ends on the same still end table, which the WebGPU leg could not tell apart)",
+    "note": "the self-playing cart on the Saltwaste (a big island cut by a belt of dunes, a far coast past it and two islets, 12 points, one bonus point at most): 3 CPUs build ships and paths, sail, move the corsair and the pirate, trade and play charts until one reaches the map's target (frame 2004; the CPUs now sail for the islets); a legal winner inside the frame budget, both GPU hosts reach the same state hash and points. Control: another seed (9, one frame short) deals another game, which must differ (one frame short alone ends on the same still end table, which the WebGPU leg could not tell apart)",
     "controlEnv": {
       "TIDEHOLM_SEED": "9"
     }
