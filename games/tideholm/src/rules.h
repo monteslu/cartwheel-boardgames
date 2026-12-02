@@ -295,6 +295,9 @@ float th_move_value(const th_state *s, bk_move m);
 void th_cpu_options(int level, cw_search_options *o);
 /* each seat's value (the CPU's evaluate, before the lead term): for tests and the trade check */
 float th_seat_value(const th_state *s, int seat);
+/* test switch: the sea maps' room-to-grow walk before 2026-12-02, which took th_hamlet_ok's setup rule for an open corner
+ * and so never saw a foreign island on the home-only maps (Outer Isles, Saltwaste) */
+extern bool th_sea_room_setup_rule;
 /* a short description of a move for logs and failures */
 void th_move_label(const th_state *s, bk_move m, char *buf, int cap);
 /* the newcomer test seat's nudge toward kinds of move it has not made yet (done: kinds made so far) */

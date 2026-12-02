@@ -757,6 +757,17 @@ static void test_sea(void) {
   put_res(&ib, 0, 1, 1, 1, 1, 0);
   int pts = th_points(&ib, 0);
   CHECK(th_bonus_at(&ib, 0, foreign) == 1 && listed(&ib, th_mv(TH_MV_HAMLET, foreign, 0)), "a hamlet on a foreign island is offered with its bonus");
+  /* the CPU's room to grow sees that corner: a ship line reaching a foreign island is worth its hamlet and bonus to the
+   * seat (on the home-only maps too); CONTROL: the walk before 2026-12-02 took the setup rule for an open corner and on
+   * Outer Isles and Saltwaste never saw a foreign island */
+  if (TH_MAP_DEFS[MAP].home_only) {
+    float now = th_seat_value(&ib, 0);
+    th_sea_room_setup_rule = true;
+    float old = th_seat_value(&ib, 0);
+    th_sea_room_setup_rule = false;
+    CHECK(now >= old + 2, "a ship line to a foreign island raises the seat's value (its hamlet and bonus) (%.1f to %.1f)", old, now);
+    CONTROL(now - old >= 2, "with the setup rule the walk misses the foreign corner (%.1f, %.1f seen now)", old, now);
+  }
   play(&ib, th_mv(TH_MV_HAMLET, foreign, 0));
   CHECK(th_points(&ib, 0) == pts + 2 && ib.p[0].bonus == 1, "the first foreign island scores the hamlet and a bonus point (%d to %d)", pts, th_points(&ib, 0));
   int home2 = -1;

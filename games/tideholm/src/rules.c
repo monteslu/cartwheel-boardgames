@@ -1260,9 +1260,25 @@ static float spot_pips(const th_state *s, int v) {
  * best two count (so the CPU lays ship lines toward new islands and good harbours) */
 #define SEA_BASE 4.0f
 #define SEA_BONUS 12.0f
+/* on the home-only maps (Outer Isles, Saltwaste) the islands lie a sound away from home and the bonus is one point once:
+ * weighed at 12 there, nearly every seat sails for one and Hard stops beating Normal; at 3, over 24 seeded games a map
+ * and seat count, a foreign island is settled in 20 to 24 games, by about half the seats, and the levels keep their
+ * order (tideholm_cpu_bench) */
+#define SEA_BONUS_NEAR 3.0f
 #define SEA_PIPS 0.45f
 #define SEA_HARBOUR 1.2f
 #define SEA_STEP 2.4f
+/* a corner a hamlet could stand on once a line reaches it: land, free, no building beside it (th_hamlet_ok's spacing;
+ * not its setup rule, which on the home-only maps keeps setup hamlets on the home island and so would hide every
+ * foreign island from this walk) */
+static bool open_corner(const th_state *s, int v) {
+  if (v < 0 || v >= G.nv || s->vbuild[v] || !th_vertex_land(s, v)) return false;
+  for (int i = 0; i < 3; i++)
+    if (G.v_nbr[v][i] >= 0 && s->vbuild[G.v_nbr[v][i]]) return false;
+  return true;
+}
+bool th_sea_room_setup_rule = false; /* test switch: the walk before 2026-12-02 (th_hamlet_ok's setup rule) */
+
 static float sea_room(const th_state *s, int seat) {
   /* a breadth-first walk over (corner, how the line arrives: 0 by path, 1 by ship, 2 either: a building of the seat's or
    * an open corner a hamlet would take) */
@@ -1290,10 +1306,10 @@ static float sea_room(const th_state *s, int seat) {
   while (qh < qt) {
     int v = queue[qh] / 3, mode = queue[qh] % 3, d = dist[v][mode];
     qh++;
-    bool spot = s->vowner[v] < 0 && th_vertex_land(s, v) && th_hamlet_ok(s, seat, v, true);
+    bool spot = s->vowner[v] < 0 && (th_sea_room_setup_rule ? th_hamlet_ok(s, seat, v, true) : open_corner(s, v));
     if (spot && !seen[v]) {
       seen[v] = true;
-      float val = SEA_BASE + SEA_BONUS * (float)th_bonus_at(s, seat, v) + SEA_PIPS * spot_pips(s, v) + (s->harbour[v] ? SEA_HARBOUR : 0) - SEA_STEP * (float)d;
+      float val = SEA_BASE + (TH_MAP_DEFS[s->map].home_only ? SEA_BONUS_NEAR : SEA_BONUS) * (float)th_bonus_at(s, seat, v) + SEA_PIPS * spot_pips(s, v) + (s->harbour[v] ? SEA_HARBOUR : 0) - SEA_STEP * (float)d;
       if (val > best) second = best, best = val;
       else if (val > second) second = val;
     }

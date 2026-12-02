@@ -24,5 +24,5 @@ const out = `${r.stdout || ''}${r.stderr || ''}`;
 const controls = (out.match(/^CONTROL .* caught$/gm) || []).length;
 process.stdout.write(out);
 if (r.status !== 0) fail(`tideholm rules (exit ${r.status ?? r.signal})`);
-if (controls < 153) fail(`tideholm rules: ${controls} controls caught, expected 153 (six maps)`);
+if (controls < 155) fail(`tideholm rules: ${controls} controls caught, expected 155 (six maps)`);
 console.log(`ok   tideholm rules (${controls} controls caught)`);

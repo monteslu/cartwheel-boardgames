@@ -3,7 +3,8 @@
  * every seat in turn, so no level keeps the first seat.
  *
  *   tideholm_cpu_bench <games> [players] [first-seed]
- * prints each level's wins and seats; TH_TUNE_LEVEL / TH_TUNE_NODES / TH_TUNE_DEPTH try other settings. */
+ * prints each level's wins and seats (and on a sea map how often a foreign island is settled; TH_SEA_ROOM_OLD=1 the
+ * room-to-grow walk before 2026-12-02); TH_TUNE_LEVEL / TH_TUNE_NODES / TH_TUNE_DEPTH try other settings. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -83,6 +84,7 @@ int main(int argc, char **argv) {
   const char *mv = getenv("TH_MAP");
   for (int m = 0; mv && m < TH_MAPS; m++)
     if (!strcmp(mv, TH_MAP_DEFS[m].key)) MAP = m;
+  if (getenv("TH_SEA_ROOM_OLD")) th_sea_room_setup_rule = true; /* the walk before 2026-12-02 */
   if (argc > 1 && !strcmp(argv[1], "newcomer"))
     return newcomer_sim(argc > 2 ? atoi(argv[2]) : 6, argc > 3 ? atoi(argv[3]) : 3, argc > 4 ? strtoull(argv[4], NULL, 10) : 24);
   int games = argc > 1 ? atoi(argv[1]) : 12, players = argc > 2 ? atoi(argv[2]) : 3;
@@ -90,6 +92,7 @@ int main(int argc, char **argv) {
   static const int LV[4] = { 0, 1, 2, 1 };
   int wins[3] = { 0 }, seats[3] = { 0 };
   double pts[3] = { 0 }, turns = 0, offers = 0, accepted = 0, ships = 0, sails = 0, pirates = 0, bonus = 0;
+  int settlers[3] = { 0 }, games_settled = 0; /* seats (by level) with a hamlet on an island foreign to them; games with one */
   int tmin = 1 << 30, tmax = 0;
   clock_t t0 = clock();
   int64_t decisions = 0;
@@ -125,7 +128,12 @@ int main(int argc, char **argv) {
     turns += st->turns;
     if (st->turns < tmin) tmin = st->turns;
     if (st->turns > tmax) tmax = st->turns;
-    for (int i = 0; i < players; i++) bonus += st->p[i].bonus;
+    bool any = false;
+    for (int i = 0; i < players; i++) {
+      bonus += st->p[i].bonus;
+      if (st->p[i].isles) settlers[lv[i]]++, any = true;
+    }
+    games_settled += any;
     if (st->phase != TH_PH_OVER || th_points(st, w) < th_win(st)) CW_FATAL("bench: game %d ended without a legal winner", gi);
     for (int i = 0; i < players; i++) seats[lv[i]]++, pts[lv[i]] += th_points(st, i);
     fprintf(stderr, "game %d: winner seat %d (level %d) after %d turns;", gi, w, lv[w], st->turns);
@@ -143,5 +151,8 @@ int main(int argc, char **argv) {
   printf("; %.1f turns a game (%d to %d; a turn is one seat's), %.1f offers and %.1f accepted a game, %.1f ships built, %.1f sails, %.1f pirate moves and %.1f island bonus points a game, %.2f ms a decision\n",
          turns / games, tmin, tmax, offers / games, accepted / games, ships / games, sails / games, pirates / games, bonus / games,
          1000.0 * secs / (double)(decisions ? decisions : 1));
+  if (TH_MAP_DEFS[MAP].sea)
+    printf("ISLES %s: a foreign island settled in %d of %d games; seats that settled one: Easy %d of %d, Normal %d of %d, Hard %d of %d\n",
+           TH_MAP_DEFS[MAP].name, games_settled, games, settlers[0], seats[0], settlers[1], seats[1], settlers[2], seats[2]);
   return 0;
 }
