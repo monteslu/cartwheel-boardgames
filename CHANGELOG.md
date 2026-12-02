@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2
+
+- **Tideholm:** computer players now sail out and settle the outer isles on the Outer Isles and Saltwaste maps.
+
 ## 0.7.1
 
 The keyboard plays every game as the first pad: every wasmcart host maps the keyboard to pad 0 with one common keymap,
