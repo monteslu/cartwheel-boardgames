@@ -6,6 +6,7 @@
  *   bk_ghost    a see-through copy of a piece where a move would put it, before the player confirms
  *   bk_die3d    a die that tumbles across the table and lands on the face the rules rolled
  *   bk_seat_areas  the seats present share the room every seat's tableau has: fewer seats, bigger tableaus
+ *   bk_prompt_plain  a prompt line on a light card: plain words, the engine's glyphs
  *
  * Animation runs on render time (dt in seconds) and never decides anything; a test or a replay reads rules
  * state, never these. No effect here flashes: changes ease in and fade out. */
@@ -103,6 +104,14 @@ typedef struct bk_seat_area { bk_rect r; float scale; int shape; } bk_seat_area;
 float bk_seat_areas(const bk_seat_layout *L, int n, bk_seat_area out[]);
 /* the share of space the n areas cover (0..1): what a layout leaves as empty table */
 float bk_seat_areas_cover(const bk_seat_layout *L, int n, const bk_seat_area a[]);
+
+/* ── prompts on a light card ── */
+/* cw_prompt_text with its markup ({action}, {left|right}, {a|b|c|d}, {pad:west}; lines split at \n), laid out as the
+ * engine lays it out, but the words drawn plain in color with no outline: the engine's dark outline round dark ink on
+ * a paper card reads as heavy, blotted letters. Each glyph is the engine's (cw_prompt_actions, cw_prompt_binding), as
+ * cw_prompt_text draws it. For a game's own light cards (how to play); prompt lines over the table keep
+ * cw_prompt_text. Returns the size drawn. */
+cw_vec2 bk_prompt_plain(cw_font f, const char *text, int player, cw_vec2 pos, float size, cw_color color, cw_text_align align);
 
 /* ── dice ── */
 /* Faces: +Y 1, +X 2, +Z 3, -Z 4, -X 5, -Y 6 (opposites add to 7). */

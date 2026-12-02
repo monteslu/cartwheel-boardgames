@@ -693,6 +693,8 @@ static void hud_mats(const nf_state *s, float u, const int *worth) {
     /* the name plate along the mat's far edge */
     float ph = 50 * u, py = tl.y - ph - 4 * u;
     cw_rect plate = cw_rect_make(tl.x, py, tr.x - tl.x, ph);
+    /* solid: a bid stone on its way from the mat to the bid spot above passes behind the plate, never seen through it */
+    cw_r2d_round_rect(plate, 12 * U(), 8, cw_rgba(0.06f, 0.07f, 0.09f, 1));
     panel(plate, 1);
     cw_r2d_rect(cw_rect_make(plate.x, plate.y + 6 * u, 8 * u, plate.h - 12 * u), sc);
     if (p == turn && V.flow == FLOW_PLAY && !bk_match_over(V.g.match))
@@ -870,9 +872,10 @@ static void hud_howto(float u, cw_vec2 cs, bool page) {
   }
   nf_text(V.text, "At the end: the highest total of stone numbers +5, the lowest -5. Everyone starts on 10. Most points wins.", cs.x * 0.5f,
           y + h - 150 * u, 23 * u, INK, CW_ALIGN_CENTER);
-  cw_prompt_text(V.text, "{ui_left|ui_right} move between the bag, the bell, your stones and Pass   {ui_accept} do it   {look} look closer", -1,
-                 cw_v2(cs.x * 0.5f, y + h - 105 * u), 24 * u, INK, CW_ALIGN_CENTER);
-  if (!page) cw_prompt_text(V.text, "{ui_accept} start", -1, cw_v2(cs.x * 0.5f, y + h - 62 * u), 28 * u, cw_rgba(0.2f, 0.35f, 0.45f, 1), CW_ALIGN_CENTER);
+  /* the card is paper: the words plain, as the lines above (the prompt line's dark outline reads heavy on it) */
+  bk_prompt_plain(V.text, "{ui_left|ui_right} move between the bag, the bell, your stones and Pass   {ui_accept} do it   {look} look closer", -1,
+                  cw_v2(cs.x * 0.5f, y + h - 105 * u), 24 * u, INK, CW_ALIGN_CENTER);
+  if (!page) bk_prompt_plain(V.text, "{ui_accept} start", -1, cw_v2(cs.x * 0.5f, y + h - 62 * u), 28 * u, cw_rgba(0.2f, 0.35f, 0.45f, 1), CW_ALIGN_CENTER);
 }
 
 static const char *const LINE_NAMES[NF_SC_LINES] = { "Amber", "Banners", "Fields and rain", "Crafts", "Landmarks", "Stones" };

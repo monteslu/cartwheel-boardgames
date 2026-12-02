@@ -8,7 +8,11 @@
 #include "bk_audit.h"
 #include "bk_contrast.h"
 #include "bk_game.h"
+#include "cartwheel/base.h"
+#include "cartwheel/input.h"
+#include "cartwheel/prompt.h"
 #include "cartwheel/render3d.h"
+#include "cartwheel/ui.h"
 
 static float ease_out(float t) { return 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t); }
 
@@ -79,6 +83,121 @@ void bk_deltas_draw(const bk_deltas *ds, cw_font font, float size) {
     cw_r2d_text(font, txt, p, &st);
     bk__audit_transient = false;
   }
+}
+
+/* ── prompts on a light card ── */
+/* one piece of a line: words (with their edge spaces measured apart: text layout drops them) or one glyph set */
+typedef struct pp_item {
+  const char *s;
+  int len;
+  bool glyph;
+  cw_action acts[4];
+  int n;          /* actions in the set; 0 with bind set: one binding */
+  cw_binding bind;
+  float w, lead, core; /* the item's advance; words: the leading spaces' width, the words' own width */
+} pp_item;
+#define PP_MAX 24
+
+static float pp_spaces(cw_font f, const cw_text_style *st, int n) {
+  if (n <= 0) return 0;
+  float sp = cw_font_measure(f, "a a", st).width - cw_font_measure(f, "aa", st).width;
+  return (float)n * (sp > 0 ? sp : st->size * 0.25f);
+}
+static cw_vec2 pp_glyph(const pp_item *it, int player, cw_vec2 at, float size, cw_color c, bool draw) {
+  if (it->n) return draw ? cw_prompt_actions(it->acts, it->n, player, at, size, c) : cw_prompt_actions_size(it->acts, it->n, player, size);
+  return draw ? cw_prompt_binding(it->bind, at, size, c) : cw_prompt_binding_size(it->bind, size);
+}
+/* the items of one line [s, e); markup the engine would refuse stops the game, naming it */
+static int pp_parse(const char *s, const char *e, pp_item *it) {
+  int n = 0;
+  while (s < e && n < PP_MAX) {
+    if (*s == '{') {
+      const char *c = memchr(s, '}', (size_t)(e - s));
+      if (!c) CW_FATAL("bk_prompt_plain: no } after { in \"%.*s\"", (int)(e - s), s);
+      char buf[128];
+      size_t len = (size_t)(c - s - 1);
+      if (len == 0 || len >= sizeof buf) CW_FATAL("bk_prompt_plain: empty or overlong {} in \"%.*s\"", (int)(e - s), s);
+      memcpy(buf, s + 1, len);
+      buf[len] = 0;
+      pp_item g = { .s = s, .len = (int)(c - s + 1), .glyph = true };
+      if (strchr(buf, ':') && !strchr(buf, '|')) {
+        if (!cw_binding_parse(buf, &g.bind)) CW_FATAL("bk_prompt_plain: {%s} is not a binding", buf);
+      } else {
+        for (char *t = buf, *bar; t; t = bar ? bar + 1 : NULL) {
+          bar = strchr(t, '|');
+          if (bar) *bar = 0;
+          while (*t == ' ') t++;
+          for (size_t tl = strlen(t); tl && t[tl - 1] == ' ';) t[--tl] = 0;
+          if (g.n == 4) CW_FATAL("bk_prompt_plain: more than four actions in {}");
+          g.acts[g.n] = cw_action_find(t);
+          if (g.acts[g.n] < 0) CW_FATAL("bk_prompt_plain: no action is named '%s'", t);
+          g.n++;
+        }
+        if (g.n == 3) CW_FATAL("bk_prompt_plain: give one action, a pair or four");
+      }
+      it[n++] = g;
+      s = c + 1;
+    } else {
+      const char *b = memchr(s, '{', (size_t)(e - s));
+      if (!b) b = e;
+      it[n++] = (pp_item){ .s = s, .len = (int)(b - s) };
+      s = b;
+    }
+  }
+  if (s < e) CW_FATAL("bk_prompt_plain: more than %d pieces in a line", PP_MAX);
+  return n;
+}
+cw_vec2 bk_prompt_plain(cw_font f, const char *text, int player, cw_vec2 pos, float size, cw_color color, cw_text_align align) {
+  if (!text) return (cw_vec2){ 0, 0 };
+  if (!f.id) f = cw_ui_font_sans();
+  cw_text_style st = { .size = size, .color = color, .own_backdrop = true };
+  cw_text_metrics lm = cw_font_measure(f, "Ag", &st);
+  /* the glyph height the engine draws at this size (its text scale applied), and its pad either side */
+  cw_action probe = cw_action_find("ui_accept");
+  float gh = probe >= 0 ? cw_prompt_action_size(probe, player, size).y : 0;
+  if (gh <= 0) gh = lm.line_height > 0 ? lm.line_height * 0.8f : size;
+  float lh = lm.line_height > 0 ? lm.line_height : size * 1.25f, lineh = fmaxf(lh, gh), pad = gh * 0.08f, y = pos.y, maxw = 0;
+  pp_item it[PP_MAX];
+  char word[512];
+  for (const char *s = text;;) {
+    const char *nl = strchr(s, '\n'), *end = nl ? nl : s + strlen(s);
+    int n = pp_parse(s, end, it);
+    float w = 0;
+    for (int i = 0; i < n; i++) {
+      if (it[i].glyph) it[i].w = pp_glyph(&it[i], player, (cw_vec2){ 0, 0 }, size, color, false).x + 2 * pad;
+      else {
+        int a = 0, b = 0;
+        while (a < it[i].len && it[i].s[a] == ' ') a++;
+        while (b < it[i].len - a && it[i].s[it[i].len - 1 - b] == ' ') b++;
+        int cl = it[i].len - a - b;
+        if (cl >= (int)sizeof word) CW_FATAL("bk_prompt_plain: a run of %d characters", cl);
+        memcpy(word, it[i].s + a, (size_t)cl);
+        word[cl] = 0;
+        it[i].lead = pp_spaces(f, &st, a);
+        it[i].core = cl ? cw_font_measure(f, word, &st).width : 0;
+        it[i].w = it[i].lead + it[i].core + pp_spaces(f, &st, b);
+      }
+      w += it[i].w;
+    }
+    maxw = fmaxf(maxw, w);
+    float x = align == CW_ALIGN_CENTER ? pos.x - w * 0.5f : align == CW_ALIGN_RIGHT ? pos.x - w : pos.x;
+    for (int i = 0; i < n; i++) {
+      if (it[i].glyph) pp_glyph(&it[i], player, (cw_vec2){ x + pad, y + (lineh - gh) * 0.5f }, size, color, true);
+      else if (it[i].core > 0) {
+        int a = 0, b = 0;
+        while (a < it[i].len && it[i].s[a] == ' ') a++;
+        while (b < it[i].len - a && it[i].s[it[i].len - 1 - b] == ' ') b++;
+        memcpy(word, it[i].s + a, (size_t)(it[i].len - a - b));
+        word[it[i].len - a - b] = 0;
+        cw_r2d_text(f, word, (cw_vec2){ x + it[i].lead, y + (lineh - lh) * 0.5f }, &st);
+      }
+      x += it[i].w;
+    }
+    y += lineh;
+    if (!nl) break;
+    s = nl + 1;
+  }
+  return (cw_vec2){ maxw, y - pos.y };
 }
 
 /* ── ghosts ── */
