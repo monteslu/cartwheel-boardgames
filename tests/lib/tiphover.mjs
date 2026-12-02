@@ -6,9 +6,9 @@ import { call } from './romdev.mjs';
 export async function tipHover(h, check, label, fx, fy) {
   const W = h.loaded.fbWidth || 1280, H = h.loaded.fbHeight || Math.round((W * 9) / 16);
   const before = await h.state();
-  await call('input', { op: 'pointer', x: Math.round(fx * W), y: Math.round(fy * H), left: false }, h.session);
-  await h.step(12);
-  const after = await h.state();
+  /* the pointer to rest there and 12 frames, the tooltip fields read in the same call */
+  const after = (await call('input', { op: 'sequence', fields: ['bk.tip_shown', 'bk.tip_pointer', 'bk.tip_focus'],
+    steps: [{ input: { ports: [{}], pointer: { x: Math.round(fx * W), y: Math.round(fy * H), left: false } }, frames: 12 }] }, h.session)).fields;
   const shown = after['bk.tip_shown'] - before['bk.tip_shown'];
   return check(shown > 0 && after['bk.tip_pointer'] === 1 && after['bk.tip_focus'] >= 1024,
     `${label}: the pointer resting on a thing at ${fx},${fy} shows its tooltip (box drawn ${shown} frames, showing thing ${after['bk.tip_focus']}, from the pointer ${after['bk.tip_pointer']})`);

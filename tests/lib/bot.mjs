@@ -117,3 +117,24 @@ const pad = (b) => { const p = {}; for (const x of (Array.isArray(b) ? b : [b]))
 const pressSteps = (b, frames = 8, port = 0) => { const on = [{}, {}, {}, {}].slice(0, port + 1); on[port] = pad(b); return [{ frames: 2 }, { ports: on, frames: 3 }, { frames: frames - 5 }]; };
 const tapSteps = (x, y, frames = 8) => [{ pointer: { x, y, left: true }, frames: 2 }, { pointer: { x, y, left: false }, frames }];
 `;
+
+/**
+ * A bot that uses the pointer, run in legs: in the policy op until it needs the pointer, that one play here, and on.
+ * The bot's contract: its state lives in R (JSON); A.policy is true in a policy leg, where it returns (without R.done)
+ * when its next play needs the pointer; A.once is true in a local leg, where it plays that one thing and returns; it
+ * sets R.done when it has finished. Returns {R, fields (the last look), calls, legs}.
+ */
+export async function runLegs(h, { src, args = {}, fields, R = {}, maxFrames = 400000, shotDir = null, maxLegs = 400 }) {
+  let last = null, calls = 0, legs = 0;
+  for (; legs < maxLegs; legs++) {
+    const r = await runBot(h, { src, args: { ...args, policy: true, once: false, R }, fields, maxFrames, shotDir });
+    calls += r.calls; R = r.result; last = r.fields;
+    if (r.stopped && r.stopped.reason === 'maxFrames') throw new Error(`runLegs: a policy leg used its whole frame budget (${maxFrames})`);
+    if (R.done) break;
+    const p = await runBot(h, { src, args: { ...args, policy: false, once: true, R }, fields, maxFrames: 20000, mode: 'local', shotDir });
+    calls += p.calls; R = p.result; last = p.fields;
+    if (R.done) break;
+  }
+  if (!R.done) throw new Error(`runLegs: the bot did not finish in ${maxLegs} legs`);
+  return { R, fields: last, calls, legs };
+}

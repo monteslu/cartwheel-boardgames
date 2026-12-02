@@ -20,7 +20,7 @@ import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
-import { runBot, fieldNames, PAD_SRC } from './lib/bot.mjs';
+import { fieldNames, PAD_SRC, runLegs } from './lib/bot.mjs';
 export const KIND = ['', 'mode', 'setup', 'capital', 'trade', 'keep', 'place', 'attack', 'blitz', 'stop', 'occupy', 'fortify', 'end'];
 export const K = Object.fromEntries(KIND.map((n, i) => [n, i]));
 export const PH = { mode: 0, deal: 1, setup: 2, capital: 3, trade: 4, place: 5, attack: 6, battle: 7, occupy: 8, draw: 9, fortify: 10, over: 11 };
@@ -304,27 +304,13 @@ export const amFields = (h) => fieldNames(h, 'am.');
 export const kOf = (h) => (h.loaded.fbWidth || 1280) / 1280;
 const asState = (f) => { const o = {}; for (const [key, v] of Object.entries(f)) if (key.startsWith('am.')) o[key.slice(3)] = v; return o; };
 
-/* a bot that may stop for pointer plays: in the policy op until it asks for one, that play here, then on again */
-async function runWithPointer(h, args, fields, R, log) {
-  let last = null;
-  for (let leg = 0; leg < 400; leg++) {
-    const r = await runBot(h, { src: BOT_SRC, args: { ...args, policy: true, R }, fields, maxFrames: 400000, shotDir: args.shotDir });
-    log.calls = (log.calls || 0) + r.calls; R = r.result; last = r.fields;
-    if (r.stopped && r.stopped.reason === 'maxFrames') throw new Error(`atlasmarch ${args.bot}: the policy run used its frame budget`);
-    if (R.done || r.stopped.reason !== 'script') break;
-    /* it stopped for a pointer play: that play here (a sequence a tap), then back to the policy op */
-    const p = await runBot(h, { src: BOT_SRC, args: { ...args, policy: false, once: true, R }, fields, maxFrames: 20000, mode: 'local', shotDir: args.shotDir });
-    log.calls += p.calls; R = p.result; last = p.fields;
-    if (R.done) break;
-  }
-  return { R, fields: last };
-}
+/* the pointer plays: runLegs (tests/lib/bot.mjs) runs the policy op until one is needed, plays it here, and goes on */
+const runWithPointer = (h, args, fields, R) => runLegs(h, { src: BOT_SRC, args, fields, R, shotDir: args.shotDir });
 
 async function drive(gpu, { control = false, maxMoves = 900 } = {}) {
   const h = await openCart('atlasmarch', { gpu, seed: 1, tag: `${gpu}-moves${control ? '-control' : ''}` });
   const used = { pad: new Array(13).fill(0), pointer: new Array(13).fill(0) };
   let blitzOffered = 0;
-  const log = {};
   try {
     await h.command(`env ATLASMARCH_SEATS=h,h,h ATLASMARCH_SEED=5 ATLASMARCH_FAST=1${control ? ' ATLASMARCH_TEST_HIDE=blitz' : ''}`);
     const fields = await amFields(h);
@@ -334,7 +320,7 @@ async function drive(gpu, { control = false, maxMoves = 900 } = {}) {
     let s = asState(f);
     check(s.help === 0 && s.phase === PH.mode, `${gpu}: the match is open, the card closed (phase ${s.phase})`);
     const R0 = { used, failedAt: {}, blitzOffered: 0, shots: 0, iter: 0, checks: [], pending: null };
-    const { R, fields: last } = await runWithPointer(h, { bot: 'moves', gpu, control, maxMoves, k: kOf(h), shotDir: control ? null : OUT }, fields, R0, log);
+    const { R, fields: last } = await runWithPointer(h, { bot: 'moves', gpu, control, maxMoves, k: kOf(h), shotDir: control ? null : OUT }, fields, R0);
     for (const [ok, msg] of R.checks) check(ok, msg);
     Object.assign(used, R.used); blitzOffered = R.blitzOffered;
     /* the truth: the cart's own counts of moves by the pad and by the pointer */
@@ -362,7 +348,7 @@ async function drive(gpu, { control = false, maxMoves = 900 } = {}) {
       }
       const via = used.pointer[K.mode] ? 'pad' : 'pointer';
       const R0 = { used: { pad: new Array(13).fill(0), pointer: new Array(13).fill(0) }, stage: 0, checks: [] };
-      const { R } = await runWithPointer(h2, { bot: 'goal', gpu, via, k: kOf(h2) }, fields, R0, log);
+      const { R } = await runWithPointer(h2, { bot: 'goal', gpu, via, k: kOf(h2) }, fields, R0);
       for (const [ok, msg] of R.checks) check(ok, msg);
       for (const v of ['pad', 'pointer']) for (let kd = 1; kd <= 12; kd++) used[v][kd] += R.used[v][kd];
     } finally {
