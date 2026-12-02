@@ -11,9 +11,11 @@
 // sees the two together.
 // CONTROL that must fail: the event drawn the way it was before (one line, right-aligned on the turn line's row, at its
 // old size: its one-line width is sm.foot[33]) overlaps the turn line on the long runs.
+// The samples of a run are one request (input({op:'policy'}): a look every 15 frames, sm.foot logged at each), not a
+// step and a read each.
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openCart, ROOT } from './lib/romdev.mjs';
+import { openCart, call, ROOT } from './lib/romdev.mjs';
 
 if (!process.env.CW_GPU_SUITE_INNER) {
   const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/with-gpu-suite.mjs'), 'saltmark-foot', process.execPath, ...process.argv.slice(1)],
@@ -36,9 +38,12 @@ for (const n of LENGTHS) {
   try {
     await h.command(`env SALTMARK_SEATS=c1,p SALTMARK_SEED=3 SALTMARK_HELP=0${n ? ` SALTMARK_TEST_FOOT=${n}` : ''}`);
     await h.step(60);
-    for (let k = 0; k < SAMPLES; k++) {
-      await h.step(EVERY);
-      const f = await h.read('sm.foot');
+    /* the person never presses: a look every EVERY frames, the band's boxes logged at each of SAMPLES looks after the first */
+    const script = `(f, hist, t) => (t.look >= ${SAMPLES} ? { ports: [{}], hold: ${EVERY}, log: f['sm.foot'], stop: true } : { ports: [{}], hold: ${EVERY}, ...(t.look ? { log: f['sm.foot'] } : {}) })`;
+    const r = await call('input', { op: 'policy', script, fields: ['sm.foot'], every: EVERY, maxFrames: (SAMPLES + 1) * EVERY }, h.session, { timeoutMs: 900000 });
+    const logs = (r.logs || []).map((l) => l.log);
+    if (logs.length !== SAMPLES) throw new Error(`saltmark-foot: ${logs.length} samples logged, want ${SAMPLES} (${JSON.stringify(r.stopped)})`);
+    for (const f of logs) {
       if (!Array.isArray(f) || f.length < 36) throw new Error(`sm.foot is ${JSON.stringify(f)}`);
       const W = f[34], H = f[35];
       if (!(W > 0)) continue; /* (no band drawn yet) */

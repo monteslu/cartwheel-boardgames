@@ -17,7 +17,10 @@
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { openCart, gpusArg, ROOT } from './lib/romdev.mjs';
+import { fieldNames } from './lib/bot.mjs';
+import { looker, planSteps, tapSteps } from './lib/seqlook.mjs';
+/* every input below is one input sequence with its look (tests/lib/seqlook.mjs): a press and the state after it, one call */
 
 const argv = process.argv.slice(2);
 if (!process.env.CW_GPU_SUITE_INNER) {
@@ -30,29 +33,22 @@ const OUT = resolve(ROOT, outIdx >= 0 ? argv[outIdx + 1] : 'out/saltmark');
 mkdirSync(OUT, { recursive: true });
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; };
-const tap = (frame, button, len = 3) => ({ frame, buttons: [button], until: frame + len });
 const PLACE = 3;
 
 async function titlePages(gpu) {
   const h = await openCart('saltmark', { gpu, seed: 1, tag: `${gpu}-title` });
-  const sh = async () => { const s = await h.state(); return { screen: s['shell.screen'], page: s['shell.page'] }; };
+  const L = looker(h, ['shell.screen', 'shell.page']);
+  const sh = (f) => ({ screen: f['shell.screen'], page: f['shell.page'] });
   try {
-    await h.step(40);
-    let t = await sh();
+    let t = sh(await L.run([{ frames: 40 }]));
     check(t.screen === 1, `${gpu}: the title shows with no test switch (screen ${t.screen})`);
-    const a0 = await h.now();
-    await h.timeline([tap(a0 + 5, 'down'), tap(a0 + 20, 'south')], a0 + 50);
-    t = await sh();
+    t = sh(await L.run(planSteps([[5, 'down'], [20, 'south']], 50)));
     check(t.screen === 6 && t.page === 0, `${gpu}: How to play opens its page (screen ${t.screen}, page ${t.page})`);
     await h.shot(join(OUT, `${gpu}-0-how-to-play.png`));
-    const a1 = await h.now();
-    await h.timeline([tap(a1 + 5, 'east'), tap(a1 + 25, 'down'), tap(a1 + 40, 'south')], a1 + 70);
-    t = await sh();
+    t = sh(await L.run(planSteps([[5, 'east'], [25, 'down'], [40, 'south']], 70)));
     check(t.screen === 6 && t.page === 1, `${gpu}: Credits opens its page (screen ${t.screen}, page ${t.page})`);
     await h.shot(join(OUT, `${gpu}-0-credits.png`));
-    const a2 = await h.now();
-    await h.timeline([tap(a2 + 5, 'east')], a2 + 30);
-    t = await sh();
+    t = sh(await L.run(planSteps([[5, 'east']], 30)));
     check(t.screen === 1, `${gpu}: back returns to the title (screen ${t.screen})`);
   } finally {
     await h.close();
@@ -61,65 +57,47 @@ async function titlePages(gpu) {
 
 async function play(gpu, { control = '' } = {}) {
   const h = await openCart('saltmark', { gpu, seed: 1, tag: `${gpu}${control ? `-${control}` : ''}` });
-  const st = async () => { const s = await h.state(); const o = {}; for (const [k, v] of Object.entries(s)) if (k.startsWith('sm.')) o[k.slice(3)] = v; return o; };
   const shot = async (name) => { if (!control) await h.shot(join(OUT, `${gpu}-${name}.png`)); };
-  const untilMine = async (limit = 6000) => {
-    let s = await st();
-    for (let n = 0; s.turn !== 0 && s.winner < 0 && n < limit; n += 30) { await h.step(30); s = await st(); }
-    return s;
-  };
   const k = (h.loaded.fbWidth || 1280) / 1280;
-  const pt = async (i, frames = 12) => {
-    const px = (await st()).tpx;
-    const x = Math.round(px[2 * i] * k), y = Math.round(px[2 * i + 1] * k);
-    await call('input', { op: 'pointer', x, y, left: true }, h.session);
-    await h.step(2);
-    await call('input', { op: 'pointer', x, y, left: false }, h.session);
-    await h.step(frames);
-  };
+  let L, s;
+  /* the person's turn again: one range that stops when it comes (looked at every 30 frames, as the old loop did) */
+  const untilMine = async () => (s.turn !== 0 && s.winner < 0 ? L.run([{ frames: 6000 }], { field: 'sm.turn', equals: 0, every: 30 }) : s);
+  const pt = (i, frames = 12) => L.run(tapSteps(Math.round(s.tpx[2 * i] * k), Math.round(s.tpx[2 * i + 1] * k), frames));
   try {
     const sw = { set: ' CW_TEST_SET_UNRECORDED=1', pointer: ' CW_TEST_POINTER_UNRECORDED=1' }[control] ?? '';
     await h.command(control === 'nostart' ? 'env SALTMARK_SEED=3' : `env SALTMARK_SEATS=p,c1 SALTMARK_SEED=3${sw}`);
-    await h.step(90);
     if (control === 'nostart') {
-      const t = (await h.state())['shell.screen'];
+      const t = (await looker(h, ['shell.screen']).run([{ frames: 90 }]))['shell.screen'];
       check(t === 1, `CONTROL ${gpu}: with no seats switch the title stays (screen ${t}): caught`);
       return null;
     }
-    let s = await st();
+    L = looker(h, await fieldNames(h, 'sm.'), 'sm.');
+    s = await L.run([{ frames: 90 }]);
     if (!control) {
       check(s.help === 1 && s.turn === 0, `${gpu}: the match opens on the how-to-play card, the person to move (help ${s.help}, turn ${s.turn})`);
       await shot('1-help');
     }
-    let at = await h.now();
-    await h.timeline([tap(at + 5, 'south')], at + 25);
-    s = await st();
+    s = await L.run(planSteps([[5, 'south']], 25));
     check(s.help === 0, `${gpu}: confirm closes the card (help ${s.help})`);
     if (!control) check(s.label_overlaps === 0, `${gpu}: no town name runs into another (${s.label_overlaps})`);
     const c0 = s.cursor, b0 = s.board[0];
     check(s.tkind[c0] > 0, `${gpu}: the cursor starts on a lit choice (target ${c0}, kind ${s.tkind[c0]})`);
-    at = await h.now();
-    await h.timeline([tap(at + 5, 'right')], at + 20);
-    s = await st();
+    s = await L.run(planSteps([[5, 'right']], 20));
     check(s.cursor !== c0 && s.tkind[s.cursor] > 0, `${gpu}: the pad hops the cursor to another lit choice (${c0} to ${s.cursor})`);
     await shot('2-cursor');
     /* place by the pad: walk to a lit post if the cursor is not on one */
     if (s.tkind[s.cursor] !== PLACE) {
       const t = s.tkind.findIndex((x) => x === PLACE);
-      await pt(t, 4); /* (the pointer only moves the cursor; the pad confirms) */
+      s = await pt(t, 4); /* (the pointer only moves the cursor; the pad confirms) */
     }
-    at = await h.now();
-    await h.timeline([tap(at + 5, 'south')], at + 30);
-    s = await st();
+    s = await L.run(planSteps([[5, 'south']], 30));
     check(s.board[0] === b0 + 1 && s.pad_moves === 1, `${gpu}: confirm places a trader by the pad (on the board ${b0} to ${s.board[0]}, pad moves ${s.pad_moves})`);
     await shot('3-pad-place');
     /* the pointer: a tap on another lit post moves the cursor, a second tap places */
     const tp = s.tkind.findIndex((x, i) => x === PLACE && i !== s.cursor);
-    await pt(tp);
-    s = await st();
+    s = await pt(tp);
     check(s.cursor === tp && s.board[0] === b0 + 1, `${gpu}: a tap on a lit post moves the cursor there (cursor ${s.cursor})`);
-    await pt(tp, 30);
-    s = await st();
+    s = await pt(tp, 30);
     if (!control || control === 'pointer') check(s.board[0] === b0 + 2 && s.pointer_picks === 1, `${gpu}: a second tap places there (on the board ${s.board[0]}, pointer picks ${s.pointer_picks})`);
     await shot('4-pointer-place');
     /* the computer's turn, then ours again */
@@ -127,14 +105,15 @@ async function play(gpu, { control = '' } = {}) {
     check(s.turn === 0 && s.cpu_moves >= 2, `${gpu}: the computer plays its turn through the pad's actions (cpu moves ${s.cpu_moves})`);
     await shot('5-after-cpu');
     /* the replay */
-    const want = s.hash;
+    const want = s.hash, frame = L.frameCount;
     const r = await h.command('replay', 8);
     check(r && r.state === s.hash >>> 0, `${gpu}${control ? ` (${control})` : ''}: replay starts from the recording (${r && r.bytes} bytes)`);
-    let rs = await st();
-    for (let n = 0; n < 40 && !rs.replay_done; n++) { await h.step(30); rs = await st(); }
+    /* one range that stops when the replay is done (looked at every 30 frames, 40 at most, as before) */
+    let rs = await L.look();
+    if (!rs.replay_done) rs = await L.run([{ frames: 1200 }], { field: 'sm.replay_done', atLeast: 1, every: 30 });
     if (!control) check(rs.replay_done && rs.replay_match === 1 && rs.replay_hash_match === 1, `${gpu}: the replay reaches the same state and input hash (${rs.replay_match}, ${rs.replay_hash_match})`);
     else check(rs.replay_done && rs.replay_match === 0, `CONTROL ${gpu}: with ${control === 'set' ? "the computer's presses" : 'the pointer'} left out of the recording the replay differs (match ${rs.replay_match}): caught`);
-    return { hash: want >>> 0, frame: h.frame };
+    return { hash: want >>> 0, frame };
   } finally {
     await h.close();
   }

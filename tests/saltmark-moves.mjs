@@ -11,69 +11,32 @@
 // phase begun or ended, an office or an ability more, a point more). Every kind must be played through each input.
 // CONTROL that must fail: SALTMARK_TEST_HIDE=push (the rules allow pushing but the table never offers it): push is
 // never played, by either input.
+// The driver runs inside romdev as a bot (tests/lib/bot.mjs: input({op:'policy'}), one request a stretch). The policy
+// op takes pads only (romdev 0.159.0), so the run stops for each pointer play, plays it here (one input sequence a tap,
+// its look in the same call) and goes on; a kind both inputs have played goes by the pad.
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { fieldNames, PAD_SRC, runLegs } from './lib/bot.mjs';
 
 const argv = process.argv.slice(2);
-if (!process.env.CW_GPU_SUITE_INNER) {
+const MAIN = process.argv[1] && resolve(process.argv[1]) === resolve(ROOT, 'tests/saltmark-moves.mjs');
+if (MAIN && !process.env.CW_GPU_SUITE_INNER) {
   const r = spawnSync('node', [join(ROOT, 'deps/cartwheel-engine/tools/with-gpu-suite.mjs'), 'saltmark-moves', process.execPath, ...process.argv.slice(1)],
     { stdio: 'inherit', env: { ...process.env, CW_GPU_SUITE_INNER: '1' } });
   process.exit(r.status ?? 1);
 }
 const outIdx = argv.indexOf('--out');
 const OUT = resolve(ROOT, outIdx >= 0 ? argv[outIdx + 1] : 'out/saltmark-moves');
-mkdirSync(OUT, { recursive: true });
+if (MAIN) mkdirSync(OUT, { recursive: true });
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; return ok; };
-const tap = (frame, button, len = 3) => ({ frame, buttons: [button], until: frame + len });
 export const KIND = ['', 'end', 'income', 'place', 'push', 'lift', 'drop', 'stop', 'claim', 'office', 'learn', 'point', 'bump'];
-const K = Object.fromEntries(KIND.map((n, i) => [n, i]));
+export const K = Object.fromEntries(KIND.map((n, i) => [n, i]));
 /* the rarest first: a kind that comes up seldom is taken whenever it is offered */
 const PREFER = [K.learn, K.point, K.office, K.bump, K.claim, K.push, K.stop, K.drop, K.lift, K.end, K.income, K.place];
 const PH = { act: 0, drop: 1, moveon: 2, reward: 3, bump: 4, over: 5 };
-
-export async function driver(h) {
-  const st = async () => { const s = await h.state(); const o = {}; for (const [k, v] of Object.entries(s)) if (k.startsWith('sm.')) o[k.slice(3)] = v; return o; };
-  const k = (h.loaded.fbWidth || 1280) / 1280; /* canvas px (1280 wide) to the cart's pixels */
-  const press = async (button, frames = 8) => { const at = await h.now(); await h.timeline([tap(at + 2, button)], at + frames); };
-  const tapAt = async (i, frames = 8) => {
-    const px = (await st()).tpx;
-    const x = Math.round(px[2 * i] * k), y = Math.round(px[2 * i + 1] * k);
-    await call('input', { op: 'pointer', x, y, left: true }, h.session);
-    await h.step(2);
-    await call('input', { op: 'pointer', x, y, left: false }, h.session);
-    await h.step(frames);
-  };
-  /* the pad: walk the cursor to target i with the direction actions, the way a person reads the screen: the way
-   * (of eight: a diagonal is two directions held together) that points nearest the target first, the next nearest when
-   * that one does not move the cursor or leads back to a target already passed */
-  const WAYS = [['right'], ['right', 'down'], ['down'], ['left', 'down'], ['left'], ['left', 'up'], ['up'], ['right', 'up']];
-  const pressWay = async (buttons, frames = 8) => { const at = await h.now(); await h.timeline([{ frame: at + 2, buttons, until: at + 5 }], at + frames); };
-  const walk = async (i) => {
-    const seen = new Set();
-    for (let n = 0; n < 60; n++) {
-      const s = await st();
-      if (s.cursor === i) return true;
-      seen.add(s.cursor);
-      const px = s.tpx, c = s.cursor;
-      const ang = Math.atan2(px[2 * i + 1] - px[2 * c + 1], px[2 * i] - px[2 * c]);
-      const order = WAYS.map((w, k) => ({ w, d: Math.abs(((ang - (k * Math.PI) / 4 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) })).sort((p, q) => p.d - q.d);
-      let moved = false;
-      for (const { w, d } of order) {
-        if (d > Math.PI / 2 + 0.01) break;
-        await pressWay(w);
-        const now = (await st()).cursor;
-        if (now !== c && (!seen.has(now) || now === i)) { moved = true; break; }
-        if (now !== c) { moved = true; break; } /* (back over ground already crossed: still a move) */
-      }
-      if (!moved) return false;
-    }
-    return (await st()).cursor === i;
-  };
-  return { st, press, tapAt, walk };
-}
 
 /* which target of a kind to take: the best rated */
 export function pick(s, want) {
@@ -101,59 +64,157 @@ export function effect(want, b, a, seat) {
   }
 }
 
+/* THE DRIVER, as a bot (tests/lib/bot.mjs): generator functions that run inside romdev's sandbox (input({op:'policy'}),
+ * one request for a whole stretch) or here (a pointer play: the policy op takes pads only). F is the latest look;
+ * every action yields its input steps and gets the look after them. */
+let F = null;
+const st = () => { const o = {}; for (const key in F) if (key.startsWith('sm.')) o[key.slice(3)] = F[key]; return o; };
+function* act(steps) { F = yield { steps }; }
+function* press(button, frames = 8) { yield* act(pressSteps(button, frames)); }
+function* tapAt(i, frames = 8) {
+  const px = st().tpx;
+  yield* act(tapSteps(Math.round(px[2 * i] * A.k), Math.round(px[2 * i + 1] * A.k), frames));
+}
+/* the pad: walk the cursor to target i with the direction actions, the way a person reads the screen: the way
+ * (of eight: a diagonal is two directions held together) that points nearest the target first, the next nearest when
+ * that one does not move the cursor (a hop back over ground already crossed is still a move) */
+const WAYS = [['right'], ['right', 'down'], ['down'], ['left', 'down'], ['left'], ['left', 'up'], ['up'], ['right', 'up']];
+function* pressWay(buttons, frames = 8) { yield* act(pressSteps(buttons, frames)); }
+function* walk(i) {
+  for (let n = 0; n < 60; n++) {
+    const s = st();
+    if (s.cursor === i) return true;
+    const px = s.tpx, c = s.cursor;
+    const ang = Math.atan2(px[2 * i + 1] - px[2 * c + 1], px[2 * i] - px[2 * c]);
+    const order = WAYS.map((w, k) => ({ w, d: Math.abs(((ang - (k * Math.PI) / 4 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) })).sort((p, q) => p.d - q.d);
+    let moved = false;
+    for (const { w, d } of order) {
+      if (d > Math.PI / 2 + 0.01) break;
+      yield* pressWay(w);
+      if (st().cursor !== c) { moved = true; break; }
+    }
+    if (!moved) return false;
+  }
+  return st().cursor === i;
+}
+function note(R, ok, msg) { R.checks.push([ok ? 1 : 0, msg]); return ok; }
+const allUsed = (R) => KIND.slice(1).every((_, i) => R.used.pad[i + 1] && R.used.pointer[i + 1]);
+
+/* one move of `want` on `target` through `via`, checked against the rules */
+function* playOne(R, want, target, via) {
+  const s = st(), seat = s.turn, before = s;
+  if (via === 'pad') {
+    if (!note(R, yield* walk(target), `${A.gpu}: the pad walks the cursor to a ${KIND[want]} target (${target})`)) return false;
+    yield* press('south', 6);
+  } else {
+    if (s.cursor !== target) yield* tapAt(target, 4);
+    yield* tapAt(target, 6);
+  }
+  const after = st();
+  const cnt = after[`${via}_kinds`][want];
+  const fx = effect(want, before, after, seat);
+  const fresh = !R.used[via][want];
+  R.used[via][want] = cnt;
+  if (!note(R, after.decisions === before.decisions + 1 && after.last_kind === want && cnt >= 1 && fx,
+    `${A.gpu}: ${KIND[want]} by ${via} for seat ${seat} (round ${before.round}): decisions ${before.decisions} to ${after.decisions}, last ${KIND[after.last_kind]}, rules ${fx ? 'changed as expected' : 'NOT changed as expected'}`)) return false;
+  if (fresh && !A.control && R.shots < 24) { R.shots++; yield { shot: `${A.gpu}-${String(R.shots).padStart(2, '0')}-${KIND[want]}-${via}` }; if (A.policy) yield* act([{ frames: 1 }]); } /* (the policy op takes a shot with the next step: one frame, so a leg that ends here keeps it) */
+  return true;
+}
+
+/* THE MOVES BOT (A.bot 'moves'): state in R (JSON); a pointer play stops the policy leg (R.pending), A.once plays it */
+function* movesMain(R) {
+  if (A.once) {
+    const p = R.pending; R.pending = null;
+    if (!(yield* playOne(R, p.want, p.target, 'pointer')) || allUsed(R)) R.done = true;
+    return;
+  }
+  const used = R.used;
+  for (; R.iter < 900; R.iter++) {
+    const s = st();
+    if (s.winner >= 0 || s.round > A.maxRound || s.turn < 0) break;
+    const kinds = s.tkind;
+    for (const kd of new Set(kinds)) if (kd) R.offered[kd]++;
+    let want = PREFER.find((kd) => kinds.includes(kd) && (!used.pad[kd] || !used.pointer[kd]) && !(kd === K.end && s.round < 3));
+    /* placing builds toward claims: take the table's suggestion otherwise */
+    if (!want || (want === K.end && kinds.includes(K.place))) want = kinds[s.cursor] || kinds.find((x) => x);
+    if (want === K.point && kinds.includes(K.office) && !(used.pad[K.office] && used.pointer[K.office])) want = K.office;
+    const target = want === kinds[s.cursor] && ![K.learn, K.office, K.point, K.claim].includes(want) ? s.cursor : pick(s, want);
+    /* a kind both inputs have played goes by the pad (the pointer's own plays are the ones it still lacks) */
+    const via = !used.pad[want] ? 'pad' : !used.pointer[want] ? 'pointer' : 'pad';
+    if (via === 'pointer' && A.policy) { R.pending = { want, target }; R.iter++; return; }
+    if (!(yield* playOne(R, want, target, via))) { R.done = true; return; }
+    if (allUsed(R)) break;
+  }
+  R.done = true;
+}
+
+/* THE NEWCOMER (A.bot 'newcomer', tests/saltmark-newcomer.mjs): one pad against CPU Easy, from what the screen shows */
+const PREFER_NEW = [K.learn, K.point, K.office, K.bump, K.claim, K.push, K.stop, K.drop, K.lift, K.income, K.place, K.end];
+function* newcomerMain(R) {
+  const tried = new Set();
+  yield* act([{ frames: 90 }]);
+  if (st().help) yield* press('south', 20);
+  R.moves = 0; R.reached = 0;
+  for (let iter = 0; iter < 3000; iter++) {
+    const s = st();
+    if (s.winner >= 0) break;
+    if (s.turn !== 0 || s.ntargets === 0) { yield* act([{ frames: 30 }]); continue; }
+    const kinds = s.tkind;
+    let want = PREFER_NEW.find((kd) => kinds.includes(kd) && !tried.has(kd) && !(kd === K.end && s.round < 8));
+    const target = want ? pick(s, want) : s.cursor;
+    if (!want) want = kinds[target];
+    /* (every reach is judged; a miss is reported, the reaches counted) */
+    if (!(yield* walk(target))) { note(R, false, `${A.gpu}: the pad reaches the ${KIND[want]} target`); break; }
+    R.reached++;
+    yield* press('south', 6);
+    const a = st();
+    if (a.decisions > s.decisions) tried.add(want), R.moves++;
+  }
+}
+
+function* main(A0, f, R) {
+  F = f;
+  if (A.bot === 'moves') { yield* movesMain(R); return; }
+  yield* newcomerMain(R);
+}
+
+/* the bot's source: the constants, the rules helpers and the driver above, for romdev's sandbox */
+export const BOT_SRC = [
+  `const KIND = ${JSON.stringify(KIND)}, K = ${JSON.stringify(K)}, PH = ${JSON.stringify(PH)}, PREFER = ${JSON.stringify(PREFER)};`,
+  PAD_SRC, pick, effect,
+  `let F = null; const st = ${st}; ${act} ${press} ${tapAt} const WAYS = ${JSON.stringify(WAYS)}; ${pressWay} ${walk} ${note} const allUsed = ${allUsed};`,
+  playOne, movesMain, `const PREFER_NEW = ${JSON.stringify(PREFER_NEW)};`, newcomerMain, main,
+].join('\n');
+export const smFields = (h) => fieldNames(h, 'sm.');
+const kOf = (h) => (h.loaded.fbWidth || 1280) / 1280;
+const asState = (f) => { const o = {}; for (const [key, v] of Object.entries(f)) if (key.startsWith('sm.')) o[key.slice(3)] = v; return o; };
+
 async function drive(gpu, { control = false, maxRound = 15 } = {}) {
   const h = await openCart('saltmark', { gpu, seed: 1, tag: `${gpu}-moves${control ? '-control' : ''}` });
-  const { st, press, tapAt, walk } = await driver(h);
-  const used = { pad: new Array(13).fill(0), pointer: new Array(13).fill(0) };
-  const offered = new Array(13).fill(0);
-  let shots = 0;
   try {
     await h.command(`env SALTMARK_SEATS=h,h SALTMARK_SEED=5 SALTMARK_FAST=1${control ? ' SALTMARK_TEST_HIDE=push' : ''}`);
-    await h.step(90);
-    let s = await st();
-    if (s.help) { await press('south', 20); s = await st(); }
+    const fields = await smFields(h);
+    const seq = async (steps) => asState((await call('input', { op: 'sequence', fields, steps: steps.map((x) => ({ input: { ports: x.ports || [{}] }, frames: x.frames })) }, h.session)).fields);
+    /* 90 frames, then confirm when the card shows (one sequence each, its look) */
+    let s = await seq([{ frames: 90 }]);
+    if (s.help) s = await seq([{ frames: 2 }, { ports: [{ south: true }], frames: 3 }, { frames: 15 }]);
     check(s.help === 0 && s.round === 1, `${gpu}: the match is open, the card closed (round ${s.round})`);
-    for (let iter = 0; iter < 900; iter++) {
-      s = await st();
-      if (s.winner >= 0 || s.round > maxRound || s.turn < 0) break;
-      const seat = s.turn, kinds = s.tkind;
-      for (const kd of new Set(kinds)) if (kd) offered[kd]++;
-      let want = PREFER.find((kd) => kinds.includes(kd) && (!used.pad[kd] || !used.pointer[kd]) && !(kd === K.end && s.round < 3));
-      /* placing builds toward claims: take the table's suggestion otherwise */
-      if (!want || (want === K.end && kinds.includes(K.place))) want = kinds[s.cursor] || kinds.find((x) => x);
-      if (want === K.point && kinds.includes(K.office) && !(used.pad[K.office] && used.pointer[K.office])) want = K.office;
-      const target = want === kinds[s.cursor] && ![K.learn, K.office, K.point, K.claim].includes(want) ? s.cursor : pick(s, want);
-      const via = !used.pad[want] ? 'pad' : !used.pointer[want] ? 'pointer' : iter % 2 ? 'pad' : 'pointer';
-      const before = s;
-      if (via === 'pad') {
-        if (!check(await walk(target), `${gpu}: the pad walks the cursor to a ${KIND[want]} target (${target})`)) break;
-        await press('south', 6);
-      } else {
-        if (s.cursor !== target) await tapAt(target, 4);
-        await tapAt(target, 6);
-      }
-      const after = await st();
-      const cnt = after[`${via}_kinds`][want];
-      const fx = effect(want, before, after, seat);
-      const fresh = !used[via][want];
-      used[via][want] = cnt;
-      if (!check(after.decisions === before.decisions + 1 && after.last_kind === want && cnt >= 1 && fx,
-        `${gpu}: ${KIND[want]} by ${via} for seat ${seat} (round ${before.round}): decisions ${before.decisions} to ${after.decisions}, last ${KIND[after.last_kind]}, rules ${fx ? 'changed as expected' : 'NOT changed as expected'}`)) break;
-      if (fresh && !control && shots < 24) { shots++; await h.shot(join(OUT, `${gpu}-${String(shots).padStart(2, '0')}-${KIND[want]}-${via}.png`)); }
-      if (KIND.slice(1).every((_, i) => used.pad[i + 1] && used.pointer[i + 1])) break;
-    }
+    const R0 = { used: { pad: new Array(13).fill(0), pointer: new Array(13).fill(0) }, offered: new Array(13).fill(0), shots: 0, iter: 0, checks: [], pending: null };
+    const { R, calls } = await runLegs(h, { src: BOT_SRC, args: { bot: 'moves', gpu, control, maxRound, k: kOf(h) }, fields, R: R0, shotDir: control ? null : OUT });
+    for (const [ok, msg] of R.checks) check(ok, msg);
+    const used = R.used, offered = R.offered;
     const missing = [];
     for (let kd = 1; kd <= 12; kd++) for (const via of ['pad', 'pointer']) if (!used[via][kd]) missing.push(`${KIND[kd]} by ${via}`);
     if (control) check(!used.pad[K.push] && !used.pointer[K.push] && offered[K.push] === 0 && used.pad[K.place] + used.pointer[K.place] > 0,
       `CONTROL ${gpu}: with push left off the table it is never played (pad ${used.pad[K.push]}, pointer ${used.pointer[K.push]}, offered ${offered[K.push]}): caught`);
     else check(missing.length === 0, `${gpu}: every move kind played through the pad and the pointer${missing.length ? ` (missing: ${missing.join(', ')})` : ''}`);
-    console.log(`${gpu}${control ? ' control' : ''}: pad ${KIND.slice(1).map((n, i) => `${n} ${used.pad[i + 1]}`).join(', ')}; pointer ${KIND.slice(1).map((n, i) => `${n} ${used.pointer[i + 1]}`).join(', ')}`);
+    console.log(`${gpu}${control ? ' control' : ''}: pad ${KIND.slice(1).map((n, i) => `${n} ${used.pad[i + 1]}`).join(', ')}; pointer ${KIND.slice(1).map((n, i) => `${n} ${used.pointer[i + 1]}`).join(', ')} (${calls} bot requests)`);
   } finally {
     await h.close();
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === resolve(ROOT, 'tests/saltmark-moves.mjs')) {
+if (MAIN) {
   for (const gpu of gpusArg(process.argv)) await drive(gpu);
   await drive(gpusArg(process.argv)[0], { control: true, maxRound: 4 });
   console.log(failed ? `${failed} failed` : 'saltmark moves: all passed');
