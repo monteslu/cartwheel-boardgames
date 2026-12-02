@@ -6,17 +6,20 @@
 // Level or Cupola stones), skip a gift's extra (Gull's second step), and build first (Rigger). Seats: people on pads
 // 1 and 2, gifts off. The debug command `setup` puts a test position on the terrace with Coral to choose. For each
 // kind and each input the test sets the position up and enters the decision through what is lit:
-//   - the pad: the shoulder steps the cursor through the lit choices (one press a call, as a player looks), confirm
+//   - the pad: the shoulder steps the cursor through the lit choices (a look after each press, as a player looks), confirm
 //     takes the one wanted;
 //   - the pointer: a tap on the choice, and a tap again to take it.
 // After each decision the count of that kind for that input (cu.pad_kinds / cu.pointer_kinds) must have gone up by
 // one and no other, and the rules state must have changed the way the kind says (a builder moved, a level rose, a
 // cupola stands).
 // CONTROL that must fail: a step checked as a build; the build count does not move, so the check must report it.
+// Every action is one romdev request (tests/lib/play.mjs): a tap is one input sequence with its fields read in the same
+// call, and the pad's shoulder presses to a choice and its confirm are one policy call.
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { openCart, gpusArg, ROOT } from './lib/romdev.mjs';
+import { player } from './lib/play.mjs';
 
 const argv = process.argv.slice(2);
 if (!process.env.CW_GPU_SUITE_INNER) {
@@ -29,7 +32,6 @@ const OUT = resolve(ROOT, outIdx >= 0 ? argv[outIdx + 1] : 'out/cupola-moves');
 mkdirSync(OUT, { recursive: true });
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; };
-const tap = (frame, button, len = 3) => ({ frame, buttons: [button], until: frame + len });
 
 const PLACE = 0, STEP = 1, ONTO = 2, BUILD = 3, CUPOLA = 4, SKIP = 5, FIRST = 6;
 const PICK = 100, OPEN_FIRST = 101, ASK = 102, DOME = 4;
@@ -37,26 +39,14 @@ const NAMES = ['set a builder out', 'step', 'step onto a rival', 'build', 'cupol
 
 async function run(gpu) {
   const h = await openCart('cupola', { gpu, seed: 1, tag: `${gpu}-moves` });
-  const g = async () => { const s = await h.state(); const o = {}; for (const [k, v] of Object.entries(s)) if (k.startsWith('cu.')) o[k.slice(3)] = v; return o; };
-  const k = (h.loaded.fbWidth || 1280) / 1280;
-  const press = async (button, frames = 12) => { const at = await h.now(); await h.timeline([tap(at + 2, button)], at + frames); };
-  const tapAt = async (i, frames) => {
-    const px = (await g()).target_px;
-    const x = Math.round(px[2 * i] * k), y = Math.round(px[2 * i + 1] * k);
-    await call('input', { op: 'pointer', x, y, left: true }, h.session);
-    await h.step(2);
-    await call('input', { op: 'pointer', x, y, left: false }, h.session);
-    await h.step(frames);
-  };
-  /* take target i through the pad or the pointer */
+  const P = await player(h, { prefixes: ['cu.'] });
+  const g = () => P.st();
+  const press = (button, frames = 12) => P.press(button, frames, { lead: 2 });
+  const tapAt = async (i, frames) => { const px = (await g()).target_px; return P.click(px[2 * i], px[2 * i + 1], frames); };
+  /* take target i through the pad (one policy call: TAKE_SRC) or the pointer */
   const take = async (how, i) => {
-    let s = await g();
-    if (how === 'pad') {
-      for (let n = 0; n < 40 && s.cursor !== i; n++) { await press('r'); s = await g(); }
-      if (s.cursor !== i) return false;
-      await press('south', 24);
-      return true;
-    }
+    if (how === 'pad') return (await P.bot(TAKE_SRC, { i }, 40 * 12 + 24)).R.ok;
+    const s = await g();
     if (s.cursor !== i) await tapAt(i, 12);
     await tapAt(i, 24);
     return true;
@@ -65,9 +55,8 @@ async function run(gpu) {
   const counts = (s, how) => (how === 'pad' ? s.pad_kinds : s.pointer_kinds);
   try {
     await h.command('env CUPOLA_SEATS=p:p CUPOLA_SEED=7 CUPOLA_GIFTS=0');
-    await h.step(60);
-    let s = await g();
-    if (s.help) { await press('south', 20); s = await g(); }
+    let s = await P.idle(60);
+    if (s.help) s = await press('south', 20);
     check(s.phase === 1 && s.seat === 0 && s.help === 0, `${gpu}: a match of two people is in play, Coral to set out (phase ${s.phase}, seat ${s.seat})`);
     /* each kind: the position, the decisions before it (kinds or picks), the one checked, what must change */
     const plan = {
@@ -82,8 +71,7 @@ async function run(gpu) {
     const enter = async (how, kind) => {
       const p = plan[kind];
       await h.command(`setup ${p.pos}`);
-      await h.step(10);
-      s = await g();
+      s = await P.idle(10);
       let before = [...counts(s, how)], hBefore = [...s.heights], ply0 = s.ply;
       for (const want of p.steps) {
         s = await g();
@@ -92,8 +80,7 @@ async function run(gpu) {
         if (want === kind) break;
         if (want !== PICK && want !== OPEN_FIRST && want !== ASK) before = [...counts(await g(), how)], hBefore = [...(await g()).heights], ply0 = (await g()).ply;
       }
-      await h.step(30);
-      s = await g();
+      s = await P.idle(30);
       const after = counts(s, how);
       const one = after.every((v, i) => v === before[i] + (i === kind ? 1 : 0));
       const rose = s.heights.reduce((a, b) => a + b, 0) - hBefore.reduce((a, b) => a + b, 0);
@@ -114,6 +101,17 @@ async function run(gpu) {
     await h.close();
   }
 }
+
+/* the pad: the shoulder steps the cursor through the lit choices (2 frames in, 12 in all), confirm takes the one wanted */
+const TAKE_SRC = `
+const press = (b, frames) => [{ frames: 2 }, { ports: [{ [b]: true }], frames: 3 }, { frames: frames - 5 }];
+function* main(A0, f, R) {
+  let s = MAP(f);
+  for (let n = 0; n < 40 && s.cursor !== A.i; n++) s = MAP(yield { steps: press('r', 12) });
+  if (s.cursor !== A.i) { R.ok = false; return; }
+  yield { steps: press('south', 24) };
+  R.ok = true;
+}`;
 
 for (const gpu of gpusArg(process.argv)) await run(gpu);
 console.log(failed ? `${failed} failed` : 'cupola moves: all passed');
