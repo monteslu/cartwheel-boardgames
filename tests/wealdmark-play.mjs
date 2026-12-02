@@ -21,10 +21,13 @@
 // Both GPUs must end in the same state hash at the same frame. CONTROLS that must fail: the same replay with
 // CW_TEST_SET_UNRECORDED=1 (the computer's presses left out of the recording) or CW_TEST_POINTER_UNRECORDED=1 (the
 // pointer left out) must not match; with no seats switch the title stays put.
+// Every action is one romdev request (tests/lib/play.mjs: an input sequence with its fields read in the same call; a
+// wait is one policy call or one sequence with stopWhen; the pad's hops to a choice are one policy call).
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { openCart, gpusArg, ROOT } from './lib/romdev.mjs';
+import { player } from './lib/play.mjs';
 
 const argv = process.argv.slice(2);
 if (!process.env.CW_GPU_SUITE_INNER) {
@@ -37,7 +40,6 @@ const OUT = resolve(ROOT, outIdx >= 0 ? argv[outIdx + 1] : 'out/wealdmark');
 mkdirSync(OUT, { recursive: true });
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; };
-const tap = (frame, button, len = 3) => ({ frame, buttons: [button], until: frame + len });
 // the game's choice kinds (src/game.h) and the person's move counts (game.person_kinds)
 const CELL = 1, TURN = 2, SEG = 3, HOME = 4, BACK = 5;
 const KIND = (id) => id >> 12;
@@ -46,25 +48,18 @@ const PLACE = 1, WARDEN = 2;
 
 async function titlePages(gpu) {
   const h = await openCart('wealdmark', { gpu, seed: 1, tag: `${gpu}-title` });
-  const sh = async () => { const s = await h.state(); return { screen: s['shell.screen'], page: s['shell.page'] }; };
+  const TT = await player(h, { prefixes: ['shell.'] });
   try {
-    await h.step(40);
-    let t = await sh();
+    let t = await TT.idle(40);
     check(t.screen === 1, `${gpu}: the title shows with no test switch (screen ${t.screen})`);
     await h.shot(join(OUT, `${gpu}-0-title.png`));
-    const a0 = await h.now();
-    await h.timeline([tap(a0 + 5, 'down'), tap(a0 + 20, 'south')], a0 + 50);
-    t = await sh();
+    t = await TT.taps([[5, 'down'], [20, 'south']], 50);
     check(t.screen === 6 && t.page === 0, `${gpu}: How to play opens its page (screen ${t.screen}, page ${t.page})`);
     await h.shot(join(OUT, `${gpu}-0-how-to-play.png`));
-    const a1 = await h.now();
-    await h.timeline([tap(a1 + 5, 'east'), tap(a1 + 25, 'down'), tap(a1 + 40, 'south')], a1 + 70);
-    t = await sh();
+    t = await TT.taps([[5, 'east'], [25, 'down'], [40, 'south']], 70);
     check(t.screen === 6 && t.page === 1, `${gpu}: Credits opens its page (screen ${t.screen}, page ${t.page})`);
     await h.shot(join(OUT, `${gpu}-0-credits.png`));
-    const a2 = await h.now();
-    await h.timeline([tap(a2 + 5, 'east')], a2 + 30);
-    t = await sh();
+    t = await TT.taps([[5, 'east']], 30);
     check(t.screen === 1, `${gpu}: back returns to the title (screen ${t.screen})`);
   } finally {
     await h.close();
@@ -73,40 +68,26 @@ async function titlePages(gpu) {
 
 async function play(gpu, { control = '' } = {}) {
   const h = await openCart('wealdmark', { gpu, seed: 1, tag: `${gpu}${control ? `-${control}` : ''}` });
-  const st = async () => {
-    const s = await h.state(); const o = {};
-    for (const [k, v] of Object.entries(s)) if (k.startsWith('game.') || k.startsWith('cw.three')) o[k.slice(k.indexOf('.') + 1)] = v;
-    o.screen = s['shell.screen'];
-    return o;
-  };
+  const P = await player(h, { prefixes: ['game.', 'cw.three'], alias: { screen: 'shell.screen', tip_shown: 'bk.tip_shown', tip_focus: 'bk.tip_focus', tip_pointer: 'bk.tip_pointer' } });
+  const st = () => P.st();
   const shot = async (name) => { if (!control) await h.shot(join(OUT, `${gpu}-${name}.png`)); };
   const targets = (s, kind) => { const out = []; for (let i = 0; i < Math.min(s.ntargets, 64); i++) if (KIND(s.target_code[i]) === kind) out.push(i); return out; };
   /* step in ranges until `seat` may choose (its turn, nothing moving, nothing chosen yet) */
   const until = async (seat, limit = 9000) => {
-    let s = await st();
-    for (let n = 0; (s.players !== 3 || s.ntargets === 0 || s.turn !== seat || s.busy || s.over || s.plen !== 0 || s.help) && n < limit; n += 20) { await h.step(20); s = await st(); }
-    return s;
+    const s = await st();
+    if (!(s.players !== 3 || s.ntargets === 0 || s.turn !== seat || s.busy || s.over || s.plen !== 0 || s.help)) return s;
+    return P.wait('(s, A) => !(s.players !== 3 || s.ntargets === 0 || s.turn !== A.seat || s.busy || s.over || s.plen !== 0 || s.help)', { seat }, { every: 20, maxFrames: limit });
   };
-  const settle = async (s) => { for (let w = 0; s.busy && w < 400; w += 10) { await h.step(10); s = await st(); } return s; };
-  const pad = async (button, frames = 20) => { const at = await h.now(); await h.timeline([tap(at + 3, button)], at + frames); return st(); };
+  const settle = async (s) => (s.busy ? P.wait('(s) => !s.busy', {}, { every: 10, maxFrames: 400 }) : s);
+  const pad = (button, frames = 20) => P.press(button, frames);
+  /* the pad's hops to choice i: one policy call (a hop: 3 frames released, 3 held, 4 released) */
   const padTo = async (i) => {
-    let s = await st();
+    const s = await st();
     const want = s.target_code[i];
-    for (let n = 0; n < 40 && s.cursor !== want; n++) {
-      const ci = s.target_code.indexOf(s.cursor), wi = s.target_code.indexOf(want);
-      const dx = s.target_px[2 * wi] - s.target_px[2 * ci], dy = s.target_px[2 * wi + 1] - s.target_px[2 * ci + 1];
-      s = await pad(Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'), 10);
-    }
-    return s;
+    if (s.cursor === want) return s;
+    return (await P.bot(PADTO_SRC, { want }, 4000)).s;
   };
-  const k = (h.loaded.fbWidth || 1280) / 1280;
-  const click = async (x, y, frames = 16) => {
-    await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: true }, h.session);
-    await h.step(2);
-    await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: false }, h.session);
-    await h.step(frames);
-    return st();
-  };
+  const click = (x, y, frames = 16) => P.click(x, y, frames);
   const tapTarget = async (s, i, frames) => click(s.target_px[2 * i], s.target_px[2 * i + 1], frames);
   const ptChoose = async (i, frames = 30) => {
     let s = await st();
@@ -211,9 +192,9 @@ async function play(gpu, { control = '' } = {}) {
   try {
     const sw = { set: ' CW_TEST_SET_UNRECORDED=1', pointer: ' CW_TEST_POINTER_UNRECORDED=1' }[control] ?? '';
     await h.command(control === 'nostart' ? 'env WEALDMARK_SEED=5' : `env WEALDMARK_SEATS=p,h,c1 WEALDMARK_SEED=5${sw}`);
+    await P.look();
     if (control === 'nostart') {
-      await h.step(200);
-      const s = await st();
+      const s = await P.idle(200);
       check(s.screen === 1 && !s.players, `CONTROL ${gpu}: with no seats switch the title stays (screen ${s.screen}, players ${s.players}): caught`);
       return null;
     }
@@ -231,16 +212,12 @@ async function play(gpu, { control = '' } = {}) {
     s = await click(8, 700);
     check(still(a, s) && s.pointer_picks === a.pointer_picks, `${gpu}: a tap off every choice picks nothing (picks ${s.pointer_picks})`);
     /* the tooltip under a resting pointer (bk_tip.h): the second seat's plate is HUD region 72 + 28 + 1 (tips.c) */
-    const tip = async () => { const q = await h.state(); return { shown: q['bk.tip_shown'], focus: q['bk.tip_focus'], ptr: q['bk.tip_pointer'] }; };
-    const t0 = await tip();
-    await call('input', { op: 'pointer', x: Math.round(398 * k), y: Math.round(49 * k) }, h.session);
-    await h.step(4);
-    const t1 = await tip();
+    const tip = (q) => ({ shown: q.tip_shown, focus: q.tip_focus, ptr: q.tip_pointer });
+    const t0 = tip(await st());
+    const t1 = tip(await P.hover(398, 49, 4));
     check(t1.focus === 1024 + 101 && t1.ptr === 1 && t1.shown > t0.shown, `${gpu}: the pointer resting on the second seat's plate shows its tooltip at once (focus ${t1.focus}, by the pointer ${t1.ptr}, frames shown ${t0.shown} to ${t1.shown})`);
     await shot('2-hover');
-    await call('input', { op: 'pointer', x: Math.round(8 * k), y: Math.round(700 * k) }, h.session);
-    await h.step(4);
-    const t2 = await tip();
+    const t2 = tip(await P.hover(8, 700, 4));
     check(t2.focus === -1 && t2.ptr === 0, `CONTROL ${gpu}: resting on bare table shows no tooltip (focus ${t2.focus}): caught`);
     s = await st();
     /* each seat's to-do list: lays both ways, take back, warden, no warden */
@@ -275,15 +252,15 @@ async function play(gpu, { control = '' } = {}) {
     for (const seat of [0, 1]) check(!todo[seat].length && !wtodo[seat].length, `${gpu}: seat ${seat + 1} made every kind of move (left: ${[...todo[seat], ...wtodo[seat]].join(', ') || 'none'})`);
     s = await st();
     check(s.cpu_moves >= 2, `${gpu}: the computer played through the pad's actions (computer moves ${s.cpu_moves})`);
-    await h.step(120);
-    s = await st();
+    s = await P.idle(120);
     await shot('4-after');
     check(s.nplaced >= 6 && s.tiles_moving === 0, `${gpu}: the land grew (${s.nplaced} tiles, ${s.tiles_moving} still falling)`);
     check(s['three.missing'] === 0, `${gpu}: every draw state has its program (missing ${s['three.missing']})`);
-    const hash = s.state_hash, frame = h.frame;
+    const hash = s.state_hash, frame = s.frame;
     await h.command('replay');
     try {
-      for (let i = 0; i < 60 && !(await st()).replay_done; i++) await h.step(300);
+      await P.look();
+      if (!P.s.replay_done) await P.until('game.replay_done', 1, 60 * 300);
     } catch (e) {
       const ev = await h.events().catch(() => null);
       const last = JSON.stringify(ev).slice(-1500);
@@ -302,6 +279,18 @@ async function play(gpu, { control = '' } = {}) {
     await h.close();
   }
 }
+
+/* the pad's hops toward a choice (tests/lib/play.mjs P.bot): toward its canvas point, the bigger axis first */
+const PADTO_SRC = `
+function* main(A0, f, R) {
+  let s = MAP(f);
+  for (let n = 0; n < 40 && s.cursor !== A.want; n++) {
+    const ci = s.target_code.indexOf(s.cursor), wi = s.target_code.indexOf(A.want);
+    const dx = s.target_px[2 * wi] - s.target_px[2 * ci], dy = s.target_px[2 * wi + 1] - s.target_px[2 * ci + 1];
+    const b = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    s = MAP(yield { steps: [{ frames: 3 }, { ports: [{ [b]: true }], frames: 3 }, { frames: 4 }] });
+  }
+}`;
 
 const gpus = gpusArg(process.argv);
 const runs = {};
