@@ -11,10 +11,15 @@
 // once. Up to six matches (seeds 21..26) until every kind has both inputs.
 // CONTROLS that must fail: a tap on the table away from every choice, and confirm on the pad while the how-to-play
 // card is up, each run through the same "a move was played" check, which must find none.
+// The driver runs inside romdev as a bot (tests/lib/bot.mjs runLegs: input({op:'policy'}), one request a stretch of pad
+// picks and computer turns); the policy op takes pads only, so each pointer pick is played here (one input sequence a
+// tap, its look in the same call). The opening and the controls are one sequence an action (tests/lib/play.mjs).
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openCart, call, ROOT } from './lib/romdev.mjs';
+import { openCart, ROOT } from './lib/romdev.mjs';
+import { runLegs, PAD_SRC } from './lib/bot.mjs';
+import { player } from './lib/play.mjs';
 
 const argv = process.argv.slice(2);
 if (!process.env.CW_GPU_SUITE_INNER) {
@@ -40,120 +45,131 @@ const EFFECT_SHOPS = new Set([0, 1, 2, 3, 7].map((w) => T_CRAFT0 + w)); /* wharf
 const decode = (c) => c >= 92000 ? { back: true } : c >= 91000 ? { store: c - 91000 } : c >= 90000 ? { die: c - 90000 }
   : { type: Math.floor(c / 10000), a: Math.floor((c % 10000) / 1000), b: Math.floor((c % 1000) / 100), c: c % 100 };
 
-const done = { pad: new Set(), pointer: new Set() };
-const need = (type) => !done.pad.has(type) ? 'pad' : !done.pointer.has(type) ? 'pointer' : null;
-const allDone = () => KIND.every((_, t) => !need(t));
+/* THE DRIVER, as a bot (tests/lib/bot.mjs runLegs): its state in R (R.got: the kinds each input has played, R.start:
+ * the state before a move's first pick), F the latest look. A.policy: a pad stretch inside romdev, which returns before
+ * a pointer pick; A.once: that one pick here. */
+let F = null;
+const st = () => { const o = {}; for (const n in F) if (n.startsWith('game.')) o[n.slice(5)] = F[n]; return o; };
+function* act(steps) { F = yield { steps }; }
+function* press(button, after = 8) { yield* act([{ frames: 2 }, { ports: [pad(button)], frames: 3 }, { frames: after - 3 }]); }
+function* point(x, y, after = 10) { yield* act(tapSteps(Math.round(x * A.k), Math.round(y * A.k), after)); }
+const mine = (s) => s.turn === 0 && !s.busy && !s.over && !s.help && s.ntargets > 0;
+function* settle(limit = 4000) { let s = st(); for (let n = 0; !mine(s) && !s.over && n < limit; n += 20) { yield* act([{ frames: 20 }]); s = st(); } return s; }
+function* padTo(i) {
+  let s = st();
+  for (let n = 0; s.cursor !== i && n < 30; n++) {
+    const cx = s.target_px[2 * s.cursor], cy = s.target_px[2 * s.cursor + 1], tx = s.target_px[2 * i], ty = s.target_px[2 * i + 1];
+    const dx = tx - cx, dy = ty - cy;
+    let dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    if (n >= 14) dir = ['right', 'down', 'left', 'up'][n % 4];
+    yield* press(dir, 6);
+    s = st();
+  }
+  return s.cursor === i;
+}
+function note(R, ok, msg) { R.checks.push([ok ? 1 : 0, msg]); return ok; }
+/* one pick: target i with `how`; returns the state after */
+function* pickOne(R, i, how) {
+  const before = st();
+  if (how === 'pad') {
+    if (!(yield* padTo(i))) { note(R, false, `${A.gpu}: the pad reached choice ${i}`); return null; }
+    yield* press('south', 12);
+  } else {
+    const x = before.target_px[2 * i], y = before.target_px[2 * i + 1];
+    if (before.cursor !== i) yield* point(x, y);
+    yield* point(x, y, 12);
+  }
+  return st();
+}
+function* main(A0, f, R) {
+  F = f;
+  const GPU = A.gpu, seed = A.seed;
+  const need = (type) => (!R.got.pad.includes(type) ? 'pad' : !R.got.pointer.includes(type) ? 'pointer' : null);
+  const allDone = () => KIND.every((_, t) => !need(t));
+  for (; R.guard < 900; R.guard++) {
+    let s = st();
+    if (s.over || allDone()) break;
+    if (!mine(s)) { if (A.once) return; yield* settle(); continue; }
+    const t = Array.from({ length: s.ntargets }, (_, i) => ({ i, ...decode(s.target_code[i]) }));
+    const moves = t.filter((x) => x.type !== undefined);
+    const has = (ty) => moves.find((x) => x.type === ty);
+    let choice = null;
+    if (s.phase !== ST_ACT && s.mode === 0) { /* an effect: a quay, a free pick or leave it */
+      choice = (need(M.QUAY) && has(M.QUAY)) || (need(M.SKIP) && has(M.SKIP)) || moves.find((x) => x.type !== M.SKIP) || moves[0];
+      if (choice.type === M.SKIP && !need(M.SKIP) && moves.length > 1) choice = moves.find((x) => x.type !== M.SKIP);
+    } else if (s.mode === 0) { /* a die, the market, or the end of the turn */
+      if (need(M.BUY) && has(M.BUY)) choice = has(M.BUY);
+      else if (need(M.DONE) && has(M.DONE)) choice = has(M.DONE);
+      else if (has(M.DONE) && !t.some((x) => x.die !== undefined)) choice = has(M.BUY) || has(M.DONE);
+      else choice = t.find((x) => x.die !== undefined) || moves[0];
+    } else if (s.mode === 1) { /* what the die does */
+      const stores = t.filter((x) => x.store !== undefined);
+      const goodStore = stores.find((x) => (s.store[x.store] === T_BARGE && s.quays > 0 && need(M.QUAY)) || (EFFECT_SHOPS.includes(s.store[x.store]) && need(M.SKIP)));
+      choice = goodStore || (need(M.SELL) && has(M.SELL)) || (need(M.BUILD) && stores[0]) || (need(M.TAKE) && has(M.TAKE)) || (need(M.HIRE) && has(M.HIRE))
+        || (need(M.BUY) && has(M.SELL)) || stores[0] || has(M.TAKE) || has(M.SELL) || has(M.HIRE) || t[0];
+    } else { /* a space: the one the cursor is on (its ghost and points shown), once pictured */
+      choice = moves.find((x) => x.i === s.cursor) || moves[0] || t[0];
+      if (!R.spaceShot && !(A.policy && choice.type !== undefined && need(choice.type) === 'pointer')) { yield { shot: `${GPU}-space-preview` }; R.spaceShot = true; }
+    }
+    const how = choice.type !== undefined ? need(choice.type) ?? 'pad' : 'pad'; /* the last pick decides the input counted */
+    if (how === 'pointer' && A.policy) return;
+    if (R.start === null) R.start = st();
+    const after = yield* pickOne(R, choice.i, how);
+    if (!after) { R.start = null; if (A.once) { R.guard++; return; } continue; }
+    if (choice.type !== undefined) {
+      const start = R.start;
+      const counts = how === 'pad' ? 'pad_types' : 'pointer_types';
+      const ok = after.state_hash !== start.state_hash && after[counts][choice.type] === start[counts][choice.type] + 1;
+      if (need(choice.type) === how) {
+        note(R, ok, `${GPU} seed ${seed}: ${KIND[choice.type]} with the ${how} changed the rules state and counted once`);
+        if (ok && !R.got[how].includes(choice.type)) R.got[how].push(choice.type);
+        if (ok && !need(choice.type)) yield { shot: `${GPU}-move-${choice.type}-${KIND[choice.type].replace(/ /g, '-')}` };
+      } else if (!ok) note(R, false, `${GPU} seed ${seed}: ${KIND[choice.type]} with the ${how} did not land (mode ${start.mode} -> ${after.mode})`);
+      R.start = null;
+    }
+    if (A.once) { R.guard++; return; }
+  }
+  R.done = true;
+}
+const BOT_SRC = [PAD_SRC, `const KIND = ${JSON.stringify(KIND)}, M = ${JSON.stringify(M)}, ST_ACT = ${ST_ACT}, T_BARGE = ${T_BARGE}, EFFECT_SHOPS = ${JSON.stringify([...EFFECT_SHOPS])}; const decode = ${decode};`,
+  `let F = null; const st = ${st}; ${act} ${press} ${point} const mine = ${mine}; ${settle} ${padTo} ${note} ${pickOne} ${main}`].join('\n');
+
+const got = { pad: [], pointer: [] };
+const allDone = () => KIND.every((_, t) => got.pad.includes(t) && got.pointer.includes(t));
 
 async function match(seed) {
   const h = await openCart('larchmere', { gpu: GPU, seed: 1, tag: `moves-${GPU}-${seed}` });
-  const k = (h.loaded.fbWidth || 1280) / 1280;
-  const st = async () => { const s = await h.state(); const o = {}; for (const [n, v] of Object.entries(s)) if (n.startsWith('game.')) o[n.slice(5)] = v; return o; };
-  const tap = (frame, button, len = 3) => ({ frame, buttons: [button], until: frame + len });
-  const press = async (button, after = 8) => { const at = await h.now(); await h.timeline([tap(at + 2, button)], at + 2 + after); };
-  const point = async (x, y, after = 10) => {
-    await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: true }, h.session);
-    await h.step(2);
-    await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: false }, h.session);
-    await h.step(after);
-  };
-  const mine = (s) => s.turn === 0 && !s.busy && !s.over && !s.help && s.ntargets > 0;
-  const settle = async (s, limit = 4000) => { for (let n = 0; !mine(s) && !s.over && n < limit; n += 20) { await h.step(20); s = await st(); } return s; };
-  const padTo = async (i) => {
-    let s = await st();
-    for (let n = 0; s.cursor !== i && n < 30; n++) {
-      const cx = s.target_px[2 * s.cursor], cy = s.target_px[2 * s.cursor + 1], tx = s.target_px[2 * i], ty = s.target_px[2 * i + 1];
-      const dx = tx - cx, dy = ty - cy;
-      let dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
-      if (n >= 14) dir = ['right', 'down', 'left', 'up'][n % 4];
-      await press(dir, 6);
-      s = await st();
-    }
-    return s.cursor === i;
-  };
-  // one pick: target i with `how`; returns the state after
-  const pick = async (i, how) => {
-    const before = await st();
-    if (how === 'pad') {
-      if (!(await padTo(i))) { check(false, `${GPU}: the pad reached choice ${i}`); return null; }
-      await press('south', 12);
-    } else {
-      const x = before.target_px[2 * i], y = before.target_px[2 * i + 1];
-      if (before.cursor !== i) await point(x, y);
-      await point(x, y, 12);
-    }
-    return st();
-  };
-  let s;
-  let ended = false; /* this match: a turn ended with silver left */
   try {
     await h.command(`env LARCHMERE_SEATS=p,c0 LARCHMERE_SEED=${seed} LARCHMERE_FAST=1`);
-    s = await settle(await st());
+    const P = await player(h, { prefixes: ['game.'] });
+    const press = (button, after = 8) => P.press(button, after + 2, { lead: 2 });
+    const settle = () => P.wait('(s) => (s.turn === 0 && !s.busy && !s.over && !s.help && s.ntargets > 0) || s.over', {}, { every: 20, maxFrames: 4000 });
+    let s = await settle();
     if (seed === 21) {
       /* CONTROL: a tap on the table away from every choice (the far left edge of the cloth) */
       const b = s;
-      await point(6, 360);
-      await point(6, 360, 12);
-      s = await st();
+      await P.click(6, 360, 10);
+      s = await P.click(6, 360, 12);
       const played = s.state_hash !== b.state_hash || s.pointer_types.some((v, t) => v !== b.pointer_types[t]);
       check(!played && s.mode === b.mode, `${GPU} CONTROL: a tap away from every choice plays no move (played ${played}): caught`);
       /* CONTROL: confirm on the pad under the how-to-play card */
-      await press('north', 12);
-      s = await st();
+      s = await press('north', 12);
       const helpUp = s.help === 1, b2 = s;
-      await press('south', 6);
-      s = await st();
+      s = await press('south', 6);
       check(helpUp && s.state_hash === b2.state_hash && s.pad_types.every((v, t) => v === b2.pad_types[t]), `${GPU} CONTROL: confirm under the how-to-play card plays no move (card up ${helpUp}): caught`);
-      if (s.help) { await press('south', 12); s = await st(); }
-      s = await settle(s);
+      if (s.help) s = await press('south', 12);
+      s = await settle();
     }
-    let start = null, spaceShot = false;
-    for (let guard = 0; !s.over && guard < 900 && !allDone(); guard++) {
-      if (!mine(s)) { s = await settle(s); continue; }
-      const t = Array.from({ length: s.ntargets }, (_, i) => ({ i, ...decode(s.target_code[i]) }));
-      const moves = t.filter((x) => x.type !== undefined);
-      const has = (ty) => moves.find((x) => x.type === ty);
-      let choice = null;
-      if (s.phase !== ST_ACT && s.mode === 0) { /* an effect: a quay, a free pick or leave it */
-        choice = (need(M.QUAY) && has(M.QUAY)) || (need(M.SKIP) && has(M.SKIP)) || moves.find((x) => x.type !== M.SKIP) || moves[0];
-        if (choice.type === M.SKIP && !need(M.SKIP) && moves.length > 1) choice = moves.find((x) => x.type !== M.SKIP);
-      } else if (s.mode === 0) { /* a die, the market, or the end of the turn */
-        if (need(M.BUY) && has(M.BUY)) choice = has(M.BUY);
-        else if (need(M.DONE) && has(M.DONE)) choice = has(M.DONE);
-        else if (has(M.DONE) && !t.some((x) => x.die !== undefined)) choice = has(M.BUY) || has(M.DONE);
-        else choice = t.find((x) => x.die !== undefined) || moves[0];
-      } else if (s.mode === 1) { /* what the die does */
-        const stores = t.filter((x) => x.store !== undefined);
-        const goodStore = stores.find((x) => (s.store[x.store] === T_BARGE && s.quays > 0 && need(M.QUAY)) || (EFFECT_SHOPS.has(s.store[x.store]) && need(M.SKIP)));
-        choice = goodStore || (need(M.SELL) && has(M.SELL)) || (need(M.BUILD) && stores[0]) || (need(M.TAKE) && has(M.TAKE)) || (need(M.HIRE) && has(M.HIRE))
-          || (need(M.BUY) && has(M.SELL)) || stores[0] || has(M.TAKE) || has(M.SELL) || has(M.HIRE) || t[0];
-      } else { /* a space: the one the cursor is on (its ghost and points shown), once pictured */
-        choice = moves.find((x) => x.i === s.cursor) || moves[0] || t[0];
-        if (!spaceShot) { await h.shot(join(OUT, `${GPU}-space-preview.png`)); spaceShot = true; }
-      }
-      const how = choice.type !== undefined ? need(choice.type) ?? 'pad' : 'pad'; /* the last pick decides the input counted */
-      if (start === null) start = await st();
-      const after = await pick(choice.i, how);
-      if (!after) { s = await settle(await st()); start = null; continue; }
-      if (choice.type !== undefined) {
-        const counts = how === 'pad' ? 'pad_types' : 'pointer_types';
-        const ok = after.state_hash !== start.state_hash && after[counts][choice.type] === start[counts][choice.type] + 1;
-        if (need(choice.type) === how) {
-          check(ok, `${GPU} seed ${seed}: ${KIND[choice.type]} with the ${how} changed the rules state and counted once`);
-          if (ok) done[how].add(choice.type);
-          if (ok && done.pad.has(choice.type) && done.pointer.has(choice.type)) await h.shot(join(OUT, `${GPU}-move-${choice.type}-${KIND[choice.type].replace(/ /g, '-')}.png`));
-          if (ok && choice.type === M.DONE) ended = true;
-        } else if (!ok) check(false, `${GPU} seed ${seed}: ${KIND[choice.type]} with the ${how} did not land (mode ${start.mode} -> ${after.mode})`);
-        start = null;
-      }
-      s = await settle(after);
-    }
-    void ended;
+    const R0 = { got, guard: 0, start: null, spaceShot: false, checks: [] };
+    const { R } = await runLegs(h, { src: BOT_SRC, args: { gpu: GPU, seed, k: P.k }, fields: P.fields, R: R0, shotDir: OUT, maxFrames: 400000 });
+    for (const [ok, msg] of R.checks) check(ok, msg);
+    got.pad = R.got.pad, got.pointer = R.got.pointer;
   } finally {
     await h.close();
   }
 }
 
 for (let seed = 21; seed <= 26 && !allDone(); seed++) await match(seed);
-for (let t = 0; t < KIND.length; t++) check(done.pad.has(t) && done.pointer.has(t), `${GPU}: ${KIND[t]} played on the pad (${done.pad.has(t)}) and with the pointer (${done.pointer.has(t)})`);
+for (let t = 0; t < KIND.length; t++) check(got.pad.includes(t) && got.pointer.includes(t), `${GPU}: ${KIND[t]} played on the pad (${got.pad.includes(t)}) and with the pointer (${got.pointer.includes(t)})`);
 console.log(failed ? `${failed} failed` : 'larchmere moves: all passed');
 process.exit(failed ? 1 : 0);
