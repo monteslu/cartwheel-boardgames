@@ -27,10 +27,13 @@
 // city, as before) runs names together and leaves misleading names. Every name is nearer its own city's dot than any
 // other, or has a leader line to its own (kc.label_misread 0); CONTROL: KILOWATTCOUNTRY_LABELS=footprint (leaders only
 // where another city's footprint is as near, the 0.3.0 rule) leaves names a player reads as a neighbour's.
+// Every action is one romdev request (tests/lib/play.mjs: an input sequence with its fields read in the same call; a
+// wait is one policy call or one sequence with stopWhen; the confirms through the auction and the fuel are one policy call).
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { openCart, gpusArg, ROOT } from './lib/romdev.mjs';
+import { player } from './lib/play.mjs';
 
 const argv = process.argv.slice(2);
 if (!process.env.CW_GPU_SUITE_INNER) {
@@ -43,31 +46,23 @@ const OUT = resolve(ROOT, outIdx >= 0 ? argv[outIdx + 1] : 'out/kilowattcountry'
 mkdirSync(OUT, { recursive: true });
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; };
-const tap = (frame, button, len = 3) => ({ frame, buttons: [button], until: frame + len });
 const PH = { auction: 0, discard: 1, fuel: 2, build: 3, over: 4 };
 
 // the title's pages, on a load of their own (the seats switch is read on every menu tick, so a play run sends it first)
 async function titlePages(gpu) {
   const h = await openCart('kilowattcountry', { gpu, seed: 1, tag: `${gpu}-title` });
-  const sh = async () => { const s = await h.state(); return { screen: s['shell.screen'], page: s['shell.page'] }; };
+  const TT = await player(h, { prefixes: ['shell.'] });
   const shot = async (name) => h.shot(join(OUT, `${gpu}-${name}.png`));
   try {
-    await h.step(40);
-    let t = await sh();
+    let t = await TT.idle(40);
     check(t.screen === 1, `${gpu}: the title shows with no test switch (screen ${t.screen})`);
-    const a0 = await h.now();
-    await h.timeline([tap(a0 + 5, 'down'), tap(a0 + 20, 'south')], a0 + 50);
-    t = await sh();
+    t = await TT.taps([[5, 'down'], [20, 'south']], 50);
     check(t.screen === 6 && t.page === 0, `${gpu}: How to play opens its page (screen ${t.screen}, page ${t.page})`);
     await shot('0-how-to-play');
-    const a1 = await h.now();
-    await h.timeline([tap(a1 + 5, 'east'), tap(a1 + 25, 'down'), tap(a1 + 40, 'south')], a1 + 70);
-    t = await sh();
+    t = await TT.taps([[5, 'east'], [25, 'down'], [40, 'south']], 70);
     check(t.screen === 6 && t.page === 1, `${gpu}: Credits opens its page (screen ${t.screen}, page ${t.page})`);
     await shot('0-credits');
-    const a2 = await h.now();
-    await h.timeline([tap(a2 + 5, 'east')], a2 + 30);
-    t = await sh();
+    t = await TT.taps([[5, 'east']], 30);
     check(t.screen === 1, `${gpu}: back returns to the title (screen ${t.screen})`);
   } finally {
     await h.close();
@@ -76,25 +71,27 @@ async function titlePages(gpu) {
 
 async function play(gpu, { control = '' } = {}) {
   const h = await openCart('kilowattcountry', { gpu, seed: 1, tag: `${gpu}${control ? `-${control}` : ''}` });
-  const st = async () => { const s = await h.state(); const o = {}; for (const [k, v] of Object.entries(s)) if (k.startsWith('kc.') || k.startsWith('cw.three')) o[k.slice(k.indexOf('.') + 1)] = v; return o; };
+  const P = await player(h, { prefixes: ['kc.', 'cw.three'], alias: { screen: 'shell.screen', tip_shown: 'bk.tip_shown', tip_focus: 'bk.tip_focus', tip_pointer: 'bk.tip_pointer' } });
+  const TT = P;
+  const st = () => P.st();
   const shot = async (name) => { if (!control) await h.shot(join(OUT, `${gpu}-${name}.png`)); };
   /* step in ranges until seat 0 may choose (its turn, nothing animating) */
   const untilMine = async (limit = 6000) => {
-    let s = await st();
-    for (let n = 0; (s.ntargets === 0 || s.turn !== 0 || s.busy || s.over) && n < limit; n += 30) { await h.step(30); s = await st(); }
-    return s;
+    const s = await st();
+    if (!(s.ntargets === 0 || s.turn !== 0 || s.busy || s.over)) return s;
+    return P.wait('(s) => !(s.ntargets === 0 || s.turn !== 0 || s.busy || s.over)', {}, { every: 30, maxFrames: limit });
   };
   try {
     const sw = { set: ' CW_TEST_SET_UNRECORDED=1', pointer: ' CW_TEST_POINTER_UNRECORDED=1', nostart: '', labels: ' KILOWATTCOUNTRY_LABELS=below', footprint: ' KILOWATTCOUNTRY_LABELS=footprint', map: ' KILOWATTCOUNTRY_TEST_HIDE=map' }[control] ?? '';
     await h.command(control === 'nostart' ? 'env KILOWATTCOUNTRY_SEED=3' : `env KILOWATTCOUNTRY_SEATS=p,c1 KILOWATTCOUNTRY_SEED=3${sw}`);
-    await h.step(90);
+    await P.idle(90);
     if (control === 'nostart') {
-      const t = (await h.state())['shell.screen'];
+      const t = (await st()).screen;
       check(t === 1, `CONTROL ${gpu}: with no seats switch the title stays (screen ${t}): caught`);
       return null;
     }
     let s = await st();
-    for (let n = 0; n < 10 && s.label_maps < 7; n++) { await h.step(10); s = await st(); }
+    if (s.label_maps < 7) s = await P.wait('(s) => s.label_maps >= 7', {}, { every: 10, maxFrames: 100 });
     if (control === 'footprint') {
       check(s.label_maps === 7 && s.label_misread > 0, `CONTROL ${gpu}: leaders drawn by the old footprint rule leave names nearer another city's dot with no leader (${s.label_misread}): caught`);
       return null;
@@ -110,8 +107,7 @@ async function play(gpu, { control = '' } = {}) {
     /* the setup card */
     if (control !== 'map') check(s.setup === 1 && s.map === 0 && s.ntargets === 8 && s.cursor === 7, `${gpu}: the setup card opens on the first map, the cursor on Begin (setup ${s.setup}, map ${s.map}, targets ${s.ntargets}, cursor ${s.cursor})`);
     await shot('1-setup');
-    let at = await h.now();
-    await h.timeline([tap(at + 5, 'up'), tap(at + 20, 'south')], at + 40);
+    await TT.taps([[5, 'up'], [20, 'south']], 40);
     s = await st();
     if (control === 'map') {
       /* (only Begin is left: the presses start the match, still on the first map) */
@@ -120,15 +116,7 @@ async function play(gpu, { control = '' } = {}) {
     }
     check(s.setup === 1 && s.map === 6 && s.map_picks === 1, `${gpu}: the pad picks the map above Begin (map ${s.map}, picks ${s.map_picks})`);
     await shot('1-setup-pad');
-    const k = (h.loaded.fbWidth || 1280) / 1280; /* canvas px (1280 wide) to the cart's pixels */
-    const pt = async (i, frames = 12) => {
-      const px = (await st()).target_px;
-      const x = Math.round(px[2 * i] * k), y = Math.round(px[2 * i + 1] * k);
-      await call('input', { op: 'pointer', x, y, left: true }, h.session);
-      await h.step(2);
-      await call('input', { op: 'pointer', x, y, left: false }, h.session);
-      await h.step(frames);
-    };
+    const pt = async (i, frames = 12) => { const px = (await st()).target_px; return P.click(px[2 * i], px[2 * i + 1], frames); };
     await pt(3);
     s = await st();
     check(s.cursor === 3 && s.map === 6, `${gpu}: a tap on a map moves the cursor there (cursor ${s.cursor}, map ${s.map})`);
@@ -136,22 +124,20 @@ async function play(gpu, { control = '' } = {}) {
     s = await st();
     check(s.map === 3 && s.map_picks === 2 && s.pointer_picks === 1, `${gpu}: a second tap picks it (map ${s.map}, pointer picks ${s.pointer_picks})`);
     await shot('1-setup-pointer');
-    at = await h.now();
-    await h.timeline([tap(at + 5, 'down'), tap(at + 15, 'down'), tap(at + 25, 'down'), tap(at + 35, 'down'), tap(at + 50, 'south')], at + 90);
+    await TT.taps([[5, 'down'], [15, 'down'], [25, 'down'], [35, 'down'], [50, 'south']], 90);
     s = await st();
     check(s.setup === 0 && s.map === 3, `${gpu}: the pad walks down to Begin and the match begins on the map picked (setup ${s.setup}, map ${s.map})`);
     check(s.help === 1 && s.round === 1 && s.phase === PH.auction, `${gpu}: the match opens on the how-to-play card in round 1 (help ${s.help}, phase ${s.phase})`);
     await shot('1-card');
-    at = await h.now();
-    await h.timeline([tap(at + 5, 'south')], at + 30);
+    await TT.taps([[5, 'south']], 30);
     s = await untilMine();
     check(s.help === 0 && s.turn === 0 && s.phase === PH.auction, `${gpu}: card closed, Amber's turn in the auction (help ${s.help}, turn ${s.turn})`);
     if (!control) {
       /* the tooltip follows the pointer at rest: on an empty corner nothing (the control: the pad cursor's box would show if
        * the pointer were ignored), on a plant in the market its words, at once */
-      const rest = async (x, y) => { await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: false }, h.session); await h.step(6); };
+      const rest = (x, y) => P.hover(x, y, 6);
       await rest(1279, 719);
-      const tf = async () => { const x = await h.state(); return [x['bk.tip_focus'], x['bk.tip_pointer'], x['bk.tip_shown']]; };
+      const tf = async () => { const x = await st(); return [x.tip_focus, x.tip_pointer, x.tip_shown]; };
       let t = await st();
       const [f0] = await tf();
       check(f0 === -1, `CONTROL ${gpu}: the pointer resting on an empty corner shows no tooltip (focus ${f0}): caught`);
@@ -162,23 +148,15 @@ async function play(gpu, { control = '' } = {}) {
       await rest(1279, 719);
     }
     const c0 = s.cursor, d0 = s.decisions;
-    at = await h.now();
-    await h.timeline([tap(at + 5, 'left')], at + 20);
+    await TT.taps([[5, 'left']], 20);
     s = await st();
     check(s.cursor !== c0 && s.decisions === d0, `${gpu}: the pad moves the cursor along the market (target ${c0} to ${s.cursor})`);
     await shot('2-market');
-    at = await h.now();
-    await h.timeline([tap(at + 5, 'south')], at + 20);
+    await TT.taps([[5, 'south']], 20);
     s = await st();
     check(s.decisions === d0 + 1, `${gpu}: confirm opens an auction (decisions ${s.decisions})`);
     /* every later choice up to Amber's build: confirm where the cursor starts */
-    for (let i = 0; i < 40; i++) {
-      s = await untilMine();
-      if (s.phase === PH.build || s.over) break;
-      if (s.phase === PH.fuel && s.mode === 0 && i < 30) await shot('3-fuel');
-      at = await h.now();
-      await h.timeline([tap(at + 3, 'south')], at + 12);
-    }
+    s = (await P.bot(TO_BUILD_SRC, { shots: !control, name: `${gpu}-3-fuel`, PH }, 40 * 6100, { shotDir: control ? null : OUT })).s; /* one policy call */
     check(s.phase === PH.build && s.turn === 0 && s.cpu_moves >= 1, `${gpu}: through the auction and the fuel to Amber's build (computer moves ${s.cpu_moves}, phase ${s.phase})`);
     /* the pointer: tap the first city target twice */
     const d1 = s.decisions, cities0 = s.cities[0], picks0 = s.pointer_picks;
@@ -191,20 +169,15 @@ async function play(gpu, { control = '' } = {}) {
     check(s.pointer_picks === picks0 + 1 && s.cities[0] === cities0 + 1, `${gpu}: a second tap builds there (pointer picks ${s.pointer_picks}, cities ${s.cities[0]})`);
     await shot('5-built');
     /* done building; the round's power lights the houses */
-    for (let i = 0; i < 20 && s.round === 1; i++) {
-      s = await untilMine(600);
-      if (s.round > 1) break;
-      if (s.turn === 0 && !s.busy) { at = await h.now(); await h.timeline([tap(at + 3, 'south')], at + 12); }
-    }
-    await h.step(300);
-    s = await st();
+    if (s.round === 1) s = (await P.bot(ROUND_END_SRC, {}, 20 * 620)).s; /* one policy call */
+    s = await P.idle(300);
     check(s.round === 2 && s.lit > 0, `${gpu}: round 2, the powered cities glow (houses lit ${s.lit}, lit ${s.powered})`);
     await shot('6-lit');
     check(s['three.missing'] === 0, `${gpu}: every draw state has its program (missing ${s['three.missing']})`);
-    const hash = s.hash, frame = h.frame;
+    const hash = s.hash, frame = s.frame;
     await h.command('replay');
-    for (let i = 0; i < 12 && !(await st()).replay_done; i++) await h.step(300);
-    s = await st();
+    s = await P.look();
+    if (!s.replay_done) s = await P.until('kc.replay_done', 1, 12 * 300);
     if (control) check(s.replay_done === 1 && !(s.replay_match && s.replay_hash_match), `CONTROL ${gpu}: with ${control === 'set' ? 'set actions' : 'the pointer'} left out of the recording the replay differs (state ${s.replay_match}, input ${s.replay_hash_match}): caught`);
     else check(s.replay_done === 1 && s.replay_match === 1 && s.replay_hash_match === 1, `${gpu}: the replay reaches the same state and input hash (done ${s.replay_done}, state ${s.replay_match}, input ${s.replay_hash_match})`);
     return { hash, frame };
@@ -212,6 +185,35 @@ async function play(gpu, { control = '' } = {}) {
     await h.close();
   }
 }
+
+/* the bots for the waits and confirms (tests/lib/play.mjs P.bot): until seat 0 may choose (a look every 30 frames),
+ * a confirm press 3 frames in, 12 frames in all */
+const WAIT_SRC = `
+const mine = (s) => !(s.ntargets === 0 || s.turn !== 0 || s.busy || s.over);
+function* untilMine(s, limit) { for (let n = 0; !mine(s) && n < limit; n += 30) s = MAP(yield { steps: [{ frames: 30 }] }); return s; }
+const CONFIRM = [{ frames: 3 }, { ports: [{ south: true }], frames: 3 }, { frames: 6 }];
+`;
+/* every choice up to Amber's build: confirm where the cursor starts (the fuel row pictured) */
+const TO_BUILD_SRC = `${WAIT_SRC}
+function* main(A0, f, R) {
+  let s = MAP(f);
+  for (let i = 0; i < 40; i++) {
+    s = yield* untilMine(s, 6000);
+    if (s.phase === A.PH.build || s.over) break;
+    if (s.phase === A.PH.fuel && s.mode === 0 && i < 30 && A.shots) yield { shot: A.name };
+    s = MAP(yield { steps: CONFIRM });
+  }
+}`;
+/* done building: confirm on seat 0's turns until round 2 */
+const ROUND_END_SRC = `${WAIT_SRC}
+function* main(A0, f, R) {
+  let s = MAP(f);
+  for (let i = 0; i < 20 && s.round === 1; i++) {
+    s = yield* untilMine(s, 600);
+    if (s.round > 1) break;
+    if (s.turn === 0 && !s.busy) s = MAP(yield { steps: CONFIRM });
+  }
+}`;
 
 const gpus = gpusArg(process.argv);
 const runs = {};
