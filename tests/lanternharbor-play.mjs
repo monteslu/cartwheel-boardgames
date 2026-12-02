@@ -16,7 +16,9 @@
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openCart, call, gpusArg, ROOT } from './lib/romdev.mjs';
+import { openCart, gpusArg, ROOT } from './lib/romdev.mjs';
+import { looker } from './lib/look.mjs';
+import { PAD_SRC, runBot } from './lib/bot.mjs';
 
 const argv = process.argv.slice(2);
 if (!process.env.CW_GPU_SUITE_INNER) {
@@ -29,30 +31,50 @@ const OUT = resolve(ROOT, outIdx >= 0 ? argv[outIdx + 1] : 'out/lanternharbor');
 mkdirSync(OUT, { recursive: true });
 let failed = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) failed++; };
-const tap = (frame, button, len = 3) => ({ frame, buttons: [button], until: frame + len });
 const PH_PICK = 0;
-
+/* the stretches that decide by what they see, as bots inside romdev (tests/lib/bot.mjs: input({op:'policy'}), one request
+ * each): A.bot 'pick' runs to seat 1's next job pick (confirming what the cursor offers mid-job, a look every 30 frames
+ * as before); 'job' chooses what the cursor offers until the job is over (one picture of the cursor on a choice) */
+const BOT = `${PAD_SRC}
+function* main(A, f, R) {
+  let F = f;
+  const st = () => { const o = {}; for (const k in F) if (k.startsWith('game.') || k.startsWith('cw.three')) o[k.slice(k.indexOf('.') + 1)] = F[k]; return o; };
+  const myPick = (s) => s.players === 2 && s.ntargets > 0 && s.turn === 0 && !s.busy && !s.over && s.phase === ${PH_PICK} && s.mode === 0;
+  let s = st();
+  if (A.bot === 'pick') {
+    for (let n = 0; !myPick(s) && n < A.limit; n += 30) {
+      if (s.turn === 0 && !s.busy && s.ntargets > 0 && s.phase !== ${PH_PICK}) F = yield { steps: [{ frames: 3 }, { ports: [{ south: true }], frames: 3 }, { frames: 8 }] };
+      else F = yield { steps: [{ frames: 30 }] };
+      s = st();
+    }
+    return;
+  }
+  for (let i = 0; i < 40 && !(s.turn !== 0 || (s.phase === ${PH_PICK} && !s.busy)); i++) {
+    if (s.turn === 0 && !s.busy && s.ntargets > 0) {
+      if (!R.shotChoosing) { if (A.shots) yield { shot: A.gpu + '-3-choosing' }; R.shotChoosing = true; } /* the cursor on a choice, its focus panel up */
+      F = yield { steps: [{ frames: 3 }, { ports: [{ south: true }], frames: 3 }, { frames: 10 }] };
+    } else F = yield { steps: [{ frames: 10 }] };
+    s = st();
+  }
+}`;
 // the title's pages, on a load of their own (the seats switch is read on every menu tick, so a play run sends it first)
 async function titlePages(gpu) {
   const h = await openCart('lanternharbor', { gpu, seed: 1, tag: `${gpu}-title` });
-  const sh = async () => { const s = await h.state(); return { screen: s['shell.screen'], page: s['shell.page'] }; };
+  const d = await looker(h, ['shell.'], { strip: 'shell.' });
+  const sh = () => d.s;
   const shot = async (name) => h.shot(join(OUT, `${gpu}-${name}.png`));
   try {
-    await h.step(40);
-    let t = await sh();
+    let t = await d.step(40);
     check(t.screen === 1, `${gpu}: the title shows with no test switch (screen ${t.screen})`);
-    const a0 = await h.now();
-    await h.timeline([tap(a0 + 5, 'down'), tap(a0 + 20, 'south')], a0 + 50);
+    await d.plan([[5, 'down'], [20, 'south']], 50);
     t = await sh();
     check(t.screen === 6 && t.page === 0, `${gpu}: How to play opens its page (screen ${t.screen}, page ${t.page})`);
     await shot('0-how-to-play');
-    const a1 = await h.now();
-    await h.timeline([tap(a1 + 5, 'east'), tap(a1 + 25, 'down'), tap(a1 + 40, 'south')], a1 + 70);
+    await d.plan([[5, 'east'], [25, 'down'], [40, 'south']], 70);
     t = await sh();
     check(t.screen === 6 && t.page === 1, `${gpu}: Credits opens its page (screen ${t.screen}, page ${t.page})`);
     await shot('0-credits');
-    const a2 = await h.now();
-    await h.timeline([tap(a2 + 5, 'east')], a2 + 30);
+    await d.plan([[5, 'east']], 30);
     t = await sh();
     check(t.screen === 1, `${gpu}: back returns to the title (screen ${t.screen})`);
   } finally {
@@ -62,24 +84,21 @@ async function titlePages(gpu) {
 
 async function play(gpu, { control = '' } = {}) {
   const h = await openCart('lanternharbor', { gpu, seed: 1, tag: `${gpu}${control ? '-control' : ''}` });
-  const st = async () => { const s = await h.state(); const o = {}; for (const [k, v] of Object.entries(s)) if (k.startsWith('game.') || k.startsWith('cw.three')) o[k.slice(k.indexOf('.') + 1)] = v; return o; };
+  let d;
+  const st = () => d.s;
   const shot = async (name) => { if (!control) await h.shot(join(OUT, `${gpu}-${name}.png`)); };
   const myPick = (s) => s.players === 2 && s.ntargets > 0 && s.turn === 0 && !s.busy && !s.over && s.phase === PH_PICK && s.mode === 0;
   const untilMinePick = async (limit = 6000) => {
-    let s = await st();
-    for (let n = 0; !myPick(s) && n < limit; n += 30) {
-      if (s.turn === 0 && !s.busy && s.ntargets > 0 && s.phase !== PH_PICK) { const at = await h.now(); await h.timeline([tap(at + 3, 'south')], at + 14); }
-      else await h.step(30);
-      s = await st();
-    }
-    return s;
+    await runBot(h, { src: BOT, args: { bot: 'pick', limit }, fields: d.names, maxFrames: limit + 30 });
+    return d.look();
   };
   try {
     const sw = { set: ' CW_TEST_SET_UNRECORDED=1', pointer: ' CW_TEST_POINTER_UNRECORDED=1' }[control] ?? '';
     await h.command(control === 'nostart' ? 'env LANTERNHARBOR_SEED=5' : `env LANTERNHARBOR_SEATS=p,c1 LANTERNHARBOR_SEED=5 LANTERNHARBOR_FAST=1${sw}`);
+    d = await looker(h, ['game.', 'cw.three', 'shell.', 'bk.'], { strip: ['game.', 'cw.three'] });
     if (control === 'nostart') {
-      await h.step(60);
-      const t = (await h.state())['shell.screen'];
+      await d.step(60);
+      const t = d.F['shell.screen'];
       check(t === 1, `CONTROL ${gpu}: with no seats switch the title stays (screen ${t}): caught`);
       return null;
     }
@@ -87,20 +106,12 @@ async function play(gpu, { control = '' } = {}) {
     check(myPick(s), `${gpu}: the match starts with seat 1 to take a job (turn ${s.turn}, phase ${s.phase}, ${s.ntargets} jobs)`);
     await shot('1-start');
     /* the pad: hop right, take that job */
-    let at = await h.now();
-    await h.timeline([tap(at + 5, 'right'), tap(at + 15, 'right'), tap(at + 30, 'south')], at + 48); /* the third job: the mason */
-    s = await st();
+    s = await d.plan([[5, 'right'], [15, 'right'], [30, 'south']], 48); /* the third job: the mason */
     check(s.moves_by[0] === 1, `${gpu}: took a job with the pad (seat 1 decisions ${s.moves_by[0]}, phase ${s.phase})`);
     await shot('2-job');
     /* the rest of that job: choose what the cursor offers until the job is over */
-    let shotChoosing = false;
-    for (let i = 0; i < 40 && !(s.turn !== 0 || (s.phase === PH_PICK && !s.busy)); i++) {
-      if (s.turn === 0 && !s.busy && s.ntargets > 0) {
-        if (!shotChoosing) { await shot('3-choosing'); shotChoosing = true; } /* the cursor on a choice, its focus panel up */
-        at = await h.now(); await h.timeline([tap(at + 3, 'south')], at + 16);
-      } else await h.step(10);
-      s = await st();
-    }
+    await runBot(h, { src: BOT, args: { bot: 'job', gpu, shots: !control }, fields: d.names, maxFrames: 40 * 16, shotDir: control ? null : OUT });
+    s = await d.look();
     check(s.moves_by[0] >= 1, `${gpu}: played on through the job (seat 1 decisions ${s.moves_by[0]})`);
     /* the computer's turns, then seat 1 to take a job again */
     s = await untilMinePick();
@@ -108,40 +119,31 @@ async function play(gpu, { control = '' } = {}) {
     await shot('4-after-cpu');
     /* the pointer: a job twice */
     const k = (h.loaded.fbWidth || 1280) / 1280;
-    const pt = async (x, y, frames = 16) => {
-      await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: true }, h.session);
-      await h.step(2);
-      await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: false }, h.session);
-      await h.step(frames);
-    };
+    const pt = (x, y, frames = 16) => d.tap(Math.round(x * k), Math.round(y * k), frames);
     const before = s.moves_by[0], picks = s.pointer_picks;
     const g = s.ntargets > 1 ? 1 : 0;
     const gx = s.target_px[2 * g], gy = s.target_px[2 * g + 1];
 
     /* a hover first: the pointer resting on it shows its tooltip (bk_tip.h); on an empty corner, none (the control) */
     const hover = async (x, y) => {
-      await call('input', { op: 'pointer', x: Math.round(x * k), y: Math.round(y * k), left: false }, h.session);
-      await h.step(6);
-      const r = await h.state();
-      return { focus: r['bk.tip_focus'], ptr: r['bk.tip_pointer'] };
+      await d.hover(Math.round(x * k), Math.round(y * k), 6);
+      return { focus: d.F['bk.tip_focus'], ptr: d.F['bk.tip_pointer'] };
     };
     let hv = await hover(1278, 718);
     check(hv.focus === -1 && hv.ptr === 0, `${gpu} CONTROL: the pointer on an empty corner shows no tooltip (focus ${hv.focus}): caught`);
     hv = await hover(gx, gy);
     check(hv.focus >= 0 && hv.ptr === 1, `${gpu}: the pointer resting on a job shows its tooltip (focus ${hv.focus}, pointer ${hv.ptr})`);
-    await pt(gx, gy);
-    s = await st();
+    s = await pt(gx, gy);
     check(s.moves_by[0] === before && s.pointer_picks === picks + 1, `${gpu}: a first tap on a job points at it (seat 1 decisions ${s.moves_by[0]}, picks ${s.pointer_picks})`);
     await shot('5-pointer');
-    await pt(gx, gy, 40);
-    s = await st();
+    s = await pt(gx, gy, 40);
     check(s.moves_by[0] === before + 1 && s.pointer_picks === picks + 2, `${gpu}: a second tap takes it (seat 1 decisions ${s.moves_by[0]}, pointer picks ${s.pointer_picks})`);
     await shot('6-pointer-taken');
-    check((s['three.missing_states'] ?? s['three.missing'] ?? 0) === 0, `${gpu}: every draw state has its program`);
-    const hash = s.state_hash, frame = h.frame;
+    check((s['three.missing_states'] || s['three.missing'] || 0) === 0, `${gpu}: every draw state has its program (${s['three.missing']} missing${s['three.missing_states'] ? `: ${s['three.missing_states']}` : ''})`);
+    const hash = s.state_hash, frame = d.F['cw.frame'];
     await h.command('replay');
-    for (let i = 0; i < 12 && !(await st()).replay_done; i++) await h.step(300);
-    s = await st();
+    /* a look now and every 300 frames, 12 at most (one request) */
+    s = await d.until('(s) => !!s.replay_done', { every: 300, limit: 3600 });
     if (control) check(s.replay_done === 1 && !(s.replay_match && s.replay_hash_match), `${gpu} CONTROL: with ${control === 'set' ? 'set actions' : 'the pointer'} left out of the recording the replay differs (state ${s.replay_match}, input ${s.replay_hash_match}): caught`);
     else check(s.replay_done === 1 && s.replay_match === 1 && s.replay_hash_match === 1, `${gpu}: the replay reaches the same state and input hash (done ${s.replay_done}, state ${s.replay_match}, input ${s.replay_hash_match})`);
     return { hash, frame };
