@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1
+
+- **Facet:** the guilds have real names, the results line is clean, and the move line keeps off Guild 2's name bar.
+- **Lantern Harbor:** the coin change badges sit clear of the boards and read cleanly; a clean results line.
+- **Tooltips** keep clear of the player panels, and lines with button glyphs draw plain, without a dark smear.
+
 ## 0.8.0
 
 - **Brighter tables:** Ochre Row, Smalti and Cupola are lit like a bright room, with stronger colours and a lighter
