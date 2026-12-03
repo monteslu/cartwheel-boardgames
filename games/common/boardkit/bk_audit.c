@@ -30,8 +30,8 @@
 #include "cartwheel/debug.h"
 #include "cartwheel/platform.h"
 
-#define AUDIT_MAX 192
-#define AUDIT_BYTES 32768
+#define AUDIT_MAX 320    /* a busy map (Lampline's cities) with its HUD and a results card over it */
+#define AUDIT_BYTES 98304 /* every noted text fits (360 bytes each at most): a full list once cut off the card drawn last */
 
 typedef struct audit_text {
   float x0, y0, x1, y1; /* share of the canvas */
@@ -134,9 +134,12 @@ static void esc(char **w, char *end, const char *s) {
 
 static void publish(void) {
   char *w = A.json, *end = A.json + AUDIT_BYTES;
-  int n = snprintf(w, (size_t)(end - w), "{\"frame\":%llu,\"dropped\":%d,\"texts\":[", (unsigned long long)A.frame, A.dropped);
+  /* texts the list could not hold, and any the JSON could not (none at these sizes): counted, never silently lost */
+  int fit = A.n;
+  for (int i = 0, bytes = 64; i < A.n; i++) if ((bytes += 360) > AUDIT_BYTES - 512) { fit = i; break; }
+  int n = snprintf(w, (size_t)(end - w), "{\"frame\":%llu,\"dropped\":%d,\"texts\":[", (unsigned long long)A.frame, A.dropped + (A.n - fit));
   w += n;
-  for (int i = 0; i < A.n && w < end - 512; i++) {
+  for (int i = 0; i < fit && w < end - 512; i++) {
     const audit_text *e = &A.list[i];
     w += snprintf(w, (size_t)(end - w),
                   "%s{\"box\":[%.5f,%.5f,%.5f,%.5f],\"px\":%.2f,\"c\":[%.4f,%.4f,%.4f,%.4f],\"o\":[%.4f,%.4f,%.4f,%.4f],\"ow\":%.4f,"

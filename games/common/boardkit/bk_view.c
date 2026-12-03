@@ -103,8 +103,33 @@ static float pp_spaces(cw_font f, const cw_text_style *st, int n) {
   float sp = cw_font_measure(f, "a a", st).width - cw_font_measure(f, "aa", st).width;
   return (float)n * (sp > 0 ? sp : st->size * 0.25f);
 }
+/* an action's first pad binding (games bind no keys: every host maps the keyboard to pad 0) */
+static bool pp_pad_binding(cw_action a, cw_binding *out) {
+  cw_binding b[CW_INPUT_MAX_BINDINGS];
+  int k = cw_action_bindings(a, b, CW_INPUT_MAX_BINDINGS);
+  for (int i = 0; i < k; i++)
+    if (b[i].kind == CW_BIND_PAD_BUTTON || b[i].kind == CW_BIND_PAD_AXIS) return *out = b[i], true;
+  return false;
+}
+/* a set of actions for a reader with no device known yet (every seat a computer's, nobody has pressed anything): the
+ * engine draws nothing for them, so the pad's own buttons are shown, the device every seat has (as bk_tip's look line) */
+static cw_vec2 pp_pad_glyphs(const pp_item *it, cw_vec2 at, float size, cw_color c, bool draw) {
+  cw_vec2 sz = { 0, 0 };
+  for (int i = 0; i < it->n; i++) {
+    cw_binding b;
+    if (!pp_pad_binding(it->acts[i], &b)) continue;
+    cw_vec2 g = draw ? cw_prompt_binding(b, (cw_vec2){ at.x + sz.x, at.y }, size, c) : cw_prompt_binding_size(b, size);
+    if (g.x <= 0) continue;
+    sz.x += g.x, sz.y = fmaxf(sz.y, g.y);
+  }
+  return sz;
+}
 static cw_vec2 pp_glyph(const pp_item *it, int player, cw_vec2 at, float size, cw_color c, bool draw) {
-  if (it->n) return draw ? cw_prompt_actions(it->acts, it->n, player, at, size, c) : cw_prompt_actions_size(it->acts, it->n, player, size);
+  if (it->n) {
+    cw_vec2 s = cw_prompt_actions_size(it->acts, it->n, player, size);
+    if (s.x <= 0) return pp_pad_glyphs(it, at, size, c, draw);
+    return draw ? cw_prompt_actions(it->acts, it->n, player, at, size, c) : s;
+  }
   return draw ? cw_prompt_binding(it->bind, at, size, c) : cw_prompt_binding_size(it->bind, size);
 }
 /* the items of one line [s, e); markup the engine would refuse stops the game, naming it */

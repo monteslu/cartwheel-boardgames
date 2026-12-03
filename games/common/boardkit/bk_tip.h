@@ -52,8 +52,12 @@
  *   BK_TIP_CHECK_STALE=1    every frame a box fades out, its words against the thing's words now: bk.tip_fade_frames,
  *                           bk.tip_stale_frames (those that differ) and bk.tip_fresh_ok (1: some fading frames, none stale)
  *   BK_TIP_TEST_STALE=1     a control: a fading box keeps the words of the moment its focus left (bk.tip_fresh_ok falls)
+ *   BK_TIP_TEST_NO_AVOID=1  a control: the rectangles given bk_tip_avoid are left out (the box may cover another seat's
+ *                           panel or the prompt bar again: tests/look-overlaps.mjs must catch it)
  * Debug fields every frame: bk.tip_focus (the thing the box shows, -1 none: a target index or BK_TIP_REGION + a region
- * id) and bk.tip_pointer (1 when the pointer picked it), so a test that rests the pointer on a thing can read it */
+ * id) and bk.tip_pointer (1 when the pointer picked it), so a test that rests the pointer on a thing can read it; bk.tip_box
+ * (the box drawn this frame: x, y, w, h in canvas pixels, all zero for none, then the canvas width and height, then the
+ * thing's own rectangle) */
 #ifndef BK_TIP_H
 #define BK_TIP_H
 
@@ -117,6 +121,10 @@ cw_action bk_tip_look_action(const bk_tip *t);
  * BK_TIP_REGION + id), and a rectangle of the person's own key information the box keeps off. */
 void bk_tip_region(bk_tip *t, int id, cw_rect r);
 void bk_tip_keepout(bk_tip *t, cw_rect r);
+/* Each frame, before bk_tip_draw: a rectangle the box covers only when every other place hides more (another seat's
+ * panel, the prompt bar): it counts far above a card or a stretch of map, below a keep-out. A thing inside one (a card
+ * on a seat's panel) has its box beside that whole rectangle. */
+void bk_tip_avoid(bk_tip *t, cw_rect r);
 /* In the HUD's 2D pass, last: the box for the focused thing of `seat` (its pad cursor in sel, or the pointer;
  * seat -1: the pointer alone, sel may be NULL: regions only), the close look while it is held. Ends the frame's
  * regions and keep-outs. */
@@ -161,6 +169,10 @@ cw_rect bk_tip_place(cw_vec2 canvas, cw_rect thing, cw_vec2 box, const cw_rect *
  * card, another seat's panel); a centred place wins a tie. No side fits: the corner that hides least. */
 cw_rect bk_tip_place_among(cw_vec2 canvas, cw_rect thing, cw_vec2 box, const cw_rect *keep, int nkeep, const cw_rect *others,
                            int nothers, float gap, int *side);
+/* bk_tip_place_among with avoided rectangles (bk_tip_avoid): each share of one hidden counts below a keep-out and far
+ * above the others; a thing inside one is placed beside the whole of it. */
+cw_rect bk_tip_place_avoiding(cw_vec2 canvas, cw_rect thing, cw_vec2 box, const cw_rect *keep, int nkeep, const cw_rect *avoid,
+                              int navoid, const cw_rect *others, int nothers, float gap, int *side);
 /* The look closer line's markup: pointer (touch: a finger) or the pad cursor of seat (-1: none). */
 const char *bk_tip_look_prompt(const bk_tip *t, int seat, bool pointer, bool touch, char *buf, size_t cap);
 /* Some action other than look has the mouse's right button (a game's back): the right button then never looks closer. */

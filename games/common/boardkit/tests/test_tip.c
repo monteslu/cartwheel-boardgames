@@ -154,6 +154,32 @@ int main(void) {
   CONTROL(overlaps(old, own_plate), "the box beside the first plot (the place before) covers the person's plate");
   r = bk_tip_place_among(cv, plot, cw_v2(547, 540), &own_plate, 1, NULL, 0, 20, &side);
   CHECK(!overlaps(r, own_plate) && !overlaps(r, plot) && on_canvas(cv, r), "it goes past the plate instead (side %d, x %.0f)", side, r.x);
+  /* a card on a seat panel along the top, the panels side by side and a map of small things below: the box hides a
+   * stretch of map (many small things) rather than the next seat's panel (one thing), and never the rest of its own panel */
+  cw_rect pa = { 20, 10, 620, 140 }, pb = { 650, 10, 620, 140 }, pc = { 1280, 10, 620, 140 }, card = { 670, 90, 30, 40 };
+  cw_rect map[64];
+  int nm = 0;
+  for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) map[nm++] = (cw_rect){ 120.0f + 220 * x, 200.0f + 100 * y, 120, 36 };
+  cw_rect all[67];
+  memcpy(all, map, sizeof map);
+  all[64] = pa, all[65] = pb, all[66] = pc;
+  old = bk_tip_place_among(cv, card, cw_v2(545, 460), NULL, 0, all, 67, 20, &side);
+  CONTROL(overlaps(old, pa) || overlaps(old, pc) || overlaps(old, (cw_rect){ pb.x + 40, pb.y, pb.w - 40, pb.h }),
+          "the box among the map and panels as equals covers a seat panel (side %d, x %.0f, y %.0f)", side, old.x, old.y);
+  cw_rect pan[3] = { pa, pb, pc };
+  r = bk_tip_place_avoiding(cv, card, cw_v2(545, 460), NULL, 0, pan, 3, map, 64, 20, &side);
+  CHECK(!overlaps(r, pa) && !overlaps(r, pb) && !overlaps(r, pc) && !overlaps(r, card) && on_canvas(cv, r),
+        "with the panels avoided it covers none of them, its own included (side %d, x %.0f, y %.0f)", side, r.x, r.y);
+  /* a row inside a panel in the bottom-left corner, boxed in by other panels above and to the right (a dragon's panel
+   * under the seats, beside the prompt bar): no place beside the whole panel is clear, so the box covers the rest of its
+   * own panel and none of the others */
+  cw_rect dp = { 10, 640, 480, 430 }, seats_col = { 10, 10, 480, 620 }, bar = { 500, 640, 1410, 430 }, drow = { 30, 1000, 400, 40 };
+  cw_rect boxed[3] = { dp, seats_col, bar };
+  old = bk_tip_place_among(cv, drow, cw_v2(440, 240), NULL, 0, boxed, 3, 20, &side);
+  CONTROL(overlaps(old, seats_col) || overlaps(old, bar), "the box among the panels as equals covers another panel (side %d, x %.0f, y %.0f)", side, old.x, old.y);
+  r = bk_tip_place_avoiding(cv, drow, cw_v2(440, 240), NULL, 0, boxed, 3, NULL, 0, 20, &side);
+  CHECK(!overlaps(r, seats_col) && !overlaps(r, bar) && !overlaps(r, drow) && on_canvas(cv, r),
+        "boxed in, it covers the rest of its own panel and no other (side %d, x %.0f, y %.0f)", side, r.x, r.y);
 
   float c1 = bk_contrast(bk_tip_ink(), bk_tip_paper()), c2 = bk_contrast(bk_tip_ink_soft(), bk_tip_paper());
   CHECK(c1 >= 4.5f && c2 >= 4.5f, "ink on paper %.1f:1, soft ink %.1f:1 (WCAG 4.5:1)", c1, c2);

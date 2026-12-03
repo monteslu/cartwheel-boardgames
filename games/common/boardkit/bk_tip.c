@@ -23,6 +23,8 @@ struct bk_tip {
   int nregions;
   cw_rect keep[BK_TIP_KEEPOUTS_MAX];
   int nkeep;
+  cw_rect avoid[BK_TIP_KEEPOUTS_MAX]; /* other seats' panels, the prompt bar: covered only when nothing else will do */
+  int navoid;
   /* which source moved last */
   int last_pad;
   cw_vec2 last_ptr;
@@ -47,6 +49,7 @@ struct bk_tip {
   int logged;
   int32_t ok, things, missing, zoom_missing, hover_missing, kinds, kinds_seen, shown_frames, looks;
   int32_t focus_dbg, pointer_dbg;
+  int32_t box_dbg[10]; /* bk.tip_box: the box drawn this frame (x, y, w, h, canvas px; zero for none), the canvas size, the thing's rect */
   int32_t fade_frames, stale_frames, fresh_ok; /* BK_TIP_CHECK_STALE: frames drawn fading, those with stale words */ /* bk.tip_focus: the thing shown (-1 none); bk.tip_pointer: 1 when the pointer picked it */
 };
 
@@ -57,6 +60,8 @@ cw_color bk_tip_ink_soft(void) { return cw_hex(0xe4d9c6ff); }
 static cw_color brass(void) { return cw_hex(0xc9a45aff); }
 static cw_color with_a(cw_color c, float a) { return cw_rgba(c.r, c.g, c.b, c.a * a); }
 
+
+static void box_note(bk_tip *t, cw_rect b);
 
 /* ── placement (pure) ── */
 static float overlap_area(cw_rect a, cw_rect b) {
@@ -71,12 +76,18 @@ static float hidden_share(cw_rect box, cw_rect r) {
   return a > 0 ? overlap_area(box, r) / a : 0;
 }
 /* what a place costs: each keep-out (the person's own) hidden counts far above every other thing hidden, so the box
- * covers other things before the person's; the others count by the share of each that is hidden */
-static float place_cost(cw_rect r, const cw_rect *keep, int nkeep, const cw_rect *others, int nothers) {
+ * covers other things before the person's; then each avoided rectangle (another seat's panel, the prompt bar), so the
+ * box hides a row of cards or a stretch of map before a panel; the others count by the share of each that is hidden */
+#define AVOID_COST 100.0f
+static float place_cost_avoid(cw_rect r, const cw_rect *keep, int nkeep, const cw_rect *avoid, int navoid, const cw_rect *others, int nothers) {
   float c = 0;
   for (int k = 0; k < nkeep; k++) c += 1000.0f * hidden_share(r, keep[k]);
+  for (int k = 0; k < navoid; k++) c += AVOID_COST * hidden_share(r, avoid[k]);
   for (int k = 0; k < nothers; k++) c += hidden_share(r, others[k]);
   return c;
+}
+static float place_cost(cw_rect r, const cw_rect *keep, int nkeep, const cw_rect *others, int nothers) {
+  return place_cost_avoid(r, keep, nkeep, NULL, 0, others, nothers);
 }
 
 cw_rect bk_tip_place(cw_vec2 canvas, cw_rect thing, cw_vec2 box, const cw_rect *keep, int nkeep, float gap, int *side) {
@@ -85,6 +96,51 @@ cw_rect bk_tip_place(cw_vec2 canvas, cw_rect thing, cw_vec2 box, const cw_rect *
 
 cw_rect bk_tip_place_among(cw_vec2 canvas, cw_rect thing, cw_vec2 box, const cw_rect *keep, int nkeep, const cw_rect *others,
                            int nothers, float gap, int *side) {
+  return bk_tip_place_avoiding(canvas, thing, box, keep, nkeep, NULL, 0, others, nothers, gap, side);
+}
+static cw_rect place_core(cw_vec2 canvas, cw_rect thing, cw_vec2 box, const cw_rect *keep, int nkeep, const cw_rect *avoid,
+                          int navoid, const cw_rect *others, int nothers, float gap, int *side);
+static bool inside(cw_rect t, const cw_rect *q) {
+  float tx = t.x + t.w * 0.5f, ty = t.y + t.h * 0.5f;
+  return tx >= q->x && tx <= q->x + q->w && ty >= q->y && ty <= q->y + q->h;
+}
+cw_rect bk_tip_place_avoiding(cw_vec2 canvas, cw_rect thing, cw_vec2 box, const cw_rect *keep, int nkeep, const cw_rect *avoid,
+                              int navoid, const cw_rect *others, int nothers, float gap, int *side) {
+  /* a thing inside an avoided rectangle (a card on a seat's panel) takes the whole of it too: the box goes beside that
+   * panel, never over the rest of it */
+  cw_rect grown = thing;
+  bool in_any = false;
+  for (int k = 0; k < navoid; k++)
+    if (inside(thing, &avoid[k])) {
+      const cw_rect *q = &avoid[k];
+      float x0 = fminf(grown.x, q->x), y0 = fminf(grown.y, q->y), x1 = fmaxf(grown.x + grown.w, q->x + q->w), y1 = fmaxf(grown.y + grown.h, q->y + q->h);
+      grown = (cw_rect){ x0, y0, x1 - x0, y1 - y0 }, in_any = true;
+    }
+  int s1;
+  cw_rect r1 = place_core(canvas, grown, box, keep, nkeep, avoid, navoid, others, nothers, gap, &s1);
+  float c1 = place_cost_avoid(r1, keep, nkeep, avoid, navoid, others, nothers);
+  /* where every place beside that whole panel covers another one (a panel boxed in by others), the box may cover the
+   * rest of its own panel instead: the thing alone, its own panel not counted */
+  float hid = 0; /* the share of the other avoided rectangles that place hides */
+  for (int k = 0; k < navoid; k++) hid += hidden_share(r1, avoid[k]);
+  if (in_any && hid >= 0.02f) {
+    cw_rect rest[BK_TIP_KEEPOUTS_MAX];
+    int nrest = 0;
+    for (int k = 0; k < navoid && nrest < BK_TIP_KEEPOUTS_MAX; k++)
+      if (!inside(thing, &avoid[k])) rest[nrest++] = avoid[k];
+    int s2;
+    cw_rect r2 = place_core(canvas, thing, box, keep, nkeep, rest, nrest, others, nothers, gap, &s2);
+    float c2 = place_cost_avoid(r2, keep, nkeep, rest, nrest, others, nothers);
+    if (c2 < c1 - 0.5f) {
+      if (side) *side = s2;
+      return r2;
+    }
+  }
+  if (side) *side = s1;
+  return r1;
+}
+static cw_rect place_core(cw_vec2 canvas, cw_rect thing, cw_vec2 box, const cw_rect *keep, int nkeep, const cw_rect *avoid,
+                          int navoid, const cw_rect *others, int nothers, float gap, int *side) {
   const float m = canvas.y * 0.012f; /* the canvas margin */
   /* a thing inside a keep-out (a seat panel's part, in its own panel) takes the whole keep-out: the box goes beside the
    * panel, never over the rest of it */
@@ -123,10 +179,23 @@ cw_rect bk_tip_place_among(cw_vec2 canvas, cw_rect thing, cw_vec2 box, const cw_
         /* slide along the side to stay on the canvas; it may not cross the thing's side */
         if (i < 2) r.y = clampf(r.y, m, canvas.y - m - box.y);
         else r.x = clampf(r.x, m, canvas.x - m - box.x);
-        bool fits = r.x >= m - 0.01f && r.y >= m - 0.01f && r.x + r.w <= canvas.x - m + 0.01f && r.y + r.h <= canvas.y - m + 0.01f;
-        if (!fits || overlap_area(r, thing) > 0) continue;
-        float cost = place_cost(r, keep, nkeep, others, nothers) + 0.02f * (float)s + (k >= 0 ? 0.1f : 0);
-        if (cost < best_cost - 1e-4f) best_cost = cost, best = i, best_r = r;
+        /* the place, and the same place slid just clear of each avoided rectangle it touches (a panel's edge under a tall
+         * box): still level with the thing, so the little pointer reaches it */
+        for (int v = -1; v < 2 * navoid; v++) {
+          cw_rect rv = r;
+          if (v >= 0) {
+            const cw_rect *q = &avoid[v / 2];
+            if (overlap_area(r, *q) <= 0) continue;
+            if (i < 2) rv.y = v & 1 ? q->y + q->h + gap * 0.5f : q->y - gap * 0.5f - box.y;
+            else rv.x = v & 1 ? q->x + q->w + gap * 0.5f : q->x - gap * 0.5f - box.x;
+            float lo = i < 2 ? rv.y + 16 : rv.x + 16, hi = i < 2 ? rv.y + box.y - 16 : rv.x + box.x - 16, mid = i < 2 ? cy : cx;
+            if (mid < lo || mid > hi) continue;
+          }
+          bool fits = rv.x >= m - 0.01f && rv.y >= m - 0.01f && rv.x + rv.w <= canvas.x - m + 0.01f && rv.y + rv.h <= canvas.y - m + 0.01f;
+          if (!fits || overlap_area(rv, thing) > 0) continue;
+          float cost = place_cost_avoid(rv, keep, nkeep, avoid, navoid, others, nothers) + 0.02f * (float)s + (k >= 0 ? 0.1f : 0) + (v >= 0 ? 0.03f : 0);
+          if (cost < best_cost - 1e-4f) best_cost = cost, best = i, best_r = rv;
+        }
       }
   /* the canvas corners: clear of the thing, the one that hides least (the farthest of equals); when no side fits and no
    * corner is clear, the corner farthest from the thing */
@@ -136,7 +205,7 @@ cw_rect bk_tip_place_among(cw_vec2 canvas, cw_rect thing, cw_vec2 box, const cw_
   for (int i = 0; i < 4; i++) {
     corner[i] = (cw_rect){ i & 1 ? canvas.x - m - box.x : m, i & 2 ? canvas.y - m - box.y : m, box.x, box.y };
     if (overlap_area(corner[i], thing) > 0) continue;
-    float cost = place_cost(corner[i], keep, nkeep, others, nothers);
+    float cost = place_cost_avoid(corner[i], keep, nkeep, avoid, navoid, others, nothers);
     float dx = corner[i].x + box.x * 0.5f - cx, dy = corner[i].y + box.y * 0.5f - cy, d = dx * dx + dy * dy;
     if (cost < pick_cost - 1e-4f || (cost < pick_cost + 1e-4f && d > pick_d)) pick = i, pick_cost = cost, pick_d = d;
   }
@@ -215,6 +284,7 @@ bk_tip *bk_tip_new(const bk_tip_desc *d) {
   cw_debug_i32("bk.tip_fade_frames", &t->fade_frames);
   cw_debug_i32("bk.tip_stale_frames", &t->stale_frames);
   cw_debug_i32("bk.tip_fresh_ok", &t->fresh_ok);
+  cw_debug_field("bk.tip_box", t->box_dbg, CW_DBG_I32, 10);
   t->focus_dbg = -1;
   return t;
 }
@@ -229,6 +299,10 @@ void bk_tip_region(bk_tip *t, int id, cw_rect r) {
 }
 void bk_tip_keepout(bk_tip *t, cw_rect r) {
   if (t->nkeep < BK_TIP_KEEPOUTS_MAX) t->keep[t->nkeep++] = r;
+}
+void bk_tip_avoid(bk_tip *t, cw_rect r) {
+  if (t->navoid == BK_TIP_KEEPOUTS_MAX) CW_FATAL("bk_tip_avoid: more than %d rectangles in a frame", BK_TIP_KEEPOUTS_MAX);
+  if (r.w > 0 && r.h > 0) t->avoid[t->navoid++] = r;
 }
 
 /* ── describing ── */
@@ -464,20 +538,21 @@ static void draw_box(bk_tip *t, bk_select *sel, int seat, float a) {
   cw_rect thing = t->thing_r;
   float arrow = 14 * s;
   int side;
-  cw_rect b = bk_tip_place_among(sz, thing, cw_v2(w + 2 * pad, h), t->keep, t->nkeep, t->other, t->nother, arrow + 6 * s, &side);
+  cw_rect b = bk_tip_place_avoiding(sz, thing, cw_v2(w + 2 * pad, h), t->keep, t->nkeep, t->avoid, t->navoid, t->other, t->nother, arrow + 6 * s, &side);
   if (face) { /* a smaller close-up when that hides clearly less (the look closer still shows it big): 70% or 50% of the
               * full close-up, never less (each try scales the full size: a box that took 70% and then 50% ended at 35%,
               * where a card painter's words fell under the text size floor) */
-    float cost = place_cost(b, t->keep, t->nkeep, t->other, t->nother);
+    float cost = place_cost_avoid(b, t->keep, t->nkeep, t->avoid, t->navoid, t->other, t->nother);
     const float fh0 = fh, fw0 = fw, h0 = h;
     for (float k = 0.7f; k > 0.45f && cost > 0.01f; k -= 0.2f) {
       float fh2 = fh0 * k, fw2 = fw0 * k, w2 = fmaxf(fmaxf(text_w, fw2), fmaxf(psz.x, 240 * s)), h2 = h0 - (fh0 - fh2);
       int side2;
-      cw_rect b2 = bk_tip_place_among(sz, thing, cw_v2(w2 + 2 * pad, h2), t->keep, t->nkeep, t->other, t->nother, arrow + 6 * s, &side2);
-      float c2 = place_cost(b2, t->keep, t->nkeep, t->other, t->nother);
+      cw_rect b2 = bk_tip_place_avoiding(sz, thing, cw_v2(w2 + 2 * pad, h2), t->keep, t->nkeep, t->avoid, t->navoid, t->other, t->nother, arrow + 6 * s, &side2);
+      float c2 = place_cost_avoid(b2, t->keep, t->nkeep, t->avoid, t->navoid, t->other, t->nother);
       if (c2 < cost - 0.5f) b = b2, side = side2, cost = c2, fh = fh2, fw = fw2, w = w2, h = h2;
     }
   }
+  box_note(t, b);
   cw_color edge = x->accent.a > 0 ? x->accent : brass();
   /* shadow, paper, edge, the little pointer toward the thing */
   cw_r2d_round_rect((cw_rect){ b.x + 5 * s, b.y + 7 * s, b.w, b.h }, 12 * s, 8, cw_rgba(0, 0, 0, 0.35f * a));
@@ -539,18 +614,30 @@ static void draw_look(bk_tip *t, float a) {
 
 static void ease(float *v, float to, float rate, float dt) { *v += (to - *v) * (1 - expf(-rate * dt)); }
 
-static void end_frame(bk_tip *t) { t->nregions = 0, t->nkeep = 0; }
+static void end_frame(bk_tip *t) { t->nregions = 0, t->nkeep = 0, t->navoid = 0; }
+static void box_note(bk_tip *t, cw_rect b) {
+  cw_vec2 cs = cw_r2d_canvas_size();
+  cw_rect th = b.w > 0 ? t->thing_r : (cw_rect){ 0, 0, 0, 0 };
+  int32_t v[10] = { (int32_t)lroundf(b.x), (int32_t)lroundf(b.y), (int32_t)lroundf(b.w), (int32_t)lroundf(b.h), (int32_t)lroundf(cs.x), (int32_t)lroundf(cs.y),
+                    (int32_t)lroundf(th.x), (int32_t)lroundf(th.y), (int32_t)lroundf(th.w), (int32_t)lroundf(th.h) };
+  memcpy(t->box_dbg, v, sizeof v);
+}
 
 void bk_tip_hide(bk_tip *t, float dt) {
   (void)dt;
   t->alpha = 0, t->look_a = 0; /* a menu over the table: the box goes with the table */
   t->have = false, t->focus = -1, t->looking = false;
   t->focus_dbg = -1, t->pointer_dbg = 0;
+  box_note(t, (cw_rect){ 0, 0, 0, 0 });
   end_frame(t);
 }
 
 void bk_tip_draw(bk_tip *t, bk_select *sel, int seat, float dt) {
   bool sw = cw_test_env("BK_TIP_SWEEP") && strcmp(cw_test_env("BK_TIP_SWEEP"), "0");
+  box_note(t, (cw_rect){ 0, 0, 0, 0 });
+  /* BK_TIP_TEST_NO_AVOID=1: the avoided rectangles left out (the place before them: tests/look-overlaps.mjs control) */
+  const char *na = cw_test_env("BK_TIP_TEST_NO_AVOID");
+  if (na && strcmp(na, "0")) t->navoid = 0;
   if (sw) bk_tip_audit(t, sel, seat);
   /* which source moved last */
   int pad_t = sel && seat >= 0 ? bk_select_target(sel, seat) : -1;

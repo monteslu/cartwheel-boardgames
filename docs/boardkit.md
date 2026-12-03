@@ -31,7 +31,7 @@ so the engine's input recording, a replay and the input hash carry every move wh
 | `bk_select.h` | choosing among targets on the table with a pad, a mouse or a finger, on the engine's cursors: legal targets only, pointer taps resolved in the tick from the recorded pointer, tap to look and tap again to play, eased highlights | `bk_select_new`, `_set_enabled`, `_pointer` (per frame), `_feed` and `_tick` (per tick), `_glow` |
 | `bk_view.h` | counters that count to their new value, "+3" score deltas that rise and fade, ghost previews (the mesh nodes' opacity), a die that tumbles onto the rolled face | `bk_counter_*`, `bk_deltas_*`, `bk_ghost_set`, `bk_die_throw_make`, `bk_die_pose`, `bk_die_node` |
 | `bk_card.h` | cards: faces drawn once by the game's painter into 2D render targets worn in 3D (`cw_target_texture3d`), rounded slabs as procedural meshes, flip and fan poses | `bk_cards_init`, `bk_card_new`, `bk_card_set_front`, `bk_card_flip_pose`, `bk_card_fan`, `bk_pose_approach` |
-| `bk_tip.h` | tooltips: whatever the pad cursor is on or the pointer rests on shows its words (title, lines) in a box beside it, a large close-up of a card's or tile's face above them, and a held look closer that enlarges it in the middle of the screen; the per-game sweep check | `bk_tip_new`, `bk_tip_region`, `bk_tip_keepout`, `bk_tip_draw`, `bk_tip_title` / `_line` / `_card`, `bk_card_paint_big` |
+| `bk_tip.h` | tooltips: whatever the pad cursor is on or the pointer rests on shows its words (title, lines) in a box beside it, a large close-up of a card's or tile's face above them, and a held look closer that enlarges it in the middle of the screen; the per-game sweep check | `bk_tip_new`, `bk_tip_region`, `bk_tip_keepout`, `bk_tip_avoid`, `bk_tip_draw`, `bk_tip_title` / `_line` / `_card`, `bk_card_paint_big` |
 | `bk_contrast.h` | readable text: the contrast rule (4.5:1 on what the text sits on, 3:1 from 42 px at 1080 lines), a colour made readable on a ground keeping its hue, the seats' colours made readable together and kept apart for colour blindness | `bk_ink_on`, `bk_ink_here`, `bk_seat_ink`, `bk_palette_ink`, `bk_readable`, `bk_contrast` |
 | `bk_rules.h` | the how-to-play card grows out of the button hint that opens it (eased, about 0.3 s), its words joining once it is mostly open, and closes back into it; the dim behind it swells and fades | `bk_rules_begin`, `bk_rules_end`, `bk_rules_glyph_rect` |
 | `bk_shell.h` | the lobby (seats as a pad, a hot seat, or a CPU at three levels, on the shell's join screen), the title's How to play and Credits pages, the test start in the menu tick | `bk_lobby_desc`, `bk_title_desc`, `bk_lobby_seats`, `bk_lobby_test_start`, `bk_seat_color`, `bk_credits_page` |
@@ -170,7 +170,9 @@ pointer's second button, or a finger held still) enlarges it in the middle of th
   the table now) and HUD regions the game names each frame with `bk_tip_region(tip, id, rect)` (thing =
   `BK_TIP_REGION + id`, up to `BK_TIP_REGIONS_MAX` (512) a frame), which only the pointer reaches.
 - Each frame, in the HUD's 2D pass, last: the regions, `bk_tip_keepout` for the person's own key information (their
-  seat panel or hand), then `bk_tip_draw(tip, sel, seat, dt)` with the person's seat (-1 on a CPU's turn: the
+  seat panel or hand), `bk_tip_avoid` for the other seats' panels and the prompt bar (covered only when every other
+  place hides more: a row of cards or a stretch of map goes first; a card on such a panel has its box beside the whole
+  panel), then `bk_tip_draw(tip, sel, seat, dt)` with the person's seat (-1 on a CPU's turn: the
   pointer alone). The pad cursor or the pointer, whichever moved last, picks the thing; the box shows at once and
   fades gently, sits beside the thing with a little pointer toward it, flips side to stay on screen, never covers
   the thing and keeps off the keep-outs where it can. Of the places left (each side centred, then slid along it) it
@@ -256,6 +258,15 @@ enough, and moved further where two seats would look alike with protanopia, deut
 colour `bk_readable`; a colour that already reads is unchanged. Where the ground is something the same 2D pass
 painted (a chip under a number, a card face being painted), `bk_ink_here(colour, centre)` finds it itself: the kit
 sees the pass's fills, so a white number on a gold chip comes out dark.
+
+On a light card (a results card, a how-to card, any paper panel) a prompt line is `bk_prompt_plain(font, text, seat,
+pos, size, ink, align)`: the words in the card's own dark ink, the engine's glyphs beside them. `cw_prompt_text`
+gives its words the engine's dark outline, and on paper dark words with a dark outline smear into a bold blur with a
+dark halo. With no device known yet (every seat a computer's, nobody has pressed anything) `bk_prompt_plain` draws
+the pad's own buttons for each action, the device every seat has, where the engine would draw nothing. A seat's
+change shown for a moment (a "+2" beside a panel) that fades marks itself `bk__audit_transient` while it fades, so
+the kit leaves the ink it chose for its own badge (a fading badge's ground is half the badge and half what is under
+it: re-inked against that it turned dark with an outline).
 
 `node tests/contrast.mjs [game ...] [--gpu gl|webgpu]` checks it on rendered frames: each game's self-playing cart runs
 with four CPU seats through romdev, and at each sampled frame the kit's audit (`bk_audit.h`: `bk_add_app` includes it
