@@ -18,7 +18,7 @@ ki_view_state KV;
 /* what the sounds follow: the seat to move, the end, the cursor (and the targets it was laid out for) */
 static struct { int turn, cursor, laid_for; bool over; } SNDW;
 
-const uint32_t KI_SEAT_RGB[KI_MAX_P] = { 0xd8402c, 0x3a6ad8, 0x2f9a4c, 0xe8a020 };
+const uint32_t KI_SEAT_RGB[KI_MAX_P] = { 0xe33b2e, 0x2b6fe8, 0x2fb350, 0xf5c21b };
 /* the seats' colours for words on the dark panels and band: lighter, at least 4.5:1 against them (WCAG AA) */
 const uint32_t KI_SEAT_TEXT_RGB[KI_MAX_P] = { 0xff8a70, 0x9ab8ff, 0x72d890, 0xf5c450 };
 const char *const KI_SEAT_NAMES[KI_MAX_P] = { "Vermilion", "Indigo", "Pine", "Gold" };
