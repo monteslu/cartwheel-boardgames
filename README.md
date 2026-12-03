@@ -251,7 +251,7 @@ points wins.
 
 ### Sunpeak Trail
 
-![Riverbend in round 10: four expeditions spread along a river through hex jungle, rapids and lily pads, every explorer's open hand on the left, the market and the reserve on the right, and the hand of the explorer to move along the bottom](docs/screenshots/sunpeaktrail.jpg)
+![The trail through water and jungle: an explorer moving toward the terrace, the market of cards beside it](docs/screenshots/sunpeaktrail.jpg)
 Race your explorer from the landing to the sun terrace. Each card moves you through hexes of its own terrain (jungle,
 water or village coins), and you buy one better card a turn with the rest of your hand. Open barriers, climb rubble,
 leave weak cards behind at camps and raid caves on the way; the first to the terrace ends the race at the end of the
@@ -367,7 +367,7 @@ towns they join and your flipped tiles score their points. Most points after the
 
 ### Lampline
 
-![Four rail companies mid-game on the Europe map: red, blue, green and gold trains on cream bases along routes between real cities, the market's five cards, the deck and the ticket pile on the right, and every company's open hand and tickets along the bottom](docs/screenshots/lampline.jpg)
+![Europe late in a game: a computer player joins Antalya to Bergen for 21 points, trains of every colour across the map](docs/screenshots/lampline.jpg)
 Draw coloured cards, then spend a set of one colour to lay your trains on a route between two real cities. Tickets
 name two cities: join them with your own trains by the end to score them, or lose their points. Every hand and every
 ticket lies face up, so you can see who is racing for which route; a station lets you borrow one rival route at its
@@ -423,7 +423,7 @@ rolls the most dice allowed, and a war still on after 100 rounds goes to the pla
 
 ### Vinewright
 
-![Four estates in their sixth summer: leafy vines in the fields, small buildings on the plots, workers on the board's summer actions and every hand of wine orders and visitors face up](docs/screenshots/vinewright.jpg)
+![Later in a game: estates of vines with grapes picked and sold, wine and orders on the action board](docs/screenshots/vinewright.jpg)
 Grow a hillside vineyard over the years. Each spring pick a row of the dawn track (an early start or a better gift),
 then send your workers to the summer and winter actions: plant vine cards, build, harvest grapes, make wine and fill
 wine orders (you pick which wines) for points and steady income, with visitors from your hand to help. Every hand lies face up. The year

@@ -5,9 +5,17 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "Your move on Riverbend: the Oarsman picked, its reach lit on the river and a ghost explorer on the hex it would take" },
-    { "path": "shot-2.jpg", "label": "Round 10: four expeditions spread along the river, every hand open, the market half sold out and the reserve open" },
-    { "path": "shot-3.jpg", "label": "Later on Riverbend: explorers deep in the canopy, barriers opened and kept beside their names" },
-    { "path": "shot-4.jpg", "label": "Highland Pass: rubble, rockfalls and a ridge path on the way up to the sun terrace" }
+    {
+      "path": "shot-1.jpg",
+      "label": "A person's turn: the Drifter card in the market explained in words, the hand of cards and the trail behind"
+    },
+    {
+      "path": "shot-2.jpg",
+      "label": "The trail through water and jungle: an explorer moving toward the terrace, the market of cards beside it"
+    },
+    {
+      "path": "shot-3.jpg",
+      "label": "An explorer on the move up the trail, its hand of cards at the front"
+    }
   ]
 }
