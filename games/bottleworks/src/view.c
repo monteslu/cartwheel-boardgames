@@ -15,7 +15,7 @@
 
 bw_view_state BV;
 
-const uint32_t BW_SEAT_RGB[BW_MAX_P] = { 0xd8402e, 0x2f74d8, 0x2fa457, 0xe8a317 };
+const uint32_t BW_SEAT_RGB[BW_MAX_P] = { 0xe33b2e, 0x2b6fe8, 0x2fb350, 0xf5c21b };
 const char *const BW_SEAT_NAMES[BW_MAX_P] = { "Cherry", "Blueberry", "Lime", "Orange" };
 const uint32_t BW_KIND_RGB[BW_KINDS] = { 0xb98550, 0x2f9a96, 0xe07a2e, 0xe8bd2c, 0x5a78a8, 0x4ea866 };
 

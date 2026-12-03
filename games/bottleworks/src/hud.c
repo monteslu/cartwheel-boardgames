@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boardkit/bk_contrast.h"
 #include "boardkit/bk_rules.h"
 #include "boardkit/bk_card.h"
 #include "cartwheel/debug.h"
@@ -408,7 +409,8 @@ static void draw_panels(const char *const *names) {
     cw_r2d_rect(cw_rect_make(r.x + u * 0.05f, r.y + u * 0.1f, u * 0.04f, u * 0.8f), rgb(BW_SEAT_RGB[p], 1));
     const bk_seat *st = &BV.g->seat[p];
     snprintf(line, sizeof line, "%s%s", names[p], st->kind == BK_SEAT_CPU ? (st->level == 0 ? "  Easy" : st->level == 1 ? "  Normal" : "  Hard") : "");
-    text(r.x + u * 0.15f, r.y + u * 0.05f, u * 0.17f, rgb(BW_SEAT_RGB[p], 1), line, 0, u * 0.01f);
+    /* the panel is see-through over the lit floor: the seat colour made readable on the ground that shows through */
+    text(r.x + u * 0.15f, r.y + u * 0.05f, u * 0.17f, bk_readable(rgb(BW_SEAT_RGB[p], 1), cw_hex(0x2c383bff)), line, 0, u * 0.01f);
     /* cash, big, with its coin */
     snprintf(line, sizeof line, "%d", bk_counter_value(&BV.cash[p]));
     float cwid = text(r.x + r.w - u * 0.08f, r.y - u * 0.01f, u * 0.3f, cw_hex(0xfff2c8ff), line, 2, 0);
