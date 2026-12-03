@@ -84,11 +84,16 @@ a manifest without its cover is the control that must fail):
   `background.jpg`, `logo.png`, `title.jpg` and 3 to 6 screenshots, named by `art/art.json` with a label each.
   `bk_add_app` takes `ART ${CMAKE_CURRENT_SOURCE_DIR}/art`, a DESCRIPTION of 300 characters or less and an AUTHOR.
 - All of it is made by a committed script, `games/<game>/tools/make-art.sh`: frames captured through romdev
-  (`scripts/romdev-shot.mjs`, under the GPU lock) and composed with ImageMagick. A logo font lives in
-  `games/<game>/tools/fonts/` with its licence (it is not packed into the cart). Capture the cover, background,
-  title and icon frames with the test switch `BK_NO_HUD=1` (the game draws its HUD only when
-  `cw_shell_hud_shown() && !bk_hud_hidden()`), framed on the pieces rather than a board edge; labelled screenshots
-  keep their HUD.
+  and composed with ImageMagick. A logo font lives in `games/<game>/tools/fonts/` with its licence (it is not packed
+  into the cart). A game moved to the staged art keeps its frames in `games/<game>/tools/art-plan.mjs`, every frame
+  in one run of `scripts/art-shots.mjs` (one GPU job), and composes them with `scripts/art-staged.sh`:
+  - the cover, title, background and icon are staged 3D renders of the game's own models, never drawn or generated
+    art: the cover switch `BK_COVER=ex,ey,ez,tx,ty,tz,fov,focus_range,blur` (bk_shell.h) hides the HUD and puts the
+    camera close on one hero piece with depth of field. The cover is a portrait cut of a 4K frame with the name across
+    it; the icon a square cut of a closer frame that must read at 64 and 128 px.
+  - screenshots are 4K frames cut around one thing each (the words must read at a third of 1920x1080, a phone's
+    view), at least one a person's turn with the choice lit, few dominated by a score panel; labelled screenshots
+    keep their HUD. A seeded load (`seeded`) ignores the preferred size, so a 4K frame loads unseeded.
 - `docs/screenshots/<game>.jpg`: a real mid-game frame (16:9), shown in the game's README section with alt text
   describing the scene.
 - Look at every image: the cover's name must read at a launcher grid's size, and the screenshots must show the

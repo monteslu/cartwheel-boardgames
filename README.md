@@ -86,7 +86,7 @@ haul; then every kin must eat. When the cards run out or a building pile is empt
 
 ### Smalti
 
-![Smalti, round five: four players' boards with coloured glass on their staging rows and mosaics, around the round trays on a teal runner](docs/screenshots/smalti.jpg)
+![Four players mid-game: a board of coloured glass beside the round trays of tiles on a teal runner](docs/screenshots/smalti.jpg)
 Take every tile of one colour from a tray and stage it on your rows. At the end of a round each full row sets one
 tile into your 5x5 mosaic, scoring for the run it joins across and down. Tiles that don't fit break and cost
 points. The game ends after the round in which someone completes a mosaic row.
@@ -203,7 +203,7 @@ harbour, to win.
 
 ### Cupola
 
-![Four builders in two teams on a sandstone terrace high on a sunny island: white towers of one, two and three levels, a blue cupola capping one, a gold arrow over the space a builder is choosing](docs/screenshots/cupola.jpg)
+![Four seats in two teams, each holding a gift that bends one rule: builders on white towers on the sandstone terrace, a domed tower already standing](docs/screenshots/cupola.jpg)
 Each turn, step one of your builders to a space next to it, up one level at most, then build a level next to it.
 Step up onto a third level and you win at once, so cap the towers your rivals could climb with a cupola. A side
 that cannot step and build is out. Optional gifts give each seat one rule to bend.
@@ -341,7 +341,7 @@ hands. The neutral city fights both players and is scored, but it cannot win.
 
 ### Ochre Row
 
-![Three computer traders mid-game: five painted commissions with gold and silver coins above them, a row of swap and gather cards, bowls of ochre, cinnabar, malachite and lapis cubes, the hand of the trader to move along the front, and each trader's chest of cubes and cards on their mat](docs/screenshots/ochrerow.jpg)
+![A person's turn up close: the Refine card chosen, Refine lit beside the bowls of ochre, cinnabar, malachite and lapis cubes, and the prompt to raise another cube or finish](docs/screenshots/ochrerow.jpg)
 Trade pigments on a street of colourmen. Gather ochre, then refine and swap it up into cinnabar, malachite and lapis
 with the trade cards in your hand, buy better cards from the open row, and spend the pigments on painters'
 commissions; the first two carry gold and silver coins. When someone claims their sixth commission (fifth with four

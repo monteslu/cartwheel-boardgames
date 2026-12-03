@@ -5,9 +5,21 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "Three computer traders mid-game: the commissions and their coins, the trade row with cubes left on its cards, and every trader's chest and cards on their mat" },
-    { "path": "shot-2.jpg", "label": "A person's turn: a refine card chosen, one ochre raised to cinnabar, its see-through result in the chest and the move named over the hand" },
-    { "path": "shot-3.jpg", "label": "Taking the second trade card: an ochre picked to leave on the first card, Take card lit to finish" },
-    { "path": "shot-4.jpg", "label": "A finished match: the winner and every trader's commissions, coins and cubes" }
+    {
+      "path": "shot-1.jpg",
+      "label": "A person's turn up close: the Refine card chosen, Refine lit beside the bowls of pigment and the prompt to raise another cube or finish"
+    },
+    {
+      "path": "shot-2.jpg",
+      "label": "A person's turn up close: the second trade card chosen with a cube left on the first, Take card lit to finish"
+    },
+    {
+      "path": "shot-3.jpg",
+      "label": "The market up close: painted commissions with their gold and silver coins, the row of trade cards and the four bowls of pigment"
+    },
+    {
+      "path": "shot-4.jpg",
+      "label": "A computer trader's turn: its played Gather card beside its mat of cubes and claimed commissions"
+    }
   ]
 }

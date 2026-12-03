@@ -5,9 +5,21 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "Two builders a side on the sandstone terrace, the first white towers rising, lit spaces and a gold arrow showing the choice" },
-    { "path": "shot-2.jpg", "label": "Four players in two teams, each seat holding a gift that bends one rule" },
-    { "path": "shot-3.jpg", "label": "Three sides at once: coral, ink and saffron builders climbing the towers" },
-    { "path": "shot-4.jpg", "label": "Four seats in two teams mid-game: lit spaces show where the next level may rise" }
+    {
+      "path": "shot-1.jpg",
+      "label": "A person's turn: a builder chosen, the spaces it may step to lit in gold and what stepping there does in words"
+    },
+    {
+      "path": "shot-2.jpg",
+      "label": "A person's turn: stepped across, the spaces it may build on lit and the level it would build in words"
+    },
+    {
+      "path": "shot-3.jpg",
+      "label": "Two builders a side on the sandstone terrace, the first white towers rising, lit spaces and a gold arrow showing the choice"
+    },
+    {
+      "path": "shot-4.jpg",
+      "label": "Four seats in two teams, each holding a gift that bends one rule, a domed tower already standing"
+    }
   ]
 }

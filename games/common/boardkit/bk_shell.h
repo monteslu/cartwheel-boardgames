@@ -50,7 +50,12 @@ bool bk_lobby_started_by_test(void);
 /* Art frames: true while the test switch BK_NO_HUD is set (not "0"). A game skips its HUD, prompts, score
  * popups and cursor marks then, so a launcher art script (tools/make-art.sh) can capture covers, backgrounds and
  * title images of the table alone: draw the HUD only when cw_shell_hud_shown() && !bk_hud_hidden(). Labelled
- * screenshots keep their HUD (capture them without the switch). */
+ * screenshots keep their HUD (capture them without the switch).
+ * Cover staging: the test switch BK_COVER="ex,ey,ez,tx,ty,tz[,fov[,focus_range[,blur]]]" hides the HUD as BK_NO_HUD
+ * does and, every frame after the game's own camera work, puts the tree's camera at eye (ex,ey,ez) looking at
+ * (tx,ty,tz), with that fov (degrees) when given; a blur > 0 turns depth of field on, sharp at the target's distance
+ * within focus_range. A game's art tool stages its cover with it (a close camera on one hero piece); bk_title_desc
+ * installs the hook, so every game has it. Never set in play. */
 bool bk_hud_hidden(void);
 
 /* Prompts for a keyboard or mouse player: the games bind no keys (every wasmcart host maps the keyboard to pad 0

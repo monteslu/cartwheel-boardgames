@@ -5,9 +5,21 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "Round three: four boards of coloured glass around the round trays, a newly set tile showing its points" },
-    { "path": "shot-2.jpg", "label": "Round five: the mosaics filling up and the points counting up as each full row sets a tile" },
-    { "path": "shot-3.jpg", "label": "Early in a game: glass drafted from the trays, the leftovers gathered on the dark floor in the middle" },
-    { "path": "shot-4.jpg", "label": "Round three: staging rows filling on every board while the computer seats take their turns" }
+    {
+      "path": "shot-1.jpg",
+      "label": "A person's turn: the cursor on a tray, its tiles and where they go named in words"
+    },
+    {
+      "path": "shot-2.jpg",
+      "label": "A person's turn: three pearl tiles held, their ghost on the staging row they will fill and the prompt to place them"
+    },
+    {
+      "path": "shot-3.jpg",
+      "label": "Four players mid-game: a board of coloured glass beside the round trays on the teal runner"
+    },
+    {
+      "path": "shot-4.jpg",
+      "label": "Round three: a board filling as a tile drops into place, beside the centre pool"
+    }
   ]
 }

@@ -5,13 +5,18 @@
 
 #include "bk_audit.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "cartwheel/debug.h"
+#include "cartwheel/pipeline.h"
 #include "cartwheel/platform.h"
 #include "cartwheel/prompt.h"
+#include "cartwheel/render3d.h"
+#include "cartwheel/scene.h"
+#include "cartwheel/scene_file.h"
 #include "cartwheel/ui.h"
 
 static const char *const DEFAULT_NAMES[4] = { "Player 1", "Player 2", "Player 3", "Player 4" };
@@ -131,8 +136,41 @@ static void title_page(int index, cw_vec2 canvas, void *user) {
   else CW_FATAL("bk_title: a page %d with nothing to draw it", index);
 }
 
+/* Cover staging (BK_COVER, bk_shell.h): a pre_render hook after every node, so its camera and focus win over whatever
+ * the game set this frame. Reads the switch each frame (it arrives from frame 2). */
+static struct { char text[160]; bool on; t3_vec3 eye, at; float fov, range, blur; } COVER;
+static void cover_pre_render(cw_tree *t, double dt, void *user) {
+  (void)dt, (void)user;
+  const char *v = cw_test_env("BK_COVER");
+  if (!v || !*v || strcmp(v, "0") == 0) return;
+  if (strncmp(v, COVER.text, sizeof COVER.text) != 0) {
+    float f[9] = {0};
+    int n = sscanf(v, "%f,%f,%f,%f,%f,%f,%f,%f,%f", &f[0], &f[1], &f[2], &f[3], &f[4], &f[5], &f[6], &f[7], &f[8]);
+    if (n < 6) CW_FATAL("BK_COVER: want ex,ey,ez,tx,ty,tz[,fov[,focus_range[,blur]]], got \"%s\"", v);
+    snprintf(COVER.text, sizeof COVER.text, "%s", v);
+    COVER.eye = (t3_vec3){f[0], f[1], f[2]}, COVER.at = (t3_vec3){f[3], f[4], f[5]};
+    COVER.fov = n > 6 ? f[6] : 0, COVER.range = n > 7 ? f[7] : 0, COVER.blur = n > 8 ? f[8] : 0;
+  }
+  cw_node cam = cw_render3d_camera(t);
+  if (!cw_node_valid(cam)) return;
+  cw_node3d_set_position(cam, COVER.eye);
+  cw_node3d_look_at(cam, COVER.at, (t3_vec3){0, 1, 0});
+  if (COVER.fov > 0) cw_node_set(cam, "fov", cw_val_float(COVER.fov));
+  if (COVER.blur > 0) {
+    cw_post_settings *s = cw_pipeline_settings(cw_pipeline_of(t));
+    float dx = COVER.at.x - COVER.eye.x, dy = COVER.at.y - COVER.eye.y, dz = COVER.at.z - COVER.eye.z;
+    s->dof = true;
+    s->dof_focus_distance = sqrtf(dx * dx + dy * dy + dz * dz);
+    s->dof_focus_range = COVER.range > 0 ? COVER.range : 1;
+    s->dof_blur = COVER.blur;
+    s->dof_near_blur = 0.6f;
+  }
+}
+
 static void title_menu_update(cw_shell_screen screen, void *user) {
   (void)user;
+  static bool cover_hooked;
+  if (!cover_hooked && cw_scene_app_tree()) cw_tree_add_hook(cw_scene_app_tree(), 2, 1000, cover_pre_render, NULL), cover_hooked = true;
   if (TITLE->test_env && screen == CW_SHELL_TITLE) bk_lobby_test_start(TITLE->test_env);
   if (TITLE->menu_update) TITLE->menu_update(screen, TITLE->user);
 }
@@ -160,5 +198,7 @@ void bk_prompt_pad(void) {
 
 bool bk_hud_hidden(void) {
   const char *v = cw_test_env("BK_NO_HUD");
+  if (v && *v && strcmp(v, "0") != 0) return true;
+  v = cw_test_env("BK_COVER");
   return v && *v && strcmp(v, "0") != 0;
 }
