@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.3
+
+- **Brighter tables:** Rose Window and Tramontane are lit like a bright room, with stronger colours and a lighter
+  background.
+
 ## 0.8.2
 
 - **Brighter tables:** Mandible, First Hearth, Facet, Smokestack and Crokinole are lit like a bright room, with
