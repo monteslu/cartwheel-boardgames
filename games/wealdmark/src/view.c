@@ -885,7 +885,7 @@ static void draw_results(const mg_game *g, cw_vec2 sz) {
     put_text(line, (cw_vec2){ colx[4], y - 3 * u }, (cw_text_style){ .size = 32 * u, .color = green, .align = CW_ALIGN_CENTER });
     y += 48 * u;
   }
-  cw_prompt_text(cw_ui_font_sans(), "{choose} play again    {back} title", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 44 * u }, 22 * u, ink, CW_ALIGN_CENTER);
+  bk_prompt_plain(cw_ui_font_sans(), "{choose} play again    {back} title", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 44 * u }, 22 * u, ink, CW_ALIGN_CENTER);
 }
 
 /* the player plates across the top: name, who plays, score (big), wardens at home */
