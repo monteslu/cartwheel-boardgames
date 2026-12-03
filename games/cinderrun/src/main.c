@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "boardkit/bk_contrast.h"
 #include "boardkit/bk_rules.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/debug.h"
@@ -430,7 +431,8 @@ static void crew_panels(cw_vec2 sz, float u0, int turn) {
     cw_r2d_round_rect(cw_rect_make(x, y0, pw, h), u * 0.6f, 8, cw_rgba(0.07f, 0.05f, 0.045f, on ? 0.94f : 0.82f));
     if (on) cw_r2d_round_rect_lines(cw_rect_make(x, y0, pw, h), u * 0.6f, u * 0.16f, 8, c);
     cw_r2d_circle(cw_v2(x + u * 1.0f, y0 + u * 1.25f), u * 0.45f, 20, c);
-    text_l(f, seat_label(t), x + u * 1.8f, y0 + u * 0.55f, u * 1.2f, c);
+    /* the panel is see-through over the lit table: the seat's ink is taken against the lighter ground it shows */
+    text_l(f, seat_label(t), x + u * 1.8f, y0 + u * 0.55f, u * 1.2f, bk_seat_ink(t, cw_rgba(0.24f, 0.18f, 0.14f, 1)));
     char pts[16];
     snprintf(pts, sizeof pts, "%d", bk_counter_value(&M.shown[t]));
     cw_text_style big = { .size = u * 2.4f, .color = cw_rgba(1, 0.86f, 0.45f, 1) };
