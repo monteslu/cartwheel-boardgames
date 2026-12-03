@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.4
+
+- **Bottleworks:** the bottles are real glass bottles (a round body, shoulder, neck and crown cap, with a sheen and a
+  label band), everywhere they appear; a new cover, icon and screenshots with the bottles up close.
+
 ## 0.9.3
 
 - **New covers, icons and screenshots** for Fever Line and Cinder Run; Ashlar, Kilowatt Country, Lantern Harbor and
