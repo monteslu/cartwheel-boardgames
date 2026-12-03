@@ -58,10 +58,7 @@ static const ll_state *S(void) { return &G->shown; }
 static int mover(void) { return G->over ? -1 : S()->cur; }
 static const char *colour_words(int c) { return c == LL_ENGINE ? "engine" : ll_colour_name(c); }
 static const char *name_of(int p) {
-  static char b[LL_MAX_P][40];
-  if (tg_cpu(G, p)) snprintf(b[p], sizeof b[p], "CPU %d (%s)", p + 1, tg_level_name(G->level[p]));
-  else snprintf(b[p], sizeof b[p], "Player %d", G->ctl[p] + 1);
-  return b[p];
+  return tg_seat_name(p);
 }
 static cw_color accent(int p) { cw_color c = bk_seat_color(p); c.a = 1; return c; }
 /* the plates are drawn on a person's turn (and in the self-playing cart's) */

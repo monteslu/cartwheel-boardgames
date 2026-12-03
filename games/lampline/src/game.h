@@ -86,5 +86,7 @@ bk_move tg_preview(const tg_game *g); /* the move a confirm would play now (BK_M
 int tg_input_seat(const tg_game *g);
 void tg_target_label(const tg_game *g, const tg_target *t, char *buf, size_t cap);
 const char *tg_level_name(int level);
+extern const char *const TG_SEAT_NAMES[LL_MAX_P];
+const char *tg_seat_name(int p); /* the company's name on every screen (the lobby's seat names too) */
 
 #endif

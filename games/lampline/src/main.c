@@ -155,10 +155,9 @@ static const bk_title TITLE = { .test_env = LAMPLINE_AUTOPILOT ? NULL : "LAMPLIN
 static void init(void *user) {
   (void)user;
   cw_shell_desc d = { 0 };
-  static const char *const NAMES[LL_MAX_P] = { "Player 1", "Player 2", "Player 3", "Player 4" };
   cw_color cols[LL_MAX_P];
   for (int i = 0; i < LL_MAX_P; i++) cols[i] = bk_seat_color(i);
-  bk_lobby_desc(&d, LL_MAX_P, NAMES, cols);
+  bk_lobby_desc(&d, LL_MAX_P, TG_SEAT_NAMES, cols);
   d.title = "Lampline";
   d.subtitle = "rail between real cities, every ticket face up";
   d.start = start;

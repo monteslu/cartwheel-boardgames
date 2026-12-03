@@ -11,6 +11,9 @@
 
 static const char *const LEVEL_NAMES[3] = { "Easy", "Normal", "Hard" };
 const char *tg_level_name(int level) { return level >= 0 && level < 3 ? LEVEL_NAMES[level] : "?"; }
+/* each company's founder, a person's or a computer's alike (the level is shown beside the name, not in it) */
+const char *const TG_SEAT_NAMES[LL_MAX_P] = { "Hedda", "Lars", "Signe", "Anton" };
+const char *tg_seat_name(int p) { return p >= 0 && p < LL_MAX_P ? TG_SEAT_NAMES[p] : "?"; }
 
 static void setup_done(tg_game *g);
 

@@ -1008,12 +1008,13 @@ static cw_vec2 screen_of(t3_vec3 p) {
   return cw_camera3d_world_to_screen(V.cam, cw_rect_make(0, 0, V.canvas.x, V.canvas.y), p, &depth);
 }
 
+/* each seat's trader, a person's or a computer's alike; a computer's level is shown beside the name, not in it */
 static const char *seat_name(int s) {
-  static char b[BK_MAX_SEATS][40];
   static const char *const NAMES[BK_MAX_SEATS] = {"Amber", "Indigo", "Verdant", "Saffron"};
-  if (V.seats[s].kind == BK_SEAT_CPU) snprintf(b[s], sizeof b[s], "%s (CPU %s)", NAMES[s], cw_shell_cpu_level_label((cw_shell_cpu_level)V.seats[s].level));
-  else snprintf(b[s], sizeof b[s], "%s", NAMES[s]);
-  return b[s];
+  return NAMES[s];
+}
+static const char *seat_level(int s) {
+  return V.seats[s].kind == BK_SEAT_CPU ? cw_shell_cpu_level_label((cw_shell_cpu_level)V.seats[s].level) : "";
 }
 
 static void panel(cw_rect r, float a) {
@@ -1053,9 +1054,16 @@ static void hud_mats(const or_state *st, float u) {
     cw_text_metrics cm = text_c(V.sans, b, tr.x - 22 * u - sm.width, tl.y + 6 * u, 22 * u, cw_rgba(0.85f, 0.78f, 0.66f, 1), CW_ALIGN_RIGHT);
     /* the name as big as the strip's words, held short of the commission count */
     float nsz = 23 * u, room = tr.x - 22 * u - sm.width - cm.width - 10 * u - (tl.x + 14 * u);
+    /* the name, then a computer's level smaller after it */
     float nw = cw_font_measure(V.sans, seat_name(s), &(cw_text_style){.size = nsz}).width;
-    if (nw > room && room > 0) nsz *= room / nw;
+    float lw = *seat_level(s) ? 8 * u + cw_font_measure(V.sans, seat_level(s), &(cw_text_style){.size = nsz * 0.8f}).width : 0;
+    if (nw + lw > room && room > 0) {
+      float k = room / (nw + lw);
+      nsz *= k, nw *= k;
+    }
     text_c(V.sans, seat_name(s), tl.x + 14 * u, tl.y + 5 * u + (23 * u - nsz) * 0.5f, nsz, turn ? cw_rgba(1, 0.95f, 0.82f, 1) : cw_rgba(0.86f, 0.8f, 0.7f, 1), CW_ALIGN_LEFT);
+    if (*seat_level(s))
+      text_c(V.sans, seat_level(s), tl.x + 14 * u + nw + 8 * u * nsz / (23 * u), tl.y + 5 * u + (23 * u - nsz * 0.8f) * 0.5f + nsz * 0.06f, nsz * 0.8f, cw_rgba(0.8f, 0.74f, 0.64f, 1), CW_ALIGN_LEFT);
     /* each compartment's count, big, when it holds any */
     for (int g = 0; g < OR_GOODS; g++) {
       int n = st->s[s].goods[g];
@@ -1209,11 +1217,12 @@ static void hud_results(const or_state *st, float u, cw_vec2 cs) {
     const or_seat *p = &st->s[s];
     float ry = y + (140 + 56 * i) * u;
     cw_r2d_rect(cw_rect_make(x + 40 * u, ry, 10 * u, 34 * u), bk_seat_color(s));
-    text_c(V.sans, seat_name(s), x + 62 * u, ry + 4 * u, 26 * u, ink, CW_ALIGN_LEFT);
+    snprintf(b, sizeof b, "%s%s", seat_name(s), V.seats[s].kind == BK_SEAT_CPU ? " (computer)" : "");
+    text_c(V.sans, b, x + 62 * u, ry + 4 * u, 26 * u, ink, CW_ALIGN_LEFT);
     snprintf(b, sizeof b, "%d (%d)       %d       %d       %d", p->comm_points, p->ncomm, 3 * p->gold + p->silver, p->goods[1] + p->goods[2] + p->goods[3], or_score(st, s));
     text_c(V.sans, b, x + w - 50 * u, ry + 4 * u, 26 * u, ink, CW_ALIGN_RIGHT);
   }
-  cw_prompt_text(V.sans, "{ui_accept} play again   {ui_back} to the title", -1, cw_v2(cs.x * 0.5f, y + h - 56 * u), 26 * u, cw_rgba(0.5f, 0.27f, 0.08f, 1), CW_ALIGN_CENTER);
+  bk_prompt_plain(V.sans, "{ui_accept} play again   {ui_back} to the title", -1, cw_v2(cs.x * 0.5f, y + h - 56 * u), 26 * u, cw_rgba(0.5f, 0.27f, 0.08f, 1), CW_ALIGN_CENTER);
 }
 
 /* every trader's cards at a size to read: held down by anyone (or a tap on a mat), the hands face up, played cards dimmed */

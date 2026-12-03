@@ -61,7 +61,7 @@ function shotsAt(capture, frames, list) {
   return [...new Set(out)].sort((a, b) => a - b);
 }
 
-/** the person (Player 1, seat 0) has a choice to make: the card shut, the table still, a target under the cursor */
+/** the person (Hedda, seat 0) has a choice to make: the card shut, the table still, a target under the cursor */
 const ready = (s) => s[F('seat')] === 0 && !s[F('help')] && !s[F('busy')] && s[F('targets')] > 0 && s[F('cursor')] >= 0 && !s[F('over')] && !s[F('games_done')];
 const kindAt = (s) => s[F('target_kind')][s[F('cursor')]];
 /** the first lit target of a kind (-1: none) */
@@ -125,7 +125,7 @@ async function playOn(play, { scenes, stop, limit, gap = 12, events = async () =
 const mainTurn = (s) => s[F('phase')] === PH.turn;
 
 export const captures = {
-  // A person (Player 1) on one pad against one Normal computer company, on Europe (no setup card), seed 11, with the
+  // A person (Hedda) on one pad against one Normal computer company, on Europe (no setup card), seed 11, with the
   // game's short beats (LAMPLINE_FAST: the how-to-play card still opens first). The tickets kept at the start, the
   // table at the first turn, the person's first draw of cards, their first claim (the suggestion, or from their sixth
   // turn a lit route walked to), and a turn more while the other moves are explained. Otherwise the person confirms
@@ -139,7 +139,7 @@ export const captures = {
     pad: [[957, 'south'], [1605, 'south'], [1675, 'south'], [1745, 'south'], [1815, 'south'], [3615, 'south'], [3774, 'south'], [4728, 'south'], [4757, 'south'], [4822, 'south'], [4851, 'south'], [4896, 'south'], [4925, 'south'], [4986, 'south'], [5015, 'south'], [5076, 'south'], [5105, 'south'], [5320, 'left'], [5339, 'down'], [5358, 'down'], [5377, 'left'], [5396, 'left'], [5430, 'south'], [8122, 'south'], [8151, 'south']],
     expect: [
       { frame: 9000, state: { [F('help')]: 0, [F('pad_kinds')]: (v) => v[TG.market] + v[TG.deck] >= 2 }, why: 'the card closed; cards drawn from the pad' },
-      { frame: 9000, state: { [F('routes')]: (v) => v[0] >= 1 }, why: 'Player 1 claimed a route' },
+      { frame: 9000, state: { [F('routes')]: (v) => v[0] >= 1 }, why: 'Hedda claimed a route' },
     ],
     shots: shotsAt('main', 9000, [['scene goal', 3], ['scene goal', 10], ['scene tickets', 3], ['scene tickets', 12], ['scene table', 2],
       ['scene table', 8], ['scene table', 14], ['scene table', 20], ['scene draw', 4], ['scene draw', 9], ['scene claim', 4], ['scene claim', 11],

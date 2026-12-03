@@ -525,8 +525,8 @@ static void banner(const char *msg, uint32_t col) {
   V.banner_t = 0;
 }
 static const char *seat_name(const tg_game *g, int p, char *buf, size_t cap) {
-  if (tg_cpu(g, p)) snprintf(buf, cap, "CPU %d (%s)", p + 1, tg_level_name(g->level[p]));
-  else snprintf(buf, cap, "Player %d", g->ctl[p] + 1);
+  (void)g;
+  snprintf(buf, cap, "%s", tg_seat_name(p));
   return buf;
 }
 static void add_fly(int colour, int seat, t3_vec3 from) {
@@ -859,6 +859,8 @@ static void hud_seats(const tg_game *g, float u0) {
     if (turn) cw_r2d_round_rect_lines((cw_rect){ snap(x - 3 * u), snap(y - 3 * u), snap(w + 6 * u), snap(h + 6 * u) }, 12, 3 * u, 6, sc);
     char line[96], nm[48];
     text_plain(seat_name(g, p, nm, sizeof nm), x + 10 * u, y + 10 * u, 17 * u, INK, CW_ALIGN_LEFT);
+    if (tg_cpu(g, p)) /* a computer's level, smaller, after its name */
+      text_plain(tg_level_name(g->level[p]), x + 16 * u + text_w(nm, 17 * u), y + 12 * u, 14 * u, INK_SOFT, CW_ALIGN_LEFT);
     snprintf(line, sizeof line, "%d", bk_counter_value(&V.score[p]));
     text_plain(line, x + w - 10 * u, y + 6 * u, 26 * u, INK, CW_ALIGN_RIGHT);
     text_plain("points", x + w - 14 * u - text_w(line, 26 * u), y + 13 * u, 15 * u, INK_SOFT, CW_ALIGN_RIGHT);
@@ -1256,7 +1258,8 @@ static void hud_end(const tg_game *g, float u) {
   for (int i = 0; i < 5; i++) text_plain(COLS[i], x0 + (float)i * cw5, py + 58 * u, 15 * u, with_a(INK_SOFT, a), CW_ALIGN_CENTER);
   for (int p = 0; p < s->players; p++) {
     float y = py + 82 * u + (float)p * 40 * u;
-    text_plain(seat_name(g, p, nm, sizeof nm), px + 24 * u, y, 18 * u, with_a(bk_seat_color(p), a), CW_ALIGN_LEFT);
+    snprintf(line, sizeof line, "%s%s", seat_name(g, p, nm, sizeof nm), tg_cpu(g, p) ? " (computer)" : "");
+    text_plain(line, px + 24 * u, y, 18 * u, with_a(bk_seat_color(p), a), CW_ALIGN_LEFT);
     int routes = s->score[p] - s->fin_tickets[p] - s->fin_stations[p] - s->fin_bonus[p];
     int v[5] = { routes, s->fin_tickets[p], s->fin_stations[p], s->fin_bonus[p], s->score[p] };
     for (int i = 0; i < 5; i++) {
@@ -1264,7 +1267,7 @@ static void hud_end(const tg_game *g, float u) {
       text_plain(line, x0 + (float)i * cw5, y, 19 * u, with_a(i == 1 && v[i] < 0 ? hexc(0xa02a1a, 1) : INK, a), CW_ALIGN_CENTER);
     }
   }
-  cw_prompt_text(font(), "{choose} back to the title", -1, cw_v2(sz.x * 0.5f, py + ph - 30 * u), 17 * u, with_a(INK, a), CW_ALIGN_CENTER);
+  bk_prompt_plain(font(), "{choose} back to the title", -1, cw_v2(sz.x * 0.5f, py + ph - 30 * u), 17 * u, with_a(INK, a), CW_ALIGN_CENTER);
 }
 
 void view_hud(const tg_game *g, float dt) {
