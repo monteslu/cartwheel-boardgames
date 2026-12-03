@@ -16,6 +16,7 @@
 #include "cartwheel/ui.h"
 #include "boardkit/bk_rules.h"
 #include "boardkit/bk_contrast.h"
+#include "boardkit/bk_view.h"
 #include "boardkit/bk_shell.h"
 #include "cartwheel/debug.h"
 #include "three.h"
@@ -922,7 +923,7 @@ static void draw_results(const mg_game *g, cw_vec2 sz) {
     put_text(line, (cw_vec2){ colx[3], y - 2 * u }, (cw_text_style){ .size = 30 * u, .color = gold, .align = CW_ALIGN_CENTER });
     y += 52 * u;
   }
-  cw_prompt_text(cw_ui_font_sans(), "{choose} play again    {back} title", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 44 * u }, 22 * u,
+  bk_prompt_plain(cw_ui_font_sans(), "{choose} play again    {back} title", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 44 * u }, 22 * u,
                  ink, CW_ALIGN_CENTER);
 }
 
