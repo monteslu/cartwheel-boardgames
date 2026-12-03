@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.28
+
+- **Brighter tables:** Sunpeak Trail and Vinewright are lit like a bright room, with stronger colours, more contrast
+  and a lighter background; Lampline gets stronger colours and more contrast.
+
 ## 0.8.27
 
 - **New covers, icons and screenshots** for Bottleworks, Kitamae, Atlas March, Kilowatt Country and Hoardwake (a 3D
