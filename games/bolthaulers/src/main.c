@@ -861,6 +861,8 @@ static void update_tiles(float dt) {
       cw_color c = bk_seat_color(s);
       set_color(V.strip[s], c);
       set_emissive(V.strip[s], (cw_color){ c.r * 0.25f, c.g * 0.25f, c.b * 0.25f, 1 });
+      /* the hull plate takes a wash of its seat's colour: whose hull is whose reads from across the table */
+      set_color(V.board[s], (cw_color){ 0.075f + (c.r - 0.075f) * 0.5f, 0.098f + (c.g - 0.098f) * 0.5f, 0.125f + (c.b - 0.125f) * 0.5f, 1 });
     }
     for (int c = 0; c < BH_CELLS; c++) {
       bool on = seat_on && bh_in_frame(sh->round, c);
