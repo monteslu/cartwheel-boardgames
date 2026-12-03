@@ -25,7 +25,7 @@
 #include "sound.h"
 #include "view.h"
 
-static const char *const SEAT_NAMES[TH_MAX_PLAYERS] = { "Red", "Blue", "Green", "Gold" };
+static const char *const SEAT_NAMES[TH_MAX_PLAYERS] = { "Maren", "Tavish", "Nessa", "Calder" };
 const char *const *TH_SEAT_NAMES = SEAT_NAMES;
 
 static struct {

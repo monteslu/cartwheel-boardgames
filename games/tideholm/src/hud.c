@@ -483,15 +483,22 @@ static void draw_panels(void) {
     if (lp) cw_r2d_round_rect_lines(cw_rect_make(bx - v * 0.14f, cy - v * 0.14f, v * 0.46f, v * 0.28f), v * 0.06f, v * 0.02f, 6, cw_hex(0xf2c64aff));
     if (lf) cw_r2d_round_rect_lines(cw_rect_make(bx + v * 0.36f, cy - v * 0.14f, v * 0.46f, v * 0.28f), v * 0.06f, v * 0.02f, 6, cw_hex(0xf2c64aff));
   }
-  /* cards in flight from a land to a hand */
+  /* cards in flight from a land to a hand: each flies to the hand's row just outside its panel, where the hand's
+   * change shows (the pills), shrinking and fading as it lands there, so it never passes over a panel or sits on its
+   * numbers */
   for (int i = 0; i < TH_FLIERS; i++) {
     const th_flier *f = &TV.fly[i];
     if (!f->live || f->delay > 0) continue;
-    cw_vec2 b = th_hud_res_point(f->seat, f->res);
+    cw_rect pr = panel_rect(f->seat);
+    cw_vec2 b = cw_v2(pr.x + pr.w + cw_r2d_canvas_size().x * 0.004f + pr.h * 0.13f, pr.y + pr.h * 0.5f);
     float t = f->t * f->t * (3 - 2 * f->t), h = panel_rect(0).h;
     float x = f->from.x + (b.x - f->from.x) * t, y = f->from.y + (b.y - f->from.y) * t - h * 0.6f * sinf(t * (float)M_PI);
-    cw_r2d_round_rect(cw_rect_make(x - h * 0.13f, y - h * 0.16f, h * 0.26f, h * 0.32f), h * 0.04f, 6, cw_hex(0xf3ead6ff));
-    th_icon_res(f->res, x, y, h * 0.09f);
+    float land = f->t > 0.6f ? (f->t - 0.6f) / 0.4f : 0, k = 1 - 0.6f * land, a = 1 - land;
+    if (a <= 0.02f) continue;
+    cw_color card = cw_hex(0xf3ead6ff);
+    card.a = a;
+    cw_r2d_round_rect(cw_rect_make(x - h * 0.13f * k, y - h * 0.16f * k, h * 0.26f * k, h * 0.32f * k), h * 0.04f * k, 6, card);
+    if (a > 0.5f) th_icon_res(f->res, x, y, h * 0.09f * k);
   }
 }
 
@@ -889,7 +896,9 @@ void th_view_hud(float dt, bool help) {
       cw_r2d_round_rect_lines(cw_rect_make(x, y, pw, ph), ph * 0.3f, ph * 0.06f, 8, pl->value > 0 ? cw_rgba(0.6f, 0.9f, 0.5f, a) : cw_rgba(1.0f, 0.55f, 0.45f, a));
       if (pl->res < 0) icon_star(x + ph * 0.55f, y + ph * 0.5f, ph * 0.33f, cw_rgba(0.95f, 0.78f, 0.29f, a));
       else th_icon_res(pl->res, x + ph * 0.55f, y + ph * 0.5f, ph * 0.33f);
+      bk__audit_transient = a < 1; /* it inks itself on its own pill, fading with it (never re-inked dark on the sea) */
       text(x + ph * 1.0f, y + ph * 0.08f, ph * 0.7f, pl->value > 0 ? cw_rgba(0.75f, 0.97f, 0.65f, a) : cw_rgba(1.0f, 0.7f, 0.62f, a), num, 0, 0);
+      bk__audit_transient = false;
       x += pw + sz.x * 0.003f;
     }
   }

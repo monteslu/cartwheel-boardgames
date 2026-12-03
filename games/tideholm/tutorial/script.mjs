@@ -126,8 +126,8 @@ async function playPaced(play, limit) {
 }
 
 export const captures = {
-  // One person (Red) on one pad against two Easy computers (Blue, Green) on the Classic island; the computers play
-  // without pauses (TIDEHOLM_FAST, so no how-to-play card), and the cursor starts on a kind of move Red has not made yet
+  // One person (Maren, red) on one pad against two Easy computers (Tavish, Nessa) on the Classic island; the computers play
+  // without pauses (TIDEHOLM_FAST, so no how-to-play card), and the cursor starts on a kind of move Maren has not made yet
   // (TIDEHOLM_NEWCOMER). The person waits while the island is explained, places her first hamlet and path on their
   // lines, rolls on its line, then takes the table's suggestion (where the cursor starts) at each choice, to the end of
   // the game. A headless run of the cart's own match with that player (the island, dice and the computers' search as
@@ -142,15 +142,15 @@ export const captures = {
     frames: 7560,
     pad: [[520, 'south'], [640, 'south'], [1559, 'south'], [1572, 'south'], [1751, 'south'], [3211, 'south'], [3233, 'south'], [3246, 'south'], [3365, 'south'], [3424, 'south'], [3466, 'south'], [3508, 'south'], [3550, 'south'], [3563, 'south'], [3588, 'south'], [3640, 'south'], [3653, 'south'], [4099, 'south'], [4219, 'south'], [4278, 'south'], [4320, 'south'], [4362, 'south'], [4404, 'south'], [4446, 'south'], [4488, 'south'], [4530, 'south'], [4757, 'south'], [4853, 'south'], [4949, 'south'], [4962, 'south'], [4975, 'south'], [4997, 'south'], [5010, 'south'], [5023, 'south'], [5190, 'south'], [5203, 'south'], [5216, 'south'], [5241, 'south'], [5263, 'south'], [5285, 'south'], [5298, 'south'], [5311, 'south'], [5324, 'south'], [5337, 'south'], [5392, 'south'], [5405, 'south'], [5418, 'south'], [5449, 'south'], [5462, 'south'], [5475, 'south'], [5503, 'south'], [5552, 'south'], [5580, 'south'], [5593, 'south'], [5606, 'south'], [5619, 'south'], [5632, 'south'], [5645, 'south'], [5658, 'south'], [5671, 'south'], [5684, 'south'], [5700, 'south'], [5713, 'south'], [5732, 'south'], [5745, 'south'], [5767, 'south'], [5789, 'south'], [5802, 'south'], [5815, 'south'], [5867, 'south'], [5880, 'south'], [5893, 'south'], [5921, 'south'], [5970, 'south'], [5983, 'south'], [5996, 'south'], [6009, 'south'], [6022, 'south'], [6035, 'south'], [6048, 'south'], [6061, 'south'], [6074, 'south'], [6087, 'south'], [6100, 'south'], [6113, 'south'], [6132, 'south'], [6145, 'south'], [6170, 'south'], [6249, 'south'], [6262, 'south'], [6275, 'south'], [6288, 'south'], [6301, 'south'], [6314, 'south'], [6327, 'south'], [6340, 'south'], [6353, 'south'], [6366, 'south'], [6379, 'south'], [6407, 'south'], [6420, 'south'], [6433, 'south'], [6446, 'south'], [6474, 'south'], [6523, 'south'], [6557, 'south'], [6570, 'south'], [6583, 'south'], [6596, 'south'], [6609, 'south'], [6622, 'south'], [6635, 'south'], [6648, 'south'], [6661, 'south'], [6674, 'south'], [6702, 'south'], [6727, 'south'], [6743, 'south'], [6756, 'south'], [6805, 'south'], [6863, 'south'], [6891, 'south'], [6904, 'south'], [6917, 'south'], [6930, 'south'], [6943, 'south'], [6956, 'south'], [6969, 'south'], [6982, 'south'], [6995, 'south'], [7008, 'south'], [7033, 'south'], [7046, 'south'], [7059, 'south'], [7072, 'south'], [7085, 'south'], [7098, 'south'], [7111, 'south'], [7124, 'south'], [7137, 'south'], [7150, 'south'], [7163, 'south'], [7176, 'south']],
     expect: [
-      { frame: M['scene goal'] + 20, state: { 'th.phase': PH.SETUP_HAMLET, 'th.turn': 0 }, why: 'Red places her first hamlet' },
+      { frame: M['scene goal'] + 20, state: { 'th.phase': PH.SETUP_HAMLET, 'th.turn': 0 }, why: 'Maren places her first hamlet' },
       { frame: M['setup done'], state: { 'th.vp': (v) => v[0] === 2 }, why: 'her two hamlets are down' },
       { frame: M['scene build'] + 10, state: { 'th.phase': PH.MAIN, 'th.turn': 0 }, why: 'she rolled; building and trading' },
-      { frame: M.buy + fr(T.chart.at[0] + 2), state: { 'th.pad_kinds': (v) => v[MV.BUY] >= 1 }, why: 'Red drew a chart' },
-      { frame: M.offer + 30, state: { 'th.pad_kinds': (v) => v[MV.OFFER] >= 1 }, why: 'Red offered a trade' },
-      { frame: M.bank + 30, state: { 'th.pad_kinds': (v) => v[MV.BANK] >= 1 }, why: 'Red traded with the bank' },
-      { frame: M.play + fr(T.charts.at[0] + 4), state: { 'th.pad_kinds': (v) => v[MV.PLAY] >= 1 }, why: 'Red played a chart' },
-      { frame: M.town + fr(T.town.at[0] + 3), state: { 'th.pad_kinds': (v) => v[MV.TOWN] >= 1 }, why: 'Red built a town' },
-      { frame: M.over + 30, state: { 'th.over': 1, 'th.winner': 0, 'th.vp': (v) => v[0] >= 10 }, why: 'Red reached ten points and won' },
+      { frame: M.buy + fr(T.chart.at[0] + 2), state: { 'th.pad_kinds': (v) => v[MV.BUY] >= 1 }, why: 'Maren drew a chart' },
+      { frame: M.offer + 30, state: { 'th.pad_kinds': (v) => v[MV.OFFER] >= 1 }, why: 'Maren offered a trade' },
+      { frame: M.bank + 30, state: { 'th.pad_kinds': (v) => v[MV.BANK] >= 1 }, why: 'Maren traded with the bank' },
+      { frame: M.play + fr(T.charts.at[0] + 4), state: { 'th.pad_kinds': (v) => v[MV.PLAY] >= 1 }, why: 'Maren played a chart' },
+      { frame: M.town + fr(T.town.at[0] + 3), state: { 'th.pad_kinds': (v) => v[MV.TOWN] >= 1 }, why: 'Maren built a town' },
+      { frame: M.over + 30, state: { 'th.over': 1, 'th.winner': 0, 'th.vp': (v) => v[0] >= 10 }, why: 'Maren reached ten points and won' },
     ],
     shots: [...new Set([M['scene goal'] + 60, M['scene setup'] + fr(T.setup.at[0] + 4), M['scene setup'] + fr(T.setup.at[1] + 2), M['setup done'],
       M['scene roll'] + fr(T.roll.at[0] + 3), M['scene roll'] + fr(T.roll.at[1] + 2), M['scene build'] + 60, M['scene build'] + fr(T.build.at[2]),
@@ -160,7 +160,7 @@ export const captures = {
     async build(play) {
       let G = 0;
       await step(play, 'goal', async () => {
-        const s = await play.waitFor((x) => mine(x) && x['th.phase'] === PH.SETUP_HAMLET, { every: 2, limit: 2000, what: 'Red\'s first hamlet' });
+        const s = await play.waitFor((x) => mine(x) && x['th.phase'] === PH.SETUP_HAMLET, { every: 2, limit: 2000, what: 'Maren\'s first hamlet' });
         G = s['cw.frame'];
         await play.mark('scene goal');
         await play.until(G + 300); // the goal's clip holds on its frame
@@ -181,7 +181,7 @@ export const captures = {
         await play.mark('setup done');
       });
       await step(play, 'roll', async () => {
-        const s = await play.waitFor((x) => mine(x) && x['th.phase'] === PH.ROLL, { every: 3, limit: 3000, what: 'Red\'s first roll' });
+        const s = await play.waitFor((x) => mine(x) && x['th.phase'] === PH.ROLL, { every: 3, limit: 3000, what: 'Maren\'s first roll' });
         const R = s['cw.frame'];
         await play.mark('scene roll');
         await confirm(play, R + fr(T.roll.at[0] + 2.2));
@@ -260,7 +260,7 @@ export const scenes = [
   { id: 'goal', clip: { capture: 'main', from: from('scene goal'), to: M['scene goal'] + 240 }, lines: [
     { text: 'Each game deals a new island. Each kind of land yields one kind of card: timber, clay, kelp, salt and basalt.', ring: 'island' },
     { text: 'The number on a land is the dice total that makes it yield. Six and eight come up most often, two and twelve the least.', ring: 'island' },
-    { text: 'Here you play Red, against two computer players. Every hand lies face up on the left.', ring: [{ target: 'redPanel', for: 2.4 }, { target: 'panels', at: 2.6 }] },
+    { text: 'Here you play Maren, in red, against two computer players. Every hand lies face up on the left.', ring: [{ target: 'redPanel', for: 2.4 }, { target: 'panels', at: 2.6 }] },
   ] },
   { id: 'setup', clip: { capture: 'main', from: from('scene setup') }, lines: [
     { text: 'First, everyone places a hamlet on a corner, with a path on one of its sides. Then again, in reverse order.', ring: 'island' },
