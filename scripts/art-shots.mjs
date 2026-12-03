@@ -76,7 +76,9 @@ function findNode(tree, suffix) {
       const r = await call(session, 'loadMedia', { platform: 'wasmcart', path: join(ROOT, 'build', 'cart-wgpu', 'carts', e.cart), preferredSize: { width: w, height: h },
         ...(e.seeded ? { deterministicSeed: e.seeded } : {}), ...(process.env.CW_GPU_POWER ? { gpuPower: process.env.CW_GPU_POWER } : {}), ...(e.gl ? { wgpu: false } : {}) });
       loaded = true;
-      if (e.env && Object.keys(e.env).length) await command(session, envReq(e.env));
+      // always an env request at the start: a switch the game reads before the first request (BK_COVER, every frame) could
+      // not be set later in the run (the engine's late-env check, src/core/env.c)
+      await command(session, envReq({ ART_SHOTS: '1', ...(e.env || {}) }));
       if (e.steps && e.steps.length) await sequence(session, e.steps, e.stop);
       if (e.frames) await call(session, 'frame', { op: 'step', frames: e.frames });
       if (e.tree) writeFileSync(join(outDir, `${e.name}.tree.json`), JSON.stringify(await command(session, 'tree')));
@@ -92,7 +94,7 @@ function findNode(tree, suffix) {
           const c = s.cover, add = (d) => p.map((v, k) => +(v + (d ? d[k] : 0)).toFixed(3));
           await command(session, envReq({ BK_COVER: [...add(c.eye), ...add(c.at), c.fov || 30, c.range || 1, c.blur ?? 10].join(',') }));
         }
-        await call(session, 'frame', { op: 'step', frames: s.frames || 20 });
+        if (s.frames !== 0) await call(session, 'frame', { op: 'step', frames: s.frames || 20 }); // 0: the frame the steps ended on (a button still held)
         const p = join(outDir, `${e.name}${s.name ? '-' + s.name : ''}.png`);
         mkdirSync(dirname(p), { recursive: true });
         await call(session, 'frame', { op: 'screenshot', path: p });

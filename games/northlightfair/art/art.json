@@ -5,9 +5,17 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "Three computer traders in the last season: goods on the row, the sky board waiting for northern lights, each trader's stones and ledger with what the row is worth to them" },
-    { "path": "shot-2.jpg", "label": "A person's sale: the lot panel lists the row's goods, the ghost of the stone being bid waits at the bid spot, and the stone's own panel says what it adds up to" },
-    { "path": "shot-3.jpg", "label": "A season scored: amber, banners, fields and rain, and crafts for each trader, and the points now" },
-    { "path": "shot-4.jpg", "label": "The fair is over: the winner, every trader's points and stone totals" }
+    {
+      "path": "shot-1.jpg",
+      "label": "A person's bid: its seal stone named in words with what it may bid, the row's worth to the bidder above"
+    },
+    {
+      "path": "shot-2.jpg",
+      "label": "Mid-fair up close: four goods on the row and a field on the sky board, each trader's stones and goods along the front"
+    },
+    {
+      "path": "shot-3.jpg",
+      "label": "The first season: light on the sky board and the traders' numbered stones, the row waiting for goods"
+    }
   ]
 }

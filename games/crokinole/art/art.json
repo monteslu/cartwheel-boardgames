@@ -5,9 +5,17 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "Two seats mid-round: the dashed aim line ends on a ringed opposing disc beside the hole while the power meter fills" },
-    { "path": "shot-2.jpg", "label": "Four seats as two teams: maple and ebony discs across the rings, the ring showing where the charge would stop" },
-    { "path": "shot-3.jpg", "label": "A round counted: each side's discs and twenties, and the difference the leading side scores" },
-    { "path": "shot-4.jpg", "label": "Three seats, each its own colour of disc, late in a round" }
+    {
+      "path": "shot-1.jpg",
+      "label": "A person's shot: the aim line from the disc across the rings, the power meter filling as the charge is held"
+    },
+    {
+      "path": "shot-2.jpg",
+      "label": "A computer lining up a shot on the open board"
+    },
+    {
+      "path": "shot-3.jpg",
+      "label": "A computer's shot at an opposing disc by the pegs, the power meter half full"
+    }
   ]
 }

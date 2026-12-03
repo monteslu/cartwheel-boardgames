@@ -5,9 +5,21 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "Your turn: the ring over the river and a ghost kin show where they would go, the line below says what the river gives" },
-    { "path": "shot-2.jpg", "label": "Kin roll at the hunting grounds while the cards wait on the ledge and every village keeps its goods on a hide mat" },
-    { "path": "shot-3.jpg", "label": "Four villages mid season: kin out hunting, huts on the building yards, cards collected in front of each mat" },
-    { "path": "shot-4.jpg", "label": "Round nine: dice roll at the quarry, the haul worked out in the banner, cards stacked beside each village" }
+    {
+      "path": "shot-1.jpg",
+      "label": "A person's turn: the cursor on the river, its rule in words, and the line that says what sending kin there gives"
+    },
+    {
+      "path": "shot-2.jpg",
+      "label": "Round seven: a roll at the hunting grounds worked out over the board as the round's feast begins"
+    },
+    {
+      "path": "shot-3.jpg",
+      "label": "Four villages late in a game: kin, food, fields and tools on each hide mat, cards collected in front"
+    },
+    {
+      "path": "shot-4.jpg",
+      "label": "The board mid season: forest, clay bank, quarry, river, hearth, garden and tool bench with their rules"
+    }
   ]
 }

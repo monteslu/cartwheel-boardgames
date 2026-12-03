@@ -64,7 +64,7 @@ and open one in any wasmcart player.
 
 ### Crokinole
 
-![Four players in two teams mid-round: maple and ebony discs spread across the rings of a round maple board, a CPU lining up a shot at an ebony disc by the pegs](docs/screenshots/crokinole.jpg)
+![A person's shot: the aim line from the disc across the rings, the power meter filling as the charge is held](docs/screenshots/crokinole.jpg)
 Flick your discs from the edge of your quarter of the board toward the hole in the middle. If the other side has a
 disc on the board you must hit one, or yours comes off. A disc in the hole scores 20 at once; when all discs are
 played, discs score 15, 10 or 5 by ring and the higher side scores the difference, to 100.
@@ -75,7 +75,7 @@ played, discs score 15, 10 or 5 by ring and the higher side scores the differenc
 
 ### First Hearth
 
-![Four villages mid season: a roll at the hunting grounds worked out in the banner, huts on the building yards, and each village's goods on its hide mat with its cards in front](docs/screenshots/firsthearth.jpg)
+![A person's turn: the cursor on the river, its rule in words, and the line that says what sending kin there gives](docs/screenshots/firsthearth.jpg)
 Each round, take turns sending your kin to hunt, to gather wood, clay, stone or gold, to grow the village, to make
 tools, or to claim a lore card or a building. Every kin at a gathering place rolls a die and the pips decide the
 haul; then every kin must eat. When the cards run out or a building pile is empty, the most points wins.
@@ -97,7 +97,7 @@ points. The game ends after the round in which someone completes a mosaic row.
 
 ### Facet
 
-![Three computer guilds mid-game: the tray of cut stones with a count beside each stack, the market of commission cards beside their decks, the patrons along the far edge and each guild's mat](docs/screenshots/facet.jpg)
+![A person's turn: a commission card chosen and lifted, the Set aside plaque lit and what it does in words](docs/screenshots/facet.jpg)
 
 Take three stones of different colours from the tray, or two of one colour from a stack of four or more, and
 spend them on commission cards; every card you own is a bonus stone that pays part of each later one. Set a card
@@ -111,7 +111,7 @@ and back steps out of a pick one stone at a time.
 
 ### Smokestack
 
-![Smokestack, round four with four players: coloured track between towns and cities on the large valley, a train hauling a good to its city, the job cards beside the board](docs/screenshots/smokestack.jpg)
+![Four railways hauling goods: track across the large valley between cities and towns](docs/screenshots/smokestack.jpg)
 Bid for first place, take a job card, then lay track tiles to link towns and cities across hills, forests and a
 river. Haul goods over finished links to the city of their colour: every link a good uses pays its owner a point,
 and your own links pay you as points or as income. After the last round each finished link adds two points, every $4
@@ -136,7 +136,7 @@ score.
 
 ### Rose Window
 
-![Rose Window, round nine: four stained-glass windows on oak frames nearly full of glass dice, the round track holding the dice left over from each round above the goal and tool cards, and a player plate under each window with its colour and favour](docs/screenshots/rosewindow.jpg)
+![Round seven: four windows filling with glass dice, the goals and tools to buy above them](docs/screenshots/rosewindow.jpg)
 Each round coloured glass dice are rolled into a pool and everyone takes two, setting them into their own window
 of twenty panes: colours and numbers marked on a pane must match, and dice side by side never share a colour or a
 number. Tools paid with favour bend the rules. After ten rounds the shared goal cards, your own colour and your
@@ -164,7 +164,7 @@ plant that burns either, and pale green for wind and sun, which need no fuel.
 
 ### Mandible
 
-![Mandible: a large interlocked group of ivory and walnut carved insect pieces, gold rings marking where the chosen piece can go](docs/screenshots/mandible.jpg)
+![Mid-game up close: the group of carved ivory and walnut insects, gold rings marking where the chosen piece can reach](docs/screenshots/mandible.jpg)
 No board: carved hexagonal pieces are placed and moved on an open table, always touching as one group. Surround
 the other side's Empress on all six sides to win. Each insect moves its own way: the Empress one step, the Ram
 one step and over the top of others, the Locust in a straight jump, the Weaver exactly three steps, the Runner as
@@ -191,7 +191,7 @@ win together; eight outbreaks, an empty cube supply or an empty deck lose it.
 
 ### Tramontane
 
-![Tramontane mid-game: Crimson and Cobalt ships on a teal five by five chart, two wind cards beside each fleet and a waiting wind further out, a see-through ghost showing where the chosen ship will sail](docs/screenshots/tramontane.jpg)
+![The fleets close in: Crimson's flagship and boats among Cobalt's, lit dots showing where the chosen wind can sail](docs/screenshots/tramontane.jpg)
 Two fleets face each other across a five by five chart, with five wind cards between them. On your turn you pick one
 of your two winds and sail a ship along one of its arrows, onto open water or onto an enemy ship to sink it; the wind
 you used then goes to the other fleet. Sink the other lead boat (the tall three-master with the gold flag), or sail your own lead boat into the other fleet's
@@ -214,7 +214,7 @@ that cannot step and build is out. Optional gifts give each seat one rule to ben
 
 ### Larchmere
 
-![Larchmere in its fourth season: four lakeside estates of hex tiles (red keeps, ochre workshops, blue barges, green flocks, grey quarries, violet scrolls) around the six numbered stalls, the season track with its shrinking bonuses and the market](docs/screenshots/larchmere.jpg)
+![A lake filled on a computer player's estate: the +12 for the region shown over its hex tiles, beside the stalls of the market](docs/screenshots/larchmere.jpg)
 Each turn you roll two dice and use each one: take a hex tile from the stall with that number, build a stored tile
 on a space of its colour that shows that number, sell crates of that number, or hire farmhands, who turn a die up or
 down. Tiles act when built, and filling a whole region scores its size plus a bonus that shrinks each season. After
@@ -226,7 +226,7 @@ five seasons the most points wins.
 
 ### Northlight Fair
 
-![Three traders in the last season at a lantern-lit table on a wool cloth with a woven border: a field, a hall, pots and a field on the row, the empty sky board waiting for northern lights, the bag on the left and the bell in its oak frame on the right, and each trader's seal stones and ledger of goods on a mat along the near edge](docs/screenshots/northlightfair.jpg)
+![Mid-fair up close: four goods on the row and a field on the sky board, each trader's stones and goods along the front](docs/screenshots/northlightfair.jpg)
 A winter fair over three seasons. On your turn draw a good from the bag onto the row, or ring the bell to sell the
 whole row: everyone bids once in the open with a numbered seal stone, and the best bid takes the row and swaps its
 stone for the one in the middle. Amber, banners, fields and rain, sets of crafts and landmarks score; hazards cost the
@@ -238,7 +238,7 @@ winner, and the fourth northern light ends the season. Most points after three s
 
 ### Sevenfold Vale
 
-![Sevenfold Vale in the middle of a four-player game: a river valley of seven coloured lands, cottages, markets and a keep in each player's colour on reshaped hexes, the path board on the right and the player panels with their power bowls above](docs/screenshots/sevenfoldvale.jpg)
+![Building on new land: the Build plaque and its cost in words over the vale of hexes](docs/screenshots/sevenfoldvale.jpg)
 Choose a folk with a home land, then reshape the hexes beside your buildings into that land and build on them:
 cottages grow into markets, shrines, a sanctum and your keep. Building beside a rival offers them power, which flows
 from bowl to bowl; send sages up four paths, join four buildings into a town, and score what each round's tile

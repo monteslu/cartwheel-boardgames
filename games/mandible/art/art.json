@@ -5,9 +5,21 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "The opening: ivory and walnut pieces meeting on the open table, each side's reserve stacked at its edge" },
-    { "path": "shot-2.jpg", "label": "Mid-game: the group grows as both sides place and move their carved insects" },
-    { "path": "shot-3.jpg", "label": "A crowded table on the walnut and felt: gold rings mark every space the piece being moved can reach" },
-    { "path": "shot-4.jpg", "label": "Later in a game: the group curls round as each side works toward the other Empress" }
+    {
+      "path": "shot-1.jpg",
+      "label": "A person's turn: the Empress's see-through ghost on the open table and where it goes in words"
+    },
+    {
+      "path": "shot-2.jpg",
+      "label": "A person's turn: a Ram chosen from the tray, how it moves and where it may be placed in words"
+    },
+    {
+      "path": "shot-3.jpg",
+      "label": "Mid-game up close: the group of carved ivory and walnut insects, gold rings marking where the chosen piece can reach"
+    },
+    {
+      "path": "shot-4.jpg",
+      "label": "Each side's reserve stacked at its edge, the first pieces on the table"
+    }
   ]
 }
