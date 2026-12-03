@@ -7,6 +7,11 @@ on:
 
 # A v* tag builds every release game's dual GL + WebGPU cart (games.txt, the games not marked dev) as releases ship them, checks each carries the
 # tag's version, and attaches them to the tag's GitHub release with the version's CHANGELOG.md section as notes.
+# only the newest tag builds: a new v* tag cancels the release run before it
+concurrency:
+  group: release
+  cancel-in-progress: true
+
 jobs:
   release:
     name: Release
