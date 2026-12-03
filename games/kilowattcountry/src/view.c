@@ -23,8 +23,8 @@
 #define STORE_SHOW 12 /* fuel pieces shown per company per fuel */
 #define FLYERS 16
 
-static const uint32_t SEAT_HEX[KC_MAX_P] = { 0xe09a2eu, 0x3f78d8u, 0xd85a78u, 0x3fae7au };
-static const uint32_t SEAT_RGBA[KC_MAX_P] = { 0xf4b04cffu, 0x6a9cf0ffu, 0xf07c98ffu, 0x5cd29affu };
+static const uint32_t SEAT_HEX[KC_MAX_P] = { 0xf08a1cu, 0x2b6fe8u, 0xe8487au, 0x2fb350u };
+static const uint32_t SEAT_RGBA[KC_MAX_P] = { 0xf8a840ffu, 0x5a94f4ffu, 0xf47098ffu, 0x4cd07affu };
 /* a plant's card colour by kind, and each fuel's piece colour */
 /* wood: warm brown cubes with a grain (its texture), oil: glossy black barrels with light steel hoops and rims (they must
  * read on the dark market, cards and maps), garbage: yellow bins, uranium: rods with a cyan glow (not green: green and
