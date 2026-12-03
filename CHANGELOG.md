@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.2
+
+- **Brighter tables:** Mandible, First Hearth, Facet, Smokestack and Crokinole are lit like a bright room, with
+  stronger colours and a lighter background.
+
 ## 0.8.1
 
 - **Facet:** the guilds have real names, the results line is clean, and the move line keeps off Guild 2's name bar.
