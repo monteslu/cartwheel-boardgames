@@ -156,9 +156,8 @@ static const bk_title TITLE = { .test_env = FEVERLINE_AUTOPILOT ? NULL : "FEVERL
 static void init(void *user) {
   (void)user;
   cw_shell_desc d = { 0 };
-  static const char *const NAMES[FV_MAX_R] = { "Player 1", "Player 2", "Player 3", "Player 4" };
   cw_color cols[FV_MAX_R] = { cw_hex(0xe9e2d0ff), cw_hex(0xe8c04aff), cw_hex(0xf07ab0ff), cw_hex(0x8fb0d8ff) };
-  bk_lobby_desc(&d, FV_MAX_R, NAMES, cols);
+  bk_lobby_desc(&d, FV_MAX_R, FV_SEAT_NAMES, cols);
   d.title = "Fever Line";
   d.subtitle = "four fevers, one team, every card face up";
   d.start = start;

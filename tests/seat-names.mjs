@@ -1,8 +1,11 @@
 // Seat names read as people's names: in Tideholm, Facet, Ochre Row and Lampline every seat has a name of its own (as
 // Rose Window's Rosa or Ashlar's Khemra), the same for a person and a computer, and a computer's level is a word shown
 // beside the name on its panel, never part of the name: no "CPU 1 (Normal)", "Guild 1 (Normal) wins", "Amber (CPU
-// Normal)", "Player 1" or a bare colour ("Red", "Blue", "Green", "Gold") as a seat's name, on the HUD, the banners and
-// the results card.
+// Normal)", "CPU Normal", "Player 1" or a bare colour ("Red", "Blue", "Green", "Gold") as a seat's name, on the HUD, the
+// banners and the results card. Mandible and Tramontane (two sides, each named by its colour: Ivory and Ebony, Crimson
+// and Cobalt) are checked the same way, through the results banner. Hoardwake, Sunpeak Trail, Cupola, Crokinole, Fever
+// Line, Cinder Run, Bolt Haulers, Kilowatt Country and First Hearth are checked mid-game only (the seats' panels, no
+// results card: their own gates end the match).
 //
 //   node tests/seat-names.mjs [game ...] [--gpu gl|webgpu] [--out out/seat-names] [--carts DIR --expect-fail]
 //
@@ -30,9 +33,21 @@ const GAMES = {
   facet: { env: { FACET_SEED: '2', FACET_ONE_MATCH: '1' }, mid: 1500, over: 'facet.over', end: / wins|shared win/, names: ['Odile', 'Pieter', 'Sabine'], max: 15000 },
   ochrerow: { env: { OCHREROW_SEED: '2', OCHREROW_FAST: '1', OCHREROW_ONE_MATCH: '1' }, mid: 1500, over: 'or.over', end: / wins/, names: ['Amber', 'Indigo', 'Verdant'], max: 15000 },
   lampline: { env: { LAMPLINE_SEED: '4', LAMPLINE_FAST: '1' }, mid: 1500, over: 'lampline.over', end: /wins with/, names: ['Hedda', 'Lars', 'Signe'], max: 20000 },
+  mandible: { env: { MANDIBLE_SEED: '2026' }, mid: 1500, over: 'game.result', end: /^(Ivory|Ebony) wins|^A draw/, names: ['Ivory', 'Ebony'], max: 12000 },
+  tramontane: { env: { TRAMONTANE_SEED: '2026' }, mid: 600, over: 'game.result', end: /wins:|A draw/, names: ['Crimson', 'Cobalt'], max: 12000 },
+  // mid-game only (over: null): the panels at two looks 600 frames apart
+  hoardwake: { env: { HOARDWAKE_SEED: '2', HOARDWAKE_FAST: '1' }, mid: 1200, over: null, names: ['Wren', 'Corvin'] },
+  sunpeaktrail: { env: { SUNPEAKTRAIL_SEED: '2', SUNPEAKTRAIL_FAST: '1' }, mid: 1200, over: null, names: ['Mara', 'Tobin'] },
+  cupola: { env: { CUPOLA_SEED: '2' }, mid: 900, over: null, names: ['Coral', 'Ink'] },
+  crokinole: { env: { CRK_SEED: '2' }, mid: 900, over: null, names: ['Elsie', 'Jonah'] },
+  feverline: { env: { FEVERLINE_SEED: '2', FEVERLINE_FAST: '1' }, mid: 1200, over: null, names: [] },
+  cinderrun: { env: { CINDERRUN_SEED: '2', CINDERRUN_FAST: '1' }, mid: 1200, over: null, names: ['Ember', 'Tide'] },
+  bolthaulers: { env: { BOLTHAULERS_SEED: '2', BOLTHAULERS_FAST: '1' }, mid: 1200, over: null, names: ['Kite', 'Heron'] },
+  kilowattcountry: { env: { KILOWATTCOUNTRY_SEED: '2', KILOWATTCOUNTRY_FAST: '1' }, mid: 1200, over: null, names: ['Amber', 'Cobalt'] },
+  firsthearth: { env: { FIRSTHEARTH_SEED: '2', FIRSTHEARTH_FAST: '1' }, mid: 1200, over: null, names: ['Ochre', 'River'] },
 };
 // a seat named the old way: a numbered seat, a level in brackets or after "CPU", or a bare colour leading a seat's words
-const OLD = [/\bCPU \d/, /\bGuild \d/, /\bPlayer \d/, /\((CPU )?(Easy|Normal|Hard)\)/, /\(CPU /, /^(Red|Blue|Green|Gold)(\b|:|'s)/];
+const OLD = [/\bCPU \d/, /\bCPU (Easy|Normal|Hard)\b/, /\bGuild \d/, /\bPlayer \d/, /\((CPU )?(Easy|Normal|Hard)\)/, /\(CPU /, /\(You\)/, /^(Red|Blue|Green|Gold)($|:|'s|\s+(wins|\())/];
 const games = argv.filter((a, i) => !a.startsWith('--') && !VALUED.has(argv[i - 1]));
 for (const g of games) if (!GAMES[g]) { console.error(`FAIL no entry for ${g}`); process.exit(1); }
 
@@ -72,6 +87,18 @@ for (const game of games.length ? games : Object.keys(GAMES)) {
     await h.step(G.mid - h.frame);
     await h.shot(join(OUT, `${GPU}-${game}-mid.png`));
     look(decodeField(await h.read('bk.contrast')), `frame ${h.frame}`);
+    if (G.over === null) { /* mid-game only: one more look 600 frames on */
+      await h.step(600);
+      await h.shot(join(OUT, `${GPU}-${game}-mid2.png`));
+      look(decodeField(await h.read('bk.contrast')), `frame ${h.frame}`);
+      const missing = G.names.filter((n) => !seen.has(n));
+      if (missing.length) bad.push(`never shown: ${missing.join(', ')}`);
+      if (!seen.size && !G.names.length) { /* a game named by roles: the panels' words must still be there */
+        const a = decodeField(await h.read('bk.contrast'));
+        if (!(a?.texts || []).length) bad.push('no text audited');
+      }
+      throw Object.assign(new Error(''), { done: true });
+    }
     /* the banners on the way: a look every 600 frames (one step each, its audit read in the same call) until the end */
     let end = false;
     for (let f = h.frame; f < G.max && !end;) {
@@ -98,13 +125,13 @@ for (const game of games.length ? games : Object.keys(GAMES)) {
     if (!end) bad.push(`no results card by frame ${h.frame}`);
     if (missing.length) bad.push(`never shown: ${missing.join(', ')}`);
   } catch (e) {
-    bad.push(e.message);
+    if (!e.done) bad.push(e.message);
   }
   if (h) await h.close();
   writeFileSync(join(OUT, `${GPU}-${game}.json`), JSON.stringify({ game, bad, seen: [...seen] }, null, 1));
   const uniq = [...new Set(bad.map((b) => b.replace(/^frame \d+: /, '')))];
   if (bad.length) { failed++; console.log(`FAIL ${game} [${GPU}]: ${uniq.slice(0, 6).join('; ')}${uniq.length > 6 ? ` (${uniq.length} in all)` : ''}`); }
-  else console.log(`ok   ${game} [${GPU}]: every seat named (${[...seen].join(', ')}), mid-game and on the results card, no level in a name`);
+  else console.log(`ok   ${game} [${GPU}]: every seat named (${[...seen].join(', ') || 'by role'}), ${G.over === null ? 'mid-game' : 'mid-game and on the results card'}, no level in a name`);
 }
 if (EXPECT_FAIL) {
   const n = games.length || Object.keys(GAMES).length;

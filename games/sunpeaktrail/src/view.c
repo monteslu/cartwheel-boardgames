@@ -374,13 +374,14 @@ const char *view_who_name(const tg_game *g, int p, char *buf, size_t cap) {
   return buf;
 }
 const char *view_who_tag(const tg_game *g, int p, char *buf, size_t cap) {
-  if (tg_cpu(g, p)) snprintf(buf, cap, "CPU %s", tg_level_name(g->level[p]));
-  else if (g->seats == 1) snprintf(buf, cap, "you");
-  else snprintf(buf, cap, "Player %d", g->ctl[p] + 1);
+  if (tg_cpu(g, p)) snprintf(buf, cap, "%s", tg_level_name(g->level[p]));
+  else snprintf(buf, cap, "%s", g->seats == 1 ? "you" : "");
   return buf;
 }
+const char *view_who_kind(const tg_game *g, int p) { return tg_cpu(g, p) ? " (computer)" : g->seats == 1 ? " (you)" : ""; }
 /* a small pill with dark words, after a name */
 static float tag_pill_k(const char *t, float x, float y, float k) { /* k: the size it is drawn at */
+  if (!t[0]) return 0;
   float w = text_w(t, 16 * k) + 14 * k;
   cw_r2d_round_rect((cw_rect){ x, y, w, 22 * k }, 11 * k, 6, cw_hex(0xe8dcc0ff));
   text(t, x + 7 * k, y + 1 * k, 16 * k, cw_hex(0x2a2010ff), CW_ALIGN_LEFT);
@@ -1147,7 +1148,7 @@ static void hud_setup(const tg_game *g) {
     char lab[48];
     bool chosen = false;
     if (t->value == PL_ROUTE) snprintf(lab, sizeof lab, "%s", sp_map_get(t->extra)->name), chosen = t->extra == g->setup_route;
-    else if (t->value == PL_RIVALS) snprintf(lab, sizeof lab, "%d CPU rival%s", t->extra, t->extra > 1 ? "s" : ""), chosen = t->extra == g->setup_rivals;
+    else if (t->value == PL_RIVALS) snprintf(lab, sizeof lab, "%d computer rival%s", t->extra, t->extra > 1 ? "s" : ""), chosen = t->extra == g->setup_rivals;
     else if (t->value == PL_LEVEL) snprintf(lab, sizeof lab, "%s", tg_level_name(t->extra)), chosen = t->extra == g->setup_level;
     else snprintf(lab, sizeof lab, "Begin");
     cw_vec2 at = tg_unstage(g, t->at);
@@ -1294,8 +1295,7 @@ void view_hud(const tg_game *g, float dt) {
       for (int p = 0; p < g->players; p++) {
         float ry = py + 112 + 34 * (float)p;
         cw_r2d_circle(cw_v2(px + 60, ry + 12), 11, 20, with_a(bk_seat_color(p), a));
-        char tg[24];
-        snprintf(line, sizeof line, "%s (%s): %s, %d barrier%s", view_who_name(g, p, nm, sizeof nm), view_who_tag(g, p, tg, sizeof tg), s->done[p] ? "at the terrace" : "on the way", s->blocks_won[p], s->blocks_won[p] == 1 ? "" : "s");
+        snprintf(line, sizeof line, "%s%s: %s, %d barrier%s", view_who_name(g, p, nm, sizeof nm), view_who_kind(g, p), s->done[p] ? "at the terrace" : "on the way", s->blocks_won[p], s->blocks_won[p] == 1 ? "" : "s");
         text(line, px + 84, ry, 20, cw_rgba(0.95f, 0.92f, 0.85f, a), CW_ALIGN_LEFT);
       }
       cw_prompt_text(font(), "{choose} back to the title", -1, cw_v2(640, py + ph - 40), 20, cw_rgba(1, 1, 1, a), CW_ALIGN_CENTER);

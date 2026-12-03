@@ -17,7 +17,8 @@ int view_moving(void);
 
 /* for the tooltips (tips.c) */
 const char *view_who_name(const tg_game *g, int p, char *buf, size_t cap); /* an explorer's name */
-const char *view_who_tag(const tg_game *g, int p, char *buf, size_t cap);  /* who plays it: a CPU level, you, a player */
+const char *view_who_tag(const tg_game *g, int p, char *buf, size_t cap);  /* the word after the name: a computer's level, "you" (one person), or "" */
+const char *view_who_kind(const tg_game *g, int p);                         /* the same in words for a line: " (computer)", " (you)" or "" */
 const char *view_terrain_word(int kind);
 bool view_under_panel(cw_vec2 stage_point);  /* a stage point (1280 x 720 units) under a HUD panel */
 void view_target_words(const tg_game *g, const tg_target *t, char *line, size_t cap); /* what a confirm on t does */

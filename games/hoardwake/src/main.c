@@ -164,7 +164,8 @@ static const bk_title TITLE = { .test_env = HOARDWAKE_AUTOPILOT ? NULL : "HOARDW
 static void init(void *user) {
   (void)user;
   cw_shell_desc d = { 0 };
-  bk_lobby_desc(&d, HW_MAX_P, NULL, NULL);
+  static const char *const NAMES[HW_MAX_P] = { "Wren", "Corvin", "Isolde", "Moth" }; /* the burglars (view.c) */
+  bk_lobby_desc(&d, HW_MAX_P, NAMES, NULL);
   d.title = "Hoardwake";
   d.subtitle = "grab a treasure, keep quiet, get out";
   d.start = start;

@@ -757,12 +757,10 @@ static void text(const char *s, float x, float y, float size, cw_color c, cw_tex
   cw_r2d_text(cw_ui_font_sans(), s, ((cw_vec2){ x, y }), &st);
 }
 
-static const char *seat_label(int side) {
-  static char buf[2][40];
-  if (G.m.cpu[side] >= 0) snprintf(buf[side], sizeof buf[side], "%s  (CPU %s)", SIDE_NAME[side], cw_shell_cpu_level_label((cw_shell_cpu_level)G.m.cpu[side]));
-  else if (G.m.seats > 1) snprintf(buf[side], sizeof buf[side], "%s  (Player %d)", SIDE_NAME[side], side + 1);
-  else snprintf(buf[side], sizeof buf[side], "%s  (You)", SIDE_NAME[side]);
-  return buf[side];
+/* a fleet is named by its colour, a person's or a computer's alike; a computer's level is a smaller word beside the
+ * name, never part of it */
+static const char *seat_level(int side) {
+  return G.m.cpu[side] >= 0 ? cw_shell_cpu_level_label((cw_shell_cpu_level)G.m.cpu[side]) : "";
 }
 
 /* a little ship mark for the HUD: a hull and a sail */
@@ -791,7 +789,11 @@ static void draw_panel(int side, float x, float y, float w, float s) {
   const float *fc = art_fleet_color(side);
   cw_color fleet = rgba(fminf(1, fc[0] * 1.5f + 0.1f), fminf(1, fc[1] * 1.5f + 0.1f), fminf(1, fc[2] * 1.4f + 0.12f), 1);
   if (turn) cw_r2d_round_rect_lines((cw_rect){ x, y, w, h }, s * 0.5f, s * 0.12f, 8, rgba(0.95f, 0.80f, 0.45f, 0.95f));
-  text(seat_label(side), x + s * 0.7f, y + s * 0.45f, s * 1.0f, rgba(0.97f, 0.95f, 0.90f, 1), CW_ALIGN_LEFT);
+  text(SIDE_NAME[side], x + s * 0.7f, y + s * 0.45f, s * 1.0f, rgba(0.97f, 0.95f, 0.90f, 1), CW_ALIGN_LEFT);
+  if (*seat_level(side)) {
+    float nw = cw_font_measure(cw_ui_font_sans(), SIDE_NAME[side], &(cw_text_style){ .size = s * 1.0f }).width;
+    text(seat_level(side), x + s * 0.7f + nw + s * 0.5f, y + s * 0.57f, s * 0.8f, rgba(0.93f, 0.90f, 0.84f, 0.95f), CW_ALIGN_LEFT);
+  }
   /* the fleet: the lead boat first, then the four boats, faded when sunk */
   int afloat = tm_ships(st, side) - (tm_flag_at(st, side) >= 0 ? 1 : 0);
   ship_icon(x + s * 1.5f, y + s * 3.25f, s * 0.75f, fleet, true, tm_flag_at(st, side) >= 0);
@@ -911,7 +913,7 @@ static void draw_tips(bool on, float dt) {
   v.panel[0] = (cw_rect){ s, s, s * 13.5f, s * 4.4f };
   v.panel[1] = (cw_rect){ sz.x - s * 14.5f, s, s * 13.5f, s * 4.4f };
   v.unit = s;
-  v.seat_label[0] = seat_label(0), v.seat_label[1] = seat_label(1);
+  v.seat_label[0] = SIDE_NAME[0], v.seat_label[1] = SIDE_NAME[1];
   tm_tips_draw(&G.m, &v, dt);
 }
 

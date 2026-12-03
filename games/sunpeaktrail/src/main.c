@@ -164,7 +164,8 @@ static void init(void *user) {
   (void)user;
   sp_maps_build();
   cw_shell_desc d = { 0 };
-  bk_lobby_desc(&d, SP_MAX_P, NULL, NULL);
+  static const char *const NAMES[SP_MAX_P] = { "Mara", "Tobin", "Inez", "Kofi" }; /* the explorers (view.c) */
+  bk_lobby_desc(&d, SP_MAX_P, NAMES, NULL);
   d.title = "Sunpeak Trail";
   d.subtitle = "a deck-building race to the terrace under the sun";
   d.start = start;

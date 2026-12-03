@@ -117,13 +117,17 @@ static void panel(float x, float y, float w, float h, float a) {
 }
 static const char *const BURGLARS[HW_MAX_P] = { "Wren", "Corvin", "Isolde", "Moth" };
 static const char *who_name(int p) { return BURGLARS[p & 3]; }
+/* the small word after a burglar's name: a computer's level, "you" when one person plays, nothing for a person among
+ * several (each is known by the name) */
 static const char *who_tag(const hg_game *g, int p, char *buf, size_t cap) {
-  if (hg_cpu(g, p)) snprintf(buf, cap, "CPU %s", hg_level_name(g->level[p]));
-  else if (g->seats == 1) snprintf(buf, cap, "you");
-  else snprintf(buf, cap, "Player %d", g->ctl[p] + 1);
+  if (hg_cpu(g, p)) snprintf(buf, cap, "%s", hg_level_name(g->level[p]));
+  else snprintf(buf, cap, "%s", g->seats == 1 ? "you" : "");
   return buf;
 }
+/* who plays a burglar, in words for a line of text: " (computer)", " (you)" or nothing */
+static const char *who_kind(const hg_game *g, int p) { return hg_cpu(g, p) ? " (computer)" : g->seats == 1 ? " (you)" : ""; }
 static float tag_pill_k(const char *t, float x, float y, float k) { /* k: the size it is drawn at */
+  if (!t[0]) return 0;
   float w = text_w(t, 15 * k) + 12 * k;
   cw_r2d_round_rect((cw_rect){ x, y, w, 21 * k }, 10 * k, 6, cw_hex(0xe8dcc0ff));
   text(t, x + 6 * k, y + 1 * k, 15 * k, cw_hex(0x2a2010ff), CW_ALIGN_LEFT);
@@ -1318,7 +1322,7 @@ static void hud_setup(const hg_game *g) {
     const hg_target *t = &g->target[i];
     char lab[48];
     bool chosen = false;
-    if (t->value == PL_RIVALS) snprintf(lab, sizeof lab, "%d CPU rival%s", t->extra, t->extra > 1 ? "s" : ""), chosen = t->extra == g->setup_rivals;
+    if (t->value == PL_RIVALS) snprintf(lab, sizeof lab, "%d computer rival%s", t->extra, t->extra > 1 ? "s" : ""), chosen = t->extra == g->setup_rivals;
     else if (t->value == PL_LEVEL) snprintf(lab, sizeof lab, "%s", hg_level_name(t->extra)), chosen = t->extra == g->setup_level;
     else snprintf(lab, sizeof lab, "Begin");
     cw_vec2 at = hg_unstage(g, t->at);
@@ -1411,9 +1415,8 @@ void view_hud(const hg_game *g, float dt) {
       for (int p = 0; p < g->players; p++) {
         float ry = py + 62 + 34 * (float)p;
         cw_r2d_circle(cw_v2(px + 34, ry + 12), 10, 20, with_a(bk_seat_color(p), a));
-        char tg[24];
         const char *st = s->status[p] == ST_ESCAPED ? "escaped" : s->ko_deep[p] ? "lost in the depths" : "rescued";
-        snprintf(line, sizeof line, "%s (%s): %d points, %s", who_name(p), who_tag(g, p, tg, sizeof tg), hw_score(s, p), st);
+        snprintf(line, sizeof line, "%s%s: %d points, %s", who_name(p), who_kind(g, p), hw_score(s, p), st);
         text(line, px + 54, ry, 19, cw_rgba(0.95f, 0.92f, 0.85f, a), CW_ALIGN_LEFT);
       }
       cw_prompt_text(font(), "{choose} back to the title", -1, cw_v2(642, py + ph - 34), 19, cw_rgba(1, 1, 1, a), CW_ALIGN_CENTER);

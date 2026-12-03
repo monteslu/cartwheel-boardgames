@@ -29,8 +29,8 @@ int cg_cursor(const cg_game *g) {
 
 const char *cg_seat_label(const cg_game *g, int seat) {
   static char buf[CU_MAX_SEATS][32];
-  if (g->level[seat] >= 0) snprintf(buf[seat], sizeof buf[seat], "CPU %s", g->level[seat] == 0 ? "Easy" : g->level[seat] == 1 ? "Normal" : "Hard");
-  else snprintf(buf[seat], sizeof buf[seat], "Player %d", seat + 1);
+  if (g->level[seat] >= 0) snprintf(buf[seat], sizeof buf[seat], "%s", g->level[seat] == 0 ? "Easy" : g->level[seat] == 1 ? "Normal" : "Hard");
+  else buf[seat][0] = 0;
   return buf[seat];
 }
 

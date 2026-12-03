@@ -1596,8 +1596,10 @@ void view_hud(const kg_game *g, float dt) {
     cw_r2d_circle(cw_v2(x + 17 * u, y + 19 * u), 7 * u, 16, rgba(SEAT_RGBA[i]));
     char line[96];
     bool cpu = kg_seat_cpu(g, i);
-    snprintf(line, sizeof line, "%s%s%s", kg_seat_name(i), cpu ? "  CPU " : "", cpu ? cw_shell_cpu_level_label((cw_shell_cpu_level)g->cpu_level[i]) : "");
-    text(line, x + 30 * u, y + 7 * u, 19 * u, rgba(SEAT_RGBA[i]), CW_ALIGN_LEFT);
+    /* the name, then a computer's level as a smaller word beside it */
+    text(kg_seat_name(i), x + 30 * u, y + 7 * u, 19 * u, rgba(SEAT_RGBA[i]), CW_ALIGN_LEFT);
+    if (cpu)
+      text(cw_shell_cpu_level_label((cw_shell_cpu_level)g->cpu_level[i]), x + 30 * u + cw_font_measure(font(), kg_seat_name(i), &(cw_text_style){ .size = 19 * u }).width + 8 * u, y + 9 * u, 15 * u, rgba(SEAT_RGBA[i]), CW_ALIGN_LEFT);
     snprintf(line, sizeof line, "$%d", bk_counter_value(&V.money[i]));
     text(line, x + w - 12 * u, y + 4 * u, 27 * u, rgba(0xffe9b0ff), CW_ALIGN_RIGHT);
     const kc_player *p = &s->p[i];

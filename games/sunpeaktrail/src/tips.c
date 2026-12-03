@@ -265,10 +265,10 @@ static void say_plate(int target, bk_tip_text *t) {
 static void say_explorer(int p, bk_tip_text *t) {
   const sp_state *s = &T.g->shown;
   if (p >= s->players) { t->absent = true; return; }
-  char nm[32], tag[24];
+  char nm[32];
   t->kind = "explorer";
   t->accent = bk_seat_color(p);
-  bk_tip_title(t, "%s (%s)%s", view_who_name(T.g, p, nm, sizeof nm), view_who_tag(T.g, p, tag, sizeof tag), p == s->cur && !T.g->over ? ", to move" : "");
+  bk_tip_title(t, "%s%s%s", view_who_name(T.g, p, nm, sizeof nm), view_who_kind(T.g, p), p == s->cur && !T.g->over ? ", to move" : "");
   if (s->done[p]) bk_tip_line(t, "At the sun terrace");
   else bk_tip_line(t, "%d hexes to go to the terrace", sp_goal_distance(s, p));
   bk_tip_line(t, "%d barrier%s kept (strength %d in all): the tie-break at the terrace", s->blocks_won[p], s->blocks_won[p] == 1 ? "" : "s", s->block_value[p]);

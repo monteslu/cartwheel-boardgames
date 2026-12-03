@@ -88,6 +88,8 @@ static const char *const LEN_CHOICES[] = { "100 points", "50 points", "One round
 static const int LEN_TARGET[] = { 100, 50, 1 };
 static const char *const SPIN_CHOICES[] = { "Off", "On" };
 static const char *const SIDE_NAME[3] = { "Maple", "Ebony", "Cherry" };
+/* each seat's shooter, a person's or a computer's alike (the lobby shows the same names) */
+static const char *const SEAT_NAME[4] = { "Elsie", "Jonah", "Mirela", "Teodor" };
 
 /* ── the match ───────────────────────────────────────────────────────── */
 
@@ -234,6 +236,7 @@ static void init(void *u) {
                       .pause_items = { "How to play" }, .pause_item = pause_item, .settings_items = rows,
                       .settings_item_count = 2, .sound = shell_sound, .screen_changed = shell_screen, .draw_background = draw_background,
                       .accent = (cw_color){ 0.98f, 0.78f, 0.42f, 1 } };
+  for (int s = 0; s < 4; s++) d.seat_names[s] = SEAT_NAME[s];
   bk_title_desc(&d, &TITLE);
   cw_shell_init(&d);
   cw_input_pointer_channel(true); /* taps and clicks go into the recording, its replay and the input hash */
@@ -478,11 +481,15 @@ static void panel(float x, float y, float w, float h, float u, float a) {
   cw_r2d_round_rect_lines(cw_rect_make(x, y, w, h), 14 * u, 2 * u, 8, rgba(0.85f, 0.65f, 0.4f, 0.35f * a));
 }
 
+/* each seat's shooter, a person's or a computer's alike (the lobby shows the same names); a computer's level is a
+ * smaller word beside the name, never part of it */
 static const char *seat_label(int seat, char *buf, size_t n) {
-  const game *g = &G.g;
-  if (g->seat_kind[seat] == SEAT_CPU) snprintf(buf, n, "CPU %s", cw_shell_cpu_level_label((cw_shell_cpu_level)g->seat_level[seat]));
-  else snprintf(buf, n, "Player %d", seat + 1);
+  snprintf(buf, n, "%s", SEAT_NAME[seat & 3]);
   return buf;
+}
+static const char *seat_level(int seat) {
+  const game *g = &G.g;
+  return g->seat_kind[seat] == SEAT_CPU ? cw_shell_cpu_level_label((cw_shell_cpu_level)g->seat_level[seat]) : "";
 }
 
 static void draw_disc_chip(float x, float y, float r, int side) {
@@ -511,15 +518,25 @@ static void hud_scores(cw_vec2 cs, float u) {
     if (turn) cw_r2d_round_rect(cw_rect_make(x + 6 * u, ry - 4 * u, w - 12 * u, row - 4 * u), 10 * u, 6, rgba(1, 0.85f, 0.6f, 0.10f));
     draw_disc_chip(x + 34 * u, ry + 26 * u, 16 * u, k);
     /* the seats of the side */
-    char names[64] = "", one[24];
-    for (int seat = 0; seat < g->players; seat++)
-      if (crk_side_of(s, seat) == k) {
-        if (names[0]) strncat(names, " + ", sizeof names - strlen(names) - 1);
-        strncat(names, seat_label(seat, one, sizeof one), sizeof names - strlen(names) - 1);
-      }
     snprintf(b, sizeof b, "%s", SIDE_NAME[k]);
     text(b, x + 60 * u, ry + 2 * u, 28 * u, side_ui(k, 1), CW_ALIGN_LEFT);
-    text(names, x + 60 * u, ry + 34 * u, 22 * u, rgba(1, 1, 1, 0.72f), CW_ALIGN_LEFT);
+    /* the seats of the side: each name, a computer's level a smaller word after it */
+    float nx = x + 60 * u;
+    bool first = true;
+    for (int seat = 0; seat < g->players; seat++)
+      if (crk_side_of(s, seat) == k) {
+        char one[24];
+        if (!first) text("+", nx, ry + 34 * u, 22 * u, rgba(1, 1, 1, 0.72f), CW_ALIGN_LEFT), nx += measure("+ ", 22 * u).width;
+        first = false;
+        seat_label(seat, one, sizeof one);
+        text(one, nx, ry + 34 * u, 22 * u, rgba(1, 1, 1, 0.72f), CW_ALIGN_LEFT);
+        nx += measure(one, 22 * u).width + 6 * u;
+        if (*seat_level(seat)) {
+          text(seat_level(seat), nx, ry + 37 * u, 17 * u, rgba(1, 1, 1, 0.72f), CW_ALIGN_LEFT);
+          nx += measure(seat_level(seat), 17 * u).width + 6 * u;
+        }
+        nx += 4 * u;
+      }
     if (!card) cw_r2d_round_rect(cw_rect_make(x + w - 122 * u, ry + 50 * u, 108 * u, 30 * u), 6 * u, 4, rgba(0.06f, 0.04f, 0.03f, 0.9f));
     snprintf(b, sizeof b, "%d", s->score[k]);
     text(b, x + w - 18 * u, ry, 44 * u, rgba(1, 1, 1, 0.95f), CW_ALIGN_RIGHT);
@@ -817,6 +834,7 @@ static bool tip_describe(int thing, bk_tip_text *t, void *user) {
       if (crk_side_of(s, seat) == k) {
         if (names[0]) strncat(names, " and ", sizeof names - strlen(names) - 1);
         strncat(names, seat_label(seat, one, sizeof one), sizeof names - strlen(names) - 1);
+        if (*seat_level(seat)) strncat(names, " (computer)", sizeof names - strlen(names) - 1);
       }
     bk_tip_line(t, "Played by %s", names);
     bk_tip_line(t, "Counts %d this round so far (board and twenties)", pts[k]);

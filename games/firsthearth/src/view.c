@@ -1060,8 +1060,9 @@ void view_hud(const tg_game *g, float dt) {
     cw_shell_cpu_level lv;
     bool cpu = tg_seat_cpu(g, i);
     lv = cpu ? (cw_shell_cpu_level)g->cpu_level[i] : CW_SHELL_CPU_EASY;
-    snprintf(line, sizeof line, "%s%s%s", tg_seat_name(i), cpu ? "  CPU " : "", cpu ? cw_shell_cpu_level_label(lv) : "");
-    text(line, x + 32 * u, y + 8 * u, 20 * u, rgba(SEAT_RGBA[i]), CW_ALIGN_LEFT);
+    /* the name, then a computer's level as a smaller word beside it */
+    text(tg_seat_name(i), x + 32 * u, y + 8 * u, 20 * u, rgba(SEAT_RGBA[i]), CW_ALIGN_LEFT);
+    if (cpu) text(cw_shell_cpu_level_label(lv), x + 32 * u + cw_font_measure(font(), tg_seat_name(i), &(cw_text_style){ .size = 20 * u }).width + 8 * u, y + 10 * u, 16 * u, rgba(SEAT_RGBA[i]), CW_ALIGN_LEFT);
     snprintf(line, sizeof line, "%d", bk_counter_value(&V.score[i]));
     text(line, x + w - 12 * u, y + 6 * u, 26 * u, rgba(0xffe9b0ff), CW_ALIGN_RIGHT);
     const tr_player *p = &s->p[i];

@@ -1200,7 +1200,7 @@ static void seat_hud(int s, float ts) {
   char line[64];
   const bk_seat *seat = &V.g.seat[s];
   snprintf(line, sizeof line, "%s", SEAT_NAMES[s]);
-  const char *level = seat->kind == BK_SEAT_CPU ? (seat->level == 0 ? "CPU Easy" : seat->level == 1 ? "CPU Normal" : "CPU Hard") : seat->kind == BK_SEAT_HOT ? "Shared pad" : "";
+  const char *level = seat->kind == BK_SEAT_CPU ? cw_shell_cpu_level_label((cw_shell_cpu_level)seat->level) : seat->kind == BK_SEAT_HOT ? "Shared pad" : "";
   float w = ts * (V.players >= 4 ? 11.8f : 13.4f);
   cw_rect r = beside ? side : cw_rect_make(top.x - w * 0.5f, top.y, w, ts * 2.5f);
   TV.panel[s] = r;

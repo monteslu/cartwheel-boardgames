@@ -355,12 +355,10 @@ static float text_w(cw_font f, const char *s, float size) {
   return cw_font_measure(f, s, &st).width;
 }
 
-static const char *seat_label(int t) {
-  static char buf[4][48];
+/* a computer's level, the smaller word after a team's name ("" for a person) */
+static const char *seat_level(int t) {
   const bk_seat *st = &M.g.seat[t];
-  snprintf(buf[t], sizeof buf[t], "%s%s", SEAT_NAMES[t],
-           st->kind == BK_SEAT_CPU ? (st->level == 0 ? "  CPU Easy" : st->level == 1 ? "  CPU Normal" : "  CPU Hard") : "");
-  return buf[t];
+  return st->kind == BK_SEAT_CPU ? cw_shell_cpu_level_label((cw_shell_cpu_level)st->level) : "";
 }
 
 /* a car in profile, facing right, w wide at (x, y) the top-left (h = w / 2 tall), shaped as its model: the Dart a low
@@ -432,7 +430,9 @@ static void crew_panels(cw_vec2 sz, float u0, int turn) {
     if (on) cw_r2d_round_rect_lines(cw_rect_make(x, y0, pw, h), u * 0.6f, u * 0.16f, 8, c);
     cw_r2d_circle(cw_v2(x + u * 1.0f, y0 + u * 1.25f), u * 0.45f, 20, c);
     /* the panel is see-through over the lit table: the seat's ink is taken against the lighter ground it shows */
-    text_l(f, seat_label(t), x + u * 1.8f, y0 + u * 0.55f, u * 1.2f, bk_seat_ink(t, cw_rgba(0.24f, 0.18f, 0.14f, 1)));
+    text_l(f, SEAT_NAMES[t], x + u * 1.8f, y0 + u * 0.55f, u * 1.2f, bk_seat_ink(t, cw_rgba(0.24f, 0.18f, 0.14f, 1)));
+    if (*seat_level(t))
+      text_l(f, seat_level(t), x + u * 1.8f + text_w(f, SEAT_NAMES[t], u * 1.2f) + u * 0.5f, y0 + u * 0.7f, u * 0.95f, bk_seat_ink(t, cw_rgba(0.24f, 0.18f, 0.14f, 1)));
     char pts[16];
     snprintf(pts, sizeof pts, "%d", bk_counter_value(&M.shown[t]));
     cw_text_style big = { .size = u * 2.4f, .color = cw_rgba(1, 0.86f, 0.45f, 1) };

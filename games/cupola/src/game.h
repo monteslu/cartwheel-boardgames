@@ -85,7 +85,7 @@ int cg_setup_seat(const cg_game *g);
 int cg_move_type(const cu_state *before, bk_move m);
 /* names */
 const char *cg_side_name(int side);
-const char *cg_seat_label(const cg_game *g, int seat); /* "Player 2" or "CPU Hard" */
+const char *cg_seat_label(const cg_game *g, int seat); /* a computer's level ("Hard"), "" for a person */
 /* a test position for the seat to move (debug command `setup`): false for an unknown name */
 bool cg_setup_position(cg_game *g, const char *name);
 

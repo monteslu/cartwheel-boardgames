@@ -784,15 +784,10 @@ static void text(const char *s, float x, float y, float size, cw_color c, cw_tex
   cw_r2d_text(cw_ui_font_sans(), s, ((cw_vec2){ x, y }), &st);
 }
 
-static const char *seat_label(int side) {
-  static char buf[2][40];
-  if (G.m.cpu[side] >= 0)
-    snprintf(buf[side], sizeof buf[side], "%s  (CPU %s)", SIDE_NAME[side], cw_shell_cpu_level_label((cw_shell_cpu_level)G.m.cpu[side]));
-  else if (G.m.seats > 1)
-    snprintf(buf[side], sizeof buf[side], "%s  (Player %d)", SIDE_NAME[side], side + 1);
-  else
-    snprintf(buf[side], sizeof buf[side], "%s  (You)", SIDE_NAME[side]);
-  return buf[side];
+/* a side is named by its colour, a person's or a computer's alike; a computer's level is a smaller word beside the
+ * name, never part of it */
+static const char *seat_level(int side) {
+  return G.m.cpu[side] >= 0 ? cw_shell_cpu_level_label((cw_shell_cpu_level)G.m.cpu[side]) : "";
 }
 
 /* the six hexes around an Empress, filled as she is surrounded: the score of this game */
@@ -825,7 +820,11 @@ static void draw_panel(int side, float x, float y, float w, float s) {
   cw_r2d_round_rect((cw_rect){ x, y, w, s * 5.4f }, s * 0.5f, 8, rgba(0.05f, 0.04f, 0.035f, turn ? 0.78f : 0.55f));
   if (turn) cw_r2d_round_rect_lines((cw_rect){ x, y, w, s * 5.4f }, s * 0.5f, s * 0.12f, 8, rgba(0.95f, 0.80f, 0.45f, 0.9f));
   cw_color ink = side == 0 ? rgba(0.95f, 0.92f, 0.84f, 1) : rgba(0.80f, 0.70f, 0.62f, 1);
-  text(seat_label(side), x + s * 0.7f, y + s * 0.5f, s * 1.0f, ink, CW_ALIGN_LEFT);
+  text(SIDE_NAME[side], x + s * 0.7f, y + s * 0.5f, s * 1.0f, ink, CW_ALIGN_LEFT);
+  if (*seat_level(side)) {
+    float nw = cw_font_measure(cw_ui_font_sans(), SIDE_NAME[side], &(cw_text_style){ .size = s * 1.0f }).width;
+    text(seat_level(side), x + s * 0.7f + nw + s * 0.5f, y + s * 0.62f, s * 0.8f, rgba(ink.r, ink.g, ink.b, 0.85f), CW_ALIGN_LEFT);
+  }
   draw_pressure(side, x + w - s * 2.0f, y + s * 2.9f, s * 0.55f);
   /* the hand: how many of each kind are left */
   for (int k = 0; k < SW_KINDS; k++) {
