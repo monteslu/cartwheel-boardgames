@@ -72,7 +72,7 @@ static float seat_cover(void) {
   return sz.x > 0 && sz.y > 0 ? sum / (sz.x * sz.y) : 0;
 }
 
-const uint32_t AS_SEAT_RGB[AS_MAX_P] = { 0xd8322a, 0x2f6ae8, 0x27a84a, 0xf0aa18 };
+const uint32_t AS_SEAT_RGB[AS_MAX_P] = { 0xe33b2e, 0x2b6fe8, 0x2fb350, 0xf5c21b };
 const char *const AS_SEAT_NAMES[AS_MAX_P] = { "Crimson", "Cobalt", "Moss", "Amber" };
 uint32_t as_city_rgb(int p) {
   const as_state *s = AV.g && AV.g->match ? as_game_state(AV.g) : NULL;

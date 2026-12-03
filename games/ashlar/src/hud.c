@@ -384,7 +384,7 @@ cw_vec2 as_hud_panel_point(int seat) {
 }
 
 static void draw_panels(void) {
-  as_text_ground(0x231b15, AS_SEAT_RGB, AS_MAX_P);
+  as_text_ground(0x2c261f, AS_SEAT_RGB, AS_MAX_P);
   const as_state *s = as_game_state(AV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
   int turn = bk_match_over(AV.g->match) ? -1 : bk_match_turn(AV.g->match);
@@ -465,7 +465,7 @@ static void draw_panels(void) {
 
 /* ── the age bar: the age, the pick, which way the hands pass, the order of this round's picks ─────────── */
 static void draw_age_bar(void) {
-  as_text_ground(0x231b15, AS_SEAT_RGB, AS_MAX_P);
+  as_text_ground(0x2c261f, AS_SEAT_RGB, AS_MAX_P);
   const as_state *s = as_game_state(AV.g);
   if (s->age < 1) return;
   cw_vec2 sz = cw_r2d_canvas_size();
@@ -518,7 +518,7 @@ static const char *prompt_for(const as_state *s) {
 }
 
 static void draw_foot(void) {
-  as_text_ground(0x1c1611, AS_SEAT_RGB, AS_MAX_P);
+  as_text_ground(0x2c261f, AS_SEAT_RGB, AS_MAX_P);
   const as_state *s = as_game_state(AV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
   cw_font f = cw_ui_font_sans();
@@ -577,7 +577,7 @@ static void draw_foot(void) {
 
 /* ── the battles after an age ───────────────────────────────────────── */
 static void draw_battles(void) {
-  as_text_ground(0x1d1610, AS_SEAT_RGB, AS_MAX_P);
+  as_text_ground(0x2c261f, AS_SEAT_RGB, AS_MAX_P);
   if (AV.banner_t <= 0) return;
   const as_state *s = as_game_state(AV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
@@ -640,7 +640,7 @@ static void draw_help(cw_vec2 sz, bool prompt) {
 
 /* ── results ─────────────────────────────────────────────────────────── */
 static void draw_results(void) {
-  as_text_ground(0x1a140f, AS_SEAT_RGB, AS_MAX_P);
+  as_text_ground(0x2c261f, AS_SEAT_RGB, AS_MAX_P);
   const as_state *s = as_game_state(AV.g);
   if (AV.banner_t > 0) return;
   cw_vec2 sz = cw_r2d_canvas_size();

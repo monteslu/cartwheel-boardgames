@@ -23,7 +23,7 @@
 th_view_state TV;
 
 /* told apart under the three common colour blindnesses (smallest CIELAB difference 27 between any two, simulated) */
-const uint32_t TH_SEAT_RGB[TH_MAX_PLAYERS] = { 0xc43a2c, 0x3a74d0, 0x74c97a, 0xeab53a };
+const uint32_t TH_SEAT_RGB[TH_MAX_PLAYERS] = { 0xe33b2e, 0x2b6fe8, 0x2fb350, 0xf5c21b };
 const uint32_t TH_RES_RGB[TH_RES] = { 0x3f7a3c, 0xb8633a, 0x2f8f86, 0xe9e4d6, 0x4a4d57 };
 /* land colours by terrain (sea, pinewood, clay pits, kelp shallows, salt flats, basalt cliffs, dunes, off the board) */
 static const uint32_t LAND_RGB[8] = { 0x2b6f8f, 0x55803f, 0xbd7448, 0x3e9e8e, 0xf6f1e4, 0x575b66, 0xdcc08a, 0x2b6f8f };
