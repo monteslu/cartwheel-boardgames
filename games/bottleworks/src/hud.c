@@ -545,7 +545,7 @@ static void draw_foot(const char *const *names) {
   if (BV.event[0] && BV.event_age < 7 && BV.event_seat >= 0) {
     float es = fit_size(BV.event, sz.y * 0.025f, min_size, sz.x * 0.2f);
     if (measure(es, BV.event) <= sz.x * 0.2f) text(sz.x * 0.985f, sz.y * 0.9f, es, rgb(BW_SEAT_RGB[BV.event_seat], 1), BV.event, 2, sz.y * 0.002f);
-    else wrap(sz.x * 0.775f, sz.y * 0.88f, sz.x * 0.21f, min_size, rgb(BW_SEAT_RGB[BV.event_seat], 1), BV.event);
+    else wrap(sz.x * 0.775f, sz.y * 0.88f, sz.x * 0.21f, min_size, bk_readable(rgb(BW_SEAT_RGB[BV.event_seat], 1), cw_hex(0x232d2dff)), BV.event);
   }
 }
 
