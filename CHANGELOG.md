@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.30
+
+- **New covers, icons and screenshots** for Ashlar, Lantern Harbor and Tideholm; Kitamae's icon is its red porter.
+
 ## 0.8.29
 
 - **More contrast:** Tramontane and Crokinole are brighter and more colourful, and their pieces stand out more from
