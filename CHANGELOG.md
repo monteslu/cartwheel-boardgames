@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.19
+
+- **Brighter tables:** Kitamae is lit like a bright room, with stronger colours and a lighter background.
+
 ## 0.8.18
 
 - **Brighter tables:** Bottleworks is lit like a bright room, with stronger colours and a lighter background.
