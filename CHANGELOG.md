@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.8
+
+- **New covers, icons and screenshots** for Ochre Row, Smalti and Cupola: covers are close, staged scenes of each
+  game's own pieces, and screenshots come in close enough to read on a phone.
+
 ## 0.8.7
 
 - **Ashlar and Atlas March:** tooltips keep off the other players' panels.
