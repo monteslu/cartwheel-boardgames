@@ -4,10 +4,10 @@
 
 [node name="Env" parent="." type="WorldEnvironment"]
 background = color(0.7, 0.574, 0.448, 1)
-ambient_energy = 1.1
+ambient_energy = 0.5
 sky_color = color(0.70, 0.78, 0.92, 1)
 ground_color = color(0.28, 0.18, 0.10, 1)
-hemi_energy = 1.5
+hemi_energy = 0.83
 
 [node name="Post" parent="." type="PostProcess"]
 tonemap = NEUTRAL
@@ -15,12 +15,12 @@ ssao = true
 ssao_radius = 0.35
 ssao_intensity = 1.2
 vignette = true
-vignette_intensity = 0.14
-exposure = 1.3
+vignette_intensity = 0.55
+exposure = 1.43
 
 [node name="Sun" parent="." type="DirectionalLight3D"]
 rotation = vec3(-0.95, 0.65, 0)
-energy = 5.04
+energy = 9.58
 color = color(1, 0.93, 0.82, 1)
 shadow = true
 
