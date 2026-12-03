@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.24
+
+- **Rose Window:** the dice are clearly see-through again under the brighter light.
+
 ## 0.8.23
 
 - **Brighter tables:** Ashlar, Lantern Harbor and Tideholm are lit like a bright room, with stronger colours, more
