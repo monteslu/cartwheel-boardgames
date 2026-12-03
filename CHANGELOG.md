@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.25
+
+- **Vinewright:** the results card's play again / title line is plain words with the pad's buttons, no dark smear.
+- **Hoardwake:** tooltips keep off the prompt bar, the dragon's panel, the pools and the other players' panels.
+
 ## 0.8.24
 
 - **Rose Window:** the dice are clearly see-through again under the brighter light.
