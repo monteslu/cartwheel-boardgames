@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.22
+
+- **Brighter tables:** Atlas March is lit like a bright room, with stronger colours, more contrast and a lighter
+  background.
+
 ## 0.8.21
 
 - **Brighter tables:** Kilowatt Country is lit like a bright room, with stronger colours, more contrast and a lighter
