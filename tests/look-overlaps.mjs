@@ -12,6 +12,8 @@
 //   ashlar-tips, atlasmarch-tips, hoardwake-tips  the tooltip swept over every thing in turn (BK_TIP_SWEEP), and in
 //                     Hoardwake the pointer resting on the Gate Hall: the box the kit drew (bk.tip_box) hides no other
 //                     seat's panel words, nor Hoardwake's prompt bar or the dragon's panel
+//   cupola-tips       a person's turn, the tooltip swept over every thing: the computer's panel and the line under the
+//                     panels saying what happens now stay clear (the Gate Hall fix's pattern)
 //   atlasmarch-dice   the self-playing cart: the words under the dice ("attack -1, defence -2") show only while that
 //                     attack is being fought, and never say "-0"
 // CONTROLS that must fail: lanternharbor-badges with LANTERNHARBOR_TEST_POPUP_ON_BOARD=1 (the badges drawn on the
@@ -192,6 +194,15 @@ const SCENARIOS = {
       const a = await sampled('hoardwake', { ...env, BK_TIP_SWEEP: '1' }, range(300, 700, 4), [], tag, tipJudge(zones, 'the prompt bar or a panel'));
       const b = await sampled('hoardwake', { ...env, BK_TIP_POINTER: '0.318,0.68' }, [420], [420], `${tag}-gatehall`, tipJudge(zones, 'the prompt bar or a panel'));
       return { bad: [...a.bad, ...b.bad.map((x) => `Gate Hall, ${x}`)], seen: a.seen + b.seen, frames: a.frames + b.frames };
+    },
+  },
+  'cupola-tips': {
+    switchControl: { BK_TIP_TEST_NO_AVOID: '1' },
+    async run(tag, extra = {}) {
+      /* a person's turn against a computer, the box swept over every space, builder, label and panel: the computer's
+       * panel (right) and the line under the panels saying what happens now stay clear */
+      const zones = [[0, 0.01, 0.5, 0.155], [0.5, 0.01, 1, 0.155], [0.2, 0.16, 0.8, 0.225]];
+      return sampled('cupola', { CUPOLA_SEATS: 'p,c1', CUPOLA_SEED: '3', CUPOLA_HELP: '0', CUPOLA_GIFTS: '0', BK_TIP_SWEEP: '1', ...extra }, range(300, 700, 4), [400], tag, tipJudge(zones, 'a seat panel or the line under them'));
     },
   },
   'atlasmarch-dice': {
