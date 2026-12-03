@@ -566,7 +566,7 @@ static cw_node make_vine(cw_node parent, int kind) {
   for (int c = 0; c < 2; c++) {
     if (!(c ? vi->white : vi->red)) continue;
     cw_node b = mesh_node(v, "Bunch", V.bunch_geo, V.bunch[c], true, false);
-    cw_node3d_set_position(b, v3(c == 0 ? -0.25f : (nb ? 0.25f : -0.2f), 0.55f, 0.15f));
+    cw_node3d_set_position(b, v3(c == 0 ? -0.25f : (nb ? 0.25f : -0.2f), 0.55f, 0.24f)); /* in front of the leaves */
     cw_node st = mesh_node(b, "Stem", V.stem_geo, V.cane, false, false); /* the stalk up to the arm, scaled with the bunch */
     cw_node3d_set_position(st, v3(0, 0.17f, 0));
     nb++;
@@ -574,10 +574,10 @@ static cw_node make_vine(cw_node parent, int kind) {
   return v;
 }
 
-/* a bunch of grapes: 28 small berries in a cone that narrows downward (wide shoulders under the stem, a point at the
+/* a bunch of grapes: 28 small smooth berries in a cone that narrows downward (wide shoulders under the stem, a point at the
  * foot), one mesh so a vine draws it in one call; about the size the single ball it replaces had (0.16 across) */
 static t3_geometry *bunch_geometry(void) {
-  enum { BERRIES = 28, LAT = 5, LON = 7 };
+  enum { BERRIES = 28, LAT = 10, LON = 14 }; /* enough segments that a berry reads round up close */
   const int nv = BERRIES * (LAT + 1) * (LON + 1), ni = BERRIES * LAT * LON * 6;
   float *p = calloc((size_t)nv * 3, sizeof(float)), *n = calloc((size_t)nv * 3, sizeof(float));
   uint16_t *ix = calloc((size_t)ni, sizeof(uint16_t));
@@ -789,13 +789,13 @@ void view_init(cw_tree *t) {
   V.coin_mat = physical(0xd6a640, 0.32f, 1.0f);
   V.trunk_geo = t3_cylinder_geometry_new(0.06f, 0.09f, 0.7f, 7, 1, false);
   V.arm_geo = t3_cylinder_geometry_new(0.04f, 0.04f, 0.9f, 6, 1, false);
-  V.leaf_geo = t3_icosahedron_geometry_new(0.26f, 0);
+  V.leaf_geo = t3_icosahedron_geometry_new(0.21f, 0); /* leaves a little smaller, so the bunches show in front of them */
   V.bunch_geo = bunch_geometry();
   V.stem_geo = t3_cylinder_geometry_new(0.012f, 0.016f, 0.12f, 5, 1, false);
   V.cane = physical(0x5a3a24, 0.85f, 0);
   V.leaf = physical(0x5f9a3a, 0.8f, 0);
-  V.bunch[0] = physical(0x4a1a3e, 0.35f, 0); /* red grapes: deep purple */
-  V.bunch[1] = physical(0xa8b84a, 0.35f, 0); /* white grapes: yellow green */
+  V.bunch[0] = physical(0x4a1a3e, 0.15f, 0); /* red grapes: deep purple; low roughness for the waxy skin that catches a highlight */
+  V.bunch[1] = physical(0xa8b84a, 0.15f, 0); /* white grapes: yellow green, the same waxy skin */
   V.ghost_mat = t3_mesh_standard_material_new(0xfff0c0);
   V.ghost_mat->transparent = true;
   V.ghost_mat->opacity = 0.55f;
@@ -1263,7 +1263,7 @@ static void season_look(void) {
   static const float SUN[4][4] = { { 1.0f, 0.95f, 0.86f, 2.3f }, { 1.0f, 0.93f, 0.76f, 2.6f }, { 1.0f, 0.74f, 0.48f, 2.1f }, { 0.78f, 0.86f, 1.0f, 1.7f } };
   static const float LEAF[4][3] = { { 0.55f, 0.8f, 0.35f }, { 0.3f, 0.56f, 0.2f }, { 0.85f, 0.55f, 0.15f }, { 0.42f, 0.24f, 0.12f } };
   static const float SOIL[4][3] = { { 0.85f, 0.8f, 0.75f }, { 0.95f, 0.88f, 0.78f }, { 0.9f, 0.78f, 0.66f }, { 0.95f, 0.98f, 1.05f } };
-  static const float RED[4][3] = { { 0.4f, 0.55f, 0.2f }, { 0.35f, 0.5f, 0.18f }, { 0.25f, 0.05f, 0.16f }, { 0.25f, 0.05f, 0.16f } };
+  static const float RED[4][3] = { { 0.4f, 0.55f, 0.2f }, { 0.56f, 0.17f, 0.44f }, { 0.52f, 0.13f, 0.4f }, { 0.52f, 0.13f, 0.4f } }; /* red grapes turn purple in summer */
   static const float WHITE[4][3] = { { 0.45f, 0.6f, 0.22f }, { 0.4f, 0.58f, 0.2f }, { 0.75f, 0.75f, 0.3f }, { 0.75f, 0.75f, 0.3f } };
   float c[4];
   for (int i = 0; i < 4; i++) c[i] = lerpf(SUN[a][i], SUN[b][i], t);

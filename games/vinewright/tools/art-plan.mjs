@@ -19,6 +19,8 @@ export default {
       { name: 'bunch-1', cover: near('Estate/VineSlot17/Vine/Bunch', [1.1, 1.3, 2.9], [-0.5, 0.95, 0.3], 30, 2.2, 5) },
       { name: 'bunch-2', cover: near('Estate5/VineSlot9/Vine/Bunch', [1.1, 1.3, 2.9], [-0.5, 0.95, 0.3], 30, 2.2, 5) },
       { name: 'bunch-3', cover: near('Estate5/VineSlot17/Vine/Bunch', [1.1, 1.3, 2.9], [-0.5, 0.95, 0.3], 30, 2.2, 5) },
+      { name: 'purple', cover: near('Estate5/VineSlot18/Vine/Bunch', [1.1, 1.3, 2.9], [-0.5, 0.95, 0.3], 30, 2.2, 5) },
+      { name: 'purple-b', cover: near('Estate5/VineSlot18/Vine/Bunch', [0.3, 1.15, 2.3], [-0.5, 0.95, 0.3], 30, 2.0, 5) },
       { name: 'wide', cover: near('Table/Estate/Soil', [7.0, 6.0, 14.0], [6.0, 0, 2.0], 34, 6, 10) },
       { name: 'icon', cover: near('Table/Estate/Soil', [1.0, 1.6, 3.2], [0, 0.8, -1.2], 30, 1.5, 6) }] },
     // a person's turn

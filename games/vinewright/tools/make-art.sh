@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Vinewright's launcher art (games/vinewright/art) and the README's screenshot. The frames come from the carts through romdev
 # in one run (tools/art-plan.mjs, scripts/art-shots.mjs, under the GPU lock): the cover, title, background and icon
-# are the table staged with the cover switch (BK_COVER: a close camera on bunches of grapes hanging under the vines), the screenshots
+# are the table staged with the cover switch (BK_COVER: a close camera on a purple bunch of grapes hanging under the vines), the screenshots
 # frames cut around what each shows. Composed with ImageMagick (scripts/art-staged.sh); the logo is the name in Cinzel (tools/fonts, SIL OFL; not in the cart).
 #   games/vinewright/tools/make-art.sh [--shots-only | --compose-only]     (build the carts first: scripts/build.sh vinewright vinewright_auto)
 set -euo pipefail
@@ -26,6 +26,6 @@ crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90
 crop person 2560x1440+640+0 shot-1.jpg   # a person's turn: a dawn row picked, what it gives in words
 crop play-2 2560x1440+640+720 shot-2.jpg   # summer: a worker sent to an action
 crop play-3 2560x1440+0+300 shot-3.jpg   # later: estates with vines, wine and orders
-COVER_CX=0.56 ICON_CX=0.6 ICON_CY=0.5 ICON_S=0.55 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-bunch-3.png" "$OUT/stage-bunch-1.png" "$OUT/stage-bunch-2.png"
+COVER_CX=0.58 ICON_CX=0.58 ICON_CY=0.56 ICON_S=0.42 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-bunch-3.png" "$OUT/stage-bunch-3.png" "$OUT/stage-bunch-2.png"
 convert "$ART/shot-3.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/vinewright.jpg"
 ls -la "$ART"
