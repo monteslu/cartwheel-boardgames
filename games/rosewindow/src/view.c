@@ -1460,7 +1460,7 @@ static void draw_results(const mg_game *g, cw_vec2 sz) {
     snprintf(line, sizeof line, "Round track: %d", s->track_sum);
     put_text(line, (cw_vec2){ r.x + 70 * u, y + 6 * u }, (cw_text_style){ .size = 22 * u, .color = soft });
   }
-  cw_prompt_text(cw_ui_font_sans(), "{choose} play again    {back} title", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 42 * u }, 21 * u, ink, CW_ALIGN_CENTER);
+  bk_prompt_plain(cw_ui_font_sans(), "{choose} play again    {back} title", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 42 * u }, 21 * u, ink, CW_ALIGN_CENTER);
 }
 
 /* the cards panel: every card on the table with its picture, name and full words, and each player's own colour and
