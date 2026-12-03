@@ -52,10 +52,18 @@ static float fit_size(const char *s, float size, float min, float w) {
 void bw_icon(int icon, cw_vec2 c, float s, cw_color col) {
   switch (icon) {
   case BW_ICON_BOTTLE:
-    cw_r2d_round_rect(cw_rect_make(c.x - s * 0.2f, c.y - s * 0.12f, s * 0.4f, s * 0.6f), s * 0.1f, 6, col);
-    cw_r2d_polygon((cw_vec2[]){ { c.x - s * 0.2f, c.y - s * 0.08f }, { c.x - s * 0.08f, c.y - s * 0.3f }, { c.x + s * 0.08f, c.y - s * 0.3f }, { c.x + s * 0.2f, c.y - s * 0.08f } }, 4, col);
-    cw_r2d_rect(cw_rect_make(c.x - s * 0.08f, c.y - s * 0.48f, s * 0.16f, s * 0.2f), col);
+  { /* the 3D bottle's outline: body, rounded shoulder, neck, lip and a crown cap wider than the neck */
+    cw_r2d_round_rect(cw_rect_make(c.x - s * 0.2f, c.y - s * 0.08f, s * 0.4f, s * 0.56f), s * 0.08f, 6, col);
+    cw_vec2 sh[10];
+    for (int i = 0; i < 5; i++) { /* the shoulder: a quarter ellipse each side, from the body in to the neck */
+      float a = 1.5708f * (float)i / 4.0f, dx = 0.07f + 0.13f * cosf(a), dy = -0.06f - 0.18f * sinf(a);
+      sh[i] = cw_v2(c.x - s * dx, c.y + s * dy), sh[9 - i] = cw_v2(c.x + s * dx, c.y + s * dy);
+    }
+    cw_r2d_polygon(sh, 10, col);
+    cw_r2d_rect(cw_rect_make(c.x - s * 0.07f, c.y - s * 0.4f, s * 0.14f, s * 0.18f), col);  /* the neck */
+    cw_r2d_rect(cw_rect_make(c.x - s * 0.105f, c.y - s * 0.49f, s * 0.21f, s * 0.1f), col); /* the cap */
     break;
+  }
   case BW_ICON_CRATE:
     cw_r2d_rect_lines(cw_rect_make(c.x - s * 0.4f, c.y - s * 0.4f, s * 0.8f, s * 0.8f), s * 0.11f, col);
     cw_r2d_line(cw_v2(c.x - s * 0.36f, c.y - s * 0.36f), cw_v2(c.x + s * 0.36f, c.y + s * 0.36f), s * 0.1f, col);

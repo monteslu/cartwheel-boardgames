@@ -99,14 +99,99 @@ static cw_node geo_node(cw_node parent, const char *name, bw_gb *b, t3_material 
 /* ── machine models (tile space: the card's face at y 0, its top edge toward -z; models stand on the far half) ── */
 static t3_material *VC; /* the vertex-coloured material every model shares */
 
+/* ── the bottle: green glass soda bottle turned on a lathe (base, body with its label, rounded shoulder, neck, rolled
+ * lip) under a crimped crown cap. Its glass is its own glossy material, so the sun draws a highlight down its side;
+ * the soda shows darker through the body, the empty neck and the lip lighter. ── */
+static t3_material *GLASS, *CAPS;
+#define CAP_RED 0xd8332a
+#define CAP_CREAM 0xe8e4d8
+static const float BOTTLE_R[] = { 0, 0.03f, 0.037f, 0.039f, 0.039f, 0.0392f, 0.0392f, 0.0392f, 0.0392f, 0.0392f, 0.0392f, 0.039f,
+                                  0.0386f, 0.035f, 0.029f, 0.022f, 0.0165f, 0.0145f, 0.0145f, 0.0138f, 0.0138f, 0.0148f, 0.015f, 0.0136f };
+static const float BOTTLE_Y[] = { 0, 0, 0.004f, 0.012f, 0.04f, 0.04f, 0.052f, 0.052f, 0.06f, 0.06f, 0.072f, 0.072f,
+                                  0.1f, 0.118f, 0.133f, 0.146f, 0.158f, 0.168f, 0.168f, 0.2f, 0.2f, 0.203f, 0.21f, 0.213f };
+#define GL_SODA 0x113d25  /* the body, soda behind the glass */
+#define GL_EMPTY 0x2a6a48 /* the neck above the soda */
+#define GL_RIM 0x6aa886   /* the lip, where the glass is seen edge on */
+#define LABEL 0xefe4c8
+static const uint32_t BOTTLE_C[] = { 0x0d2e1c, GL_SODA, GL_SODA, GL_SODA, GL_SODA, LABEL, LABEL, CAP_RED, CAP_RED, LABEL, LABEL, GL_SODA,
+                                     GL_SODA, 0x14432a, 0x184a2f, 0x1c5134, 0x205839, 0x225b3b, GL_EMPTY, GL_EMPTY, GL_RIM, GL_RIM, GL_RIM, GL_RIM };
+#define BOTTLE_N ((int)(sizeof BOTTLE_R / sizeof BOTTLE_R[0]))
+#define BOTTLE_CAP_Y 0.204f
+#define BOTTLE_H 0.218f /* to the top of the cap */
+
+/* a bottle standing at base, scaled s; only its profile from height `from` (bottle units) up: the part over a crate's top */
+static void bottle(bw_gb *glass, bw_gb *cap, t3_vec3 base, float s, float from, int seg, uint32_t cap_rgb) {
+  float r[BOTTLE_N], y[BOTTLE_N];
+  uint32_t c[BOTTLE_N];
+  int n = 0;
+  for (int i = 0; i < BOTTLE_N; i++)
+    if (BOTTLE_Y[i] >= from) r[n] = BOTTLE_R[i] * s, y[n] = BOTTLE_Y[i] * s, c[n++] = BOTTLE_C[i];
+  bw_gb_lathe(glass, base, r, y, c, n, seg);
+  bw_gb_crown(cap, v3(base.x, base.y + BOTTLE_CAP_Y * s, base.z), 0.0172f * s, 0.011f * s, seg >= 18 ? 21 : 14, cap_rgb);
+}
+/* what the glass reflects: a small studio cube of the bottling hall (a bright ceiling, two tall windows behind the
+ * player, pale walls, a dark floor). Only the glass and the caps carry it; the scene's own lights are unchanged. */
+static float smoothstepf(float a, float b, float x) {
+  float t = clampf((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+static float studio(float x, float y, float z) {
+  float l = sqrtf(x * x + y * y + z * z);
+  x /= l, y /= l, z /= l;
+  float v = 0.03f + 0.09f * smoothstepf(-0.98f, 0.3f, y);   /* a dim hall: dark floor, darker walls */
+  v += 0.7f * smoothstepf(0.6f, 0.9f, y);                   /* the ceiling's lamps */
+  float az = atan2f(x, z);                                  /* 0: toward the player */
+  v += 0.22f * smoothstepf(2.2f, 3.0f, fabsf(az));          /* the hall behind the bottle: a lighter rim at its edges */
+  /* the windows: tall soft-edged strips (they reach low, since the table camera looks down and the glass reflects
+   * the hall below its eye line) */
+  const float wc[3] = { 0.32f, -0.55f, 1.25f }, wh[3] = { 0.24f, 0.06f, 0.08f }, wk[3] = { 1.0f, 0.9f, 0.45f };
+  for (int w = 0; w < 3; w++) {
+    float d = fabsf(az - wc[w]);
+    v += wk[w] * (1 - smoothstepf(wh[w] * 0.55f, wh[w], d)) * smoothstepf(-0.97f, -0.9f, y) * (1 - smoothstepf(0.65f, 0.8f, y));
+  }
+  return clampf(v, 0, 1);
+}
+static t3_texture *glass_env(void) {
+  enum { S = 48 };
+  static uint8_t face[6][S * S * 4];
+  for (int f = 0; f < 6; f++)
+    for (int j = 0; j < S; j++)
+      for (int i = 0; i < S; i++) {
+        float sc = 2 * ((float)i + 0.5f) / S - 1, tc = 2 * ((float)j + 0.5f) / S - 1, x, y, z;
+        switch (f) { /* the GL cube faces px, nx, py, ny, pz, nz, row 0 at the top */
+        case 0: x = 1, y = -tc, z = -sc; break;
+        case 1: x = -1, y = -tc, z = sc; break;
+        case 2: x = sc, y = 1, z = tc; break;
+        case 3: x = sc, y = -1, z = -tc; break;
+        case 4: x = sc, y = -tc, z = 1; break;
+        default: x = -sc, y = -tc, z = -1; break;
+        }
+        float v = studio(x, y, z);
+        float e = v <= 0.0031308f ? v * 12.92f : 1.055f * powf(v, 1 / 2.4f) - 0.055f;
+        uint8_t *p = &face[f][(j * S + i) * 4];
+        p[0] = (uint8_t)(e * 255 * 0.97f + 0.5f), p[1] = (uint8_t)(e * 255 * 0.99f + 0.5f), p[2] = (uint8_t)(e * 255 + 0.5f), p[3] = 255;
+      }
+  const uint8_t *faces[6] = { face[0], face[1], face[2], face[3], face[4], face[5] };
+  t3_texture *t = t3_cube_texture_new(S, faces);
+  t->color_space = T3_SRGB_COLOR_SPACE;
+  return t;
+}
+
+static void bottle_nodes(cw_node parent, bw_gb *glass, bw_gb *cap) {
+  geo_node(parent, "Glass", glass, GLASS, true);
+  geo_node(parent, "Caps", cap, CAPS, true);
+}
+
 static void model_rack(cw_node parent, const bw_tile_def *d, uint32_t seed) {
   bw_gb *b = bw_gb_new();
   const uint32_t wood = 0xc58c4c, pallet = 0x8a6238;
   /* the pallet */
   for (int i = 0; i < 3; i++) bw_gb_box(b, v3(0, 0.025f, -0.42f + 0.21f * (float)i), v3(0.5f, 0.025f, 0.035f), 0, bw_shade(pallet, 0.85f));
   for (int i = 0; i < 5; i++) bw_gb_box(b, v3(-0.4f + 0.2f * (float)i, 0.06f, -0.21f), v3(0.07f, 0.012f, 0.25f), 0, pallet);
-  /* crates: a layer of up to four, then a second layer; each crate shows its bottle caps on top */
+  /* crates: a layer of up to four, then a second layer; each crate with none over it shows its bottles' shoulders,
+   * necks and caps over its top */
   int n = d->store > 8 ? 8 : d->store;
+  bw_gb *glass = bw_gb_new(), *cap = bw_gb_new();
   for (int i = 0; i < n; i++) {
     int layer = i / 4, k = i % 4;
     float x = -0.24f + 0.48f * (float)(k % 2), z = -0.33f + 0.24f * (float)(k / 2), y = 0.072f + 0.16f * (float)layer;
@@ -115,13 +200,16 @@ static void model_rack(cw_node parent, const bw_tile_def *d, uint32_t seed) {
     float yaw = 0.06f * (rnd(seed * 7u + (uint32_t)i) - 0.5f);
     bw_gb_box(b, v3(x, y + 0.075f, z), v3(0.22f, 0.075f, 0.11f), yaw, c);
     bw_gb_box(b, v3(x, y + 0.152f, z), v3(0.205f, 0.004f, 0.095f), yaw, bw_shade(c, 0.55f)); /* the crate's dark inside */
+    if (layer == 0 && k < n - 4) continue; /* under a crate of the second layer */
     for (int r = 0; r < 2; r++)
-      for (int q = 0; q < 4; q++) { /* bottle caps */
+      for (int q = 0; q < 4; q++) {
         float bx = x - 0.15f + 0.1f * (float)q, bz = z - 0.045f + 0.09f * (float)r;
-        bw_gb_cyl(b, v3(bx, y + 0.15f, bz), v3(bx, y + 0.175f, bz), 0.03f, 8, (q + r) % 3 ? 0xd8332a : 0xe8e4d8);
+        bottle(glass, cap, v3(bx, y + 0.152f - 0.105f * 0.85f, bz), 0.85f, 0.1f, 14, (q + r) % 3 ? CAP_RED : CAP_CREAM);
       }
   }
   geo_node(parent, "Rack", b, VC, true);
+  if (bw_gb_verts(glass)) bottle_nodes(parent, glass, cap);
+  else bw_gb_free(glass), bw_gb_free(cap);
 }
 
 static cw_node model_bottler(cw_node parent, const bw_tile_def *d) {
@@ -143,15 +231,17 @@ static cw_node model_bottler(cw_node parent, const bw_tile_def *d) {
   bw_gb_cyl(c, v3(0, 0, 0), v3(0, 0.05f, 0), 0.3f, 24, body);
   bw_gb_cyl(c, v3(0, 0.05f, 0), v3(0, 0.3f, 0), 0.03f, 8, steel);
   bw_gb_cyl(c, v3(0, 0.3f, 0), v3(0, 0.33f, 0), 0.22f, 20, steel);
+  geo_node(spin, "Turntable", c, VC, true);
   int n = 4 + 2 * d->bottle;
   if (n > 14) n = 14;
+  bw_gb *glass = bw_gb_new(), *cap = bw_gb_new();
   for (int i = 0; i < n; i++) {
     float a = 6.2832f * (float)i / (float)n, x = 0.24f * cosf(a), z = 0.24f * sinf(a);
-    bw_gb_cyl(c, v3(x, 0.05f, z), v3(x, 0.17f, z), 0.038f, 10, 0x7cc98a);
-    bw_gb_cyl(c, v3(x, 0.17f, z), v3(x, 0.23f, z), 0.016f, 8, 0x7cc98a);
-    bw_gb_cyl(c, v3(x, 0.23f, z), v3(x, 0.245f, z), 0.02f, 8, 0xd8332a);
+    bottle(glass, cap, v3(x, 0.05f, z), 1.0f, 0, 20, CAP_RED);
   }
-  geo_node(spin, "Bottles", c, VC, true);
+  cw_node bottles = cw_node_new("Node3D", "Bottles");
+  cw_node_add_child(spin, bottles);
+  bottle_nodes(bottles, glass, cap);
   return spin;
 }
 
@@ -174,8 +264,10 @@ static cw_node model_arm(cw_node parent, const bw_tile_def *d) {
   bw_gb_box(a, v3(gx, gy - 0.05f, 0), v3(0.04f, 0.05f, 0.05f), 0, dark);                   /* the gripper */
   bw_gb_box(a, v3(gx, gy - 0.13f, 0.035f), v3(0.015f, 0.04f, 0.012f), 0, dark);
   bw_gb_box(a, v3(gx, gy - 0.13f, -0.035f), v3(0.015f, 0.04f, 0.012f), 0, dark);
-  bw_gb_cyl(a, v3(gx, gy - 0.26f, 0), v3(gx, gy - 0.12f, 0), 0.03f, 10, 0x7cc98a);        /* a bottle in its grip */
   geo_node(spin, "ArmParts", a, VC, true);
+  bw_gb *glass = bw_gb_new(), *cap = bw_gb_new(); /* a bottle held by its neck */
+  bottle(glass, cap, v3(gx, gy - 0.285f, 0), 0.8f, 0, 18, CAP_RED);
+  bottle_nodes(spin, glass, cap);
   cw_node3d_set_rotation(spin, v3(0, 0.6f, 0));
   return spin;
 }
@@ -436,6 +528,15 @@ void bw_view_init(cw_tree *tree, cw_node world, cw_node cam, bw_game *g) {
   bk_cards_init(tree, paint, NULL);
   bw_sound_init();
   VC = bw_vc_material(0.6f);
+  GLASS = bw_vc_material(0.1f); /* polished glass: a tight highlight from the sun */
+  CAPS = bw_vc_material(0.32f); /* pressed tin, painted */
+  CAPS->metalness = 0.35f;
+  t3_texture *env = glass_env();
+  t3_material_set_texture(GLASS, T3_ENV_MAP, env);
+  t3_material_set_texture(CAPS, T3_ENV_MAP, env);
+  GLASS->env_map_intensity = 2.0f;
+  CAPS->env_map_intensity = 0.6f;
+  t3_release(env);
   build_table();
   for (int t = 0; t < BW_NTILE; t++) build_tile(t);
   for (int k = 0; k < BW_KINDS; k++) build_ghost(k);

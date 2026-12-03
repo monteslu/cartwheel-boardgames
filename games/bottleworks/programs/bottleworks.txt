@@ -43,3 +43,17 @@ standard+instbig+shadow+ds+l1001
 standard+instbig+ds+l1001
 standard+instbig+ds+l1001+xplain
 standard+instbig+shadow+ds+l1001+xplain
+# surveyed (tools/programs.mjs): 2 state(s) the runs drew
+standard+vcol+shadow+env+ds+l1001+xplain
+standard+vcol+shadow+env+ds+l1001
+# closure (tools/programs.mjs): 2 state(s), the surveyed materials in the environments surveyed for their class
+standard+vcol+env+ds+l1001
+standard+vcol+env+ds+l1001+xplain
+# added from the art run (a ghost machine's glass and caps: see-through, with the glass's reflection)
+standard+vcol+trans+shadow+env+ds+l1001
+standard+vcol+trans+shadow+env+ds+l1001+xplain
+# closure (tools/programs.mjs): 4 state(s), the surveyed materials in the environments surveyed for their class
+standard+map+trans+shadow+l1001+xplain
+standard+trans+shadow+l1001+xplain
+standard+vcol+trans+shadow+ds+l1001+xplain
+standard+vcol+trans+shadow+l1001+xplain

@@ -246,3 +246,50 @@ cw_node bw_mesh_node(cw_node parent, const char *name, t3_geometry *g, t3_materi
   t3_release(mesh);
   return node;
 }
+
+void bw_gb_lathe(bw_gb *b, t3_vec3 c, const float *r, const float *y, const uint32_t *rgb, int n, int seg) {
+  if (n < 2 || seg < 3) CW_FATAL("bw_gb_lathe: a profile needs 2 points and 3 segments");
+  grow(b, n * (seg + 1), (n - 1) * seg * 6);
+  uint32_t s0 = (uint32_t)b->nv;
+  for (int i = 0; i < n; i++) {
+    /* the profile's normal at a point: across its neighbours, skipping a neighbour at the same place (a hard colour
+     * edge is two points at one height) */
+    int a = i, e = i;
+    while (a > 0 && fabsf(r[a] - r[i]) + fabsf(y[a] - y[i]) < 1e-6f) a--;
+    while (e < n - 1 && fabsf(r[e] - r[i]) + fabsf(y[e] - y[i]) < 1e-6f) e++;
+    float dr = r[e] - r[a], dy = y[e] - y[a];
+    float l = sqrtf(dr * dr + dy * dy);
+    float nr = l > 1e-9f ? dy / l : 1, ny = l > 1e-9f ? -dr / l : 0;
+    t3_color col = bw_lin(rgb[i]);
+    for (int k = 0; k <= seg; k++) {
+      float t = 2 * (float)M_PI * (float)k / (float)seg, ct = cosf(t), st = sinf(t);
+      vert(b, (t3_vec3){ c.x + r[i] * ct, c.y + y[i], c.z + r[i] * st }, (t3_vec3){ nr * ct, ny, nr * st }, col);
+    }
+  }
+  for (int i = 0; i + 1 < n; i++)
+    for (int k = 0; k < seg; k++) {
+      uint32_t p = s0 + (uint32_t)(i * (seg + 1) + k), q = p + (uint32_t)(seg + 1);
+      b->idx[b->ni++] = p, b->idx[b->ni++] = q, b->idx[b->ni++] = p + 1;
+      b->idx[b->ni++] = p + 1, b->idx[b->ni++] = q, b->idx[b->ni++] = q + 1;
+    }
+}
+
+void bw_gb_crown(bw_gb *b, t3_vec3 c, float r, float h, int flutes, uint32_t rgb) {
+  int n = flutes * 2;
+  float yt = c.y + h, yb = c.y;
+  /* the crown: a low dome on top, its edge rolled over */
+  float rt = r * 0.9f;
+  /* (from its edge in to the middle: the lathe's normals face out for a profile that climbs) */
+  const float pr[4] = { rt, rt * 0.92f, rt * 0.6f, 0 }, py[4] = { yt - h * 0.06f, yt + h * 0.02f, yt + h * 0.08f, yt + h * 0.12f };
+  const uint32_t pc[4] = { bw_shade(rgb, 0.92f), rgb, rgb, bw_shade(rgb, 1.08f) };
+  bw_gb_lathe(b, (t3_vec3){ c.x, 0, c.z }, pr, py, pc, 4, n);
+  /* the skirt: crimped into flutes, flaring at its foot */
+  for (int i = 0; i < n; i++) {
+    float a0 = 2 * (float)M_PI * (float)i / (float)n, a1 = 2 * (float)M_PI * (float)(i + 1) / (float)n;
+    float o0 = (i & 1) ? r * 0.9f : r * 1.04f, o1 = (i & 1) ? r * 1.04f : r * 0.9f; /* the foot's crimp */
+    float t0 = (i & 1) ? rt * 0.97f : rt * 1.0f, t1 = (i & 1) ? rt * 1.0f : rt * 0.97f;
+    t3_vec3 b0 = { c.x + o0 * cosf(a0), yb, c.z + o0 * sinf(a0) }, b1 = { c.x + o1 * cosf(a1), yb, c.z + o1 * sinf(a1) };
+    t3_vec3 u0 = { c.x + t0 * cosf(a0), yt - h * 0.06f, c.z + t0 * sinf(a0) }, u1 = { c.x + t1 * cosf(a1), yt - h * 0.06f, c.z + t1 * sinf(a1) };
+    quad_out(b, b0, b1, u1, u0, (t3_vec3){ c.x, (yb + yt) * 0.5f, c.z }, (i & 1) ? bw_shade(rgb, 0.8f) : rgb);
+  }
+}

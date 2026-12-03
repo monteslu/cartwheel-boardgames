@@ -30,6 +30,11 @@ void bw_gb_ring(bw_gb *b, t3_vec3 c, float r0, float r1, int sides, float rot, f
 void bw_gb_gable(bw_gb *b, t3_vec3 c, float hx, float hz, float y0, float y1, float yaw, uint32_t rgb);
 /* a dome: a squashed half sphere */
 void bw_gb_dome(bw_gb *b, t3_vec3 c, float r, float h, int seg, uint32_t rgb);
+/* a lathe: the profile (radius r[i] at height y[i] over c, colour rgb[i], from the bottom up) turned about +Y in seg
+ * segments, smooth normals along it (two points at one place make a hard colour edge); open at both ends */
+void bw_gb_lathe(bw_gb *b, t3_vec3 c, const float *r, const float *y, const uint32_t *rgb, int n, int seg);
+/* a crown cap: its foot at c, radius r, height h, the skirt crimped into flutes */
+void bw_gb_crown(bw_gb *b, t3_vec3 c, float r, float h, int flutes, uint32_t rgb);
 t3_geometry *bw_gb_geometry(bw_gb *b);
 
 uint32_t bw_shade(uint32_t rgb, float k);           /* brighter (k > 1) or darker */

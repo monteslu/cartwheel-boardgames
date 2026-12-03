@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Bottleworks's launcher art (games/bottleworks/art) and the README's screenshot. The frames come from the carts through romdev
 # in one run (tools/art-plan.mjs, scripts/art-shots.mjs, under the GPU lock): the cover, title, background and icon
-# are the table staged with the cover switch (BK_COVER: a close camera on a bottling carousel full of green bottles), the screenshots
+# are the table staged with the cover switch (BK_COVER: a close camera on the green glass bottles of a bottling carousel), the screenshots
 # frames cut around what each shows. Composed with ImageMagick (scripts/art-staged.sh); the logo is the name set in Bungee (tools/fonts, SIL OFL; not in the cart).
 #   games/bottleworks/tools/make-art.sh [--shots-only | --compose-only]     (build the carts first: scripts/build.sh bottleworks bottleworks_auto)
 set -euo pipefail
@@ -27,6 +27,6 @@ crop person 2560x1440+940+300 shot-1.jpg   # a person's turn in the order auctio
 crop person 2560x1440+0+720 shot-2.jpg   # the same turn: the works below and the choice in words
 crop play-1 2560x1440+0+720 shot-3.jpg   # round four: works full of machines
 crop play-3 2560x1440+640+200 shot-4.jpg   # round two: tiles bought off the belt
-COVER_CX=0.5 ICON_CX=0.5 ICON_CY=0.5 ICON_S=0.75 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-b.png" "$OUT/stage-cover-b.png" "$OUT/stage-wide.png"
+COVER_CX=0.56 ICON_CX=0.57 ICON_CY=0.57 ICON_S=0.72 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-b.png" "$OUT/stage-cover-b.png" "$OUT/stage-wide.png"
 convert "$ART/shot-3.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/bottleworks.jpg"
 ls -la "$ART"
