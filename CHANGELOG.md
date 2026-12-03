@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.4
+
+- **Brighter tables:** Larchmere is lit like a bright room, with stronger colours and a lighter background.
+
 ## 0.8.3
 
 - **Brighter tables:** Rose Window and Tramontane are lit like a bright room, with stronger colours and a lighter
