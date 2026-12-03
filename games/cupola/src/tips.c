@@ -314,5 +314,10 @@ void cu_tips_draw(const cg_game *g, float dt, bool covered) {
   float u = sz.y / 720.0f;
   if (person) bk_tip_keepout(TIP, cupola_seat_rect(s->seat));
   bk_tip_keepout(TIP, cw_rect_make(sz.x * 0.5f - 560 * u, sz.y - 52 * u, 1120 * u, 44 * u)); /* the prompt line */
+  /* the line saying what happens now, under the panels, and every other seat's panel: covered only when nothing else will */
+  cw_rect cap = cupola_caption_rect();
+  if (cap.w > 0) bk_tip_avoid(TIP, cap);
+  for (int p = 0; p < s->players; p++)
+    if (!(person && p == s->seat)) bk_tip_avoid(TIP, cupola_seat_rect(p));
   bk_tip_draw(TIP, g->sel, person ? s->seat : -1, dt);
 }

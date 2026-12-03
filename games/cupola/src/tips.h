@@ -17,6 +17,7 @@ void cu_tips_draw(const cg_game *g, float dt, bool covered);
 /* main.c gives the tooltips where the HUD drew things this frame, and its pictures */
 cw_rect cupola_seat_rect(int seat);
 cw_rect cupola_gift_panel_rect(void);  /* w 0: not shown */
+cw_rect cupola_caption_rect(void);     /* the line under the seat panels saying what happens now (w 0: not shown) */
 cw_rect cupola_plate_label_rect(int t); /* t T_SKIP..T_FIRST; w 0: not shown */
 void cupola_gift_icon(int gift, cw_vec2 c, float r);
 cw_color cupola_side_color(int side);

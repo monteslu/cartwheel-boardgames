@@ -57,7 +57,7 @@ static const float PLATE_X[2] = { -0.95f, 0.95f };
 
 static int help_page;
 /* where the HUD drew the gift panel and each plate's name this frame (the tooltips' pointer regions, tips.c) */
-static cw_rect GIFT_PANEL_R, PLATE_LABEL_R[T_TARGETS - T_SKIP];
+static cw_rect GIFT_PANEL_R, CAPTION_R, PLATE_LABEL_R[T_TARGETS - T_SKIP];
 
 static struct {
   cg_game g;
@@ -1015,7 +1015,7 @@ static void draw_setup(cw_vec2 sz, float u) {
   } else {
     text("Everyone plays by the same rules.", sz.x * 0.5f, r.y + 276 * u, 22 * u, rgba(0.3f, 0.3f, 0.34f, 1), CW_ALIGN_CENTER);
   }
-  cw_prompt_text(cw_ui_font_sans(), "{left|right} {up|down} choose    {ok} take it", cg_setup_seat(&V.g), (cw_vec2){ sz.x * 0.5f, r.y + r.h - 40 * u }, 22 * u, ink,
+  bk_prompt_plain(cw_ui_font_sans(), "{left|right} {up|down} choose    {ok} take it", cg_setup_seat(&V.g), (cw_vec2){ sz.x * 0.5f, r.y + r.h - 40 * u }, 22 * u, ink,
                  CW_ALIGN_CENTER);
 }
 
@@ -1048,7 +1048,8 @@ static void draw_hud(void) {
   caption(s, line, sizeof line);
   float cy = SEAT_AREA[0].r.y + SEAT_AREA[0].r.h + 14 * u; /* under the seat panels: 96 at four seats */
   cw_text_metrics m = cw_font_measure(cw_ui_font_sans(), line, &(cw_text_style){ .size = 25 * u });
-  cw_r2d_round_rect((cw_rect){ sz.x * 0.5f - m.width * 0.5f - 16 * u, cy - 4 * u, m.width + 32 * u, 38 * u }, 10 * u, 8, rgba(0.06f, 0.08f, 0.11f, 0.72f));
+  CAPTION_R = (cw_rect){ sz.x * 0.5f - m.width * 0.5f - 16 * u, cy - 4 * u, m.width + 32 * u, 38 * u };
+  cw_r2d_round_rect(CAPTION_R, 10 * u, 8, rgba(0.06f, 0.08f, 0.11f, 0.72f));
   text(line, sz.x * 0.5f, cy, 25 * u, rgba(1, 0.98f, 0.93f, 1), CW_ALIGN_CENTER);
   if (V.g.last[0]) {
     cw_text_metrics lm = cw_font_measure(cw_ui_font_sans(), V.g.last, &(cw_text_style){ .size = 21 * u });
@@ -1196,6 +1197,7 @@ cw_rect cupola_seat_rect(int seat) {
   return seat_panel(seat);
 }
 cw_rect cupola_gift_panel_rect(void) { return GIFT_PANEL_R; }
+cw_rect cupola_caption_rect(void) { return CAPTION_R; }
 cw_rect cupola_plate_label_rect(int t) { return PLATE_LABEL_R[t - T_SKIP]; }
 void cupola_gift_icon(int gift, cw_vec2 c, float r) { gift_icon(gift, c, r); }
 cw_color cupola_side_color(int side) { return side_col(side, 1); }
