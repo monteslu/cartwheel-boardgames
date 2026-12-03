@@ -1453,7 +1453,7 @@ static void draw_results(const mg_game *g, cw_vec2 sz) {
     put_text(line, (cw_vec2){ colx[2], y - 2 * u }, (cw_text_style){ .size = 30 * u, .color = gold, .align = CW_ALIGN_CENTER });
     y += 54 * u;
   }
-  cw_prompt_text(cw_ui_font_sans(), "{choose} play again    {back} title", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 44 * u }, 22 * u, ink, CW_ALIGN_CENTER);
+  bk_prompt_plain(cw_ui_font_sans(), "{choose} play again    {back} title", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 44 * u }, 22 * u, ink, CW_ALIGN_CENTER);
 }
 
 static const char *const STEP_PROMPT[VW_OPS] = {
