@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0
+
+Every game's table is now lit like a bright room: brighter, more colourful and with more contrast, each measured
+before and after by a colour check that fails on the old lighting.
+
+- **Brighter tables:** Fever Line, the last of the thirty.
+
 ## 0.8.32
 
 - **More contrast:** Bottleworks is brighter and more colourful, and its pieces stand out from the factory floor.
