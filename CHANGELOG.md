@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.3
+
+- **New covers, icons and screenshots** for Fever Line and Cinder Run; Ashlar, Kilowatt Country, Lantern Harbor and
+  Vinewright covers restaged; Mandible, Facet, Cupola, Sevenfold Vale and Wealdmark retaken under their new light.
+- **Lantern Harbor:** the quay's lanterns are harbour lamps, an iron lamp box on a post with a warm glowing pane.
+- **Vinewright:** grape bunches are made of many small berries.
+- **Tideholm:** the players have names (Maren, Tavish, Nessa, Calder), and resource cards land beside the hand panels
+  instead of covering them.
+- **Cupola:** tooltips keep off the prompt line and the other player's panel; the setup card's prompt reads cleanly.
+- **Checks** for smeared results lines, machine-sounding seat names and tooltips over panels.
+
 ## 0.9.2
 
 - **Lampline and Ochre Row:** the players have names (Hedda, Lars, Signe, Anton in Lampline) instead of "CPU 1
