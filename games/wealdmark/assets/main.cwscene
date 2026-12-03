@@ -3,24 +3,25 @@
 [node name="World" type="Node3D"]
 
 [node name="Env" parent="." type="WorldEnvironment"]
-background = color(0.05, 0.045, 0.04, 1)
+background = color(0.6, 0.492, 0.384, 1)
 ambient_color = color(0.95, 0.92, 0.85, 1)
-ambient_energy = 0.12
+ambient_energy = 0.6
 sky_color = color(0.72, 0.82, 0.95, 1)
 ground_color = color(0.32, 0.26, 0.18, 1)
-hemi_energy = 0.55
+hemi_energy = 1
 
 [node name="Post" parent="." type="PostProcess"]
-tonemap = ACES_FILMIC
+tonemap = NEUTRAL
 bloom = true
 bloom_intensity = 0.06
 vignette = true
-vignette_intensity = 0.4
+vignette_intensity = 0.16
+exposure = 1.15
 
 [node name="Sun" parent="." type="DirectionalLight3D"]
 rotation = vec3(-0.95, 0.65, 0)
 color = color(1, 0.93, 0.8, 1)
-energy = 2.1
+energy = 2.94
 shadow = true
 shadow_extent = 22
 shadow_far = 120
