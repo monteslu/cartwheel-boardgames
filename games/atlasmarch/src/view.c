@@ -17,7 +17,7 @@ am_view_state AV;
 static struct { int turn, cursor, laid_for, out_n; bool over; } SNDW;
 
 /* the four armies and the neutral army (grey stone) */
-const uint32_t AM_SEAT_RGB[AM_MAX_P + 1] = { 0xc8322a, 0x2f62d8, 0x2a9a48, 0xe8a418, 0x8c867c };
+const uint32_t AM_SEAT_RGB[AM_MAX_P + 1] = { 0xe33b2e, 0x2b6fe8, 0x2fb350, 0xf5c21b, 0x8c867c };
 const char *const AM_SEAT_NAMES[AM_MAX_P] = { "Crimson", "Cobalt", "Moss", "Amber" };
 
 static uint32_t hash32(uint32_t x) {
