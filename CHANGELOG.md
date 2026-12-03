@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.32
+
+- **More contrast:** Bottleworks is brighter and more colourful, and its pieces stand out from the factory floor.
+
 ## 0.8.31
 
 - **Brighter tables:** Cinder Run is lit like a bright room, with stronger colours, more contrast and a lighter
