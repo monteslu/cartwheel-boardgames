@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.7
+
+- **Ashlar and Atlas March:** tooltips keep off the other players' panels.
+- **Atlas March:** the dice words show only during an attack, with no leftover "-0".
+
 ## 0.8.6
 
 - **Brighter tables:** Sevenfold Vale is lit like a bright room, with stronger colours and a lighter background.
