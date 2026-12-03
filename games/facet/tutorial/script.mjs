@@ -158,7 +158,7 @@ async function planTurn(play, i, { pace = 6, before = 0 } = {}) {
 }
 
 export const captures = {
-  // A person (Player 1) on one pad against an Easy guild, the first turns of a match. The how-to-play card is up as the
+  // A person (Odile) on one pad against an Easy guild, the first turns of a match. The how-to-play card is up as the
   // match begins and the person closes it after the goal. Then, each choice waited on while the narration explains
   // it: three stones of different colours (the cursor hopping to three stacks, then Take); two of one colour from a
   // stack still holding four; a card from the cheapest row set aside (Set aside), with a topaz; then the planned turns

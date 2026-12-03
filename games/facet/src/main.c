@@ -86,7 +86,7 @@ static struct {
   int results_pick, results_ticks;
   uint64_t match_shown; /* the match the mats' counters follow (a new match starts them over, no flights) */
   bool built;
-  cw_rect info_rect, prompt_rect, seat_bar[BK_MAX_SEATS], row[BK_MAX_SEATS][3]; /* the HUD boxes the tooltip reads (tips.c) */
+  cw_rect info_rect, prompt_rect, ghost_rect, seat_bar[BK_MAX_SEATS], row[BK_MAX_SEATS][3]; /* the HUD boxes the tooltip reads (tips.c) */
   cw_vec2 canvas;    /* the HUD pass's canvas size, which the cursor's view and the labels use */
   gm_state last;     /* the state the view last showed (score deltas) */
   uint64_t start_seed; /* this match's seed and the flow it began in (a replay starts the same) */
@@ -1048,11 +1048,11 @@ static cw_vec2 screen_of(t3_vec3 p) {
   return cw_camera3d_world_to_screen(V.cam, r, p, &depth);
 }
 
-static const char *seat_name(int s) {
-  static char b[BK_MAX_SEATS][32];
-  if (V.seats[s].kind == BK_SEAT_CPU) snprintf(b[s], sizeof b[s], "Guild %d (%s)", s + 1, cw_shell_cpu_level_label((cw_shell_cpu_level)V.seats[s].level));
-  else snprintf(b[s], sizeof b[s], "Player %d", s + 1);
-  return b[s];
+/* each seat's jeweller, a person's or a computer's alike; a computer's level is shown beside the name, not in it */
+static const char *const SEAT_NAMES[BK_MAX_SEATS] = {"Odile", "Pieter", "Sabine", "Joost"};
+static const char *seat_name(int s) { return SEAT_NAMES[s]; }
+static const char *seat_level(int s) {
+  return V.seats[s].kind == BK_SEAT_CPU ? cw_shell_cpu_level_label((cw_shell_cpu_level)V.seats[s].level) : "";
 }
 
 static void panel(cw_rect r, float a) {
@@ -1094,6 +1094,10 @@ static void hud_mats(const gm_state *st, float u0) {
     V.seat_bar[s] = cw_rect_make(tl.x, y, 470 * u, 30 * u);
     cw_r2d_rect(cw_rect_make(tl.x, y, 6 * u, 30 * u), sc);
     text_c(V.sans, seat_name(s), tl.x + 14 * u, y + 2 * u, 23 * u, turn ? cw_rgba(1, 0.92f, 0.7f, 1) : cw_rgba(0.85f, 0.8f, 0.72f, 1), CW_ALIGN_LEFT);
+    if (*seat_level(s)) { /* a computer's level, smaller, after its name */
+      cw_text_style ns = {.size = 23 * u, .own_backdrop = true};
+      text_c(V.sans, seat_level(s), tl.x + 22 * u + cw_font_measure(V.sans, seat_name(s), &ns).width, y + 6 * u, 18 * u, cw_rgba(0.78f, 0.72f, 0.62f, 1), CW_ALIGN_LEFT);
+    }
     snprintf(b, sizeof b, "%d", bk_counter_value(&V.points[s]));
     text_c(V.serif, b, tl.x + 286 * u, y - 1 * u, 28 * u, cw_rgba(1, 0.85f, 0.45f, 1), CW_ALIGN_RIGHT);
     text_c(V.sans, "pts", tl.x + 290 * u, y + 4 * u, 22 * u, cw_rgba(0.8f, 0.7f, 0.5f, 1), CW_ALIGN_LEFT);
@@ -1285,17 +1289,18 @@ static void hud_prompt(const gm_state *st, float u, cw_vec2 cs) {
     cw_text_metrics mt = cw_font_measure(V.serif, w, &ts);
     cw_r2d_text(V.serif, w, cw_v2(p.x - mt.width * 0.5f, p.y - mt.height * 0.5f), &ts);
   }
-  /* the ghost of the move: a line naming it, over the mat it changes */
+  /* the ghost of the move: a line naming it, just over the prompt bar (under a mat it would sit on the next seat's name
+   * bar); the see-through stones and card on the mat show where it goes */
   bk_move pv = V.g.cpu[seat] ? gm_game_cpu_intent(&V.g) : gm_game_preview(&V.g);
   if (pv != BK_MOVE_NONE && !V.g.cpu[seat]) {
     char w[96];
-    t3_vec3 m = gm_mat_pos(st->players, seat);
-    cw_vec2 p = screen_of((t3_vec3){m.x, 0, m.z + gm_mat_h(st->players, seat) * 0.5f});
     snprintf(b, sizeof b, "%s", move_words(st, pv, w, sizeof w));
     cw_text_style ts = {.size = 22 * u, .own_backdrop = true};
     cw_text_metrics mt = cw_font_measure(V.sans, b, &ts);
-    panel(cw_rect_make(p.x - mt.width * 0.5f - 10 * u, p.y + 4 * u, mt.width + 20 * u, 32 * u), 0.9f);
-    text_c(V.sans, b, p.x, p.y + 7 * u, 22 * u, cw_rgba(0.75f, 0.95f, 1, 1), CW_ALIGN_CENTER);
+    float gy = V.prompt_rect.y - 40 * u - (V.g.ui.message == GM_MSG_NOTHING_TO_DO ? 40 * u : 0);
+    V.ghost_rect = cw_rect_make(cs.x * 0.5f - mt.width * 0.5f - 10 * u, gy, mt.width + 20 * u, 32 * u);
+    panel(V.ghost_rect, 0.9f);
+    text_c(V.sans, b, cs.x * 0.5f, gy + 3 * u, 22 * u, cw_rgba(0.75f, 0.95f, 1, 1), CW_ALIGN_CENTER);
   }
   /* picked stones float over the tray, see-through, until taken */
   for (int i = 0; i < V.g.ui.npick && V.g.ui.mode == UI_BROWSE; i++) {
@@ -1354,13 +1359,13 @@ static void hud_results(const gm_state *st, float u, cw_vec2 cs) {
   float ly = y + 100 * u;
   for (int s = 0; s < st->players; s++) {
     cw_r2d_rect(cw_rect_make(x + 70 * u, ly + 4 * u, 10 * u, 28 * u), bk_seat_color(s));
-    snprintf(b, sizeof b, "%s", seat_name(s));
+    snprintf(b, sizeof b, "%s%s", seat_name(s), V.seats[s].kind == BK_SEAT_CPU ? " (computer)" : "");
     text_c(V.sans, b, x + 96 * u, ly, 26 * u, ink, CW_ALIGN_LEFT);
     snprintf(b, sizeof b, "%d points, %d commissions, %d patrons", st->s[s].points, st->s[s].ncards, st->s[s].npatrons);
     text_c(V.sans, b, x + w - 70 * u, ly + 4 * u, 21 * u, ink, CW_ALIGN_RIGHT);
     ly += 52 * u;
   }
-  cw_prompt_text(V.sans, "{ui_accept} play again   {ui_back} back to the title", -1, cw_v2(cs.x * 0.5f, y + h - 62 * u), 24 * u,
+  bk_prompt_plain(V.sans, "{ui_accept} play again   {ui_back} back to the title", -1, cw_v2(cs.x * 0.5f, y + h - 62 * u), 24 * u,
                  cw_rgba(0.45f, 0.28f, 0.1f, 1), CW_ALIGN_CENTER);
 }
 
@@ -1405,7 +1410,7 @@ static void hud(float dt) {
   V.canvas = cs;
   float u = cs.y / 1080.0f;
   const gm_state *st = gm_game_state(&V.g);
-  V.info_rect = V.prompt_rect = (cw_rect){0};
+  V.info_rect = V.prompt_rect = V.ghost_rect = (cw_rect){0};
   hud_mats(st, u);
   hud_bank(st, u);
   bk_deltas_draw(&V.deltas, V.serif, 40 * u);
@@ -1561,7 +1566,7 @@ static void init(void *user) {
   (void)user;
   cw_shell_desc d = {.title = "Facet", .subtitle = "a lapidary guild's market", .start = on_start, .quit = on_quit,
                      .pause_items = {"How to play"}, .pause_item = on_pause_item};
-  bk_lobby_desc(&d, 4, NULL, NULL);
+  bk_lobby_desc(&d, 4, SEAT_NAMES, NULL);
   bk_title_desc(&d, &TITLE);
   cw_shell_init(&d);
   a_up = cw_action_find("ui_up"), a_down = cw_action_find("ui_down"), a_left = cw_action_find("ui_left");
