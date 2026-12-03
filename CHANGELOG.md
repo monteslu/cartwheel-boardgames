@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.13
+
+- **Brighter tables:** Saltmark is lit like a bright room, with stronger colours and a lighter background.
+
 ## 0.8.12
 
 - **Rose Window:** the results card's play again / title line is plain words with the pad's buttons, no dark smear.
