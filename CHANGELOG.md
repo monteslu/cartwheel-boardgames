@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.17
+
+- **New covers, icons and screenshots** for Mandible, Tramontane, Larchmere, Rose Window, First Hearth, Facet,
+  Smokestack, Crokinole, Sevenfold Vale and Northlight Fair: close, staged scenes of each game's own pieces, and
+  screenshots close enough to read on a phone.
+
 ## 0.8.16
 
 - **Brighter tables:** Worsted is lit like a bright room, with stronger colours and a lighter background.
