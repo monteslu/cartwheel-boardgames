@@ -5,9 +5,17 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "Three players in the canal era: the first mills, pits and breweries rise in the West Riding's towns, canals in their colours between them" },
-    { "path": "shot-2.jpg", "label": "Four players in the railway era: trains on every line, smoke over the sold mills and works, the price board of coal and iron to the right" },
-    { "path": "shot-3.jpg", "label": "Your turn: every space, line and plaque you may use is ringed, and a see-through building shows what a build would put there" },
-    { "path": "shot-4.jpg", "label": "Two players, the final count: canal and railway links and tiles for each, and the winner" }
+    {
+      "path": "shot-1.jpg",
+      "label": "A person's turn: a brewery to build in Leeds, the points and income it brings in words, the location cards below"
+    },
+    {
+      "path": "shot-2.jpg",
+      "label": "The canal era: canals and works spreading between the towns of the West Riding"
+    },
+    {
+      "path": "shot-3.jpg",
+      "label": "The railway era: a computer player paying with the Bradford card, rail lines across the map"
+    }
   ]
 }

@@ -1,43 +1,31 @@
 #!/usr/bin/env bash
-# Wealdmark's launcher art (art/), from the game's own frames: the self-playing cart (four computer seats) through
-# romdev (scripts/romdev-shot.mjs, on a GPU lane), then cropped and composed with ImageMagick. The logo is the name in
-# IM FELL English SC (tools/fonts, SIL OFL; not in the cart).
-#   games/wealdmark/tools/make-art.sh [--shots-only | --compose-only]
-#   (the shots step: games/wealdmark/tools/make-art.sh --shots-inner, run under a GPU lane with a romdev server)
-# Needs the cart built (scripts/build.sh wealdmark_auto).
+# Wealdmark's launcher art (games/wealdmark/art) and the README's screenshot. The frames come from the carts through romdev
+# in one run (tools/art-plan.mjs, scripts/art-shots.mjs, under the GPU lock): the cover, title, background and icon
+# are the table staged with the cover switch (BK_COVER: a close camera on wardens standing on the land tiles by a church), the screenshots
+# frames cut around what each shows. Composed with ImageMagick (scripts/art-staged.sh); the logo is the name in IM FELL English SC (tools/fonts, SIL OFL; not in the cart).
+#   games/wealdmark/tools/make-art.sh [--shots-only | --compose-only]     (build the carts first: scripts/build.sh wealdmark wealdmark_auto)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 OUT="$ROOT/out/art/wealdmark"; ART="$ROOT/games/wealdmark/art"; FONT="$ROOT/games/wealdmark/tools/fonts/IMFellEnglishSC-Regular.ttf"
-CART="$ROOT/build/cart-wgpu/carts/wealdmark_auto.wasc"
-mkdir -p "$OUT" "$ART"
-if [ "${1:-}" = --shots-inner ]; then
-  s() { node "$ROOT/scripts/romdev-shot.mjs" "$CART" "$@"; }
-  s ${SHOT0:-860} "$OUT/play-0.png" WEALDMARK_SEED=${SEED:-3}
-  s ${SHOT1:-1900} "$OUT/play-1.png" WEALDMARK_SEED=${SEED:-3}
-  s ${SHOT2:-2700} "$OUT/play-2.png" WEALDMARK_SEED=${SEED:-3}
-  s ${SHOT3:-3300} "$OUT/play-3.png" WEALDMARK_SEED=${SEED:-3}
-  s ${KEY:-3000} "$OUT/key-0.png" --size 3840x2160 WEALDMARK_SEED=${SEED:-3} BK_NO_HUD=1 # (no HUD: cover, background, title, icon)
-  exit 0
-fi
+mkdir -p "$OUT" "$ART" "$ROOT/docs/screenshots"
+PLAN="$ROOT/games/wealdmark/tools/art-plan.mjs"
+if [ "${1:-}" = --shots-inner ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"; exit 0; fi
 if [ "${1:-}" != --compose-only ]; then
-  echo "run the shots on a GPU lane: games/wealdmark/tools/make-art.sh --shots-inner" >&2
-  exit 2
+  if [ -n "${CW_GPU_SUITE_INNER:-}" ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"
+  else node "$ROOT/deps/cartwheel-engine/tools/with-gpu-suite.mjs" wealdmark-art bash "${BASH_SOURCE[0]}" --shots-inner; fi
 fi
-# the logo: the name in a fell type, cream on a dark green edge, on transparency
+[ "${1:-}" = --shots-only ] && exit 0 # the frames only (a GPU host); compose them where ImageMagick is
 convert -size 3200x760 xc:none -font "$FONT" -pointsize 400 -gravity center \
   -fill "#0c1408" -stroke "#0c1408" -strokewidth 36 -annotate +10+16 "Wealdmark" \
   -fill "#2f4a1c" -stroke "#2f4a1c" -strokewidth 22 -annotate +0+0 "Wealdmark" \
   -fill "#f4ead0" -stroke "#f4ead0" -strokewidth 3 -annotate +0+0 "Wealdmark" \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
-mkdir -p "$ROOT/docs/screenshots"
-convert "$OUT/play-2.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/wealdmark.jpg"
-for i in 0 1 2 3; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$((i + 1)).jpg"; done
-# the cover: a portrait of the landscape below the towns, the name across the top over a row of meadows, clear of the
-# wardens
-convert "$OUT/key-0.png" -crop ${COVER_W:-900}x${COVER_H:-1350}+${COVER_X:-1140}+${COVER_Y:-800} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
-"$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
-convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -20x-5 -quality 90 "$ART/background.jpg"
-convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -25x-5 -fill "rgba(0,0,0,0.5)" -draw "rectangle 0,380 1920,700" \
-  \( "$ART/logo.png" -resize 1500x \) -gravity center -composite -quality 92 "$ART/title.jpg"
-convert "$OUT/key-0.png" -crop 800x800+${ICON_X:-1520}+${ICON_Y:-680} +repage -resize 512x512! "$ART/icon.png"
+# the screenshots: each frame cut around what it shows, so the words read on a phone
+crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
+crop person-lay 2880x1620+280+540 shot-1.jpg   # a person's turn: a lit square the tile fits, in words
+crop person-later 2880x1620+800+540 shot-2.jpg   # which way round: the tile turned, its edges in words
+crop play-3 2560x1440+800+400 shot-3.jpg   # the land spreading, wardens on roads and towns
+crop play-4 2560x1440+640+200 shot-4.jpg   # late: a warden stands on the town
+COVER_CX=0.45 ICON_CX=0.5 ICON_CY=0.55 ICON_S=0.8 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-b.png" "$OUT/stage-icon.png" "$OUT/stage-wide.png"
+convert "$ART/shot-4.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/wealdmark.jpg"
 ls -la "$ART"

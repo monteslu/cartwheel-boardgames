@@ -5,9 +5,17 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "Three traders' houses spread across the North Sea and the Baltic, blocks on the posts between real towns" },
-    { "path": "shot-2.jpg", "label": "Four players late in the game: offices fill the towns from Bruges to Novgorod" },
-    { "path": "shot-3.jpg", "label": "Your turn: every post you may take is ringed, and a see-through trader shows where yours would go" },
-    { "path": "shot-4.jpg", "label": "Two players, the final count: points, abilities, towns held and the widest network" }
+    {
+      "path": "shot-1.jpg",
+      "label": "A person's turn: an empty trading post named in words, the route it lies on lit across the sea chart"
+    },
+    {
+      "path": "shot-2.jpg",
+      "label": "Traders and offices of four companies across the sea chart of the northern ports, the lit routes between them"
+    },
+    {
+      "path": "shot-3.jpg",
+      "label": "Late in a game: four companies' traders crowding the routes between the ports"
+    }
   ]
 }

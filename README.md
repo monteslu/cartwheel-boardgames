@@ -263,7 +263,7 @@ round.
 
 ### Bolt Haulers
 
-![Bolt Haulers in the last round's flight on a salvage dock in space: three freighters bolted together from module tiles with thrusters, cannons and domed cockpits, rocks flying in at the hulls, a route card showing a side shower and the crews' little ships strung along a starlit route under a starfield](docs/screenshots/bolthaulers.jpg)
+![Flight: the Scrap Corsairs raid card over the three haulers, its firepower, credits and days lost in words](docs/screenshots/bolthaulers.jpg)
 Each round you take tiles from an open yard one at a time and bolt them to your hull, clamp to clamp, then fly it
 along a route of rocks, raiders, depots and markets. Rocks and raider shots knock tiles off, and a hull can split in
 two. Payday pays for finish place, the tidiest hull and cargo, less every tile lost; most credits after three rounds
@@ -274,7 +274,7 @@ wins. Tiles clank and bolt home, rocks thud, cannons zap, a soft chime marks you
 - **Credits:** inspired by Galaxy Trucker
 ### Wealdmark
 
-![A countryside of square land tiles on an oak table: walled towns full of red-roofed houses, two chapels among green meadows, lanes winding between them, and wardens in four colours standing on what they claim](docs/screenshots/wealdmark.jpg)
+![Late in a game: wardens on roads and towns across the spreading land, a warden just stood on the town](docs/screenshots/wealdmark.jpg)
 Each turn, draw a land tile and lay it so every edge matches its neighbours: lane to lane, town wall to town wall,
 meadow to meadow. Then you may stand one of your seven wardens on a lane, town, chapel or meadow of that tile.
 Finished lanes, towns and chapels score at once and send their wardens home; when the tiles run out, the rest and
@@ -286,7 +286,7 @@ the meadows score, and the most points wins.
 
 ### Saltmark
 
-![Saltmark mid-game: a sea chart of the North Sea and the Baltic with real trading towns from London and Bruges to Bergen, Visby and Novgorod, wooden trader blocks in four colours on the posts between them and little office houses on the towns' squares](docs/screenshots/saltmark.jpg)
+![Traders and offices of four companies across the sea chart of the northern ports, the lit routes between them](docs/screenshots/saltmark.jpg)
 Place traders on the posts of the routes between real medieval trading towns. Hold every post of a route to claim it:
 open an office in one of its towns, learn the ability a town teaches, or take a point, while each town scores for
 whoever holds the most offices there. Push rivals off posts (they get a trader back for it), and at the end add your
@@ -353,7 +353,7 @@ players) the round is played out, and the most points wins.
 
 ### Worsted
 
-![Worsted in the railway era with four players: a map of the West Riding from Skipton to Sheffield with mills, works, kilns and pit heads in four colours on the towns' spaces and railways in their owners' colours between them, every hand face up in the panels on the left, the price board and the player's tiles on the right, and Indigo choosing the card it pays with](docs/screenshots/worsted.jpg)
+![The canal era: canals and works spreading between the towns of the West Riding](docs/screenshots/worsted.jpg)
 Build mills, works, potteries, collieries, ironworks and breweries in the real towns of the West Riding, join them by
 canal and then by railway, and sell cloth, metal goods and pots to the outside markets, paying for each action with a
 card (every hand is face up). Sold and used-up tiles raise your income; at the end of each era your links score the
