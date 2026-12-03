@@ -5,9 +5,17 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "Three traders spread across western Japan: porters on the roads, boats on the sea lanes, houses round the towns" },
-    { "path": "shot-2.jpg", "label": "Four players late in the game: houses from Nagasaki to Edo, the market in the Sea of Japan nearly bought out" },
-    { "path": "shot-3.jpg", "label": "Your turn: every card of your hand face up in the Pacific, the one under the cursor raised and explained" },
-    { "path": "shot-4.jpg", "label": "Two players, the final count: every card scores for its patron, and the bonus card for the one who ended it" }
+    {
+      "path": "shot-1.jpg",
+      "label": "A person's turn: the Broker card from the hand in words, what it buys and scores"
+    },
+    {
+      "path": "shot-2.jpg",
+      "label": "The coast roads up close: travellers, houses and goods along the ports"
+    },
+    {
+      "path": "shot-3.jpg",
+      "label": "Late in a game: a Magistrate played, the hands of cards below the map"
+    }
   ]
 }

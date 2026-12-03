@@ -1,0 +1,21 @@
+// Kilowatt Country's launcher art frames (scripts/art-shots.mjs): the staged table for the cover, title, background and icon,
+// and the screenshots at 4K (make-art.sh cuts each around what it shows).
+import { plan, press, idle } from '../../../scripts/art-plan-lib.mjs';
+const K = '3840x2160';
+const near = (node, eye, at, fov, range, blur) => ({ node, eye, at, fov, range, blur });
+const usa = { KILOWATTCOUNTRY_SEED: '5', KILOWATTCOUNTRY_MAP: 'usa' };
+export default {
+  game: 'kilowattcountry',
+  entries: [
+    { name: 'stage', cart: 'kilowattcountry_auto.wasc', size: K, env: usa, frames: 3800, pause: true, tree: true, shots: [
+      { name: 'cover', cover: near('Table/Glow', [0.9, 0.8, 1.7], [0, 0.2, 0], 30, 0.9, 10) },
+      { name: 'cover-b', cover: near('Table/Plant0', [0.9, 1.0, 1.8], [0, 0.1, 0], 30, 0.9, 10) },
+      { name: 'wide', cover: near('Table/Glow', [2.8, 3.0, 6.0], [-1.0, 0, -0.5], 34, 2.5, 10) },
+      { name: 'icon', cover: near('Table/Glow', [0.35, 0.7, 0.9], [0, 0.2, 0], 30, 0.5, 6) }] },
+    // a person's turn: Begin on the setup card, the how-to card closed, the cursor on a plant in the market
+    { name: 'person', cart: 'kilowattcountry.wasc', size: K, env: { KILOWATTCOUNTRY_SEATS: 'p,c1', KILOWATTCOUNTRY_SEED: '3' },
+      steps: [...idle(60), ...press('south', 40), ...idle(30), ...press('south', 30), ...idle(400), ...press('left', 20)] },
+    { name: 'play-2', cart: 'kilowattcountry_auto.wasc', size: K, env: usa, frames: 1800 },
+    { name: 'play-3', cart: 'kilowattcountry_auto.wasc', size: K, env: { KILOWATTCOUNTRY_SEED: '5', KILOWATTCOUNTRY_MAP: 'france' }, frames: 4200 },
+  ],
+};

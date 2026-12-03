@@ -148,7 +148,7 @@ leftover favour score, and every empty pane costs a point; alone, you try to bea
 
 ### Kilowatt Country
 
-![Kilowatt Country, round 6 on the Central Europe map: a night map with Amsterdam, Berlin, Prague, Vienna, Warsaw and Budapest among thirty named real cities, houses in four company colours glowing from the Low Countries to Dresden, plants for sale on the left, the fuel market on the right, and each company's plant cards along the near edge](docs/screenshots/kilowattcountry.jpg)
+![The grid across the USA map: cities linked by lit cables, the resource market beside it](docs/screenshots/kilowattcountry.jpg)
 Bid for power plants at auction, buy wood, oil, garbage or uranium as prices climb, and wire houses into real cities
 across a night map, paying for every link from your network by its real distance. Each round your plants burn their
 fuel to light your cities and pay you for each one lit. When a company reaches the city goal, the most cities lit that
@@ -312,7 +312,7 @@ and by being the last crew left racing; a crew with no car left rolls boulders d
 
 ### Bottleworks
 
-![Four soda works in round four: bottling carousels, robot arms and crate racks on each floor, an order tile up for auction and tiles waiting on the belt above, each works paying out by its meters](docs/screenshots/bottleworks.jpg)
+![Round four: four works full of bottlers, robot arms and racks, a computer raising a bid for an order tile](docs/screenshots/bottleworks.jpg)
 Run a soda bottling works for five rounds. Bid crew for your place in line, bring tiles to the market belt, then
 buy bottlers, robot arms, crew bots and crate racks for your floor. Each shift pays for every batch you can both bottle
 and store, less the power you draw at a price that keeps rising; the last round pays double, and the most cash wins.
@@ -382,7 +382,7 @@ city. Most points wins once a company runs down to its last two trains.
 - **Credits:** inspired by Ticket to Ride and Ticket to Ride: Europe
 ### Kitamae
 
-![Kitamae near its end with four players: houses in four colours round nearly every town from Nagasaki to Edo, porters and boats on the roads and sea lanes, the market in the Sea of Japan down to its last card, a Merchant trading at the goods plaques](docs/screenshots/kitamae.jpg)
+![The coast roads up close: travellers, houses and goods along the ports](docs/screenshots/kitamae.jpg)
 Each turn play one card from your hand, all of it face up: move your porters and boats and build houses in the towns
 they reach, make goods in a province, trade at the market, buy new cards, or take your played cards back. The game ends
 when someone builds a fifteenth house or buys the market's last card (a safety cap of 100 rounds never comes near).
@@ -396,7 +396,7 @@ Every card you own then scores for its patron: coins, towns, provinces, kinds of
 
 ### Hoardwake
 
-![Four burglars mid-game in the dragon's warren: pawns carrying glowing treasures across the stone board, the dragon coiled beyond the depths with its bag and the noise tray, the deep row of hero, item and monster cards on the right, every next hand face up on the left](docs/screenshots/hoardwake.jpg)
+![The warren under the dragon: burglars in the halls, treasures on their pedestals](docs/screenshots/hoardwake.jpg)
 Your cards give skill to buy better cards, swords to fight monsters and boots to walk the warren's tunnels. Take one
 treasure and get out through the gate: escaping is worth 20 points more. Noise drops your cubes into a tray; when the
 dragon wakes they go into its bag and every one of yours it draws is a wound, and ten wounds in the depths knock you
@@ -408,7 +408,7 @@ out with nothing. Most points wins, from treasures, gold, cards, caches and crow
 
 ### Atlas March
 
-![Three armies at war on a map of the real world: wooden troops with their counts on every region, the hand of the player to move face up in the South Pacific, the dice in their tray and the plaques under the map](docs/screenshots/atlasmarch.jpg)
+![An attack: Amber's army rolling against Thule, the roll plaques and the odds in words](docs/screenshots/atlasmarch.jpg)
 Each turn raise troops from the regions and whole continents you hold, trade sets of cards for more, then attack your
 neighbours with the dice: up to three for the attacker, two for the defender, highest against highest. Take a region
 and earn a card; end with one move of troops through your own land. Every hand of cards lies face up. Put every rival

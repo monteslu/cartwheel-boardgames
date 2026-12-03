@@ -7,7 +7,7 @@ export default {
   game: 'firsthearth',
   entries: [
     { name: 'stage', cart: 'firsthearth_auto.wasc', size: K, env: { FIRSTHEARTH_NO_HUD: '1' }, frames: 2700, pause: true, tree: true, shots: [
-      { name: 'cover', cover: near('Table/Kin1_3', [1.4, 1.0, 2.2], [0, 0.25, 0], 30, 1.5, 10) },
+      { name: 'cover', cover: near('Table/Kin1_3', [2.0, 1.3, 3.2], [0, 0.25, 0], 30, 2, 10) },
       { name: 'cover-b', cover: near('Table/Kin2_2', [0.6, 1.2, 2.6], [0, 0.3, -1.0], 30, 3, 8) },
       { name: 'cover-d', env: { BK_COVER: '-1.6,1.1,7.6,-2.3,0.35,3.6,30,2.2,8' } },
       { name: 'cover-c', cover: near('Table/Hut19', [1.0, 1.0, 2.0], [0, 0.25, 0], 30, 1.2, 10) },

@@ -5,9 +5,17 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "Your first turn: three burglars at the gate, your open hand played, the cursor on the Gate Hall with its tunnel's cost" },
-    { "path": "shot-2.jpg", "label": "The dragon wakes: the noise in the tray goes into its bag and it draws cubes, a wound for every cube of yours" },
-    { "path": "shot-3.jpg", "label": "Mid-game: four burglars across the warren carrying treasures, the deep row of heroes, items and monsters on the right" },
-    { "path": "shot-4.jpg", "label": "The countdown runs: one burglar has escaped and the others race back to the gate with their treasures" }
+    {
+      "path": "shot-1.jpg",
+      "label": "A person's turn: the Gate Hall named in words, the dragon's anger, the bag and the countdown beside it"
+    },
+    {
+      "path": "shot-2.jpg",
+      "label": "The warren under the dragon: burglars in the halls, treasures on their pedestals"
+    },
+    {
+      "path": "shot-3.jpg",
+      "label": "The deep row of cards up close, each card's skills and costs"
+    }
   ]
 }

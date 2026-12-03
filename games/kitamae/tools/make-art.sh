@@ -1,43 +1,31 @@
 #!/usr/bin/env bash
-# Kitamae's launcher art (art/) and the README's screenshot, from the game's own frames: the self-playing cart (three
-# or four computer seats) and a person's turn through romdev (scripts/romdev-shot.mjs, under the GPU lock), then cropped
-# and composed with ImageMagick. The logo is the name in Oswald (tools/fonts, SIL OFL; not in the cart).
-#   games/kitamae/tools/make-art.sh [--shots-only | --compose-only]
-# Needs the carts built (scripts/build.sh kitamae kitamae_auto) and a romdev server (ROMDEV_URL, else 127.0.0.1:7331).
+# Kitamae's launcher art (games/kitamae/art) and the README's screenshot. The frames come from the carts through romdev
+# in one run (tools/art-plan.mjs, scripts/art-shots.mjs, under the GPU lock): the cover, title, background and icon
+# are the table staged with the cover switch (BK_COVER: a close camera on a traveller and the houses of a port on the coast road), the screenshots
+# frames cut around what each shows. Composed with ImageMagick (scripts/art-staged.sh); the logo is the name in Oswald (tools/fonts, SIL OFL; not in the cart).
+#   games/kitamae/tools/make-art.sh [--shots-only | --compose-only]     (build the carts first: scripts/build.sh kitamae kitamae_auto)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 OUT="$ROOT/out/art/kitamae"; ART="$ROOT/games/kitamae/art"; FONT="$ROOT/games/kitamae/tools/fonts/Oswald-VF.ttf"
-AUTO="$ROOT/build/cart-wgpu/carts/kitamae_auto.wasc"; GAME="$ROOT/build/cart-wgpu/carts/kitamae.wasc"
 mkdir -p "$OUT" "$ART" "$ROOT/docs/screenshots"
-if [ "${1:-}" = --shots-inner ]; then # (inside the GPU lock)
-  s() { node "$ROOT/scripts/romdev-shot.mjs" "$@"; }
-  s "$AUTO" ${F1:-800} "$OUT/play-1.png" KITAMAE_SEED=5
-  s "$AUTO" ${F2:-1400} "$OUT/play-2.png" KITAMAE_SEED=5 KITAMAE_SEATS=c1,c2,c0,c1
-  s "$GAME" ${F3:-420} "$OUT/play-3.png" KITAMAE_SEED=3 KITAMAE_SEATS=p,c1 KITAMAE_HELP=0
-  s "$AUTO" ${F4:-900} "$OUT/play-4.png" KITAMAE_SEED=5 KITAMAE_SEATS=c2,c0
-  s "$AUTO" ${FK:-1400} "$OUT/key-0.png" --size 3840x2160 KITAMAE_SEED=5 KITAMAE_SEATS=c1,c2,c0,c1 BK_NO_HUD=1
-  exit 0
-fi
+PLAN="$ROOT/games/kitamae/tools/art-plan.mjs"
+if [ "${1:-}" = --shots-inner ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"; exit 0; fi
 if [ "${1:-}" != --compose-only ]; then
-  node "$ROOT/deps/cartwheel-engine/tools/with-gpu-suite.mjs" kitamae-art bash "${BASH_SOURCE[0]}" --shots-inner
+  if [ -n "${CW_GPU_SUITE_INNER:-}" ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"
+  else node "$ROOT/deps/cartwheel-engine/tools/with-gpu-suite.mjs" kitamae-art bash "${BASH_SOURCE[0]}" --shots-inner; fi
 fi
-[ "${1:-}" = --shots-only ] && exit 0
-# the logo: the name in Oswald, sumi ink with a vermilion stroke, on transparency
+[ "${1:-}" = --shots-only ] && exit 0 # the frames only (a GPU host); compose them where ImageMagick is
 convert -size 3400x900 xc:none -font "$FONT" -pointsize 640 -gravity center -kerning 30 \
   -fill "#0c0a08" -stroke "#0c0a08" -strokewidth 44 -annotate +12+18 "KITAMAE" \
   -fill "#2a1c14" -stroke "#2a1c14" -strokewidth 48 -annotate +0+0 "KITAMAE" \
   -fill "#c8402c" -stroke "#c8402c" -strokewidth 18 -annotate +0+0 "KITAMAE" \
   -fill "#f6ead0" -stroke "#f6ead0" -strokewidth 2 -annotate +0+0 "KITAMAE" \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
-for i in 1 2 3 4; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$i.jpg"; done
-# the cover: a portrait of the Inland Sea in play from the table's far edge, the name across the top over the wood and
-# the open sea, clear of the towns and travellers
-convert "$OUT/key-0.png" -crop ${COVER_W:-1000}x${COVER_H:-1500}+${COVER_X:-1560}+${COVER_Y:-0} +repage -resize 1200x1800! -quality 92 "$ART/cover.jpg"
-"$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
-convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -15x-5 -quality 90 "$ART/background.jpg"
-convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -8x-5 -fill "rgba(0,0,0,0.45)" -draw "rectangle 0,380 1920,700" \
-  \( "$ART/logo.png" -resize 1400x \) -gravity center -composite -quality 92 "$ART/title.jpg"
-# the icon: Osaka's castle with travellers and houses round it, close
-convert "$OUT/key-0.png" -crop ${ICON_S:-640}x${ICON_S:-640}+${ICON_X:-1700}+${ICON_Y:-460} +repage -resize 512x512! "$ART/icon.png"
-convert "$OUT/play-${README_SHOT:-2}.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/kitamae.jpg"
+# the screenshots: each frame cut around what it shows, so the words read on a phone
+crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
+crop person 2560x1440+1280+720 shot-1.jpg   # a person's turn: the Broker card in words
+crop play-2 2560x1440+640+300 shot-2.jpg   # the coast roads, houses and travellers
+crop play-3 2560x1440+640+720 shot-3.jpg   # late: playing the Magistrate
+COVER_CX=0.45 ICON_CX=0.45 ICON_CY=0.6 ICON_S=0.7 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-c.png" "$OUT/stage-icon.png" "$OUT/stage-wide.png"
+convert "$ART/shot-2.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/kitamae.jpg"
 ls -la "$ART"

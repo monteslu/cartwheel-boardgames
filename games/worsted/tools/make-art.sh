@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Worsted's launcher art (games/worsted/art) and the README's screenshot. The frames come from the carts through romdev
 # in one run (tools/art-plan.mjs, scripts/art-shots.mjs, under the GPU lock): the cover, title, background and icon
-# are the table staged with the cover switch (BK_COVER: a close camera on a colliery with its headframe and coal), the screenshots
+# are the table staged with the cover switch (BK_COVER: a close camera on a colliery's headframe and works by the railway), the screenshots
 # frames cut around what each shows. Composed with ImageMagick (scripts/art-staged.sh); the logo is the name in Alfa Slab One (tools/fonts, SIL OFL; not in the cart).
 #   games/worsted/tools/make-art.sh [--shots-only | --compose-only]     (build the carts first: scripts/build.sh worsted worsted_auto)
 set -euo pipefail
@@ -26,6 +26,6 @@ crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90
 crop person 3200x1800+320+360 shot-1.jpg   # a person's turn: a brewery to build in Leeds, its points in words
 crop play-2 2880x1620+480+300 shot-2.jpg   # the canal era: canals between the towns
 crop play-3 2880x1620+240+540 shot-3.jpg   # the railway era: paying with a card
-COVER_CX=0.47 ICON_CX=0.47 ICON_CY=0.55 ICON_S=0.65 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-b.png" "$OUT/stage-cover-b.png" "$OUT/stage-wide.png"
+COVER_CX=0.65 ICON_CX=0.68 ICON_CY=0.42 ICON_S=0.55 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-c.png" "$OUT/stage-cover-c.png" "$OUT/stage-wide.png"
 convert "$ART/shot-2.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/worsted.jpg"
 ls -la "$ART"

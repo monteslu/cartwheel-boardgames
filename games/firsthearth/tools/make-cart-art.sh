@@ -28,6 +28,6 @@ crop person 2880x1620+240+160 shot-1.jpg   # a person's turn: the River named in
 crop play-3 2880x1620+640+0 shot-2.jpg   # a roll at the hunting grounds worked out, the round's feast
 crop play-4 2880x1620+480+540 shot-3.jpg   # four villages' mats late in the game
 crop play-2 2880x1620+480+0 shot-4.jpg   # the board mid season
-COVER_CX=0.6 ICON_CX=0.72 ICON_CY=0.55 ICON_S=0.7 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover.png" "$OUT/stage-cover.png" "$OUT/stage-wide.png"
+COVER_CX=0.6 ICON_CX=0.62 ICON_CY=0.5 ICON_S=0.55 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover.png" "$OUT/stage-cover.png" "$OUT/stage-wide.png"
 convert "$ART/shot-1.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/firsthearth.jpg"
 ls -la "$ART"

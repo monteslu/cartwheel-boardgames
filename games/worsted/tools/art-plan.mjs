@@ -10,6 +10,8 @@ export default {
     { name: 'stage', cart: 'worsted_auto.wasc', size: K, env: four, frames: 780, pause: true, tree: true, shots: [
       { name: 'cover', cover: near('Building2', [1.0, 0.9, 2.0], [0, 0.4, 0], 30, 1, 10) },
       { name: 'cover-b', cover: near('Boat', [-1.0, 0.8, 1.8], [0, 0.2, 0], 30, 1, 10) },
+      { name: 'cover-c', cover: near('Building2', [-0.9, 1.0, -1.8], [0, 0.35, 0], 30, 1, 10) },
+      { name: 'cover-d', cover: near('Building2', [0.3, 1.5, 1.7], [0, 0.3, 0], 30, 1, 10) },
       { name: 'wide', cover: near('Building2', [3.0, 3.0, 6.0], [1.5, 0, -0.5], 34, 2.5, 10) },
       { name: 'icon', cover: near('Building2', [0.4, 0.8, 1.0], [0, 0.35, 0], 30, 0.6, 6) }] },
     // a person's turn

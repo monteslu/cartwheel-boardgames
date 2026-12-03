@@ -5,9 +5,17 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "Three armies at war across a map of the real world, troop counts on every region" },
-    { "path": "shot-2.jpg", "label": "Four players racing for capitals: Amber picks which region to attack from the Prairies, the arrow drawn on the map" },
-    { "path": "shot-3.jpg", "label": "A new war: choose the goal, conquer the world or take the capitals" },
-    { "path": "shot-4.jpg", "label": "Two players and the grey neutral army: Cobalt has taken Gallia and chooses how many troops move in" }
+    {
+      "path": "shot-1.jpg",
+      "label": "A person's turn: the war's goal chosen, Conquer all explained in words"
+    },
+    {
+      "path": "shot-2.jpg",
+      "label": "An attack: Amber's army rolling against Thule, the roll plaques and the odds in words"
+    },
+    {
+      "path": "shot-3.jpg",
+      "label": "Late in a war: armies of two sides across Europe and Asia"
+    }
   ]
 }

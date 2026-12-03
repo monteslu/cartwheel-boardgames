@@ -5,9 +5,21 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "Four bottling works in round four: bottlers and robot arms in the bays, an order tile up for auction and tiles waiting on the belt" },
-    { "path": "shot-2.jpg", "label": "Your choice in the order auction: bid crew for an early place in line or a discount" },
-    { "path": "shot-3.jpg", "label": "Three works in round two: tiles bought off the belt into their bays, and a player choosing temps for the next round" },
-    { "path": "shot-4.jpg", "label": "Two players, the final count: the most cash wins" }
+    {
+      "path": "shot-1.jpg",
+      "label": "A person's turn in the order auction: Drop out lit and what it does in words, the market tiles with their prices"
+    },
+    {
+      "path": "shot-2.jpg",
+      "label": "A person's turn: the works below, the choice in words and the buttons to choose, confirm or take back"
+    },
+    {
+      "path": "shot-3.jpg",
+      "label": "Round four: four works full of bottlers, robot arms and racks, a computer raising a bid for an order tile"
+    },
+    {
+      "path": "shot-4.jpg",
+      "label": "Round two: tiles bought off the belt with their prices, one being placed in a works"
+    }
   ]
 }
