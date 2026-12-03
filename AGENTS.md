@@ -56,6 +56,7 @@ second; the keyboard reaches a game as pad 0 through the host (see "The keyboard
 | `node tests/gate.mjs --gates-file <game>-gates.json [gate ...]` | a game's gates (the engine's gate runner) |
 | `node tests/cart-smoke.mjs [game ...]` | a short headless run of each game's cart (what CI runs) |
 | `node tests/contrast.mjs [game ...] [--gpu gl\|webgpu]` | every HUD text of each game measured on its own frames through romdev against the kit's contrast rule (docs/boardkit.md "Readable text"), with its controls |
+| `node tests/colour.mjs [game ...] [--gpu gl\|webgpu]` | each game's table reads as lit and colourful: mean lightness, saturation (chroma) and lightness spread of one fixed in-play frame against their floors (tests/lib/colour.mjs, a game's own in tests/colour-floors.json), with the old lighting restored as the control that must fail (tests/colour-old.json); `tests/colour-try.mjs` tries lighting variants on one frame (pictures, not a gate) |
 | `node tests/kitdemo-play.mjs [--gpu gl,webgpu]` | kitdemo through romdev on GL and WebGPU: pad, CPU, pointer, undo, the die, a replay of the match (and its control), pictures in out/kitdemo |
 | `node tests/cart-version.mjs [game ...]` | every cart's manifest carries this build's version, with a control |
 | `node deps/cartwheel-engine/tools/check-prompts.mjs games/<game>` | the prompt check below (CI runs it for every game) |

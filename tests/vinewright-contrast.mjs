@@ -121,7 +121,7 @@ check(oldHudCoin < 4.5, `CONTROL: the HUD coin's old dark rim on its plate is ${
 check(controlCaught >= 4, `CONTROL: ${controlCaught} symbols under 4.5:1 with no rim and their old colours (the white grape among them): caught`);
 check(symbolRatio([white], null, [FACES.vine]) < 4.5, `CONTROL: a white grape straight on the vine card is ${symbolRatio([white], null, [FACES.vine]).toFixed(2)}:1: caught`);
 // CONTROL: a seat colour as text straight on the table fails
-const blueOnOak = Math.min(ratio(hex(0x3f7fe0), UNDER.oakDark), ratio(hex(0x3f7fe0), UNDER.oakLight));
+const blueOnOak = Math.min(ratio(hex(0x2b6fe8), UNDER.oakDark), ratio(hex(0x2b6fe8), UNDER.oakLight));
 check(blueOnOak < 4.5, `CONTROL: a seat's blue as text on the oak table is ${blueOnOak.toFixed(2)}:1, under 4.5: caught`);
 console.log(failed ? `${failed} failed` : 'vinewright contrast: all passed');
 process.exit(failed ? 1 : 0);

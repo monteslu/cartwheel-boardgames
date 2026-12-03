@@ -1,0 +1,9 @@
+{
+ "mandible": { "floors": { "spread": 0.12 }, "why": "a few hexes on a wide felt: the felt is most of the frame, so its lightness spread is small however it is lit (0.19 before, in the dark)" },
+ "tramontane": { "floors": { "lightness": 0.48 }, "why": "the old lighting already met the common floors (lightness 0.43, saturation 0.21): the floor sits between the old table and the new one (0.53) so the control can fail" },
+ "wealdmark": { "floors": { "lightness": 0.45 }, "why": "the old table missed only the lightness floor, by 0.02: raised to between old (0.38) and new (0.52)" },
+ "tideholm": { "floors": { "lightness": 0.44 }, "why": "the old table missed only the lightness floor, by 0.01: raised to between old (0.39) and new (0.49)" },
+ "kitamae": { "floors": { "saturation": 0.24 }, "why": "the old table missed only the saturation floor, by 0.001: raised to between old (0.19) and new (0.32)" },
+ "lampline": { "floors": { "saturation": 0.22 }, "why": "the old table missed only the saturation floor: raised to between old (0.18) and new (0.28)" },
+ "vinewright": { "floors": { "saturation": 0.22 }, "why": "the old table missed only the saturation floor: raised to between old (0.18) and new (0.29)" }
+}

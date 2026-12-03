@@ -159,7 +159,7 @@ const results = {};
 
 // seat inks: the HUD draws seat colours as the cursor frame on the table and as plate dots; text in a seat colour sits
 // on the dark plate panel. (boardkit bk_seat_color; the panel colour is view.c's plate.)
-const SEATS = [0xd9573f, 0x3f7fe0, 0x4dbb6a, 0xe6bc3c], PANEL = 0x12101a;
+const SEATS = [0xe33b2e, 0x2b6fe8, 0x2fb350, 0xf5c21b], PANEL = 0x12101a;
 for (const [i, s] of SEATS.entries()) {
   const r = ratio(hexY(s), hexY(PANEL));
   check(r >= 3, `seat ${i + 1} colour #${s.toString(16)} on the plate panel: ${r.toFixed(2)}:1 (3:1 for a frame or text of 24 px and up)`);

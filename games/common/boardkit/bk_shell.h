@@ -35,7 +35,7 @@ typedef struct bk_seat { bk_seat_kind kind; int level; } bk_seat; /* level: 0..2
 /* Fill a shell desc for a 1..max_players (<= 4) seat board game: CPU and hot seats on, the seat names and
  * colours given (NULL: "Player 1".. and the kit's four seat colours). */
 void bk_lobby_desc(cw_shell_desc *d, int max_players, const char *const *names, const cw_color *colors);
-/* The kit's four seat colours (warm red, blue, green, gold: told apart by people with the commonest colour
+/* The kit's four seat colours, at full strength (clear red, blue, green, yellow: told apart by people with the commonest colour
  * blindness by lightness as well as hue). */
 cw_color bk_seat_color(int seat);
 /* After the shell's start hook: each seat 0..players-1; returns players. */

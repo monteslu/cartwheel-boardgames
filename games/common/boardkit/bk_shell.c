@@ -17,7 +17,7 @@
 static const char *const DEFAULT_NAMES[4] = { "Player 1", "Player 2", "Player 3", "Player 4" };
 
 cw_color bk_seat_color(int seat) {
-  static const uint32_t C[4] = { 0xd9573fff, 0x3f7fe0ff, 0x4dbb6aff, 0xe6bc3cff };
+  static const uint32_t C[4] = { 0xe33b2eff, 0x2b6fe8ff, 0x2fb350ff, 0xf5c21bff };
   return cw_hex(C[((seat % 4) + 4) % 4]);
 }
 

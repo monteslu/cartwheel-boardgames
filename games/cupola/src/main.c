@@ -48,7 +48,7 @@
 #endif
 
 #define DUSTS 10
-static const float SIDE_RGB[CU_MAX_SIDES][3] = { { 0.92f, 0.40f, 0.30f }, { 0.12f, 0.15f, 0.24f }, { 0.97f, 0.74f, 0.16f } };
+static const float SIDE_RGB[CU_MAX_SIDES][3] = { { 0.94f, 0.30f, 0.22f }, { 0.10f, 0.24f, 0.80f }, { 0.98f, 0.76f, 0.12f } };
 static const float PLATE_X[2] = { -0.95f, 0.95f };
 #define PLATE_Z 3.35f
 #define PLATE_Y (-0.21f)

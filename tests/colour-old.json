@@ -1,0 +1,1094 @@
+{
+ "smalti": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.035, 0.025, 0.02, 1)",
+    "ambient_color": "color(1, 0.92, 0.82, 1)",
+    "ambient_energy": "0.1",
+    "sky_color": "color(0.85, 0.82, 0.78, 1)",
+    "ground_color": "color(0.22, 0.14, 0.09, 1)",
+    "hemi_energy": "0.35"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-1.05, 0.55, 0)",
+    "color": "color(1, 0.93, 0.82, 1)",
+    "energy": "2.2",
+    "shadow": "true",
+    "shadow_extent": "26",
+    "shadow_far": "120"
+   }
+  },
+  "Fill": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.7, -2.4, 0)",
+    "color": "color(0.75, 0.82, 1, 1)",
+    "energy": "0.6"
+   }
+  }
+ },
+ "mandible": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.03, 0.025, 0.02, 1)",
+    "ambient_energy": "0.12",
+    "sky_color": "color(0.70, 0.78, 0.92, 1)",
+    "ground_color": "color(0.28, 0.18, 0.10, 1)",
+    "hemi_energy": "0.35"
+   }
+  },
+  "Post": {
+   "type": "PostProcess",
+   "props": {
+    "tonemap": "ACES_FILMIC",
+    "ssao": "true",
+    "ssao_radius": "0.35",
+    "ssao_intensity": "1.2",
+    "vignette": "true",
+    "vignette_intensity": "0.45"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.95, 0.65, 0)",
+    "energy": "4.2",
+    "color": "color(1, 0.93, 0.82, 1)",
+    "shadow": "true"
+   }
+  },
+  "Fill": {
+   "type": "OmniLight3D",
+   "props": {
+    "position": "vec3(-7, 6, 7)",
+    "energy": "9",
+    "color": "color(0.75, 0.85, 1, 1)",
+    "range": "30"
+   }
+  }
+ },
+ "firsthearth": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.03, 0.022, 0.016, 1)",
+    "ambient_color": "color(1, 0.9, 0.78, 1)",
+    "ambient_energy": "0.25",
+    "sky_color": "color(0.88, 0.84, 0.76, 1)",
+    "ground_color": "color(0.24, 0.15, 0.09, 1)",
+    "hemi_energy": "0.5"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-1.0, 0.6, 0)",
+    "color": "color(1, 0.9, 0.76, 1)",
+    "energy": "2.8",
+    "shadow": "true",
+    "shadow_extent": "26",
+    "shadow_far": "120"
+   }
+  },
+  "Fill": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.6, -2.5, 0)",
+    "color": "color(0.7, 0.8, 1, 1)",
+    "energy": "0.55"
+   }
+  }
+ },
+ "facet": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.035, 0.022, 0.014, 1)",
+    "ambient_energy": "0.25",
+    "hemi_energy": "0.55",
+    "sky_color": "color(0.55, 0.5, 0.45, 1)",
+    "ground_color": "color(0.12, 0.08, 0.05, 1)"
+   }
+  },
+  "Key": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-1.05, 0.55, 0)",
+    "energy": "3.2",
+    "color": "color(1, 0.93, 0.82, 1)",
+    "shadow": "true"
+   }
+  },
+  "Lamp": {
+   "type": "SpotLight3D",
+   "props": {
+    "position": "vec3(0.5, 9, 2.5)",
+    "rotation": "vec3(-1.45, 0, 0)",
+    "energy": "60",
+    "range": "30",
+    "angle": "0.9",
+    "penumbra": "0.6",
+    "color": "color(1, 0.86, 0.66, 1)"
+   }
+  }
+ },
+ "smokestack": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.13, 0.1, 0.08, 1)",
+    "ambient_energy": "1.4",
+    "hemi_energy": "0.9"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.85, 0.55, 0)",
+    "energy": "5.0",
+    "shadow": "true",
+    "shadow_bias": "-0.0003",
+    "shadow_normal_bias": "0.006"
+   }
+  }
+ },
+ "crokinole": {
+  "Lamp": {
+   "type": "SpotLight3D",
+   "props": {
+    "position": "vec3(0.12, 1.45, 0.25)",
+    "rotation": "vec3(-1.45, 0, 0)",
+    "color": "color(1, 0.86, 0.68, 1)",
+    "energy": "12",
+    "range": "4",
+    "decay": "2",
+    "angle": "0.56",
+    "penumbra": "0.75",
+    "shadow": "true",
+    "shadow_size": "2048",
+    "shadow_bias": "-0.0002",
+    "shadow_normal_bias": "0.0"
+   }
+  },
+  "Fill": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.6, 2.4, 0)",
+    "color": "color(0.7, 0.78, 1, 1)",
+    "energy": "0.35"
+   }
+  },
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.018, 0.014, 0.012, 1)",
+    "ambient_color": "color(0.9, 0.8, 0.7, 1)",
+    "ambient_energy": "0.08",
+    "sky_color": "color(0.55, 0.5, 0.45, 1)",
+    "ground_color": "color(0.12, 0.07, 0.04, 1)",
+    "hemi_energy": "0.22"
+   }
+  },
+  "Post": {
+   "type": "PostProcess",
+   "props": {
+    "msaa": "4",
+    "tonemap": "AGX",
+    "exposure": "1.1",
+    "bloom": "true",
+    "bloom_intensity": "0.06",
+    "bloom_threshold": "1.2",
+    "ssao": "true",
+    "ssao_radius": "0.02",
+    "ssao_intensity": "1.0",
+    "vignette": "true",
+    "vignette_intensity": "0.55",
+    "vignette_smoothness": "0.55"
+   }
+  }
+ },
+ "rosewindow": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.03, 0.02, 0.015, 1)",
+    "ambient_color": "color(1, 0.88, 0.72, 1)",
+    "ambient_energy": "0.35",
+    "sky_color": "color(0.9, 0.8, 0.66, 1)",
+    "ground_color": "color(0.25, 0.15, 0.08, 1)",
+    "hemi_energy": "0.6"
+   }
+  },
+  "Post": {
+   "type": "PostProcess",
+   "props": {
+    "tonemap": "ACES_FILMIC",
+    "bloom": "true",
+    "bloom_intensity": "0.12",
+    "vignette": "true",
+    "vignette_intensity": "0.3"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-1.0, 0.45, 0)",
+    "color": "color(1, 0.88, 0.7, 1)",
+    "energy": "2.3",
+    "shadow": "true",
+    "shadow_extent": "26",
+    "shadow_far": "120"
+   }
+  },
+  "Fill": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.6, -2.5, 0)",
+    "color": "color(0.7, 0.78, 1, 1)",
+    "energy": "0.35"
+   }
+  }
+ },
+ "lanternharbor": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.36, 0.42, 0.62, 1)",
+    "ambient_color": "color(1, 0.95, 0.88, 1)",
+    "ambient_energy": "0.45",
+    "sky_color": "color(0.78, 0.8, 0.95, 1)",
+    "ground_color": "color(0.55, 0.42, 0.3, 1)",
+    "hemi_energy": "0.85"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.62, 0.95, 0)",
+    "color": "color(1, 0.9, 0.74, 1)",
+    "energy": "3.2",
+    "shadow": "true",
+    "shadow_extent": "34",
+    "shadow_far": "140"
+   }
+  },
+  "Fill": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.9, -2.4, 0)",
+    "color": "color(0.7, 0.78, 1, 1)",
+    "energy": "0.8"
+   }
+  },
+  "Lamp0": {
+   "type": "OmniLight3D",
+   "props": {
+    "position": "vec3(-17, 1.3, -5.6)",
+    "color": "color(1, 0.66, 0.32, 1)",
+    "energy": "0.2",
+    "range": "14",
+    "decay": "1.5"
+   }
+  },
+  "Lamp1": {
+   "type": "OmniLight3D",
+   "props": {
+    "position": "vec3(-5.6, 1.3, -5.6)",
+    "color": "color(1, 0.66, 0.32, 1)",
+    "energy": "0.2",
+    "range": "14",
+    "decay": "1.5"
+   }
+  },
+  "Lamp2": {
+   "type": "OmniLight3D",
+   "props": {
+    "position": "vec3(5.6, 1.3, -5.6)",
+    "color": "color(1, 0.66, 0.32, 1)",
+    "energy": "0.2",
+    "range": "14",
+    "decay": "1.5"
+   }
+  },
+  "Lamp3": {
+   "type": "OmniLight3D",
+   "props": {
+    "position": "vec3(17, 1.3, -5.6)",
+    "color": "color(1, 0.66, 0.32, 1)",
+    "energy": "0.2",
+    "range": "14",
+    "decay": "1.5"
+   }
+  }
+ },
+ "feverline": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.03, 0.035, 0.05, 1)",
+    "ambient_color": "color(0.55, 0.65, 1, 1)",
+    "ambient_energy": "1.1",
+    "sky_color": "color(0.35, 0.45, 0.75, 1)",
+    "ground_color": "color(0.08, 0.06, 0.05, 1)",
+    "hemi_energy": "1.2"
+   }
+  },
+  "Post": {
+   "type": "PostProcess",
+   "props": {
+    "tonemap": "AGX",
+    "msaa": "4",
+    "bloom": "true",
+    "bloom_intensity": "0.06",
+    "bloom_threshold": "1.0"
+   }
+  },
+  "Moon": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-1.05, 0.5, 0)",
+    "color": "color(0.62, 0.72, 1, 1)",
+    "energy": "3.2",
+    "shadow": "true",
+    "shadow_extent": "30",
+    "shadow_far": "120"
+   }
+  },
+  "Lamp": {
+   "type": "SpotLight3D",
+   "props": {
+    "position": "vec3(-3, 16, 9)",
+    "rotation": "vec3(-1.2, -0.15, 0)",
+    "color": "color(1, 0.82, 0.6, 1)",
+    "energy": "900",
+    "range": "60",
+    "angle": "0.75",
+    "penumbra": "0.6",
+    "shadow": "true"
+   }
+  }
+ },
+ "kilowattcountry": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.012, 0.016, 0.03, 1)",
+    "ambient_color": "color(0.72, 0.8, 1, 1)",
+    "ambient_energy": "1.1",
+    "sky_color": "color(0.62, 0.7, 0.9, 1)",
+    "ground_color": "color(0.18, 0.12, 0.08, 1)",
+    "hemi_energy": "1.2"
+   }
+  },
+  "Post": {
+   "type": "PostProcess",
+   "props": {
+    "bloom": "true",
+    "bloom_intensity": "0.05"
+   }
+  },
+  "Moon": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-1.05, 0.5, 0)",
+    "color": "color(0.84, 0.88, 1, 1)",
+    "energy": "3.6",
+    "shadow": "true",
+    "shadow_extent": "30",
+    "shadow_far": "140"
+   }
+  },
+  "Lamp": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.7, -2.4, 0)",
+    "color": "color(1, 0.84, 0.62, 1)",
+    "energy": "1.0"
+   }
+  }
+ },
+ "tramontane": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.03, 0.03, 0.035, 1)",
+    "ambient_energy": "0.14",
+    "sky_color": "color(0.72, 0.80, 0.95, 1)",
+    "ground_color": "color(0.26, 0.17, 0.10, 1)",
+    "hemi_energy": "0.38"
+   }
+  },
+  "Post": {
+   "type": "PostProcess",
+   "props": {
+    "tonemap": "ACES_FILMIC",
+    "ssao": "true",
+    "ssao_radius": "0.35",
+    "ssao_intensity": "1.1",
+    "vignette": "true",
+    "vignette_intensity": "0.42"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.95, 0.55, 0)",
+    "energy": "4.0",
+    "color": "color(1, 0.94, 0.84, 1)",
+    "shadow": "true"
+   }
+  },
+  "Fill": {
+   "type": "OmniLight3D",
+   "props": {
+    "position": "vec3(-8, 7, 8)",
+    "energy": "9",
+    "color": "color(0.75, 0.85, 1, 1)",
+    "range": "34"
+   }
+  }
+ },
+ "cupola": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.46, 0.70, 0.93, 1)",
+    "ambient_color": "color(0.92, 0.95, 1, 1)",
+    "ambient_energy": "0.15",
+    "sky_color": "color(0.62, 0.78, 0.98, 1)",
+    "ground_color": "color(0.62, 0.54, 0.40, 1)",
+    "hemi_energy": "0.4"
+   }
+  },
+  "Post": {
+   "type": "PostProcess",
+   "props": {
+    "tonemap": "ACES_FILMIC",
+    "ssao": "true",
+    "ssao_radius": "0.30",
+    "ssao_intensity": "1.0",
+    "vignette": "true",
+    "vignette_intensity": "0.25"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.78, 0.85, 0)",
+    "energy": "3.8",
+    "color": "color(1, 0.95, 0.84, 1)",
+    "shadow": "true",
+    "shadow_extent": "12",
+    "shadow_far": "60"
+   }
+  },
+  "Fill": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.6, -2.5, 0)",
+    "energy": "0.35",
+    "color": "color(0.70, 0.82, 1, 1)"
+   }
+  }
+ },
+ "larchmere": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.06, 0.05, 0.04, 1)",
+    "ambient_color": "color(1, 0.93, 0.84, 1)",
+    "ambient_energy": "0.18",
+    "sky_color": "color(0.78, 0.82, 0.95, 1)",
+    "ground_color": "color(0.32, 0.22, 0.14, 1)",
+    "hemi_energy": "0.55"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.95, 0.55, 0)",
+    "color": "color(1, 0.9, 0.76, 1)",
+    "energy": "2.1",
+    "shadow": "true",
+    "shadow_extent": "34",
+    "shadow_far": "160"
+   }
+  },
+  "Fill": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-1.1, -2.5, 0)",
+    "color": "color(0.7, 0.78, 1, 1)",
+    "energy": "0.5"
+   }
+  }
+ },
+ "northlightfair": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.02, 0.03, 0.05, 1)",
+    "ambient_energy": "0.3",
+    "hemi_energy": "0.6",
+    "sky_color": "color(0.45, 0.55, 0.7, 1)",
+    "ground_color": "color(0.12, 0.08, 0.05, 1)"
+   }
+  },
+  "Key": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-1.05, 0.45, 0)",
+    "energy": "2.6",
+    "color": "color(1, 0.92, 0.8, 1)",
+    "shadow": "true"
+   }
+  },
+  "Lamp": {
+   "type": "SpotLight3D",
+   "props": {
+    "position": "vec3(0, 10, 3)",
+    "rotation": "vec3(-1.4, 0, 0)",
+    "energy": "34",
+    "range": "30",
+    "angle": "0.95",
+    "penumbra": "0.6",
+    "color": "color(1, 0.86, 0.66, 1)"
+   }
+  }
+ },
+ "sevenfoldvale": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.12, 0.1, 0.09, 1)",
+    "ambient_energy": "1.6",
+    "hemi_energy": "1.3"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.9, 0.5, 0)",
+    "energy": "5.0",
+    "shadow": "true"
+   }
+  }
+ },
+ "sunpeaktrail": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.05, 0.035, 0.025, 1)",
+    "ambient_color": "color(1, 0.92, 0.8, 1)",
+    "ambient_energy": "0.45",
+    "sky_color": "color(0.62, 0.78, 1, 1)",
+    "ground_color": "color(0.3, 0.22, 0.14, 1)",
+    "hemi_energy": "1.0"
+   }
+  },
+  "Post": {
+   "type": "PostProcess",
+   "props": {
+    "tonemap": "AGX",
+    "msaa": "4",
+    "bloom": "true",
+    "bloom_intensity": "0.04",
+    "bloom_threshold": "1.1"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.95, 0.55, 0)",
+    "color": "color(1, 0.9, 0.74, 1)",
+    "energy": "4.5",
+    "shadow": "true",
+    "shadow_extent": "26",
+    "shadow_far": "120"
+   }
+  }
+ },
+ "bolthaulers": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.012, 0.016, 0.03, 1)",
+    "ambient_energy": "0.7",
+    "sky_color": "color(0.55, 0.65, 0.95, 1)",
+    "ground_color": "color(0.25, 0.18, 0.12, 1)",
+    "hemi_energy": "0.9"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.95, 0.5, 0)",
+    "energy": "3.8",
+    "color": "color(1, 0.9, 0.78, 1)",
+    "shadow": "true"
+   }
+  },
+  "Nebula": {
+   "type": "OmniLight3D",
+   "props": {
+    "position": "vec3(-6, 6, -8)",
+    "energy": "14",
+    "color": "color(0.55, 0.65, 1.0, 1)",
+    "range": "30"
+   }
+  },
+  "Berth": {
+   "type": "OmniLight3D",
+   "props": {
+    "position": "vec3(4, 5, 5)",
+    "energy": "7",
+    "color": "color(1.0, 0.72, 0.45, 1)",
+    "range": "18"
+   }
+  }
+ },
+ "wealdmark": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.05, 0.045, 0.04, 1)",
+    "ambient_color": "color(0.95, 0.92, 0.85, 1)",
+    "ambient_energy": "0.12",
+    "sky_color": "color(0.72, 0.82, 0.95, 1)",
+    "ground_color": "color(0.32, 0.26, 0.18, 1)",
+    "hemi_energy": "0.55"
+   }
+  },
+  "Post": {
+   "type": "PostProcess",
+   "props": {
+    "tonemap": "ACES_FILMIC",
+    "bloom": "true",
+    "bloom_intensity": "0.06",
+    "vignette": "true",
+    "vignette_intensity": "0.4"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.95, 0.65, 0)",
+    "color": "color(1, 0.93, 0.8, 1)",
+    "energy": "2.1",
+    "shadow": "true",
+    "shadow_extent": "22",
+    "shadow_far": "120"
+   }
+  },
+  "Fill": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.5, -2.4, 0)",
+    "color": "color(0.7, 0.8, 1, 1)",
+    "energy": "0.35"
+   }
+  }
+ },
+ "saltmark": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.09, 0.07, 0.05, 1)",
+    "ambient_color": "color(1, 0.93, 0.82, 1)",
+    "ambient_energy": "0.45",
+    "sky_color": "color(0.75, 0.82, 0.95, 1)",
+    "ground_color": "color(0.25, 0.18, 0.12, 1)",
+    "hemi_energy": "0.55"
+   }
+  },
+  "Post": {
+   "type": "PostProcess",
+   "props": {
+    "tonemap": "AGX",
+    "msaa": "4"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.95, 0.45, 0)",
+    "color": "color(1, 0.95, 0.86, 1)",
+    "energy": "3.2",
+    "shadow": "true",
+    "shadow_extent": "16",
+    "shadow_far": "80"
+   }
+  }
+ },
+ "cinderrun": {
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "shadow": "true",
+    "shadow_extent": "16",
+    "shadow_size": "2048"
+   }
+  },
+  "Fill": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.9, -2.3, 0)",
+    "color": "color(0.5, 0.58, 0.85, 1)",
+    "energy": "0.55"
+   }
+  },
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "ambient_color": "color(0.85, 0.62, 0.5, 1)",
+    "ambient_energy": "0.2",
+    "sky_color": "color(0.55, 0.5, 0.6, 1)",
+    "ground_color": "color(0.14, 0.09, 0.06, 1)",
+    "hemi_energy": "0.45",
+    "fog_mode": "LINEAR",
+    "fog_color": "color(0.55, 0.27, 0.12, 1)",
+    "fog_near": "22",
+    "fog_far": "75"
+   }
+  },
+  "Post": {
+   "type": "PostProcess",
+   "props": {
+    "msaa": "4",
+    "tonemap": "AGX",
+    "exposure": "1.2",
+    "bloom": "true",
+    "bloom_intensity": "0.1",
+    "bloom_threshold": "1.0",
+    "ssao": "true",
+    "ssao_radius": "0.25",
+    "ssao_intensity": "0.9",
+    "vignette": "true",
+    "vignette_intensity": "0.4",
+    "vignette_smoothness": "0.6"
+   }
+  }
+ },
+ "bottleworks": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.12, 0.13, 0.14, 1)",
+    "ambient_color": "color(0.95, 0.97, 1, 1)",
+    "ambient_energy": "0.5",
+    "sky_color": "color(0.82, 0.88, 0.95, 1)",
+    "ground_color": "color(0.3, 0.28, 0.25, 1)",
+    "hemi_energy": "0.6"
+   }
+  },
+  "Post": {
+   "type": "PostProcess",
+   "props": {
+    "tonemap": "AGX",
+    "msaa": "4"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-1.0, 0.35, 0)",
+    "color": "color(1, 0.96, 0.9, 1)",
+    "energy": "3.0",
+    "shadow": "true",
+    "shadow_extent": "22",
+    "shadow_far": "90"
+   }
+  }
+ },
+ "ashlar": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.16, 0.13, 0.1, 1)",
+    "ambient_color": "color(1, 0.94, 0.84, 1)",
+    "ambient_energy": "0.9",
+    "sky_color": "color(0.78, 0.84, 0.95, 1)",
+    "ground_color": "color(0.25, 0.18, 0.12, 1)",
+    "hemi_energy": "0.7"
+   }
+  },
+  "Post": {
+   "type": "PostProcess",
+   "props": {
+    "tonemap": "AGX",
+    "msaa": "4"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.95, 0.5, 0)",
+    "color": "color(1, 0.95, 0.86, 1)",
+    "energy": "3.8",
+    "shadow": "true",
+    "shadow_extent": "16",
+    "shadow_far": "80"
+   }
+  }
+ },
+ "ochrerow": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.035, 0.024, 0.016, 1)",
+    "ambient_energy": "0.25",
+    "hemi_energy": "0.6",
+    "sky_color": "color(0.58, 0.53, 0.46, 1)",
+    "ground_color": "color(0.13, 0.08, 0.05, 1)"
+   }
+  },
+  "Key": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-1.0, 0.5, 0)",
+    "energy": "3.0",
+    "color": "color(1, 0.94, 0.84, 1)",
+    "shadow": "true"
+   }
+  },
+  "Lamp": {
+   "type": "SpotLight3D",
+   "props": {
+    "position": "vec3(0.5, 9.5, 2.0)",
+    "rotation": "vec3(-1.45, 0, 0)",
+    "energy": "55",
+    "range": "32",
+    "angle": "0.95",
+    "penumbra": "0.6",
+    "color": "color(1, 0.87, 0.68, 1)"
+   }
+  }
+ },
+ "worsted": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.09, 0.07, 0.05, 1)",
+    "ambient_color": "color(1, 0.93, 0.82, 1)",
+    "ambient_energy": "0.45",
+    "sky_color": "color(0.75, 0.82, 0.95, 1)",
+    "ground_color": "color(0.25, 0.18, 0.12, 1)",
+    "hemi_energy": "0.55"
+   }
+  },
+  "Post": {
+   "type": "PostProcess",
+   "props": {
+    "tonemap": "AGX",
+    "msaa": "4"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.95, 0.45, 0)",
+    "color": "color(1, 0.95, 0.86, 1)",
+    "energy": "3.2",
+    "shadow": "true",
+    "shadow_extent": "16",
+    "shadow_far": "80"
+   }
+  }
+ },
+ "lampline": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.2, 0.17, 0.14, 1)",
+    "ambient_color": "color(1, 0.96, 0.9, 1)",
+    "ambient_energy": "0.35",
+    "sky_color": "color(0.75, 0.85, 1, 1)",
+    "ground_color": "color(0.35, 0.28, 0.2, 1)",
+    "hemi_energy": "0.55"
+   }
+  },
+  "Post": {
+   "type": "PostProcess",
+   "props": {
+    "tonemap": "AGX",
+    "msaa": "4",
+    "bloom": "true",
+    "bloom_intensity": "0.04",
+    "bloom_threshold": "1.2"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-1.1, 0.45, 0)",
+    "color": "color(1, 0.95, 0.86, 1)",
+    "energy": "2.2",
+    "shadow": "true",
+    "shadow_extent": "34",
+    "shadow_far": "120"
+   }
+  },
+  "Fill": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.9, -2.4, 0)",
+    "color": "color(0.75, 0.82, 1, 1)",
+    "energy": "0.45"
+   }
+  }
+ },
+ "kitamae": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.09, 0.07, 0.05, 1)",
+    "ambient_color": "color(1, 0.93, 0.82, 1)",
+    "ambient_energy": "0.45",
+    "sky_color": "color(0.75, 0.82, 0.95, 1)",
+    "ground_color": "color(0.25, 0.18, 0.12, 1)",
+    "hemi_energy": "0.55"
+   }
+  },
+  "Post": {
+   "type": "PostProcess",
+   "props": {
+    "tonemap": "AGX",
+    "msaa": "4"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.95, 0.45, 0)",
+    "color": "color(1, 0.95, 0.86, 1)",
+    "energy": "3.2",
+    "shadow": "true",
+    "shadow_extent": "16",
+    "shadow_far": "80"
+   }
+  }
+ },
+ "hoardwake": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.03, 0.025, 0.025, 1)",
+    "ambient_color": "color(1, 0.9, 0.8, 1)",
+    "ambient_energy": "1.25",
+    "sky_color": "color(0.55, 0.6, 0.8, 1)",
+    "ground_color": "color(0.25, 0.16, 0.12, 1)",
+    "hemi_energy": "1.2"
+   }
+  },
+  "Post": {
+   "type": "PostProcess",
+   "props": {
+    "tonemap": "AGX",
+    "msaa": "4",
+    "bloom": "true",
+    "bloom_intensity": "0.05",
+    "bloom_threshold": "1.1"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-1.05, 0.45, 0)",
+    "color": "color(1, 0.88, 0.72, 1)",
+    "energy": "3.4",
+    "shadow": "true",
+    "shadow_extent": "30",
+    "shadow_far": "120"
+   }
+  }
+ },
+ "atlasmarch": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.09, 0.07, 0.05, 1)",
+    "ambient_color": "color(1, 0.93, 0.82, 1)",
+    "ambient_energy": "0.45",
+    "sky_color": "color(0.75, 0.82, 0.95, 1)",
+    "ground_color": "color(0.25, 0.18, 0.12, 1)",
+    "hemi_energy": "0.55"
+   }
+  },
+  "Post": {
+   "type": "PostProcess",
+   "props": {
+    "tonemap": "AGX",
+    "msaa": "4"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.95, 0.45, 0)",
+    "color": "color(1, 0.95, 0.86, 1)",
+    "energy": "3.2",
+    "shadow": "true",
+    "shadow_extent": "18",
+    "shadow_far": "80"
+   }
+  }
+ },
+ "vinewright": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.07, 0.055, 0.05, 1)",
+    "ambient_color": "color(1, 0.93, 0.84, 1)",
+    "ambient_energy": "0.2",
+    "sky_color": "color(0.78, 0.84, 0.96, 1)",
+    "ground_color": "color(0.3, 0.24, 0.14, 1)",
+    "hemi_energy": "0.6"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.92, 0.6, 0)",
+    "color": "color(1, 0.93, 0.8, 1)",
+    "energy": "2.4",
+    "shadow": "true",
+    "shadow_extent": "40",
+    "shadow_far": "180",
+    "shadow_size": "2048",
+    "shadow_bias": "-0.0002",
+    "shadow_normal_bias": "0.04"
+   }
+  },
+  "Fill": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-1.1, -2.5, 0)",
+    "color": "color(0.7, 0.78, 1, 1)",
+    "energy": "0.45"
+   }
+  }
+ },
+ "tideholm": {
+  "Env": {
+   "type": "WorldEnvironment",
+   "props": {
+    "background": "color(0.1, 0.2, 0.26, 1)",
+    "ambient_energy": "0.55",
+    "hemi_energy": "0.65"
+   }
+  },
+  "Sun": {
+   "type": "DirectionalLight3D",
+   "props": {
+    "rotation": "vec3(-0.95, 0.45, 0)",
+    "energy": "3.0",
+    "shadow": "true"
+   }
+  }
+ }
+}
