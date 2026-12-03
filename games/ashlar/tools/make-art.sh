@@ -1,34 +1,31 @@
 #!/usr/bin/env bash
-# Ashlar's launcher art (art/) and the README's screenshot, from the game's own frames: the self-playing cart (three or
-# four computer seats) and a person's pick through romdev (tests/ashlar-art.mjs, under the GPU lock), then cropped and
-# composed with ImageMagick. The logo is the name in Cinzel (tools/fonts, SIL OFL; not in the cart).
-#   games/ashlar/tools/make-art.sh [--shots-only | --compose-only]
-# Needs the carts built (scripts/build.sh ashlar ashlar_auto) and a romdev server (ROMDEV_URL, else 127.0.0.1:7331).
+# Ashlar's launcher art (games/ashlar/art) and the README's screenshot. The frames come from the carts through romdev
+# in one run (tools/art-plan.mjs, scripts/art-shots.mjs, under the GPU lock): the cover, title, background and icon
+# are the table staged with the cover switch (BK_COVER: a close camera on a finished wonder, its temple and roof statue), the screenshots
+# frames cut around what each shows. Composed with ImageMagick (scripts/art-staged.sh); the logo is the name in Cinzel, cut stone and bronze.
+#   games/ashlar/tools/make-art.sh [--shots-only | --compose-only]     (build the carts first: scripts/build.sh ashlar ashlar_auto)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 OUT="$ROOT/out/art/ashlar"; ART="$ROOT/games/ashlar/art"; FONT="$ROOT/games/ashlar/tools/fonts/Cinzel.ttf"
 mkdir -p "$OUT" "$ART" "$ROOT/docs/screenshots"
+PLAN="$ROOT/games/ashlar/tools/art-plan.mjs"
+if [ "${1:-}" = --shots-inner ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"; exit 0; fi
 if [ "${1:-}" != --compose-only ]; then
-  (cd "$ROOT" && node tests/ashlar-art.mjs ${ART_GPU:-webgpu})
+  if [ -n "${CW_GPU_SUITE_INNER:-}" ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"
+  else node "$ROOT/deps/cartwheel-engine/tools/with-gpu-suite.mjs" ashlar-art bash "${BASH_SOURCE[0]}" --shots-inner; fi
 fi
-[ "${1:-}" = --shots-only ] && exit 0
-for f in play-1 play-2 play-3 play-4 play-5 key-0; do [ -f "$OUT/$f.png" ] || { echo "make-art: no $OUT/$f.png (run without --compose-only)" >&2; exit 1; }; done
-# the logo: the name in Cinzel, cut stone and bronze on transparency
+[ "${1:-}" = --shots-only ] && exit 0 # the frames only (a GPU host); compose them where ImageMagick is
 convert -size 3000x760 xc:none -font "$FONT" -pointsize 540 -gravity center -kerning 30 \
   -fill "#120c08" -stroke "#120c08" -strokewidth 40 -annotate +10+16 "ASHLAR" \
   -fill "#3a2a18" -stroke "#3a2a18" -strokewidth 46 -annotate +0+0 "ASHLAR" \
   -fill "#c08a3a" -stroke "#c08a3a" -strokewidth 16 -annotate +0+0 "ASHLAR" \
   -fill "#f4e6c4" -stroke "#f4e6c4" -strokewidth 3 -annotate +0+0 "ASHLAR" \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
-for i in 1 2 3 4 5; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$i.jpg"; done
-# the cover: a wonder and its city in play, portrait, the name across the top over the table's far edge, clear of the
-# wonder
-convert "$OUT/key-0.png" -crop ${COVER_W:-1240}x${COVER_H:-1860}+${COVER_X:-60}+${COVER_Y:-0} +repage -resize 1200x1800! -brightness-contrast 10x6 -quality 92 "$ART/cover.jpg"
-"$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
-convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -15x-5 -quality 90 "$ART/background.jpg"
-convert "$OUT/key-0.png" -resize 1920x1080! -brightness-contrast -8x-5 -fill "rgba(0,0,0,0.45)" -draw "rectangle 0,400 1920,680" \
-  \( "$ART/logo.png" -resize 1400x \) -gravity center -composite -quality 92 "$ART/title.jpg"
-# the icon: a wonder, close
-convert "$OUT/key-0.png" -crop ${ICON_S:-700}x${ICON_S:-700}+${ICON_X:-200}+${ICON_Y:-300} +repage -resize 512x512! "$ART/icon.png"
-convert "$OUT/play-${README_SHOT:-2}.png" -resize 1920x1080! -quality 88 "$ROOT/docs/screenshots/ashlar.jpg"
+# the screenshots: each frame cut around what it shows, so the words read on a phone
+crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
+crop person 3200x1800+0+360 shot-1.jpg   # a person's pick: the Herbalist card in words, what it costs and gives
+crop play-1 2560x1440+640+200 shot-2.jpg   # age II: cities of cards around the table
+crop play-2 2560x1440+640+720 shot-3.jpg   # age III: a society card in words
+COVER_CX=0.5 ICON_CX=0.48 ICON_CY=0.55 ICON_S=0.85 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-c.png" "$OUT/stage-cover-c.png" "$OUT/stage-wide.png"
+convert "$ART/shot-1.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/ashlar.jpg"
 ls -la "$ART"

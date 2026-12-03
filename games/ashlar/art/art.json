@@ -5,10 +5,17 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "Three city-states in the second age: cities of coloured cards in columns and wonders rising on their plinths" },
-    { "path": "shot-2.jpg", "label": "Four players late in the third age, every hand face up on the table" },
-    { "path": "shot-3.jpg", "label": "Your pick: the hand lifted toward you, and the band below says what the card does and what it costs" },
-    { "path": "shot-4.jpg", "label": "Build, raise a wonder stage or sell: a see-through card or stage shows where your choice goes" },
-    { "path": "shot-5.jpg", "label": "The final count: battles, coins, wonder, civic, trade, societies and learning" }
+    {
+      "path": "shot-1.jpg",
+      "label": "A person's pick in age I: the Herbalist card in words, what it costs, what it gives and what it makes free later"
+    },
+    {
+      "path": "shot-2.jpg",
+      "label": "Age II: cities of cards built around the table, wonders on their plinths"
+    },
+    {
+      "path": "shot-3.jpg",
+      "label": "Age III: the Magistrates' Society card in words, the cities it scores"
+    }
   ]
 }

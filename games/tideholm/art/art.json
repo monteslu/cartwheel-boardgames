@@ -7,27 +7,15 @@
   "screenshots": [
     {
       "path": "shot-1.jpg",
-      "label": "Four players early on a wild coast: the first hamlets and paths on pinewood, clay, kelp, salt and basalt, every hand face up on the left"
+      "label": "A person's turn: the Classic island offered, how its lands, numbers and harbours are dealt in words"
     },
     {
       "path": "shot-2.jpg",
-      "label": "Mid-game: towns rising, the corsair's ship blocking a land, goods stacked on the harbour piers and the turn's plaques on the dock"
+      "label": "A path being laid on the island: its cost in timber and clay and the longest-path rule in words, the lit paths and towns"
     },
     {
       "path": "shot-3.jpg",
-      "label": "The corsair sets sail on a wild coast: the lands it may take ringed, and the band says what it blocks and whom it robs"
-    },
-    {
-      "path": "shot-4.jpg",
-      "label": "The island settled: points for hamlets, towns, landmarks, the longest path and the largest fleet"
-    },
-    {
-      "path": "shot-5.jpg",
-      "label": "The Classic island, the large hexagon in rows of 3, 4, 5, 4 and 3, with the trade table open on the dock"
-    },
-    {
-      "path": "shot-6.jpg",
-      "label": "A sea map, Crosswater: four islands round a cross of open water, ships under each player's colour sailing between them and the pirate out at sea"
+      "label": "The island of hexes, numbers and harbours, the prompt to choose an island"
     }
   ]
 }

@@ -123,7 +123,7 @@ left adds one and each share you issued takes one away; the most points wins.
 
 ### Lantern Harbor
 
-![Lantern Harbor, mid-game in the evening light: four players' pale boards of plots and workshops with their townsfolk, the row of jobs and the building market in the middle, three painted cargo ships and the ferry moored in the harbour below the quay's lanterns with their open holds](docs/screenshots/lanternharbor.jpg)
+![A person's turn: the Ferryman job named in words over the quay, boats waiting at the harbour](docs/screenshots/lanternharbor.jpg)
 Each round everyone takes one job from an open row, and then every player carries it out: claim plots, staff them
 with townsfolk off the ferry, raise workshops and guild houses, make goods, sell them at the stall or load them onto
 the boats for lanterns. Goods that cannot be stored spoil after the boats sail. The game ends after the round in
@@ -323,7 +323,7 @@ and store, less the power you draw at a price that keeps rising; the last round 
 
 ### Ashlar
 
-![Four city-states late in the third age: their wonders rising stage by stage on stone plinths, cities of coloured cards in columns, and the hand of the seat choosing lifted face up in the middle of the table](docs/screenshots/ashlar.jpg)
+![A person's pick in age I: the Herbalist card in words, what it costs, what it gives and what it makes free later](docs/screenshots/ashlar.jpg)
 Over three ages, draft cards from hands that lie face up and pass round the table, one seat picking at a time. Build each
 card into your city with goods you make or buy from your neighbours, set it under your wonder to raise the next stage,
 or sell it for coins. Arms are compared with both neighbours after each age; the most points from buildings, wonder,
@@ -435,7 +435,7 @@ someone reaches 20 points is the last; the most points wins.
 
 ### Tideholm
 
-![Four players mid-game on the Crosswater sea map: four islands of pinewoods, clay pits, kelp shallows, salt flats and basalt cliffs round a cross of turquoise water, ships under each player's sails between them and the black pirate ship in the middle, hamlets, towns and paths on the islands, harbour piers, every hand face up on the left and the turn's plaques on a wooden dock](docs/screenshots/tideholm.jpg)
+![A path being laid on the island: its cost in timber and clay and the longest-path rule in words, the lit paths and towns](docs/screenshots/tideholm.jpg)
 Each game deals a new island, on the Classic hexagon or a Wild coast grown at random. Roll two dice each turn: every
 land showing the number yields its card to the hamlets and towns on its corners. Spend timber, clay, kelp, salt and basalt on paths, hamlets, towns and charts, trade with the
 bank or offer a trade to another player, and keep the corsair off your lands. Every hand is face up. The first to ten
