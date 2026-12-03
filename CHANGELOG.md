@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.26
+
+- **More contrast:** Mandible, Facet, Sevenfold Vale, Wealdmark and Cupola get a stronger key light against less fill
+  and darker table edges, so pieces stand out from the table as well as being brighter and more colourful.
+
 ## 0.8.25
 
 - **Vinewright:** the results card's play again / title line is plain words with the pad's buttons, no dark smear.
