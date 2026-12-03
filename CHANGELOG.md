@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.27
+
+- **New covers, icons and screenshots** for Bottleworks, Kitamae, Atlas March, Kilowatt Country and Hoardwake (a 3D
+  dragon icon); Worsted's, First Hearth's and Wealdmark's covers and icons touched up.
+
 ## 0.8.26
 
 - **More contrast:** Mandible, Facet, Sevenfold Vale, Wealdmark and Cupola get a stronger key light against less fill
