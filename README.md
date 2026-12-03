@@ -176,7 +176,7 @@ far around the group as it likes.
 
 ### Fever Line
 
-![Fever Line on the World map at night: glowing fever cubes on real cities across four continents, three fevers cured on the top bar, danger rings around cities at three cubes, and four agents with open hands along the bottom](docs/screenshots/feverline.jpg)
+![The fever spreading across the world map: cubes in every colour, clinics and the roads between the cities](docs/screenshots/feverline.jpg)
 Four fevers spread across a night map of real cities, and your team of agents races to cure them all. Each turn an
 agent takes four actions (travel, treat a city, build a clinic, share a card, cure a fever at a clinic), draws two
 cards, and then the fever spreads; a city that gets a fourth cube breaks out into its neighbours. Cure all four to
@@ -300,7 +300,7 @@ abilities, the towns you hold and your widest chain of office towns.
 
 ### Cinder Run
 
-![Four crews mid-race on a black-sand road at dusk: rams and dust in the pack, a wreck burning behind them, boulders and lava vents across the lanes, the dice on the dash](docs/screenshots/cinderrun.jpg)
+![Four crews mid-race on the burning road: a sting fired, cars racing between the boulders](docs/screenshots/cinderrun.jpg)
 Each turn roll three dice and give one to each of your cars, then pick the way it drives: straight on, or veer to ram
 and shove rivals into boulders, lava vents and off the road's edge. Your Sting can fire after you drive. The road falls
 away behind the leaders and takes any car left on it. Score by crossing the finish line first, by wrecking rival cars,

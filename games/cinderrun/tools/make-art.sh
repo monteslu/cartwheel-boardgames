@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# Cinder Run's launcher art (games/cinderrun/art/) and the README's screenshot, from the game's own frames: the frames
-# come from the real cart through romdev (tests/cinderrun-art.mjs: CPU races stepped to good moments, a person's choice,
-# with the HUD for the labelled screenshots and without it for the key art), then ImageMagick crops and composites
-# them. The logo is the name in Fira Sans Bold (the engine's UI font family, SIL Open Font Licence): ember orange
-# over a charcoal rim.
-#   games/cinderrun/tools/make-art.sh [--shots-only | --compose-only]   (the frames and the compositing can run apart)
+# Cinder Run's launcher art (games/cinderrun/art) and the README's screenshot. The frames come from the carts through romdev
+# in one run (tools/art-plan.mjs, scripts/art-shots.mjs, under the GPU lock): the cover, title, background and icon
+# are the table staged with the cover switch (BK_COVER: a close camera on a red rig on the burning road), the screenshots
+# frames cut around what each shows. Composed with ImageMagick (scripts/art-staged.sh); the logo is the name in Fira Sans Bold (the engine's UI font family, SIL Open Font Licence): ember orange over a charcoal rim.
+#   games/cinderrun/tools/make-art.sh [--shots-only | --compose-only]     (build the carts first: scripts/build.sh cinderrun cinderrun_auto)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 OUT="$ROOT/out/art/cinderrun"; ART="$ROOT/games/cinderrun/art"
 FONT="$ROOT/deps/cartwheel-engine/samples/ui_assets/fonts/FiraSans-Bold.ttf"
 mkdir -p "$OUT" "$ART" "$ROOT/docs/screenshots"
+PLAN="$ROOT/games/cinderrun/tools/art-plan.mjs"
+if [ "${1:-}" = --shots-inner ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"; exit 0; fi
 if [ "${1:-}" != --compose-only ]; then
-  (cd "$ROOT" && node tests/cinderrun-art.mjs gl)
+  if [ -n "${CW_GPU_SUITE_INNER:-}" ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"
+  else node "$ROOT/deps/cartwheel-engine/tools/with-gpu-suite.mjs" cinderrun-art bash "${BASH_SOURCE[0]}" --shots-inner; fi
 fi
-[ "${1:-}" = --shots-only ] && exit 0
-for f in play-1 play-2 play-3 play-4 play-5 key-1 key-2; do [ -f "$OUT/$f.png" ] || { echo "make-art: no $OUT/$f.png (run without --compose-only)" >&2; exit 1; }; done
-# the logo: the name, heavy, on transparency (it must read at a launcher grid's size over any picture)
+[ "${1:-}" = --shots-only ] && exit 0 # the frames only (a GPU host); compose them where ImageMagick is
 convert -size 3000x760 xc:none -font "$FONT" -pointsize 360 -gravity center \
   -fill "#0b0706" -stroke "#0b0706" -strokewidth 40 -annotate +10+16 "CINDER RUN" \
   -fill "#2a1610" -stroke "#2a1610" -strokewidth 46 -annotate +0+0 "CINDER RUN" \
@@ -23,15 +23,11 @@ convert -size 3000x760 xc:none -font "$FONT" -pointsize 360 -gravity center \
   \( -size 3000x760 gradient:"#ffd27a-#ff6a1a" \) -compose src-atop -composite \
   -compose over -fill none -stroke "#ffe3a8" -strokewidth 3 -annotate +0+0 "CINDER RUN" \
   -trim +repage -bordercolor none -border 28 "$ART/logo.png"
-# the screenshots, with the HUD
-for i in 1 2 3 4 5; do convert "$OUT/play-$i.png" -resize 1920x1080! -quality 90 "$ART/shot-$i.jpg"; done
-# the cover: the blast in the pack, upright 2:3, the name across the top
-convert "$OUT/key-1.png" -resize 1920x1080! -gravity center -crop 720x1080+120+0 +repage -resize 800x1200! -quality 92 "$ART/cover.jpg"
-"$ROOT/scripts/cover-name.sh" "$ART/cover.jpg" "$ART/logo.png"
-convert "$OUT/key-2.png" -resize 1920x1080! -brightness-contrast -22x-5 -quality 90 "$ART/background.jpg"
-convert "$OUT/key-2.png" -resize 1920x1080! -brightness-contrast -8x0 -fill "rgba(0,0,0,0.35)" -draw "rectangle 0,370 1920,710" \
-  \( "$ART/logo.png" -resize 1500x \) -gravity center -composite -quality 92 "$ART/title.jpg"
-# the icon: the blast close
-convert "$OUT/key-1.png" -resize 1920x1080! -gravity center -crop 600x600+120+40 +repage -resize 512x512! "$ART/icon.png"
-convert "$OUT/play-1.png" -resize 1920x1080! -quality 90 "$ROOT/docs/screenshots/cinderrun.jpg" # four crews mid-race
+# the screenshots: each frame cut around what it shows, so the words read on a phone
+crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
+crop person-way 2560x1440+400+300 shot-1.jpg   # a person's turn: the way chosen, straight on for seven rows
+crop play-1 2560x1440+640+300 shot-2.jpg   # four crews mid-race, a sting fired
+crop play-4 2560x1440+400+200 shot-3.jpg   # the road falls away into the ash
+COVER_CX=0.5 ICON_CX=0.5 ICON_CY=0.55 ICON_S=0.7 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover.png" "$OUT/stage-cover.png" "$OUT/stage-wide.png"
+convert "$ART/shot-2.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/cinderrun.jpg"
 ls -la "$ART"

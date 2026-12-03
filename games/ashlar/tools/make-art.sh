@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Ashlar's launcher art (games/ashlar/art) and the README's screenshot. The frames come from the carts through romdev
 # in one run (tools/art-plan.mjs, scripts/art-shots.mjs, under the GPU lock): the cover, title, background and icon
-# are the table staged with the cover switch (BK_COVER: a close camera on a finished wonder, its temple and roof statue), the screenshots
+# are the table staged with the cover switch (BK_COVER: a close camera on a finished wonder on its plinth among the coins and city cards), the screenshots
 # frames cut around what each shows. Composed with ImageMagick (scripts/art-staged.sh); the logo is the name in Cinzel, cut stone and bronze.
 #   games/ashlar/tools/make-art.sh [--shots-only | --compose-only]     (build the carts first: scripts/build.sh ashlar ashlar_auto)
 set -euo pipefail
@@ -26,6 +26,6 @@ crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90
 crop person 3200x1800+0+360 shot-1.jpg   # a person's pick: the Herbalist card in words, what it costs and gives
 crop play-1 2560x1440+640+200 shot-2.jpg   # age II: cities of cards around the table
 crop play-2 2560x1440+640+720 shot-3.jpg   # age III: a society card in words
-COVER_CX=0.5 ICON_CX=0.48 ICON_CY=0.55 ICON_S=0.85 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-c.png" "$OUT/stage-cover-c.png" "$OUT/stage-wide.png"
+COVER_CX=0.45 ICON_CX=0.45 ICON_CY=0.5 ICON_S=0.85 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-f.png" "$OUT/stage-cover-f.png" "$OUT/stage-wide.png"
 convert "$ART/shot-1.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/ashlar.jpg"
 ls -la "$ART"

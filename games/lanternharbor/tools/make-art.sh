@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Lantern Harbor's launcher art (games/lanternharbor/art) and the README's screenshot. The frames come from the carts through romdev
 # in one run (tools/art-plan.mjs, scripts/art-shots.mjs, under the GPU lock): the cover, title, background and icon
-# are the table staged with the cover switch (BK_COVER: a close camera on boats at the quay under the lanterns, the job plaques in front), the screenshots
+# are the table staged with the cover switch (BK_COVER: a close camera on the harbour boats at the quay, the lanterns along it), the screenshots
 # frames cut around what each shows. Composed with ImageMagick (scripts/art-staged.sh); the logo is the name in Cinzel (tools/fonts, SIL OFL; not in the cart).
 #   games/lanternharbor/tools/make-art.sh [--shots-only | --compose-only]     (build the carts first: scripts/build.sh lanternharbor lanternharbor_auto)
 set -euo pipefail
@@ -27,6 +27,6 @@ crop person 2880x1620+960+0 shot-1.jpg   # a person's turn: the Ferryman job nam
 crop person 2880x1620+0+540 shot-2.jpg   # the same turn: the person's harbour board and the prompt
 crop play-2 2560x1440+640+360 shot-3.jpg   # mid-game: the job row and the boards
 crop play-3 2560x1440+640+720 shot-4.jpg   # late: placing townsfolk after the Ferryman
-COVER_CX=0.35 ICON_CX=0.3 ICON_CY=0.45 ICON_S=0.5 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-wide.png" "$OUT/stage-wide.png" "$OUT/stage-wide.png"
+COVER_CX=0.8 ICON_CX=0.78 ICON_CY=0.5 ICON_S=0.5 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-g.png" "$OUT/stage-cover-g.png" "$OUT/stage-wide.png"
 convert "$ART/shot-1.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/lanternharbor.jpg"
 ls -la "$ART"

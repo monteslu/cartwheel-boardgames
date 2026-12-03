@@ -9,6 +9,12 @@ export default {
     { name: 'stage', cart: 'lanternharbor_auto.wasc', size: K, env: { LANTERNHARBOR_SEED: '1' }, frames: 3600, pause: true, tree: true, shots: [
       { name: 'cover', cover: near('Harbour/Boat0', [3.0, 2.4, 6.5], [1.5, 1.2, 0], 30, 3, 10) },
       { name: 'cover-b', cover: near('Lamp0', [2.0, 1.0, 4.5], [0, 0, 0], 30, 2, 10) },
+      { name: 'cover-c', cover: near('Harbour/Boat0', [4.5, 1.8, 7.5], [2.0, 0.8, 0], 30, 3, 10) },
+      { name: 'cover-d', cover: near('Harbour/Boat0', [8.0, 1.8, 6.0], [3.0, 0.8, -0.5], 30, 3, 10) },
+      { name: 'cover-e', cover: near('Harbour/Boat0', [2.5, 5.0, 3.5], [1.5, 0.4, -0.3], 30, 3, 8) },
+      { name: 'cover-f', cover: near('Harbour/Boat0', [6.0, 5.5, 4.0], [3.0, 0.4, -0.5], 30, 3, 8) },
+      { name: 'cover-g', cover: near('Harbour/Boat0', [4.0, 9.0, 9.0], [1.5, 0, -0.5], 30, 6, 8) },
+      { name: 'cover-h', cover: near('Harbour/Boat0', [10.0, 7.0, 8.0], [2.5, 0, -0.5], 30, 6, 8) },
       { name: 'wide', cover: near('Harbour/Boat0', [8.0, 7.0, 16.0], [6.0, 0, 2.0], 34, 8, 10) },
       { name: 'icon', cover: near('Harbour/Boat0', [1.8, 2.0, 4.0], [1.5, 1.2, 0], 30, 2, 6) }] },
     // a person's turn

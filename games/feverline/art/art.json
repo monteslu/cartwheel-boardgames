@@ -5,9 +5,17 @@
   "logo": "logo.png",
   "title": "title.jpg",
   "screenshots": [
-    { "path": "shot-1.jpg", "label": "Your move on the World map: the Analyst can treat, share a card with the Courier in Shanghai, or rest, and her power is spelled out above" },
-    { "path": "shot-2.jpg", "label": "Late game: Ember, Tide and Moss fevers cured, danger rings around cities at three cubes, every agent's hand open along the bottom" },
-    { "path": "shot-3.jpg", "label": "A drawn city card flies to the Warden's hand while glowing fever cubes stand in their towers" },
-    { "path": "shot-4.jpg", "label": "Tide fever cured: the clinics are lit across four continents and the spread rate track sits on the left" }
+    {
+      "path": "shot-1.jpg",
+      "label": "A person's turn: London named in words, its fever, its roads and what the Engineer's hand can do there"
+    },
+    {
+      "path": "shot-2.jpg",
+      "label": "The fever spreading across the world map: cubes in every colour, clinics and the roads between the cities"
+    },
+    {
+      "path": "shot-3.jpg",
+      "label": "Four roles at work: each one's city and hand of cards along the front, the map above"
+    }
   ]
 }

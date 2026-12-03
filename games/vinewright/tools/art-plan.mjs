@@ -9,6 +9,10 @@ export default {
     { name: 'stage', cart: 'vinewright_auto.wasc', size: K, env: { VINEWRIGHT_SEED: '1' }, frames: 3300, pause: true, tree: true, shots: [
       { name: 'cover', cover: near('Table/Estate/Soil', [2.5, 2.2, 5.0], [0, 0.8, -1.2], 30, 2, 10) },
       { name: 'cover-b', cover: near('Table/Estate/Building', [2.5, 2.4, 5.0], [0, 0.5, 0], 30, 2, 10) },
+      { name: 'cover-c', cover: near('Table/Estate/Cellar', [1.8, 1.6, 3.2], [0, 0.4, 0], 30, 1.5, 10) },
+      { name: 'cover-d', cover: near('Table/Estate/CrushPad', [1.8, 1.6, 3.2], [0, 0.4, 0], 30, 1.5, 10) },
+      { name: 'cover-e', cover: near('Table/Estate/Soil2', [3.2, 1.8, 3.6], [0, 1.0, -1.6], 30, 2, 10) },
+      { name: 'cover-f', cover: near('Table/Estate/Cellar', [1.4, 1.3, 2.6], [-0.2, 0.75, -0.3], 30, 1.4, 10) },
       { name: 'wide', cover: near('Table/Estate/Soil', [7.0, 6.0, 14.0], [6.0, 0, 2.0], 34, 6, 10) },
       { name: 'icon', cover: near('Table/Estate/Soil', [1.0, 1.6, 3.2], [0, 0.8, -1.2], 30, 1.5, 6) }] },
     // a person's turn

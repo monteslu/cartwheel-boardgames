@@ -15,6 +15,8 @@ export default {
       { name: 'cover-e', cover: near('Table/Plant0', [-0.3, 0.55, 1.3], [0.3, 0.1, -0.6], 30, 0.8, 12) },
       { name: 'cover-f', cover: near('Table/House3_0', [1.0, 0.75, 1.7], [-0.2, 0.2, -0.4], 34, 1.4, 10) },
       { name: 'cover-g', cover: near('Table/House9_0', [-1.3, 0.8, 1.9], [-0.3, 0.2, -0.6], 34, 1.4, 10) },
+      { name: 'cover-h', cover: near('Table/House3_0', [0.5, 1.7, 2.4], [0, 0, -1.0], 32, 1.6, 8) },
+      { name: 'cover-i', cover: near('Table/Glow', [0.7, 0.35, 1.2], [0, 0.3, -0.4], 30, 0.8, 10) },
       { name: 'wide', cover: near('Table/Glow', [2.8, 3.0, 6.0], [-1.0, 0, -0.5], 34, 2.5, 10) },
       { name: 'icon', cover: near('Table/Glow', [0.35, 0.7, 0.9], [0, 0.2, 0], 30, 0.5, 6) }] },
     // a person's turn: Begin on the setup card, the how-to card closed, the cursor on a plant in the market

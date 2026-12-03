@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Kilowatt Country's launcher art (games/kilowattcountry/art) and the README's screenshot. The frames come from the carts through romdev
 # in one run (tools/art-plan.mjs, scripts/art-shots.mjs, under the GPU lock): the cover, title, background and icon
-# are the table staged with the cover switch (BK_COVER: a close camera on lit houses of three companies on the glowing grid), the screenshots
+# are the table staged with the cover switch (BK_COVER: a close camera on lit houses glowing along the dark grid), the screenshots
 # frames cut around what each shows. Composed with ImageMagick (scripts/art-staged.sh); the logo is the name in Oswald (tools/fonts, SIL OFL; not in the cart).
 #   games/kilowattcountry/tools/make-art.sh [--shots-only | --compose-only]     (build the carts first: scripts/build.sh kilowattcountry kilowattcountry_auto)
 set -euo pipefail
@@ -26,6 +26,6 @@ crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90
 crop person 2880x1620+0+400 shot-1.jpg   # a person's turn: a plant in the market named in words
 crop play-2 2560x1440+960+400 shot-2.jpg   # the grid across the USA map, the resource market beside it
 crop play-3 2880x1620+480+540 shot-3.jpg   # the France map late, each company's plants
-COVER_CX=0.45 ICON_CX=0.5 ICON_CY=0.55 ICON_S=0.5 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-f.png" "$OUT/stage-cover-f.png" "$OUT/stage-wide.png"
+COVER_CX=0.45 ICON_CX=0.42 ICON_CY=0.6 ICON_S=0.45 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-h.png" "$OUT/stage-cover-h.png" "$OUT/stage-wide.png"
 convert "$ART/shot-2.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/kilowattcountry.jpg"
 ls -la "$ART"
