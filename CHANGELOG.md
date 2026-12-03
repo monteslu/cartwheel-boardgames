@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.29
+
+- **More contrast:** Tramontane and Crokinole are brighter and more colourful, and their pieces stand out more from
+  the table.
+
 ## 0.8.28
 
 - **Brighter tables:** Sunpeak Trail and Vinewright are lit like a bright room, with stronger colours, more contrast
