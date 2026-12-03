@@ -940,7 +940,7 @@ static void hud_results(const nf_state *s, float u, cw_vec2 cs) {
     nf_text(V.text, b, x + w - 70 * u, ly + 2 * u, 26 * u, INK, CW_ALIGN_RIGHT);
   }
   if (V.results_ticks > 60 || V.g.match == NULL)
-    cw_prompt_text(V.text, "{ui_accept} play again   {ui_back} back to the title", -1, cw_v2(cs.x * 0.5f, y + h - 62 * u), 26 * u,
+    bk_prompt_plain(V.text, "{ui_accept} play again   {ui_back} back to the title", -1, cw_v2(cs.x * 0.5f, y + h - 62 * u), 26 * u,
                    cw_rgba(0.2f, 0.35f, 0.45f, 1), CW_ALIGN_CENTER);
 }
 
