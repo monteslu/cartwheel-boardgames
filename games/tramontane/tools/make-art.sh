@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tramontane's launcher art (games/tramontane/art) and the README's screenshot. The frames come from the carts through romdev
 # in one run (tools/art-plan.mjs, scripts/art-shots.mjs, under the GPU lock): the cover, title, background and icon
-# are the table staged with the cover switch (BK_COVER: a close camera on the fleets on the chart, a Cobalt flagship in front), the screenshots
+# are the table staged with the cover switch (BK_COVER: a close camera on a Crimson flagship under sail, the fleets behind), the screenshots
 # frames cut around what each shows. Composed with ImageMagick (scripts/art-staged.sh); the logo is the name in Cinzel (tools/fonts, SIL OFL; not in the cart).
 #   games/tramontane/tools/make-art.sh [--shots-only | --compose-only]     (build the carts first: scripts/build.sh tramontane tramontane_auto)
 set -euo pipefail
@@ -27,6 +27,6 @@ crop person-ghost 2880x1620+880+540 shot-1.jpg   # a person's turn: a ship chose
 crop person-reply 2880x1620+880+200 shot-2.jpg   # a person's turn: a wind card chosen, its moves in words
 crop play-4 2560x1440+640+560 shot-3.jpg   # the fleets close in
 crop play-3 2560x1440+640+400 shot-4.jpg   # a win: the lead boat in the far harbour
-COVER_CX=0.4 ICON_CX=0.5 ICON_CY=0.45 ICON_S=0.8 COVER_NAME_AT=bottom "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-wide.png" "$OUT/stage-cover.png" "$OUT/stage-wide.png"
+COVER_CX=0.47 ICON_CX=0.47 ICON_CY=0.5 ICON_S=0.8 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover.png" "$OUT/stage-cover.png" "$OUT/stage-wide.png"
 convert "$ART/shot-3.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/tramontane.jpg"
 ls -la "$ART"

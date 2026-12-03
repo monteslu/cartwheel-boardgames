@@ -7,8 +7,8 @@ export default {
   game: 'tramontane',
   entries: [
     { name: 'stage', cart: 'tramontane_auto.wasc', size: K, frames: 2400, pause: true, tree: true, shots: [
-      { name: 'cover', cover: near('Ship0', [0.9, 0.9, 1.9], [0, 0.3, 0], 30, 0.8, 10) },
-      { name: 'cover-b', cover: near('Ship2', [-0.9, 0.8, 1.7], [0, 0.3, 0], 30, 0.8, 10) },
+      { name: 'cover', cover: near('Ship0', [1.6, 1.8, 3.6], [0, 0.9, 0], 30, 1.2, 10) },
+      { name: 'cover-b', cover: near('Ship0', [-1.4, 1.5, 3.2], [0, 0.8, 0], 30, 1.2, 10) },
       { name: 'wide', cover: near('Chart', [2.2, 2.4, 4.6], [0, 0, -0.6], 34, 2, 10) },
       { name: 'icon', cover: near('Ship0', [0.4, 0.7, 1.0], [0, 0.3, 0], 30, 0.5, 6) }] },
     // a person's turn: a wind card taken and a ship chosen, its ghost where it would sail; then the computer's reply

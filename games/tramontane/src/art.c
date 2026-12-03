@@ -150,7 +150,7 @@ static float hull_w(float t) {
 
 /* a sail between two yards, bellied toward -z (the wind behind it), u across, v down */
 static void sail(mesh_buf *b, float z, float y_top, float y_bot, float half_top, float half_bot, float belly, const float col[3]) {
-  enum { NU = 6, NV = 5 };
+  enum { NU = 12, NV = 10 }; /* fine enough that the belly reads as cloth, not as flat facets, at a cover's size */
   float p[NV + 1][NU + 1][3];
   for (int j = 0; j <= NV; j++)
     for (int i = 0; i <= NU; i++) {
@@ -163,7 +163,7 @@ static void sail(mesh_buf *b, float z, float y_top, float y_bot, float half_top,
     }
   for (int j = 0; j < NV; j++)
     for (int i = 0; i < NU; i++) {
-      float shade = 0.90f + 0.10f * (float)((i + j) & 1); /* the canvas panels */
+      float shade = 0.92f + 0.08f * (float)((i / 2) & 1); /* the canvas cloths: vertical strips, two quads wide */
       float c[3] = { col[0] * shade, col[1] * shade, col[2] * shade };
       quad_both(b, p[j][i], p[j][i + 1], p[j + 1][i + 1], p[j + 1][i], c);
     }

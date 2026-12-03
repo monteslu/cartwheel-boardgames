@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # First Hearth's launcher art (games/firsthearth/art) and the README's screenshot. The frames come from the carts through romdev
 # in one run (tools/art-plan.mjs, scripts/art-shots.mjs, under the GPU lock): the cover, title, background and icon
-# are the table staged with the cover switch (BK_COVER: a close camera on the hearth's fire in its ring of stones), the screenshots
+# are the table staged with the cover switch (BK_COVER: a close camera on a village's kin lined up on its mat), the screenshots
 # frames cut around what each shows. Composed with ImageMagick (scripts/art-staged.sh); the logo is the name in Fira Sans Bold (the engine's UI font).
 #   games/firsthearth/tools/make-cart-art.sh [--shots-only | --compose-only]     (build the carts first: scripts/build.sh firsthearth firsthearth_auto)
 set -euo pipefail
@@ -28,6 +28,6 @@ crop person 2880x1620+240+160 shot-1.jpg   # a person's turn: the River named in
 crop play-3 2880x1620+640+0 shot-2.jpg   # a roll at the hunting grounds worked out, the round's feast
 crop play-4 2880x1620+480+540 shot-3.jpg   # four villages' mats late in the game
 crop play-2 2880x1620+480+0 shot-4.jpg   # the board mid season
-COVER_CX=0.5 ICON_CX=0.5 ICON_CY=0.55 ICON_S=0.8 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover.png" "$OUT/stage-icon.png" "$OUT/stage-wide.png"
+COVER_CX=0.6 ICON_CX=0.72 ICON_CY=0.55 ICON_S=0.7 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover.png" "$OUT/stage-cover.png" "$OUT/stage-wide.png"
 convert "$ART/shot-1.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/firsthearth.jpg"
 ls -la "$ART"
