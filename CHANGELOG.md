@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.6
+
+- **Player names:** Mandible, Tramontane and the other games that still showed "CPU" or "Player 1" name their
+  players instead, with the level as a small word.
+
 ## 0.9.5
 
 - **Vinewright:** grapes are smooth round berries with a waxy skin; red grapes turn purple from summer on so the
