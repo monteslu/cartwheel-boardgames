@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.23
+
+- **Brighter tables:** Ashlar, Lantern Harbor and Tideholm are lit like a bright room, with stronger colours, more
+  contrast and a lighter background.
+- **New covers, icons and screenshots** for First Hearth and Tramontane (redone), Bolt Haulers, Wealdmark, Saltmark
+  and Worsted (in 0.8.22).
+
 ## 0.8.22
 
 - **Brighter tables:** Atlas March is lit like a bright room, with stronger colours, more contrast and a lighter
