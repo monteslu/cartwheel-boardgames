@@ -18,7 +18,7 @@
 wo_view_state WV;
 static struct { int turn, cursor, laid_for, era; bool over; } SNDW;
 
-const uint32_t WO_SEAT_RGB[WO_MAX_P] = { 0xd8322a, 0x2f6ae8, 0x27a84a, 0xf0aa18 };
+const uint32_t WO_SEAT_RGB[WO_MAX_P] = { 0xe33b2e, 0x2b6fe8, 0x2fb350, 0xf5c21b };
 const char *const WO_SEAT_NAMES[WO_MAX_P] = { "Scarlet", "Indigo", "Green", "Ochre" };
 const uint32_t WO_IND_RGB[WO_NIND] = { 0x8e6fb0, 0x3f86a8, 0xc77a3a, 0x3c3c3c, 0xb0502c, 0xc79a2c };
 
