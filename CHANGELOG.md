@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.15
+
+- **Northlight Fair:** the results card's play again / title line is plain words with the pad's buttons, no dark smear.
+
 ## 0.8.14
 
 - **Larchmere:** the results card's play again / title line is plain words with the pad's buttons, no dark smear.
