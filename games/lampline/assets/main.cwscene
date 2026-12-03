@@ -16,12 +16,12 @@ msaa = 4
 bloom = true
 bloom_intensity = 0.04
 bloom_threshold = 1.2
-exposure = 1.1
+exposure = 1.38
 
 [node name="Sun" parent="." type="DirectionalLight3D"]
 rotation = vec3(-1.1, 0.45, 0)
 color = color(1, 0.95, 0.86, 1)
-energy = 2.2
+energy = 2.64
 shadow = true
 shadow_extent = 34
 shadow_far = 120
