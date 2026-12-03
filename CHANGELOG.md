@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.9
+
+- **Brighter tables:** Bolt Haulers is lit like a bright room, with stronger colours and a lighter background.
+- **Smalti:** the results card's play again / title line is plain words with the pad's buttons, no dark smear.
+
 ## 0.8.8
 
 - **New covers, icons and screenshots** for Ochre Row, Smalti and Cupola: covers are close, staged scenes of each
