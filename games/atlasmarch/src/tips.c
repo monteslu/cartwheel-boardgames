@@ -340,6 +340,8 @@ void am_tips_draw(float dt, bool covered) {
   int turn = turn_now();
   bool person = person_turn();
   if (person) bk_tip_keepout(TIP, AV.tip_panel[turn]);
+  for (int p = 0; p < s->players; p++) /* every other seat's panel: the box covers a stretch of map before a panel */
+    if (!(person && p == turn) && drawn(AV.tip_panel[p])) bk_tip_avoid(TIP, AV.tip_panel[p]);
   bk_tip_keepout(TIP, cw_rect_make(0, sz.y * 0.885f, sz.x, sz.y * 0.115f)); /* the band: whose turn, what to do, the prompt */
   bk_tip_draw(TIP, AV.g->sel, person ? turn : -1, dt);
 }

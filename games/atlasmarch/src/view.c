@@ -408,6 +408,7 @@ static void sync_dice(float dt) {
   const am_state *s = am_game_state(AV.g);
   if (s->roll_serial != AV.dice_serial) {
     AV.dice_serial = s->roll_serial;
+    AV.dice_cur = s->cur;
     AV.die_t = 0;
     AV.dice_n = 0;
     uint64_t h = bk_match_hash(AV.g->match);

@@ -49,7 +49,7 @@ typedef struct am_view_state {
   cw_node die[AM_DICE];
   bk_die_throw throw_[AM_DICE];
   float die_t;
-  int dice_serial, dice_n;
+  int dice_serial, dice_n, dice_cur; /* dice_cur: the player whose attack rolled them */
   /* the cursor, rings, the arrow of an attack or a move, the ghost of troops to come */
   cw_node marker, pointer, arrow, ghost[AM_MAX_P];
   t3_material *arrow_mat;

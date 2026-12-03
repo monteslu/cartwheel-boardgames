@@ -487,12 +487,17 @@ static void draw_results(const char *const *names) {
 /* the dice under the attack: the rolled faces in words, beside the tray */
 static void draw_battle(const am_state *s) {
   AV.tip_battle = (cw_rect){ 0, 0, 0, 0 };
-  if (AV.dice_n == 0 || AV.die_t > 6.0f) return;
+  /* only while that attack is the one on the table: its player's attack (or the region it took), never into the next
+   * player's turn */
+  bool attacking = s->phase == AM_PH_ATTACK || s->phase == AM_PH_BATTLE || s->phase == AM_PH_OCCUPY || s->phase == AM_PH_DRAW;
+  if (AV.dice_n == 0 || AV.die_t > 3.0f || s->cur != AV.dice_cur || !attacking) return; /* the throw (0.8 s) and a moment to read it */
   cw_vec2 sz = cw_r2d_canvas_size();
   cw_vec2 p = am_view_screen((t3_vec3){ -1.6f, LY_BOARD_Y, 3.7f });
-  char line[96];
-  if (s->rolls > 1) snprintf(line, sizeof line, "%d rolls: attack -%d, defence -%d", s->rolls, s->lost_a, s->lost_d);
-  else snprintf(line, sizeof line, "attack -%d, defence -%d", s->lost_a, s->lost_d);
+  char line[96], la[24], ld[24];
+  if (s->lost_a) snprintf(la, sizeof la, "-%d", s->lost_a); else snprintf(la, sizeof la, "no loss");
+  if (s->lost_d) snprintf(ld, sizeof ld, "-%d", s->lost_d); else snprintf(ld, sizeof ld, "no loss");
+  if (s->rolls > 1) snprintf(line, sizeof line, "%d rolls: attack %s, defence %s", s->rolls, la, ld);
+  else snprintf(line, sizeof line, "attack %s, defence %s", la, ld);
   float w = measure(sz.y * 0.022f, line);
   AV.tip_battle = cw_rect_make(p.x - w * 0.5f - sz.y * 0.01f, p.y - sz.y * 0.006f, w + sz.y * 0.02f, sz.y * 0.034f);
   cw_r2d_round_rect(AV.tip_battle, sz.y * 0.008f, 4, cw_rgba(0.08f, 0.06f, 0.04f, 0.85f));

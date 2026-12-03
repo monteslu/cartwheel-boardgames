@@ -397,8 +397,16 @@ void as_tips_draw(float dt, bool covered) {
     for (int part = 0; part < AS_PARTS; part++) region((thing){ TH_PART, (int16_t)p, (int16_t)part }, as_hud_part(p, part));
   bool person = turn >= 0 && !as_game_is_cpu(AV.g, turn);
   if (person) bk_tip_keepout(T.tip, as_hud_part(turn, AS_PART_PANEL));
+  for (int p = 0; p < s->players; p++) /* every other seat's panel: the box covers cards and the table before a panel */
+    if (!(person && p == turn)) bk_tip_avoid(T.tip, as_hud_part(p, AS_PART_PANEL));
   bk_tip_keepout(T.tip, cw_rect_make(0, sz.y * 0.842f, sz.x, sz.y * 0.158f)); /* the band: the card, the choice and the prompt */
-  if (AV.banner_t > 0) /* the battles after an age (hud.c draw_battles) */
-    bk_tip_keepout(T.tip, cw_rect_make(sz.x * 0.28f, sz.y * 0.13f, sz.x * 0.44f, sz.y * (0.125f + 0.055f * (float)s->players)));
+  /* the battles after an age (hud.c draw_battles) hold the table for a few seconds: no box over them or the panels (the
+   * sweep's audit still reads every thing meanwhile) */
+  if (AV.banner_t > 0) {
+    const char *sw = cw_test_env("BK_TIP_SWEEP");
+    if (sw && strcmp(sw, "0")) bk_tip_audit(T.tip, AV.g->sel, person ? turn : -1);
+    bk_tip_hide(T.tip, dt);
+    return;
+  }
   bk_tip_draw(T.tip, AV.g->sel, person ? turn : -1, dt);
 }
