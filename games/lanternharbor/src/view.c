@@ -169,7 +169,7 @@ static t3_material *node_material(cw_node n) {
 static void set_glow(cw_node n, float k) {
   t3_material *m = node_material(n);
   if (!m) return;
-  t3_color c = { 0.1f + 0.9f * k, 0.013f + 0.25f * k, 0.006f + 0.02f * k }; /* linear: dark red paper to a deep orange glow */
+  t3_color c = { 0.06f + 0.94f * k, 0.03f + 0.52f * k, 0.01f + 0.12f * k }; /* linear: dark glass to a warm amber flame */
   if (fabsf(m->color.r - c.r) > 0.002f) { m->color = c; m->version++; }
 }
 
@@ -471,8 +471,9 @@ static void make_boat(int k, bool ferry) {
     part(b, "Post", t3_cylinder_geometry_new(0.04f, 0.05f, 1.0f, 8, 1, false), physical(0x3a2a1e, 0.6f, 0), v3(2.75f, 0.55f, 0), true);
     lamp_x = 2.75f, lamp_y = 1.12f;
   }
-  float lamp_geo[] = { 0, -0.12f, 0.09f, -0.1f, 0.13f, 0, 0.09f, 0.1f, 0, 0.12f };
-  t3_geometry *lg = lathe(lamp_geo, 5, 12);
+  /* the boat's lamp: a small glass box that glows, under an iron cap, as the quay's lanterns */
+  t3_geometry *lg = t3_box_geometry_new(0.15f, 0.2f, 0.15f, 1, 1, 1);
+  part(b, "LampCap", t3_cone_geometry_new(0.15f, 0.1f, 4, 1, false), physical(0x1c1a18, 0.45f, 0.6f), v3(lamp_x, lamp_y + 0.15f, 0), true);
   t3_material *lm = physical(0xffd9a0, 0.6f, 0);
   lm->emissive = (t3_color){ 1.0f, 0.62f, 0.25f };
   lm->emissive_intensity = 2.2f;
@@ -930,25 +931,46 @@ void view_init(cw_tree *t) {
   for (int k = 0; k < HB_SHIPS; k++) make_boat(k, false);
   make_boat(0, true);
 
-  /* the quay's lanterns on posts */
-  float lantern[] = { 0, -0.34f, 0.2f, -0.3f, 0.36f, -0.1f, 0.36f, 0.1f, 0.2f, 0.3f, 0, 0.34f };
-  t3_geometry *lg = lathe(lantern, 6, 16);
+  /* the quay's lanterns: a post and, on it, a harbour lamp box: a base plate, four dark iron corner bars, a pyramid cap
+   * with a ring, and the glass pane inside that glows warm when the lantern is lit (set_glow) */
+  t3_geometry *glass = t3_box_geometry_new(0.27f, 0.4f, 0.27f, 1, 1, 1);
+  t3_geometry *bar = t3_box_geometry_new(0.045f, 0.46f, 0.045f, 1, 1, 1);
+  t3_geometry *plate = t3_box_geometry_new(0.37f, 0.05f, 0.37f, 1, 1, 1);
+  t3_geometry *cap = t3_cone_geometry_new(0.27f, 0.2f, 4, 1, false);
+  t3_geometry *ring = t3_torus_geometry_new(0.05f, 0.012f, 6, 12, 6.2832f);
   t3_geometry *pg = t3_cylinder_geometry_new(0.05f, 0.07f, 1.5f, 8, 1, false);
   t3_material *post = physical(0x3a2618, 0.6f, 0);
+  t3_material *iron = physical(0x1c1a18, 0.45f, 0.6f);
+  const float LY = 1.78f; /* the pane's centre: the plate rests on the post's top (1.5) */
   for (int i = 0; i < LY_LANTERNS; i++) {
     ly_point p = ly_lantern(i);
     cw_node pn = mesh_node(V.root, "Post", pg, post, true, false);
     cw_node3d_set_position(pn, v3(p.x, 0.75f, p.z));
-    cw_node3d_set_rotation(pn, v3(0, 0, 0));
-    t3_material *m = t3_mesh_basic_material_new(0x1a0402); /* paper with a flame inside: its own light, not the lamps' */
+    cw_node pl = mesh_node(V.root, "LampPlate", plate, iron, true, false);
+    cw_node3d_set_position(pl, v3(p.x, LY - 0.235f, p.z));
+    for (int b = 0; b < 4; b++) {
+      cw_node bn = mesh_node(V.root, "LampBar", bar, iron, true, false);
+      cw_node3d_set_position(bn, v3(p.x + (b & 1 ? 0.15f : -0.15f), LY, p.z + (b & 2 ? 0.15f : -0.15f)));
+    }
+    cw_node cn = mesh_node(V.root, "LampCap", cap, iron, true, false);
+    cw_node3d_set_position(cn, v3(p.x, LY + 0.33f, p.z));
+    cw_node3d_set_rotation(cn, v3(0, 0.7854f, 0));
+    cw_node rn = mesh_node(V.root, "LampRing", ring, iron, true, false);
+    cw_node3d_set_position(rn, v3(p.x, LY + 0.47f, p.z));
+    t3_material *m = t3_mesh_basic_material_new(0x1a0402); /* the pane with a flame behind it: its own light, not the lamps' */
     m->tone_mapped = false;
-    V.lantern[i] = mesh_node(V.root, "Lantern", lg, m, false, false);
-    cw_node3d_set_position(V.lantern[i], v3(p.x, 1.85f, p.z));
+    V.lantern[i] = mesh_node(V.root, "Lantern", glass, m, false, false);
+    cw_node3d_set_position(V.lantern[i], v3(p.x, LY, p.z));
     t3_release(m);
   }
-  t3_release(lg);
+  t3_release(glass);
+  t3_release(bar);
+  t3_release(plate);
+  t3_release(cap);
+  t3_release(ring);
   t3_release(pg);
   t3_release(post);
+  t3_release(iron);
 
   /* the job cards, their coins, the market, the piles, the pass sign */
   for (int r = 0; r < HB_ROLES; r++) {

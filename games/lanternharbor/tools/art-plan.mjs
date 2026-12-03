@@ -15,6 +15,11 @@ export default {
       { name: 'cover-f', cover: near('Harbour/Boat0', [6.0, 5.5, 4.0], [3.0, 0.4, -0.5], 30, 3, 8) },
       { name: 'cover-g', cover: near('Harbour/Boat0', [4.0, 9.0, 9.0], [1.5, 0, -0.5], 30, 6, 8) },
       { name: 'cover-h', cover: near('Harbour/Boat0', [10.0, 7.0, 8.0], [2.5, 0, -0.5], 30, 6, 8) },
+      { name: 'cover-i', cover: near('Harbour/Boat0', [-6.0, 2.6, 3.2], [3.0, 0.6, -0.6], 30, 5, 8) },
+      { name: 'cover-j', cover: near('Harbour/Boat0', [3.0, 3.2, 5.5], [1.5, 0.8, -1.5], 30, 4, 8) },
+      { name: 'cover-k', cover: near('Harbour/Boat0', [1.5, 9.0, 6.0], [1.5, 0, -1.0], 30, 6, 6) },
+      { name: 'cover-l', cover: near('Harbour/Boat0', [-4.5, 5.0, 0.5], [1.8, 0, -0.4], 30, 5, 8) },
+      { name: 'cover-m', cover: near('Harbour/Boat0', [-4.0, 4.0, -1.8], [2.0, 0.2, -0.2], 30, 5, 8) },
       { name: 'wide', cover: near('Harbour/Boat0', [8.0, 7.0, 16.0], [6.0, 0, 2.0], 34, 8, 10) },
       { name: 'icon', cover: near('Harbour/Boat0', [1.8, 2.0, 4.0], [1.5, 1.2, 0], 30, 2, 6) }] },
     // a person's turn
