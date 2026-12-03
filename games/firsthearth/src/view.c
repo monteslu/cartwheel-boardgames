@@ -24,8 +24,8 @@
 #define TOKENS 10 /* goods shown per pile (the HUD prints the count) */
 #define MAX_DICE 10
 
-static const uint32_t SEAT_HEX[TR_MAX_P] = { 0xc4502eu, 0x3f7fc0u, 0x5a9a3cu, 0xe0b040u };
-static const uint32_t SEAT_RGBA[TR_MAX_P] = { 0xe0603cffu, 0x5a9ae0ffu, 0x74c050ffu, 0xf0c450ffu };
+static const uint32_t SEAT_HEX[TR_MAX_P] = { 0xe33b2eu, 0x2b6fe8u, 0x2fb350u, 0xf5c21bu };
+static const uint32_t SEAT_RGBA[TR_MAX_P] = { 0xf0503effu, 0x4c8cf4ffu, 0x48cc6cffu, 0xf8d040ffu };
 static const char *const RES_NAME[TR_NRES] = { "food", "wood", "clay", "stone", "gold" };
 static const char *const SITE_TITLE[TR_NSITES] = {
   "Hunting grounds", "Forest", "Clay bank", "Quarry", "River", "Hearth", "Garden", "Tool bench",

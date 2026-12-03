@@ -148,7 +148,7 @@ static void init(void *user) {
   (void)user;
   cw_shell_desc d = { 0 };
   static const char *const NAMES[TR_MAX_P] = { "Ochre", "River", "Fern", "Ember" };
-  cw_color cols[TR_MAX_P] = { cw_hex(0xe0603cff), cw_hex(0x5a9ae0ff), cw_hex(0x74c050ff), cw_hex(0xf0c450ff) };
+  cw_color cols[TR_MAX_P] = { cw_hex(0xf0503eff), cw_hex(0x4c8cf4ff), cw_hex(0x48cc6cff), cw_hex(0xf8d040ff) };
   bk_lobby_desc(&d, TR_MAX_P, NAMES, cols);
   d.title = "First Hearth";
   d.subtitle = "a village of the first people";

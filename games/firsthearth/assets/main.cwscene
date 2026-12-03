@@ -3,17 +3,21 @@
 [node name="World" type="Node3D"]
 
 [node name="Env" parent="." type="WorldEnvironment"]
-background = color(0.03, 0.022, 0.016, 1)
+background = color(0.6, 0.492, 0.384, 1)
 ambient_color = color(1, 0.9, 0.78, 1)
-ambient_energy = 0.25
+ambient_energy = 1.2
 sky_color = color(0.88, 0.84, 0.76, 1)
 ground_color = color(0.24, 0.15, 0.09, 1)
-hemi_energy = 0.5
+hemi_energy = 1.6
+
+[node name="Post" parent="." type="PostProcess"]
+tonemap = NEUTRAL
+exposure = 1.5
 
 [node name="Sun" parent="." type="DirectionalLight3D"]
 rotation = vec3(-1.0, 0.6, 0)
 color = color(1, 0.9, 0.76, 1)
-energy = 2.8
+energy = 3.64
 shadow = true
 shadow_extent = 26
 shadow_far = 120

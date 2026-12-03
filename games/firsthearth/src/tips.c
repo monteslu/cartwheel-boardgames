@@ -31,7 +31,7 @@ fh_tipgeo FH_TIPGEO;
 
 static const char *const KINDS[] = { "site", "card", "building", "chip", "option", "seat", "goods", "kin", "tools", "field", "round", NULL };
 static const char *const FACES[] = { "card", NULL };
-static const uint32_t SEAT_RGBA[TR_MAX_P] = { 0xe0603cffu, 0x5a9ae0ffu, 0x74c050ffu, 0xf0c450ffu }; /* view.c's */
+static const uint32_t SEAT_RGBA[TR_MAX_P] = { 0xf0503effu, 0x4c8cf4ffu, 0x48cc6cffu, 0xf8d040ffu }; /* view.c's */
 static const char *const RES_NAME[TR_NRES] = { "food", "wood", "clay", "stone", "gold" };
 static const char *const FXN[8] = { "food", "wood", "clay", "stone", "gold", "points", "field", "tool" };
 static const char *const SITE_TITLE[8] = { "Hunting grounds", "Forest", "Clay bank", "Quarry", "River", "Hearth", "Garden", "Tool bench" };

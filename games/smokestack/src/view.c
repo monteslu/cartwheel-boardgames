@@ -19,7 +19,7 @@
 rl_view_state RV;
 
 const uint32_t RL_GOODS_RGB[RL_COLORS] = { 0xc8372d, 0x2f6fd6, 0xf0c419, 0x8e4fc9, 0x2a2a2e };
-const uint32_t RL_SEAT_RGB[RL_MAX_PLAYERS] = { 0xe07b2a, 0x1fa39b, 0xe9e3d3, 0x63a83a };
+const uint32_t RL_SEAT_RGB[RL_MAX_PLAYERS] = { 0xf07a1a, 0x14a8a0, 0xf2ece0, 0x4cb030 };
 
 #define RL_TOWN_SCALE 1.58f   /* the city pieces' scale on the board */
 #define RL_TOWN_SCALE_T 1.7f  /* a town's three houses a touch larger: they read at the table */
