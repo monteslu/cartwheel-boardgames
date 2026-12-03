@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+
+- **Brighter tables:** Ochre Row, Smalti and Cupola are lit like a bright room, with stronger colours and a lighter
+  background; the rest of the games follow.
+- **Player colours** are full-strength red, blue, green and yellow in every game.
+
 ## 0.7.2
 
 - **Tideholm:** computer players now sail out and settle the outer isles on the Outer Isles and Saltwaste maps.
