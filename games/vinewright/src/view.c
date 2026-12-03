@@ -84,7 +84,7 @@ static struct {
   cw_tree *tree;
   cw_node world, camera, root, sun, fill, env;
   t3_material *leaf, *bunch[2], *cane, *soil_mat, *pawn_mat[4], *foreman_mat[4], *bottle_mat[VW_WINES], *grape_mat[2], *coin_mat, *ghost_mat;
-  t3_geometry *pawn_geo, *foreman_geo, *bottle_geo, *grape_geo, *coin_geo, *leaf_geo, *bunch_geo, *trunk_geo, *arm_geo;
+  t3_geometry *pawn_geo, *foreman_geo, *bottle_geo, *grape_geo, *coin_geo, *leaf_geo, *bunch_geo, *stem_geo, *trunk_geo, *arm_geo;
   cw_node board, deck[VW_DECKS], pass_sign, vis_card;
   piece tray[TRAY];
   estate e[BK_MAX_SEATS];
@@ -563,9 +563,64 @@ static cw_node make_vine(cw_node parent, int kind) {
   }
   const vw_vine_info *vi = &vw_vine[kind];
   int nb = 0;
-  if (vi->red) { cw_node b = mesh_node(v, "Bunch", V.bunch_geo, V.bunch[0], true, false); cw_node3d_set_position(b, v3(-0.25f, 0.55f, 0.15f)); nb++; }
-  if (vi->white) { cw_node b = mesh_node(v, "Bunch", V.bunch_geo, V.bunch[1], true, false); cw_node3d_set_position(b, v3(nb ? 0.25f : -0.2f, 0.55f, 0.15f)); }
+  for (int c = 0; c < 2; c++) {
+    if (!(c ? vi->white : vi->red)) continue;
+    cw_node b = mesh_node(v, "Bunch", V.bunch_geo, V.bunch[c], true, false);
+    cw_node3d_set_position(b, v3(c == 0 ? -0.25f : (nb ? 0.25f : -0.2f), 0.55f, 0.15f));
+    cw_node st = mesh_node(b, "Stem", V.stem_geo, V.cane, false, false); /* the stalk up to the arm, scaled with the bunch */
+    cw_node3d_set_position(st, v3(0, 0.17f, 0));
+    nb++;
+  }
   return v;
+}
+
+/* a bunch of grapes: 28 small berries in a cone that narrows downward (wide shoulders under the stem, a point at the
+ * foot), one mesh so a vine draws it in one call; about the size the single ball it replaces had (0.16 across) */
+static t3_geometry *bunch_geometry(void) {
+  enum { BERRIES = 28, LAT = 5, LON = 7 };
+  const int nv = BERRIES * (LAT + 1) * (LON + 1), ni = BERRIES * LAT * LON * 6;
+  float *p = calloc((size_t)nv * 3, sizeof(float)), *n = calloc((size_t)nv * 3, sizeof(float));
+  uint16_t *ix = calloc((size_t)ni, sizeof(uint16_t));
+  if (!p || !n || !ix) CW_FATAL("vinewright: out of memory building a grape bunch");
+  int v = 0, k = 0;
+  for (int b = 0; b < BERRIES; b++) {
+    /* rows from the shoulders down: 8, 7, 6, 4, 2, 1 berries; each row a ring that shrinks */
+    static const int ROW[6] = { 8, 7, 6, 4, 2, 1 };
+    int row = 0, i = b;
+    while (row < 5 && i >= ROW[row]) i -= ROW[row], row++;
+    float t = (float)row / 5.0f, ring = 0.12f * (1.0f - 0.85f * t), y = 0.11f - 0.27f * t;
+    float a = 6.2831853f * ((float)i + 0.5f * (float)(row & 1)) / (float)ROW[row];
+    float cx = ROW[row] > 1 ? ring * cosf(a) : 0, cz = ROW[row] > 1 ? ring * sinf(a) : 0, r = 0.046f - 0.006f * t;
+    int base = v;
+    for (int la = 0; la <= LAT; la++)
+      for (int lo = 0; lo <= LON; lo++) {
+        float th = 3.14159265f * (float)la / LAT, ph = 6.2831853f * (float)lo / LON;
+        float nx = sinf(th) * cosf(ph), ny = cosf(th), nz = sinf(th) * sinf(ph);
+        p[v * 3] = cx + r * nx, p[v * 3 + 1] = y + r * ny, p[v * 3 + 2] = cz + r * nz;
+        n[v * 3] = nx, n[v * 3 + 1] = ny, n[v * 3 + 2] = nz;
+        v++;
+      }
+    for (int la = 0; la < LAT; la++)
+      for (int lo = 0; lo < LON; lo++) {
+        int q = base + la * (LON + 1) + lo;
+        ix[k++] = (uint16_t)q, ix[k++] = (uint16_t)(q + LON + 1), ix[k++] = (uint16_t)(q + 1);
+        ix[k++] = (uint16_t)(q + 1), ix[k++] = (uint16_t)(q + LON + 1), ix[k++] = (uint16_t)(q + LON + 2);
+      }
+  }
+  t3_geometry *geo = t3_geometry_new();
+  t3_attribute *at = t3_attribute_new(T3_FLOAT32, p, v, 3);
+  t3_geometry_set_attribute(geo, T3_ATTR_POSITION, at);
+  t3_release(at);
+  at = t3_attribute_new(T3_FLOAT32, n, v, 3);
+  t3_geometry_set_attribute(geo, T3_ATTR_NORMAL, at);
+  t3_release(at);
+  at = t3_attribute_new(T3_UINT16, ix, k, 1);
+  t3_geometry_set_index(geo, at);
+  t3_release(at);
+  t3_geometry_compute_bounding_box(geo);
+  t3_geometry_compute_bounding_sphere(geo);
+  free(p), free(n), free(ix);
+  return geo;
 }
 
 /* the structures' models, each on its plot */
@@ -735,11 +790,12 @@ void view_init(cw_tree *t) {
   V.trunk_geo = t3_cylinder_geometry_new(0.06f, 0.09f, 0.7f, 7, 1, false);
   V.arm_geo = t3_cylinder_geometry_new(0.04f, 0.04f, 0.9f, 6, 1, false);
   V.leaf_geo = t3_icosahedron_geometry_new(0.26f, 0);
-  V.bunch_geo = t3_icosahedron_geometry_new(0.16f, 1);
+  V.bunch_geo = bunch_geometry();
+  V.stem_geo = t3_cylinder_geometry_new(0.012f, 0.016f, 0.12f, 5, 1, false);
   V.cane = physical(0x5a3a24, 0.85f, 0);
   V.leaf = physical(0x5f9a3a, 0.8f, 0);
-  V.bunch[0] = physical(0x6a8a3a, 0.4f, 0);
-  V.bunch[1] = physical(0x8aa84a, 0.4f, 0);
+  V.bunch[0] = physical(0x4a1a3e, 0.35f, 0); /* red grapes: deep purple */
+  V.bunch[1] = physical(0xa8b84a, 0.35f, 0); /* white grapes: yellow green */
   V.ghost_mat = t3_mesh_standard_material_new(0xfff0c0);
   V.ghost_mat->transparent = true;
   V.ghost_mat->opacity = 0.55f;

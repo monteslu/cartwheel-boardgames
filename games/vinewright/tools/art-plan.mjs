@@ -13,6 +13,12 @@ export default {
       { name: 'cover-d', cover: near('Table/Estate/CrushPad', [1.8, 1.6, 3.2], [0, 0.4, 0], 30, 1.5, 10) },
       { name: 'cover-e', cover: near('Table/Estate/Soil2', [3.2, 1.8, 3.6], [0, 1.0, -1.6], 30, 2, 10) },
       { name: 'cover-f', cover: near('Table/Estate/Cellar', [1.4, 1.3, 2.6], [-0.2, 0.75, -0.3], 30, 1.4, 10) },
+      { name: 'cover-g', cover: near('Table/Estate/Soil', [1.6, 1.4, 2.6], [0, 0.9, -0.6], 30, 1.2, 10) },
+      { name: 'cover-h', cover: near('Table/Estate/Soil2', [1.4, 1.2, 2.2], [0, 0.9, -0.8], 30, 1.0, 10) },
+      { name: 'bunch-0', cover: near('Estate/VineSlot/Vine/Bunch', [1.1, 1.3, 2.9], [-0.5, 0.95, 0.3], 30, 2.2, 5) },
+      { name: 'bunch-1', cover: near('Estate/VineSlot17/Vine/Bunch', [1.1, 1.3, 2.9], [-0.5, 0.95, 0.3], 30, 2.2, 5) },
+      { name: 'bunch-2', cover: near('Estate5/VineSlot9/Vine/Bunch', [1.1, 1.3, 2.9], [-0.5, 0.95, 0.3], 30, 2.2, 5) },
+      { name: 'bunch-3', cover: near('Estate5/VineSlot17/Vine/Bunch', [1.1, 1.3, 2.9], [-0.5, 0.95, 0.3], 30, 2.2, 5) },
       { name: 'wide', cover: near('Table/Estate/Soil', [7.0, 6.0, 14.0], [6.0, 0, 2.0], 34, 6, 10) },
       { name: 'icon', cover: near('Table/Estate/Soil', [1.0, 1.6, 3.2], [0, 0.8, -1.2], 30, 1.5, 6) }] },
     // a person's turn
