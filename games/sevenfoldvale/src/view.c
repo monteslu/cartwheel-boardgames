@@ -18,7 +18,7 @@
 
 sv_view_state SV;
 
-const uint32_t SV_SEAT_RGB[SV_MAX_PLAYERS] = { 0xe39b2d, 0x2aa198, 0xeee6d2, 0x9b5fc0 };
+const uint32_t SV_SEAT_RGB[SV_MAX_PLAYERS] = { 0xf09a1c, 0x14a89c, 0xf2ece0, 0x9a4cd0 };
 const uint32_t SV_LAND_RGB[SV_LANDS + 1] = { 0xa9c45a, 0x3f7a3a, 0x5d8a78, 0x9a6a9c, 0x8d8f94, 0xe0c37e, 0xb8573a, 0x3f86bd };
 const uint32_t SV_PATH_RGB[SV_PATHS] = { 0xf0b429, 0x3d8fd6, 0x8a5a2b, 0xa9d6e5 };
 
@@ -181,9 +181,9 @@ static void build_land(void) {
   cw_vec2 half = sv_board_half();
   sv_gb *b = sv_gb_new();
   /* the table under everything, and the board's frame */
-  sv_gb_box(b, (t3_vec3){ 0, -0.5f, 0 }, (t3_vec3){ 12.0f, 0.22f, 8.0f }, 0, 0x4a2e1a);
+  sv_gb_box(b, (t3_vec3){ 0, -0.5f, 0 }, (t3_vec3){ 12.0f, 0.22f, 8.0f }, 0, 0x7a5634);
   for (int i = 0; i < 26; i++)
-    sv_gb_box(b, (t3_vec3){ 0, -0.275f, -7.8f + 0.62f * (float)i }, (t3_vec3){ 11.9f, 0.004f, 0.3f }, 0, sv_shade(0x5c3a22, 0.88f + 0.22f * rnd((uint32_t)i)));
+    sv_gb_box(b, (t3_vec3){ 0, -0.275f, -7.8f + 0.62f * (float)i }, (t3_vec3){ 11.9f, 0.004f, 0.3f }, 0, sv_shade(0x946a44, 0.88f + 0.22f * rnd((uint32_t)i)));
   sv_gb_box(b, (t3_vec3){ SV_BOARD_X, -0.25f, 0 }, (t3_vec3){ half.x + 0.3f, 0.03f, half.y + 0.3f }, 0, 0x2f2a22);
   float rim = 0.08f;
   sv_gb_box(b, (t3_vec3){ SV_BOARD_X, -0.2f, -half.y - 0.33f }, (t3_vec3){ half.x + 0.41f, 0.06f, rim }, 0, 0x6d4a2a);

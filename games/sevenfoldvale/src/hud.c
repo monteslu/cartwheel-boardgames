@@ -545,9 +545,9 @@ static void draw_rounds(void) {
     const sv_round_tile *rt = &SV_ROUND_TILE[s->tiles[i]];
     bool now = s->round == i + 1, past = s->round > i + 1;
     cw_rect r = sv_hud_round_rect(i);
-    cw_r2d_round_rect(r, h * 0.12f, 6, past ? cw_rgba(0.12f, 0.1f, 0.08f, 0.55f) : cw_rgba(0.94f, 0.89f, 0.77f, now ? 1.0f : 0.86f));
+    cw_r2d_round_rect(r, h * 0.12f, 6, past ? cw_rgba(0.12f, 0.1f, 0.08f, 0.8f) : cw_rgba(0.94f, 0.89f, 0.77f, now ? 1.0f : 0.86f));
     if (now) cw_r2d_round_rect_lines(r, h * 0.12f, h * 0.05f, 6, cw_hex(0xf2c64aff));
-    cw_color ink = past ? cw_hex(0x8a8070ff) : cw_hex(0x2b1d10ff);
+    cw_color ink = past ? cw_hex(0xa89f8eff) : cw_hex(0x2b1d10ff);
     char line[48];
     snprintf(line, sizeof line, "%d", i + 1);
     text(r.x + h * 0.08f, r.y + h * 0.04f, h * 0.3f, ink, line, 0, 0);
