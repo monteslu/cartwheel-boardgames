@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.31
+
+- **Brighter tables:** Cinder Run is lit like a bright room, with stronger colours, more contrast and a lighter
+  background. Lampline's table is brighter too (in 0.8.30).
+
 ## 0.8.30
 
 - **New covers, icons and screenshots** for Ashlar, Lantern Harbor and Tideholm; Kitamae's icon is its red porter.
