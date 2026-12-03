@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.2
+
+- **Lampline and Ochre Row:** the players have names (Hedda, Lars, Signe, Anton in Lampline) instead of "CPU 1
+  (Normal)" or "Player 1"; the level shows as a small word, and the results line is plain.
+
 ## 0.9.1
 
 - **New covers, icons and screenshots** for Lampline, Sunpeak Trail, Vinewright and Kilowatt Country; Tramontane,
