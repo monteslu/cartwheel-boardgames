@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.6
+
+- **Brighter tables:** Sevenfold Vale is lit like a bright room, with stronger colours and a lighter background.
+
 ## 0.8.5
 
 - **Brighter tables:** Northlight Fair is lit like a bright room, with stronger colours and a lighter background.
