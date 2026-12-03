@@ -412,5 +412,18 @@ void hw_tips_draw(const hg_game *g, float dt) {
     bk_tip_keepout(T.tip, stage(pr.x, pr.y, pr.w, pr.h));
   }
   bk_tip_keepout(T.tip, stage(LY_ROW_X - 8, LY_FOCUS_Y, 2 * LY_ROW_W + LY_ROW_GAP + 16, 712 - LY_FOCUS_Y));
+  /* the prompt bar (what to do, and the buttons), the dragon's panel, the turn's pools and every other seat's panel:
+   * covered only when nothing else will do */
+  bk_tip_avoid(T.tip, stage(642 - 302, LY_LINE_Y - 4, 604, 48));
+  bk_tip_avoid(T.tip, stage(LY_PL_X, LY_DR_Y, LY_PL_W, 712 - LY_DR_Y));
+  bk_tip_avoid(T.tip, stage(LY_POOL_X - 10, LY_POOL_Y - 16, 300, 96));
+  for (int p = 0; p < g->players; p++) {
+    if (person && p == g->turn) continue;
+    cw_rect pr;
+    float sk;
+    cw_vec2 h0;
+    view_seat_panel(g->players, p, &pr, &sk, &h0);
+    bk_tip_avoid(T.tip, stage(pr.x, pr.y, pr.w, pr.h));
+  }
   bk_tip_draw(T.tip, g->sel, person ? hg_input_seat(g) : -1, dt);
 }
