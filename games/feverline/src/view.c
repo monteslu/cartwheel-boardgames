@@ -520,14 +520,14 @@ void view_init(cw_tree *t) {
   /* the cubes' map: light faces (left half), dark bevels and spacer (right half); colour and glow alike */
   uint8_t px[4 * 4 * 4];
   for (int i = 0; i < 16; i++) {
-    uint8_t v = (i % 4) < 2 ? 255 : 26;
+    uint8_t v = (i % 4) < 2 ? 255 : 8; /* the bevels near black: the bands between cubes stay dark on the lit table */
     px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v, px[i * 4 + 3] = 255;
   }
   t3_texture *edges = t3_data_texture_new(4, 4, px);
   edges->color_space = T3_SRGB_COLOR_SPACE;
   for (int c = 0; c < FV_NCOL; c++) {
     cm[c] = V.city_mat[c] = glow(FEVER_HEX[c], 0.3f, 0.45f);
-    V.cube_mat[c] = glow(FEVER_HEX[c], 0.8f, 0.5f); /* a softer glow than before: the colour stays rich under the tone map */
+    V.cube_mat[c] = glow(FEVER_HEX[c], 0.45f, 0.25f); /* a soft glow: on the lit table the faces keep their colour (a stronger one clips them toward white) */
     t3_material_set_map(V.cube_mat[c], edges);
     t3_material_set_texture(V.cube_mat[c], T3_EMISSIVE_MAP, edges);
     V.plain_mat[c] = glow(FEVER_HEX[c], 0.75f, 0.75f);
