@@ -20,7 +20,7 @@ static struct { t3_vec3 at; int owner; float age; bool live; } VAC[SM_VACATED];
 /* what the sounds follow: the seat to move, the end, the cursor (and the targets it was laid out for) */
 static struct { int turn, cursor, laid_for; bool over; } SNDW;
 
-const uint32_t SM_SEAT_RGB[SM_MAX_P] = { 0xd8322a, 0x2f6ae8, 0x27a84a, 0xf0aa18 };
+const uint32_t SM_SEAT_RGB[SM_MAX_P] = { 0xe33b2e, 0x2b6fe8, 0x2fb350, 0xf5c21b };
 const char *const SM_SEAT_NAMES[SM_MAX_P] = { "Crimson", "Cobalt", "Moss", "Amber" };
 
 static uint32_t hash32(uint32_t x) {
