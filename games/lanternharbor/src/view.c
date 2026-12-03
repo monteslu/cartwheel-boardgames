@@ -63,7 +63,8 @@ typedef struct want { uint32_t key; t3_vec3 p; int boat; } want;
 #define MAX_BARRELS 12
 #define MAX_TILES 4
 
-typedef struct popup { t3_vec3 at; char text[24]; uint32_t colour; int age, life; } popup;
+typedef struct popup { int seat, kind; char text[24]; int age, life; } popup; /* kind: POP_LANTERNS or POP_COINS */
+enum { POP_LANTERNS, POP_COINS };
 #define POPUPS 24
 
 static struct {
@@ -1298,19 +1299,12 @@ static void follow_folk(const hb_state *s, const bool *instant) {
   follow(V.folk, V.nfolk, w, n, false, v3(-50, 0, LY_BOAT_Z), instant);
 }
 
-/* a change rising from where it happened for about a second; one still showing at the same spot moves the new one
- * beside it, never over it */
-static void popup_add(t3_vec3 at, const char *text, uint32_t colour) {
-  for (int tries = 0; tries < 4; tries++) {
-    bool taken = false;
-    for (int i = 0; i < POPUPS; i++)
-      if (V.pop[i].age < V.pop[i].life && fabsf(V.pop[i].at.x - at.x) < 0.6f && fabsf(V.pop[i].at.z - at.z) < 0.6f) taken = true;
-    if (!taken) break;
-    at.x += 0.9f;
-  }
+/* a seat's change (lanterns won, coins), shown for about a second and a half beside its board, never on a board: a
+ * small paper badge just outside the board's edge (drawn in the HUD, view_hud) */
+static void popup_add(int seat, int kind, const char *text) {
   for (int i = 0; i < POPUPS; i++)
     if (V.pop[i].age >= V.pop[i].life) {
-      V.pop[i] = (popup){ at, "", colour, 0, 60 };
+      V.pop[i] = (popup){ seat, kind, "", 0, 90 };
       snprintf(V.pop[i].text, sizeof V.pop[i].text, "%s", text);
       return;
     }
@@ -1342,16 +1336,14 @@ static void diff(const hb_state *a, const hb_state *b, bool *instant) {
   for (int i = 0; i < b->players; i++) {
     int dl = b->p[i].lanterns - a->p[i].lanterns, dc = b->p[i].coins - a->p[i].coins;
     char buf[24];
-    ly_point pl = ly_coins(&V.lay, i);
     if (dl > 0) {
       snprintf(buf, sizeof buf, "+%d", dl);
-      ly_point pp = ly_plate(&V.lay, i);
-      popup_add(v3(pp.x + 1.4f, 0.8f, pp.z - 0.35f), buf, 0xffd27aff); /* above the plate, clear of its name */
+      popup_add(i, POP_LANTERNS, buf);
       play(V.snd_chime, 0.45f, 1.0f + 0.03f * (float)(dl > 8 ? 8 : dl));
     }
     if (dc != 0) {
       snprintf(buf, sizeof buf, "%+d", dc);
-      popup_add(v3(pl.x, 0.8f, pl.z), buf, dc > 0 ? 0xfff0b0ff : 0xffa080ff);
+      popup_add(i, POP_COINS, buf);
       play(V.snd_coin, 0.35f, dc > 0 ? 1.0f : 0.85f);
     }
   }
@@ -1818,7 +1810,7 @@ static void draw_results(const mg_game *g, cw_vec2 sz) {
     put_text(line, (cw_vec2){ colx[3], y - 2 * u }, (cw_text_style){ .size = 30 * u, .color = gold, .align = CW_ALIGN_CENTER });
     y += 54 * u;
   }
-  cw_prompt_text(cw_ui_font_sans(), "{choose} play again    {back} title", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 44 * u }, 22 * u, ink,
+  bk_prompt_plain(cw_ui_font_sans(), "{choose} play again    {back} title", -1, (cw_vec2){ r.x + r.w * 0.5f, r.y + r.h - 44 * u }, 22 * u, ink,
                  CW_ALIGN_CENTER);
 }
 
@@ -1837,6 +1829,7 @@ static const char *phase_prompt(const hb_state *s, ui_mode mode) {
 }
 
 int view_look_px[LOOK_ROWS * 4];
+int view_board_px[BK_MAX_SEATS * 4 + 2];
 
 static void look_rect(int row, t3_vec3 lo, t3_vec3 hi) { /* the screen box round a world box */
   float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
@@ -2058,18 +2051,61 @@ void view_hud(const mg_game *g) {
     cw_r2d_round_rect_lines(fr, 8 * u, 5 * u, 8, cw_rgba(0, 0, 0, 0.4f * al));
     cw_r2d_round_rect_lines(fr, 8 * u, 3 * u, 8, cw_rgba(sc.r * 0.6f + 0.4f, sc.g * 0.6f + 0.4f, sc.b * 0.6f + 0.4f, al));
   }
-  /* popups rise and fade */
-  for (int i = 0; i < POPUPS; i++) {
-    popup *pp = &V.pop[i];
-    if (pp->age >= pp->life) continue;
-    float k = (float)pp->age / pp->life;
-    cw_vec2 at = project(v3(pp->at.x, pp->at.y + k * 1.4f, pp->at.z));
-    cw_color c = cw_hex(pp->colour);
-    c.a = k < 0.15f ? k / 0.15f : k > 0.7f ? (1 - k) / 0.3f : 1;
-    /* on a dark pill of its own, so it reads over the boards and never smears the plate's words */
-    float tw = text_w(pp->text, 28 * u) + 22 * u;
-    cw_r2d_round_rect((cw_rect){ at.x - tw * 0.5f, at.y - 17 * u, tw, 36 * u }, 12 * u, 6, cw_rgba(0.06f, 0.05f, 0.09f, 0.8f * c.a));
-    text(pp->text, (cw_vec2){ at.x, at.y - 15 * u }, 28 * u, c, CW_ALIGN_CENTER);
+  /* the seats' changes: paper badges in a lane just outside each board (above it, or below where another board sits
+   * above), oldest first from the board's left corner; each fades in and out with its words (no flash) and drifts up a
+   * little in the lane above */
+  {
+    cw_rect brd[BK_MAX_SEATS];
+    for (int i = 0; i < g->players; i++) { /* each board's box on screen */
+      ly_point o = V.lay.board[i];
+      float bw = ly_board_w(&V.lay, i) * V.lay.scale[i], bh = ly_board_h(&V.lay, i) * V.lay.scale[i];
+      cw_vec2 q[4] = { project(v3(o.x, BOARD_TOP, o.z)), project(v3(o.x + bw, BOARD_TOP, o.z)), project(v3(o.x + bw, BOARD_TOP, o.z + bh)),
+                       project(v3(o.x, BOARD_TOP, o.z + bh)) };
+      float x0 = q[0].x, y0 = q[0].y, x1 = q[0].x, y1 = q[0].y;
+      for (int k = 1; k < 4; k++) x0 = fminf(x0, q[k].x), y0 = fminf(y0, q[k].y), x1 = fmaxf(x1, q[k].x), y1 = fmaxf(y1, q[k].y);
+      brd[i] = (cw_rect){ x0, y0, x1 - x0, y1 - y0 };
+    }
+    for (int i = 0; i < BK_MAX_SEATS; i++)
+      for (int k = 0; k < 4; k++) view_board_px[i * 4 + k] = i < g->players ? (int)lroundf(k == 0 ? brd[i].x : k == 1 ? brd[i].y : k == 2 ? brd[i].w : brd[i].h) : 0;
+    view_board_px[BK_MAX_SEATS * 4] = (int)lroundf(sz.x), view_board_px[BK_MAX_SEATS * 4 + 1] = (int)lroundf(sz.y);
+    /* LANTERNHARBOR_TEST_POPUP_ON_BOARD=1: the badges in the lane over the board's own corner, the old place (the overlap
+     * check's control) */
+    static int on_board = -1;
+    if (on_board < 0) on_board = cw_test_env("LANTERNHARBOR_TEST_POPUP_ON_BOARD") != NULL;
+    const float bh = 26 * u, ts = 18 * u, gap = 4 * u;
+    for (int i = 0; i < g->players; i++) {
+      cw_rect R = brd[i];
+      /* the lane: above the board unless that is off the canvas or on another board, else below it */
+      cw_rect lane = { R.x, R.y - gap - bh, R.w, bh };
+      bool clear = lane.y >= 4 * u;
+      for (int j = 0; j < g->players && clear; j++)
+        if (j != i && lane.x < brd[j].x + brd[j].w && brd[j].x < lane.x + lane.w && lane.y < brd[j].y + brd[j].h && brd[j].y < lane.y + lane.h) clear = false;
+      bool above = clear;
+      if (!above) lane.y = R.y + R.h + gap;
+      if (on_board) lane.y = R.y + gap, above = false;
+      float x = R.x + 14 * u;
+      for (int k = 0; k < POPUPS; k++) {
+        popup *pp = &V.pop[k];
+        if (pp->age >= pp->life || pp->seat != i) continue;
+        float t = (float)pp->age / (float)pp->life, a = t < 0.12f ? t / 0.12f : t > 0.7f ? (1 - t) / 0.3f : 1;
+        float tw = text_w(pp->text, ts), w = tw + 36 * u;
+        float y = floorf(lane.y - (above ? 4 * u * t : 0) + 0.5f);
+        cw_rect r = { floorf(x + 0.5f), y, floorf(w + 0.5f), bh };
+        cw_r2d_round_rect(r, 7 * u, 6, cw_rgba(0.97f, 0.94f, 0.87f, a));
+        cw_r2d_round_rect_lines(r, 7 * u, 1.5f * u, 6, cw_rgba(0.55f, 0.38f, 0.16f, a));
+        if (pp->kind == POP_LANTERNS) glyph_lantern(r.x + 12 * u, r.y + bh * 0.62f, 5 * u, cw_rgba(1, 0.6f, 0.2f, a));
+        else {
+          cw_r2d_circle((cw_vec2){ r.x + 12 * u, r.y + bh * 0.5f }, 7 * u, 20, cw_rgba(0.45f, 0.3f, 0.06f, a));
+          cw_r2d_circle((cw_vec2){ r.x + 12 * u, r.y + bh * 0.5f }, 5.8f * u, 20, cw_rgba(0.95f, 0.72f, 0.26f, a));
+        }
+        bool neg = pp->text[0] == '-';
+        bk__audit_transient = a < 1; /* it inks itself: dark words on its own paper, fading with it */
+        put_text(pp->text, (cw_vec2){ r.x + 24 * u, r.y + (bh - ts * 1.25f) * 0.5f },
+                 (cw_text_style){ .size = ts, .fixed_size = true, .color = neg ? cw_rgba(0.55f, 0.12f, 0.06f, a) : cw_rgba(0.16f, 0.11f, 0.08f, a) });
+        bk__audit_transient = false;
+        x += w + gap;
+      }
+    }
   }
   /* the top line: the round, the supplies */
   V.top_line = (cw_rect){ 0, 0, 0, 0 };

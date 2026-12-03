@@ -12,6 +12,7 @@
  *   LANTERNHARBOR_SEED=n          the match seed (default: a new one each match; the self-playing cart: 1)
  *   LANTERNHARBOR_FAST=1          short waits between moves
  *   LANTERNHARBOR_NEWCOMER=1      a test player on seat 1 who only follows the screen (=lost: it never chooses)
+ *   LANTERNHARBOR_TEST_POPUP_ON_BOARD=1  the seats' change badges drawn on their boards (tests/look-overlaps.mjs control)
  * The debug request `replay` replays the match from its own input recording and compares (game.replay_match). */
 #include <stdio.h>
 #include <stdlib.h>
@@ -236,6 +237,7 @@ static void init(void *user) {
   cw_debug_i32("game.replaying", &M.replaying);
   /* where things are on screen (view.h LOOK_*: four ints a row), for tests/lanternharbor-look.mjs */
   cw_debug_field("game.look_px", view_look_px, CW_DBG_I32, LOOK_ROWS * 4);
+  cw_debug_field("game.board_px", view_board_px, CW_DBG_I32, BK_MAX_SEATS * 4 + 2);
   cw_debug_i32("game.replay_done", &M.replay_done);
   cw_debug_i32("game.replay_match", &M.replay_match);
   cw_debug_i32("game.replay_hash_match", &M.replay_hash_match);

@@ -21,6 +21,9 @@ void view_help_page(cw_vec2 canvas);
  * LOOK_* rows of four ints each, -1 where the thing is not on the table */
 enum { LOOK_BOARD, LOOK_PLATE, LOOK_BOAT, LOOK_BARREL, LOOK_PLOT, LOOK_FOLK, LOOK_PROMPT, LOOK_FERRY, LOOK_DECK, LOOK_HOLD, LOOK_CANVAS, LOOK_ROWS };
 extern int view_look_px[LOOK_ROWS * 4];
+/* each seat's board on screen (x, y, w, h in canvas pixels, a row a seat; zero for a missing seat), then the canvas's
+ * width and height: the change badges keep off the boards (tests/look-overlaps.mjs) */
+extern int view_board_px[BK_MAX_SEATS * 4 + 2];
 /* how many quay lanterns are lit (tests) */
 int view_lanterns_lit(void);
 
