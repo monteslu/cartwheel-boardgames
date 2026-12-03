@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.1
+
+- **New covers, icons and screenshots** for Lampline, Sunpeak Trail, Vinewright and Kilowatt Country; Tramontane,
+  Crokinole and Rose Window retaken under their new lighting.
+
 ## 0.9.0
 
 Every game's table is now lit like a bright room: brighter, more colourful and with more contrast, each measured
