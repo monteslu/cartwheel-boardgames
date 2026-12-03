@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.5
+
+- **Vinewright:** grapes are smooth round berries with a waxy skin; red grapes turn purple from summer on so the
+  bunches stand out against the leaves, which are a little smaller; a new cover with a purple bunch up close.
+
 ## 0.9.4
 
 - **Bottleworks:** the bottles are real glass bottles (a round body, shoulder, neck and crown cap, with a sheen and a
