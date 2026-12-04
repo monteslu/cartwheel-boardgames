@@ -935,11 +935,18 @@ static void panel(float x, float y, float w, float h, float a) {
   cw_r2d_round_rect_lines((cw_rect){ x, y, w, h }, fminf(h * 0.18f, 12), 2, 6, cw_rgba(0.55f, 0.72f, 0.85f, 0.45f * a));
 }
 
+/* the people at the table, by seat: the lobby's seats carry the same names */
+const char *const FV_SEAT_NAMES[FV_MAX_R] = { "Ada", "Bram", "Cleo", "Dario" };
+
+/* an agent's role, then who plays it among several people (the name the lobby gave the seat); a computer's level is a
+ * smaller word drawn after the label (agent_level) */
 static void agent_label(const tg_game *g, int r, char *buf, size_t cap) {
   const fv_state *s = &g->shown;
-  if (tg_role_cpu(g, r)) snprintf(buf, cap, "%s, CPU %s", fv_role_name(s->role[r]), cw_shell_cpu_level_label((cw_shell_cpu_level)g->cpu_level[r]));
-  else if (g->seats == 1) snprintf(buf, cap, "%s", fv_role_name(s->role[r]));
-  else snprintf(buf, cap, "%s, Player %d", fv_role_name(s->role[r]), g->ctl[r] + 1);
+  if (tg_role_cpu(g, r) || g->seats == 1) snprintf(buf, cap, "%s", fv_role_name(s->role[r]));
+  else snprintf(buf, cap, "%s, %s", fv_role_name(s->role[r]), FV_SEAT_NAMES[g->ctl[r] & 3]);
+}
+static const char *agent_level(const tg_game *g, int r) {
+  return tg_role_cpu(g, r) ? cw_shell_cpu_level_label((cw_shell_cpu_level)g->cpu_level[r]) : "";
 }
 
 /* the agents' panels share the strip under the map (160u tall, it cannot grow without covering the map): fewer
@@ -985,6 +992,7 @@ static void hud_agents(const tg_game *g, float u0) {
     char line[96];
     agent_label(g, r, line, sizeof line);
     text(line, x + 68 * u, y + 8 * u, 17 * u, rc, CW_ALIGN_LEFT);
+    if (*agent_level(g, r)) text(agent_level(g, r), x + 68 * u + text_w(line, 17 * u) + 7 * u, y + 10 * u, 14 * u, rc, CW_ALIGN_LEFT);
     if (turn && s->phase == FV_PH_ACT) snprintf(line, sizeof line, "in %s, actions left %d", FV_CITIES[s->loc[r]].name, s->acts);
     else snprintf(line, sizeof line, "in %s", FV_CITIES[s->loc[r]].name);
     text(line, x + 68 * u, y + 30 * u, 15 * u, rgba(0xdce6f0ff), CW_ALIGN_LEFT);
