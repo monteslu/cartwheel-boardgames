@@ -472,7 +472,10 @@ static void nebula_on(float w, float h, uint32_t seed, cw_color bg) {
   static const uint32_t C[4] = { 0x3b2a6bff, 0x1f4a6aff, 0x6a2a4aff, 0x2a5a5aff };
   for (int i = 0; i < 9; i++) {
     cw_color c = cw_hex(C[rnd(&seed) % 4]);
-    glow_solid((cw_vec2){ w * ((float)i + 0.5f) / 9.0f + (frand(&seed) - 0.5f) * w * 0.05f, h * (0.3f + frand(&seed) * 0.4f) }, h * (0.3f + frand(&seed) * 0.3f), c, bg, 0.7f, 10);
+    /* the draws one after another: as arguments their order is the compiler's, so the native build and the cart placed
+     * the nebulae differently */
+    float jx = frand(&seed), jy = frand(&seed), jr = frand(&seed);
+    glow_solid((cw_vec2){ w * ((float)i + 0.5f) / 9.0f + (jx - 0.5f) * w * 0.05f, h * (0.3f + jy * 0.4f) }, h * (0.3f + jr * 0.3f), c, bg, 0.7f, 10);
   }
 }
 
@@ -516,7 +519,8 @@ static void deck(float w, float h) {
         cw_r2d_circle((cw_vec2){ x * pw + (k & 1 ? pw - 9 : 9), y * ph + (k & 2 ? ph - 9 : 9) }, 3.2f, 10, cw_hex(0x4a5058ff));
       for (int k = 0; k < 3; k++) { /* scuffs */
         float sx = x * pw + frand(&s) * pw, sy = y * ph + frand(&s) * ph;
-        cw_r2d_line((cw_vec2){ sx, sy }, (cw_vec2){ sx + frand(&s) * 40 - 20, sy + frand(&s) * 8 - 4 }, 1.5f, cw_rgba(0.6f, 0.62f, 0.65f, 0.12f));
+        float dx = frand(&s) * 40 - 20, dy = frand(&s) * 8 - 4; /* in order (see nebula_on) */
+        cw_r2d_line((cw_vec2){ sx, sy }, (cw_vec2){ sx + dx, sy + dy }, 1.5f, cw_rgba(0.6f, 0.62f, 0.65f, 0.12f));
       }
     }
   /* the berths: the near half of the deck, where the hulls are bolted together */

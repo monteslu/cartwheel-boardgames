@@ -999,13 +999,15 @@ static void hud_agents(const tg_game *g, float u0) {
     /* the hand: a tag per card, the fever's colour and the city's name, two or three to a row */
     int cards[FV_NCITY], k = fv_hand(s, r, cards, FV_NCITY);
     int cols = A[r].shape == 1 ? 4 : A[r].shape == 2 ? 3 : w > 380 * u ? 3 : 2;
-    float tw = (w - 16 * u - (float)(cols - 1) * 6 * u) / (float)cols, th = 20 * u;
+    float tw = 2 * floorf((w - 16 * u - (float)(cols - 1) * 6 * u) / (float)cols * 0.5f), th = 2 * roundf(10 * u);
     for (int i = 0; i < k; i++) {
-      float tx = x + 8 * u + (float)(i % cols) * (tw + 6 * u), ty = y + 62 * u + (float)(i / cols) * (th + 3 * u);
+      /* even canvas units (whole pixels at 1x and 1.5x, as panel()): a tag's edge on a half pixel rounds one way on one
+       * host and the other way on another */
+      float tx = 2 * roundf((x + 8 * u + (float)(i % cols) * (tw + 6 * u)) * 0.5f), ty = 2 * roundf((y + 62 * u + (float)(i / cols) * (th + 3 * u)) * 0.5f);
       int col = fv_colour(cards[i]);
       if (FV_TIPGEO.nhand[r] < FV_TIP_HAND) FV_TIPGEO.hand_city[r][FV_TIPGEO.nhand[r]] = cards[i], FV_TIPGEO.hand[r][FV_TIPGEO.nhand[r]++] = (cw_rect){ tx, ty, tw, th };
       cw_r2d_round_rect((cw_rect){ tx, ty, tw, th }, 4 * u, 4, cw_rgba(0.06f, 0.08f, 0.12f, 0.95f));
-      cw_r2d_round_rect((cw_rect){ tx, ty, 6 * u, th }, 2 * u, 3, rgba(FEVER_RGBA[col]));
+      cw_r2d_round_rect((cw_rect){ tx, ty, 2 * roundf(3 * u), th }, 2 * u, 3, rgba(FEVER_RGBA[col]));
       text(FV_CITIES[cards[i]].name, tx + 11 * u, ty + 0 * u, 15 * u, rgba(0xeef2f8ff), CW_ALIGN_LEFT);
     }
     if (k == 0) text("no cards", x + 10 * u, y + 64 * u, 15 * u, rgba(0x8898aaff), CW_ALIGN_LEFT);
