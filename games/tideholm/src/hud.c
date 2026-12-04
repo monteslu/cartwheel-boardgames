@@ -897,7 +897,8 @@ void th_view_hud(float dt, bool help) {
       if (pl->res < 0) icon_star(x + ph * 0.55f, y + ph * 0.5f, ph * 0.33f, cw_rgba(0.95f, 0.78f, 0.29f, a));
       else th_icon_res(pl->res, x + ph * 0.55f, y + ph * 0.5f, ph * 0.33f);
       bk__audit_transient = a < 1; /* it inks itself on its own pill, fading with it (never re-inked dark on the sea) */
-      text(x + ph * 1.0f, y + ph * 0.08f, ph * 0.7f, pl->value > 0 ? cw_rgba(0.75f, 0.97f, 0.65f, a) : cw_rgba(1.0f, 0.7f, 0.62f, a), num, 0, 0);
+      /* outlined: a card landing in the row can pass behind the pill as it fades in */
+      text(x + ph * 1.0f, y + ph * 0.08f, ph * 0.7f, pl->value > 0 ? cw_rgba(0.75f, 0.97f, 0.65f, a) : cw_rgba(1.0f, 0.7f, 0.62f, a), num, 0, ph * 0.08f);
       bk__audit_transient = false;
       x += pw + sz.x * 0.003f;
     }

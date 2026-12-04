@@ -532,8 +532,8 @@ static void hud_scores(cw_vec2 cs, float u) {
         text(one, nx, ry + 34 * u, 22 * u, rgba(1, 1, 1, 0.72f), CW_ALIGN_LEFT);
         nx += measure(one, 22 * u).width + 6 * u;
         if (*seat_level(seat)) {
-          text(seat_level(seat), nx, ry + 37 * u, 17 * u, rgba(1, 1, 1, 0.72f), CW_ALIGN_LEFT);
-          nx += measure(seat_level(seat), 17 * u).width + 6 * u;
+          text(seat_level(seat), nx, ry + 35 * u, 20 * u, rgba(1, 1, 1, 0.72f), CW_ALIGN_LEFT);
+          nx += measure(seat_level(seat), 20 * u).width + 6 * u;
         }
         nx += 4 * u;
       }

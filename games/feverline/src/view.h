@@ -18,7 +18,5 @@ void view_hud(const tg_game *g, float dt);
 void view_help(const tg_game *g, cw_vec2 sz, bool close_prompt);
 cw_vec2 view_to_screen(t3_vec3 p);
 int view_moving(void); /* pieces still gliding */
-/* the people at the table, by seat (the lobby and the agents' panels) */
-extern const char *const FV_SEAT_NAMES[FV_MAX_R];
 
 #endif
