@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.7
+
+- **Crokinole:** the small level word beside a player's name is large enough to read.
+- **Tideholm:** the fading change badges keep their outline.
+- **Screenshots:** no panel or text is cut at a screenshot's edge in any game.
+
 ## 0.9.6
 
 - **Player names:** Mandible, Tramontane and the other games that still showed "CPU" or "Player 1" name their
