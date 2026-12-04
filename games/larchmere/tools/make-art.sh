@@ -27,7 +27,7 @@ convert -size 3600x700 xc:none -font "$FONT" -pointsize 420 -gravity center \
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
 # a trim line cuts as crop does and leaves out every text and HUD piece its edge would cut (scripts/shot-crops.mjs --trim)
 trim() { node "$ROOT/scripts/shot-crops.mjs" --trim "$OUT/$1.png" "$2" "$OUT/$3.png" > /dev/null; convert "$OUT/$3.png" -resize 1920x1080! -quality 90 "$ART/$3"; rm -f "$OUT/$3.png"; }
-crop person-die 2176x1224+1208+16 shot-1.jpg   # focus=1600x900+1300+225 a person's turn: a stall's tile picked, its rule in words
+crop person-die 2368x1332+680+200 shot-1.jpg   # focus=1600x900+1300+225 a person's turn: a stall's tile picked, its rule in words
 crop person-start 1920x1080+1328+928 shot-2.jpg   # focus=1600x900+1500+1035 a person's turn: the dice, the one chosen and what it does
 crop play-3 1920x1080+1680+144 shot-3.jpg   # focus=1600x900+1840+225 a lake filled on a computer estate
 crop play-3 2400x1350+0+624 shot-4.jpg   # focus=1600x900+400+1035 an estate filling, the market and the dice
