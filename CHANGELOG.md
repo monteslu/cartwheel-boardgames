@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.10
+
+- **Larchmere and Tideholm:** tooltips keep off the other players' panels and Tideholm's island card; Larchmere,
+  Sunpeak Trail and Tideholm screenshots retaken.
+
 ## 0.9.9
 
 - **Fever Line:** the hand tags sit on whole pixels, so they draw the same on every host.
