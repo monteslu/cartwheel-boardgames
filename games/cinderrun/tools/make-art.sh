@@ -25,9 +25,9 @@ convert -size 3000x760 xc:none -font "$FONT" -pointsize 360 -gravity center \
   -trim +repage -bordercolor none -border 28 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person-way 2560x1440+400+300 shot-1.jpg   # a person's turn: the way chosen, straight on for seven rows
-crop play-1 2560x1440+640+300 shot-2.jpg   # four crews mid-race, a sting fired
-crop play-4 2560x1440+400+200 shot-3.jpg   # the road falls away into the ash
+crop person-way 3264x1836+272+0 shot-1.jpg   # a person's turn: the way chosen, straight on for seven rows
+crop play-1 2560x1440+640+344 shot-2.jpg   # four crews mid-race, a sting fired
+crop play-4 3264x1836+272+0 shot-3.jpg   # the road falls away into the ash
 COVER_CX=0.5 ICON_CX=0.5 ICON_CY=0.55 ICON_S=0.7 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover.png" "$OUT/stage-cover.png" "$OUT/stage-wide.png"
 convert "$ART/shot-2.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/cinderrun.jpg"
 ls -la "$ART"

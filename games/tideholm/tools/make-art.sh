@@ -24,9 +24,9 @@ convert -size 3600x700 xc:none -font "$FONT" -pointsize 380 -gravity center \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person 2560x1440+640+0 shot-1.jpg   # a person's turn: an island to play on, named in words
-crop play-2 2560x1440+960+600 shot-2.jpg   # laying a path, its cost and the longest-path rule in words
-crop person 2560x1440+640+720 shot-3.jpg   # the island of hexes and harbours
+crop person 2688x1512+1152+0 shot-1.jpg   # a person's turn: an island to play on, named in words
+crop play-2 3840x2160+0+0 shot-2.jpg   # laying a path, its cost and the longest-path rule in words
+crop person 3840x2160+0+0 shot-3.jpg   # the island of hexes and harbours
 COVER_CX=0.45 ICON_CX=0.47 ICON_CY=0.55 ICON_S=0.55 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-b.png" "$OUT/stage-cover-b.png" "$OUT/stage-wide.png"
 convert "$ART/shot-2.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/tideholm.jpg"
 ls -la "$ART"

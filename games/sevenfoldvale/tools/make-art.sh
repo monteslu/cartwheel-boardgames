@@ -24,10 +24,10 @@ convert -size 3600x700 xc:none -font "$FONT" -pointsize 340 -gravity center \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person 2560x1440+0+720 shot-1.jpg   # a person's turn: a folk chosen, its home land and keep in words
-crop play-2 2560x1440+640+400 shot-2.jpg   # the first cottages: the hexes a cottage may start on lit
-crop play-3 2560x1440+640+720 shot-3.jpg   # building on new land, its cost in words
-crop play-4 2560x1440+400+560 shot-4.jpg   # reshaping a hex, two players
+crop person 3840x2160+0+0 shot-1.jpg   # a person's turn: a folk chosen, its home land and keep in words
+crop play-2 2144x1206+640+536 shot-2.jpg   # the first cottages: the hexes a cottage may start on lit
+crop play-3 3840x2160+0+0 shot-3.jpg   # building on new land, its cost in words
+crop play-4 3840x2160+0+0 shot-4.jpg   # reshaping a hex, two players
 COVER_CX=0.5 ICON_CX=0.55 ICON_CY=0.55 ICON_S=0.8 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover.png" "$OUT/stage-icon.png" "$OUT/stage-wide.png"
 convert "$ART/shot-3.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/sevenfoldvale.jpg"
 ls -la "$ART"

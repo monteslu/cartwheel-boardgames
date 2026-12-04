@@ -23,9 +23,9 @@ convert -size 2600x700 xc:none -font "$FONT" -pointsize 300 -gravity center \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person 2560x1440+160+720 shot-1.jpg   # a person's turn: a part held over the ship, where it bolts on in words
-crop play-2 2880x1620+640+540 shot-2.jpg   # flight: a raider card and the three ships
-crop play-3 2880x1620+480+540 shot-3.jpg   # building: three ships taking shape
+crop person 2560x1440+0+720 shot-1.jpg   # a person's turn: a part held over the ship, where it bolts on in words
+crop play-2 3840x2160+0+0 shot-2.jpg   # flight: a raider card and the three ships
+crop play-3 3840x2160+0+0 shot-3.jpg   # building: three ships taking shape
 COVER_CX=0.5 ICON_CX=0.55 ICON_CY=0.6 ICON_S=0.75 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-b.png" "$OUT/stage-cover-b.png" "$OUT/stage-wide.png"
 convert "$ART/shot-2.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/bolthaulers.jpg"
 ls -la "$ART"

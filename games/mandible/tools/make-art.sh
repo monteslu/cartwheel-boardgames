@@ -23,8 +23,8 @@ convert -size 2800x760 xc:none -font "$FONT" -pointsize 520 -gravity center -ker
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person-ghost 2880x1620+480+300 shot-1.jpg   # a person's turn: the Empress's ghost where it would go, the move in words
-crop person-reply 2560x1440+560+290 shot-2.jpg   # a person's turn: a piece chosen in the tray, its moves in words
+crop person-ghost 2880x1620+480+528 shot-1.jpg   # a person's turn: the Empress's ghost where it would go, the move in words
+crop person-reply 3840x2160+0+0 shot-2.jpg   # a person's turn: a piece chosen in the tray, its moves in words
 crop play-3 2560x1440+520+500 shot-3.jpg   # the group mid-game, the reachable spaces ringed
 crop play-4 2560x1440+640+480 shot-4.jpg   # the opening: each side's reserve stacked
 COVER_CX=0.5 ICON_CX=0.55 ICON_CY=0.5 ICON_S=0.8 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover.png" "$OUT/stage-icon.png" "$OUT/stage-wide.png"

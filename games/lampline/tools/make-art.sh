@@ -24,9 +24,9 @@ convert -size 3000x720 xc:none -font "$FONT" -pointsize 400 -gravity center \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person 3200x1800+640+0 shot-1.jpg   # a person's turn: the yellow card in the market, in words
-crop play-3 2560x1440+640+200 shot-2.jpg   # Europe late: a ticket joined, its points in words
-crop play-2 2560x1440+480+300 shot-3.jpg   # the Alps: routes claimed in every colour
+crop person 3840x2160+0+0 shot-1.jpg   # a person's turn: the yellow card in the market, in words
+crop play-3 3840x2160+0+0 shot-2.jpg   # Europe late: a ticket joined, its points in words
+crop play-2 2816x1584+0+0 shot-3.jpg   # the Alps: routes claimed in every colour
 COVER_CX=0.5 ICON_CX=0.55 ICON_CY=0.6 ICON_S=0.65 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-wide.png" "$OUT/stage-cover-b.png" "$OUT/stage-wide.png"
 convert "$ART/shot-2.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/lampline.jpg"
 ls -la "$ART"

@@ -23,9 +23,9 @@ convert -size 3000x760 xc:none -font "$FONT" -pointsize 540 -gravity center -ker
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person 3200x1800+0+360 shot-1.jpg   # a person's pick: the Herbalist card in words, what it costs and gives
-crop play-1 2560x1440+640+200 shot-2.jpg   # age II: cities of cards around the table
-crop play-2 2560x1440+640+720 shot-3.jpg   # age III: a society card in words
+crop person 3840x2160+0+0 shot-1.jpg   # a person's pick: the Herbalist card in words, what it costs and gives
+crop play-1 3840x2160+0+0 shot-2.jpg   # age II: cities of cards around the table
+crop play-2 3840x2160+0+0 shot-3.jpg   # age III: a society card in words
 COVER_CX=0.45 ICON_CX=0.45 ICON_CY=0.5 ICON_S=0.85 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-f.png" "$OUT/stage-cover-f.png" "$OUT/stage-wide.png"
 convert "$ART/shot-1.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/ashlar.jpg"
 ls -la "$ART"

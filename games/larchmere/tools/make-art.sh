@@ -23,10 +23,10 @@ convert -size 3600x700 xc:none -font "$FONT" -pointsize 420 -gravity center \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person-die 2400x1350+900+0 shot-1.jpg   # a person's turn: a stall's tile picked, its rule in words
-crop person-start 2400x1350+1100+810 shot-2.jpg   # a person's turn: the dice, the one chosen and what it does
-crop play-3 2400x1350+1440+0 shot-3.jpg   # a lake filled on a computer estate
-crop play-3 2400x1350+0+810 shot-4.jpg   # an estate filling, the market and the dice
+crop person-die 3840x2160+0+0 shot-1.jpg   # a person's turn: a stall's tile picked, its rule in words
+crop person-start 3840x2160+0+0 shot-2.jpg   # a person's turn: the dice, the one chosen and what it does
+crop play-3 3360x1890+304+24 shot-3.jpg   # a lake filled on a computer estate
+crop play-3 2400x1350+0+624 shot-4.jpg   # an estate filling, the market and the dice
 COVER_CX=0.55 ICON_CX=0.72 ICON_CY=0.5 ICON_S=0.75 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover.png" "$OUT/stage-icon.png" "$OUT/stage-wide.png"
 convert "$ART/shot-3.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/larchmere.jpg"
 ls -la "$ART"

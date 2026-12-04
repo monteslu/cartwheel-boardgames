@@ -23,9 +23,9 @@ convert -size 4200x760 xc:none -font "$FONT" -pointsize 420 -gravity center -ker
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person-ghost 2880x1620+880+540 shot-1.jpg   # a person's turn: a ship chosen, the square it would sail to and its words
-crop person-reply 2880x1620+880+200 shot-2.jpg   # a person's turn: a wind card chosen, its moves in words
-crop play-4 2560x1440+640+560 shot-3.jpg   # the fleets close in
+crop person-ghost 3200x1800+640+360 shot-1.jpg   # a person's turn: a ship chosen, the square it would sail to and its words
+crop person-reply 3840x2160+0+0 shot-2.jpg   # a person's turn: a wind card chosen, its moves in words
+crop play-4 3200x1800+120+360 shot-3.jpg   # the fleets close in
 crop play-3 2560x1440+640+400 shot-4.jpg   # a win: the lead boat in the far harbour
 COVER_CX=0.47 ICON_CX=0.47 ICON_CY=0.5 ICON_S=0.8 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover.png" "$OUT/stage-cover.png" "$OUT/stage-wide.png"
 convert "$ART/shot-3.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/tramontane.jpg"

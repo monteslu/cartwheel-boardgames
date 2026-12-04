@@ -24,9 +24,9 @@ convert -size 2600x760 xc:none -font "$FONT" -pointsize 440 -gravity center \
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
 crop play-1 2880x1620+120+200 shot-1.jpg   # a person's pick: the workshop chosen and its tiles named
-crop play-2 2880x1620+0+540 shot-2.jpg   # the tiles held, their ghost on the staging row
-crop play-3 2560x1440+240+200 shot-3.jpg   # four players mid-game: a board and the workshops
-crop play-4 2560x1440+80+720 shot-4.jpg   # a board filling, a tile falling into place
+crop play-2 2880x1620+0+224 shot-2.jpg   # the tiles held, their ghost on the staging row
+crop play-3 3200x1800+96+152 shot-3.jpg   # four players mid-game: a board and the workshops
+crop play-4 3200x1800+96+176 shot-4.jpg   # a board filling, a tile falling into place
 COVER_CX=0.49 ICON_CX=0.5 ICON_CY=0.55 ICON_S=0.85 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-wide.png" "$OUT/stage-icon.png" "$OUT/stage-wide.png"
 convert "$ART/shot-3.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/smalti.jpg"
 ls -la "$ART"

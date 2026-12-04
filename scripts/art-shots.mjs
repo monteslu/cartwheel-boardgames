@@ -15,6 +15,10 @@
 // at: [dx, dy, dz], fov, range, blur}`, the camera placed relative to that node, found by the end of its path in the
 // tree wherever the game put it this time), steps its frames and writes
 // out/art/<game>/<entry name>[-<shot name>].png. ROMDEV_URL (the pool sets it per lane) or ROMDEV_PORT names the server.
+// ART_TEXTS=1 also turns the kit's text audit on (BK_CONTRAST_AUDIT, bk_audit.h: it draws nothing different) and writes
+// each frame's texts, their boxes as shares of the frame, beside it as <frame>.png.texts.json, and the same moment with
+// the HUD hidden (BK_NO_HUD, the tree paused so nothing else moves) as <frame>.png.nohud.png, for scripts/shot-crops.mjs
+// (no screenshot cut may cross a text or a piece of the HUD).
 import { request as httpRequest } from 'node:http';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { resolve, dirname, basename, join } from 'node:path';
@@ -78,7 +82,7 @@ function findNode(tree, suffix) {
       loaded = true;
       // always an env request at the start: a switch the game reads before the first request (BK_COVER, every frame) could
       // not be set later in the run (the engine's late-env check, src/core/env.c)
-      await command(session, envReq({ ART_SHOTS: '1', ...(e.env || {}) }));
+      await command(session, envReq({ ART_SHOTS: '1', ...(process.env.ART_TEXTS === '1' ? { BK_CONTRAST_AUDIT: '1' } : {}), ...(e.env || {}) }));
       if (e.steps && e.steps.length) await sequence(session, e.steps, e.stop);
       if (e.frames) await call(session, 'frame', { op: 'step', frames: e.frames });
       if (e.tree) writeFileSync(join(outDir, `${e.name}.tree.json`), JSON.stringify(await command(session, 'tree')));
@@ -98,6 +102,26 @@ function findNode(tree, suffix) {
         const p = join(outDir, `${e.name}${s.name ? '-' + s.name : ''}.png`);
         mkdirSync(dirname(p), { recursive: true });
         await call(session, 'frame', { op: 'screenshot', path: p });
+        if (process.env.ART_TEXTS === '1') { /* the audit of the frame just drawn (rewritten every window pass; no step since the shot) */
+          const r = await call(session, 'wasm', { op: 'read', name: 'bk.contrast' });
+          let v = r && (r.value ?? r.values ?? r.decoded ?? r);
+          if (Array.isArray(v)) v = Buffer.from(v).toString('utf8');
+          else if (v && typeof v === 'object' && typeof v.hex === 'string') v = Buffer.from(v.hex, 'hex').toString('utf8');
+          else if (v && typeof v === 'object') v = v.text ?? v.string ?? JSON.stringify(v);
+          v = String(v);
+          if (/^[0-9a-f]+$/i.test(v) && v.length % 2 === 0) v = Buffer.from(v, 'hex').toString('utf8');
+          const z = v.indexOf('\0');
+          const texts = JSON.parse(z >= 0 ? v.slice(0, z) : v);
+          if (!Array.isArray(texts.texts)) throw new Error(`${p}: no text audit (BK_CONTRAST_AUDIT)`);
+          writeFileSync(p + '.texts.json', JSON.stringify(texts));
+          if (!e.pause) await command(session, 'tree_pause 1');
+          await command(session, envReq({ BK_NO_HUD: '1' }));
+          await call(session, 'frame', { op: 'step', frames: 2 });
+          await call(session, 'frame', { op: 'screenshot', path: p + '.nohud.png' });
+          await command(session, envReq({ BK_NO_HUD: '0' }));
+          await call(session, 'frame', { op: 'step', frames: 2 });
+          if (!e.pause) await command(session, 'tree_pause 0');
+        }
         console.log(`${p}: ${e.cart} on ${(r && r.gpu) || 'romdev'}, ${e.size || '1920x1080'}`);
       }
     } catch (err) { fails++; console.log(`FAIL ${game} ${e.name}: ${err.message}`); }

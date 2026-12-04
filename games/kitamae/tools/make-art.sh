@@ -23,9 +23,9 @@ convert -size 3400x900 xc:none -font "$FONT" -pointsize 640 -gravity center -ker
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person 2560x1440+1280+720 shot-1.jpg   # a person's turn: the Broker card in words
-crop play-2 2560x1440+640+300 shot-2.jpg   # the coast roads, houses and travellers
-crop play-3 2560x1440+640+720 shot-3.jpg   # late: playing the Magistrate
+crop person 3840x2160+0+0 shot-1.jpg   # a person's turn: the Broker card in words
+crop play-2 3840x2160+0+0 shot-2.jpg   # the coast roads, houses and travellers
+crop play-3 3840x2160+0+0 shot-3.jpg   # late: playing the Magistrate
 COVER_CX=0.45 ICON_CX=0.5 ICON_CY=0.6 ICON_S=0.5 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-c.png" "$OUT/stage-cover-c.png" "$OUT/stage-wide.png"
 convert "$ART/shot-2.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/kitamae.jpg"
 ls -la "$ART"

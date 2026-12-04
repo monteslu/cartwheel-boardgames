@@ -22,10 +22,10 @@ convert -size 3200x760 xc:none -font "$FONT" -pointsize 400 -gravity center \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person-lay 2880x1620+280+540 shot-1.jpg   # a person's turn: a lit square the tile fits, in words
-crop person-later 2880x1620+800+540 shot-2.jpg   # which way round: the tile turned, its edges in words
-crop play-3 2560x1440+800+400 shot-3.jpg   # the land spreading, wardens on roads and towns
-crop play-4 2560x1440+640+200 shot-4.jpg   # late: a warden stands on the town
+crop person-lay 3840x2160+0+0 shot-1.jpg   # a person's turn: a lit square the tile fits, in words
+crop person-later 3840x2160+0+0 shot-2.jpg   # which way round: the tile turned, its edges in words
+crop play-3 3840x2160+0+0 shot-3.jpg   # the land spreading, wardens on roads and towns
+crop play-4 3840x2160+0+0 shot-4.jpg   # late: a warden stands on the town
 COVER_CX=0.45 ICON_CX=0.5 ICON_CY=0.42 ICON_S=0.45 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-b.png" "$OUT/stage-cover-b.png" "$OUT/stage-wide.png"
 convert "$ART/shot-4.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/wealdmark.jpg"
 ls -la "$ART"

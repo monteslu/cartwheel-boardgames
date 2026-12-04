@@ -62,6 +62,7 @@ second; the keyboard reaches a game as pad 0 through the host (see "The keyboard
 | `node tests/look-overlaps.mjs [scenario ...] [--gpu gl\|webgpu]` | nothing drawn over the seats' panels and prompt bars: Tideholm's flying cards, Lantern Harbor's change badges, Facet's move line, the tooltips of Ashlar, Atlas March and Hoardwake (swept over every thing, `bk.tip_box`), Atlas March's dice words; switch controls always run, `--old-carts DIR` the rest |
 | `node tests/kitdemo-play.mjs [--gpu gl,webgpu]` | kitdemo through romdev on GL and WebGPU: pad, CPU, pointer, undo, the die, a replay of the match (and its control), pictures in out/kitdemo |
 | `node tests/cart-version.mjs [game ...]` | every cart's manifest carries this build's version, with a control |
+| `node scripts/shot-crops.mjs <game> ... [--fix]` | no launcher screenshot cuts a HUD text, panel, bar or tooltip with its frame edge, from the frames `ART_TEXTS=1 scripts/art-shots.mjs` writes (each frame's text audit and its HUD-less twin); `--fix` moves a failing crop to the nearest clean one, up to the whole frame; control: `--control` |
 | `node deps/cartwheel-engine/tools/check-prompts.mjs games/<game>` | the prompt check below (CI runs it for every game) |
 
 Anything that uses the GPU goes through the engine's GPU lock, headless:

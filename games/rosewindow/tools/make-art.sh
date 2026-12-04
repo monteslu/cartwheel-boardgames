@@ -23,10 +23,10 @@ convert -size 3000x760 xc:none -font "$FONT" -pointsize 400 -gravity center \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person-frames 2560x1440+1040+200 shot-1.jpg   # a person's turn: two windows offered, one named in words
-crop person-ghost 2560x1440+160+160 shot-2.jpg   # a die held over a lit pane, the pane's rule in words
-crop person-later 2560x1440+0+680 shot-3.jpg   # a die in the pool picked, where it fits
-crop play-3 2880x1620+480+380 shot-4.jpg   # four windows filling, the goals and tools above
+crop person-frames 2688x1512+976+104 shot-1.jpg   # a person's turn: two windows offered, one named in words
+crop person-ghost 3840x2160+0+0 shot-2.jpg   # a die held over a lit pane, the pane's rule in words
+crop person-later 3840x2160+0+0 shot-3.jpg   # a die in the pool picked, where it fits
+crop play-3 3072x1728+384+208 shot-4.jpg   # four windows filling, the goals and tools above
 COVER_CX=0.55 ICON_CX=0.45 ICON_CY=0.6 ICON_S=0.6 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover.png" "$OUT/stage-icon.png" "$OUT/stage-wide.png"
 convert "$ART/shot-4.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/rosewindow.jpg"
 ls -la "$ART"

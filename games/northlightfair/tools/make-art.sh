@@ -24,9 +24,9 @@ convert -size 2600x700 xc:none -font "$FONT" -pointsize 330 -gravity center \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person 2880x1620+880+300 shot-1.jpg   # a person's bid: its stone named in words, the row's worth above
-crop play-2 2880x1620+480+420 shot-2.jpg   # four goods on the row, three traders' stones and goods
-crop play-3 2880x1620+480+420 shot-3.jpg   # the first season: light on the sky board, bids on the stones
+crop person 3840x2160+0+0 shot-1.jpg   # a person's bid: its stone named in words, the row's worth above
+crop play-2 3840x2160+0+0 shot-2.jpg   # four goods on the row, three traders' stones and goods
+crop play-3 3840x2160+0+0 shot-3.jpg   # the first season: light on the sky board, bids on the stones
 COVER_CX=0.5 ICON_CX=0.5 ICON_CY=0.5 ICON_S=0.75 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-b.png" "$OUT/stage-cover-b.png" "$OUT/stage-wide.png"
 convert "$ART/shot-2.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/northlightfair.jpg"
 ls -la "$ART"

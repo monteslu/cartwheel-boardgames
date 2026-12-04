@@ -23,9 +23,9 @@ convert -size 3800x760 xc:none -font "$FONT" -pointsize 520 -gravity center -ker
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person 2560x1440+640+0 shot-1.jpg   # a person's turn: a dawn row picked, what it gives in words
-crop play-2 2560x1440+640+720 shot-2.jpg   # summer: a worker sent to an action
-crop play-3 2560x1440+0+300 shot-3.jpg   # later: estates with vines, wine and orders
+crop person 3840x2160+0+0 shot-1.jpg   # a person's turn: a dawn row picked, what it gives in words
+crop play-2 3840x2160+0+0 shot-2.jpg   # summer: a worker sent to an action
+crop play-3 3840x2160+0+0 shot-3.jpg   # later: estates with vines, wine and orders
 COVER_CX=0.58 ICON_CX=0.58 ICON_CY=0.56 ICON_S=0.42 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-bunch-3.png" "$OUT/stage-bunch-3.png" "$OUT/stage-bunch-2.png"
 convert "$ART/shot-3.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/vinewright.jpg"
 ls -la "$ART"

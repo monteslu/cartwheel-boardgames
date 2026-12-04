@@ -24,9 +24,9 @@ convert -size 3400x720 xc:none -font "$FONT" -pointsize 400 -gravity center \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person-b 2880x1620+760+540 shot-1.jpg   # a person's turn: the Drifter card in the market, in words
-crop play-2 2560x1440+640+0 shot-2.jpg   # the trail through water and jungle, a card bought
-crop play-3 2560x1440+640+720 shot-3.jpg   # an explorer on the move, its hand of cards
+crop person-b 3840x2160+0+0 shot-1.jpg   # a person's turn: the Drifter card in the market, in words
+crop play-2 3840x2160+0+0 shot-2.jpg   # the trail through water and jungle, a card bought
+crop play-3 3840x2160+0+0 shot-3.jpg   # an explorer on the move, its hand of cards
 COVER_CX=0.3 ICON_CX=0.33 ICON_CY=0.65 ICON_S=0.45 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-wide.png" "$OUT/stage-wide.png" "$OUT/stage-wide.png"
 convert "$ART/shot-2.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/sunpeaktrail.jpg"
 ls -la "$ART"

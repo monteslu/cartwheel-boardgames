@@ -24,9 +24,9 @@ convert -size 2600x700 xc:none -font "$FONT" -pointsize 400 -gravity center \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person-charge 3600x2025+80+40 shot-1.jpg   # a person's shot: the aim line, the charge on the power meter
-crop play-2 3600x2025+80+40 shot-2.jpg   # a computer lining up a shot
-crop play-3 3600x2025+80+40 shot-3.jpg   # a shot at an opposing disc by the pegs
+crop person-charge 3840x2160+0+0 shot-1.jpg   # a person's shot: the aim line, the charge on the power meter
+crop play-2 3840x2160+0+0 shot-2.jpg   # a computer lining up a shot
+crop play-3 3840x2160+0+0 shot-3.jpg   # a shot at an opposing disc by the pegs
 COVER_CX=0.4 ICON_CX=0.38 ICON_CY=0.62 ICON_S=0.6 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-b.png" "$OUT/stage-cover-b.png" "$OUT/stage-wide.png"
 convert "$ART/shot-1.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/crokinole.jpg"
 ls -la "$ART"
