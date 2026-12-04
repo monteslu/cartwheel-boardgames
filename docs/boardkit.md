@@ -170,7 +170,7 @@ pointer's second button, or a finger held still) enlarges it in the middle of th
   the table now) and HUD regions the game names each frame with `bk_tip_region(tip, id, rect)` (thing =
   `BK_TIP_REGION + id`, up to `BK_TIP_REGIONS_MAX` (512) a frame), which only the pointer reaches.
 - Each frame, in the HUD's 2D pass, last: the regions, `bk_tip_keepout` for the person's own key information (their
-  seat panel or hand), `bk_tip_avoid` for the other seats' panels and the prompt bar (covered only when every other
+  seat panel or hand), `bk_tip_avoid` for the other seats' panels and the prompt bar (`bk_tip_avoid_seat` with `desc.seat_of` for a seat's own words that a thing of that seat may cover when nothing spares every seat's, as Larchmere's plates; `desc.max_width` narrows the box where the free gaps are narrow) (covered only when every other
   place hides more: a row of cards or a stretch of map goes first; a card on such a panel has its box beside the whole
   panel), then `bk_tip_draw(tip, sel, seat, dt)` with the person's seat (-1 on a CPU's turn: the
   pointer alone). The pad cursor or the pointer, whichever moved last, picks the thing; the box shows at once and

@@ -96,6 +96,12 @@ static struct {
 
 /* debug fields: the share of the screen the seats' estates cover, and each estate's scale (tests/seat-shots.mjs) */
 static float seat_cover, seat_scale[BK_MAX_SEATS];
+/* each seat's plate as drawn this frame (its name, level, points, farmhands and silver), canvas pixels x, y, w, h, then the
+ * canvas size: the tooltips keep off the other seats' plates (tips.c), tests/look-overlaps.mjs reads it */
+static float plate_px[BK_MAX_SEATS * 4 + 2];
+/* the same plate in its four groups of words (name, points, farmhands, silver), each a rectangle the tooltips avoid: a box
+ * that hid only the silver at a plate's end hid a small share of the whole plate and counted for little */
+static cw_rect plate_part[BK_MAX_SEATS][VIEW_PLATE_PARTS];
 
 /* ── helpers ────────────────────────────────────────────────────────── */
 
@@ -587,6 +593,7 @@ static cw_node plane(cw_node parent, const char *name, float w, float h, t3_mate
 void view_init(cw_tree *t) {
   cw_debug_f32("bk.seat_cover", &seat_cover);
   cw_debug_f32_array("bk.seat_scale", seat_scale, BK_MAX_SEATS);
+  cw_debug_f32_array("lm.plate_px", plate_px, BK_MAX_SEATS * 4 + 2);
   memset(&V, 0, sizeof V);
   V.tree = t;
   V.world = cw_node_get(cw_tree_root(t), "World");
@@ -1320,6 +1327,9 @@ void view_hud(const mg_game *g) {
   }
   seat_cover = 0;
   for (int i = 0; i < BK_MAX_SEATS; i++) seat_scale[i] = i < s->players ? V.lay.scale[i] : 0;
+  memset(plate_px, 0, sizeof plate_px);
+  memset(plate_part, 0, sizeof plate_part);
+  plate_px[BK_MAX_SEATS * 4] = sz.x, plate_px[BK_MAX_SEATS * 4 + 1] = sz.y;
   for (int i = 0; i < s->players; i++) { /* each estate on screen, by its projected corners (shoelace) */
     ly_point o = V.lay.board[i];
     float bw = LY_BOARD_W * V.lay.scale[i], bh = LY_BOARD_H * V.lay.scale[i];
@@ -1355,6 +1365,15 @@ void view_hud(const mg_game *g) {
     glyph_coin(sq.x, sq.y + 1 * uu, 11 * uu);
     snprintf(line, sizeof line, "%d", pl->silver);
     text(line, (cw_vec2){ sq.x + 15 * uu, sq.y - 15 * uu }, 24 * uu, cw_rgba(0.9f, 0.94f, 1, 1), CW_ALIGN_LEFT);
+    { /* the plate's words: from the seat's dot to the silver's number, the tallest of them top to bottom */
+      float x0 = a.x - 2 * uu, x1 = fmaxf(sq.x + 15 * uu + 44 * uu, pq.x + 5 * uu + 52 * uu);
+      float y0 = fminf(fminf(a.y - 15 * uu, pq.y - 19 * uu), fminf(wq.y - 17 * uu, sq.y - 17 * uu));
+      float y1 = fmaxf(fmaxf(a.y + 10 * uu, pq.y + 14 * uu), fmaxf(wq.y + 16 * uu, sq.y + 14 * uu));
+      float *r = &plate_px[i * 4];
+      r[0] = x0, r[1] = y0, r[2] = x1 - x0, r[3] = y1 - y0;
+      float cut[VIEW_PLATE_PARTS + 1] = { x0, pq.x - 46 * uu, wq.x - 15 * uu, sq.x - 13 * uu, x1 };
+      for (int k = 0; k < VIEW_PLATE_PARTS; k++) plate_part[i][k] = (cw_rect){ cut[k], y0, cut[k + 1] - cut[k], y1 - y0 };
+    }
     for (int gd = 0; gd < 6; gd++) {
       if (!pl->goods[gd]) continue;
       ly_point c = ly_cellar(&V.lay, i, gd);
@@ -1484,4 +1503,13 @@ void view_hud(const mg_game *g) {
 /* ── for the tooltips (tips.c) ── */
 cw_vec2 view_project(t3_vec3 p) { return project(p); }
 const ly_table *view_layout(void) { return &V.lay; }
+cw_rect view_plate_part(int seat, int part) {
+  if (seat < 0 || seat >= BK_MAX_SEATS || part < 0 || part >= VIEW_PLATE_PARTS) return (cw_rect){ 0 };
+  return plate_part[seat][part];
+}
+cw_rect view_plate_rect(int seat) {
+  if (seat < 0 || seat >= BK_MAX_SEATS) return (cw_rect){ 0 };
+  const float *r = &plate_px[seat * 4];
+  return (cw_rect){ r[0], r[1], r[2], r[3] };
+}
 int view_tile_face(int tile) { return FACE_TILE + tile; }

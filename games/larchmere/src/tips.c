@@ -398,9 +398,25 @@ static cw_rect box(ly_point c, float hx, float hz) {
   return (cw_rect){ x0, y0, fabsf(b.x - a.x), fabsf(b.y - a.y) };
 }
 
+/* the seat whose estate a thing is on (its spaces, store, cellar, plate), -1 for the shared table; a choice on a person's
+ * estate (a build, a store place, crates to sell, farmhands to hire) is the seat playing */
+static int seat_of(int thing, void *user) {
+  (void)user;
+  const mg_game *g = T.g;
+  if (!g) return -1;
+  if (thing >= BK_TIP_REGION) return thing - BK_TIP_REGION < R_STALL ? (thing - BK_TIP_REGION) / R_SEAT_N : -1;
+  if (thing < 0 || thing >= g->ntargets) return -1;
+  const mg_target *tg = &g->target[thing];
+  int type = tg->kind == TG_MOVE ? lm_move_type(tg->move) : -1;
+  if (tg->kind == TG_STORE || (tg->kind == TG_BACK && tg->slot >= 0) || type == M_BUILD || type == M_SELL || type == M_HIRE) return g->shown.seat;
+  return -1;
+}
+
 void tips_init(const mg_game *g) {
   T.g = g;
-  T.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = TIP_KINDS, .face_kinds = TIP_FACES });
+  /* at most 440 wide: the middle column between the four estates is about 488 at 1080 high, so a box there (a stall's
+   * tile, the market) never reaches another seat's plate */
+  T.tip = bk_tip_new(&(bk_tip_desc){ .describe = describe, .kinds = TIP_KINDS, .face_kinds = TIP_FACES, .max_width = 440, .seat_of = seat_of });
 }
 
 void tips_frame(const mg_game *g, float dt) {
@@ -445,6 +461,13 @@ void tips_frame(const mg_game *g, float dt) {
   }
   bool person = !mg_seat_is_cpu(g, g->turn) && !mg_busy(g);
   if (person && strip_of_turn.w > 0) bk_tip_keepout(T.tip, strip_of_turn);
+  /* every other seat's plate, a rectangle a group of its words: the box covers the table before another seat's words.
+   * With four estates each one is boxed in by plates above and below, and a tall box beside a thing on an estate may not
+   * fit between them: it may then cover the plate of the estate the thing is on (its own seat's words, seat_of), never
+   * another seat's */
+  for (int p = 0; p < s->players; p++)
+    if (!(person && p == g->turn))
+      for (int k = 0; k < VIEW_PLATE_PARTS; k++) bk_tip_avoid_seat(T.tip, view_plate_part(p, k), p);
   if (bk_tip_rules_on()) rules_audit(); /* the rules-in-words check (BK_TIP_RULES=1), each frame */
 
   bk_tip_draw(T.tip, g->sel, person ? g->turn : -1, dt);

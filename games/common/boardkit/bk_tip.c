@@ -25,6 +25,7 @@ struct bk_tip {
   int nkeep;
   cw_rect avoid[BK_TIP_KEEPOUTS_MAX]; /* other seats' panels, the prompt bar: covered only when nothing else will do */
   int navoid;
+  int avoid_seat[BK_TIP_KEEPOUTS_MAX]; /* bk_tip_avoid_seat: the seat the rectangle belongs to (-1: bk_tip_avoid) */
   /* which source moved last */
   int last_pad;
   cw_vec2 last_ptr;
@@ -300,9 +301,13 @@ void bk_tip_region(bk_tip *t, int id, cw_rect r) {
 void bk_tip_keepout(bk_tip *t, cw_rect r) {
   if (t->nkeep < BK_TIP_KEEPOUTS_MAX) t->keep[t->nkeep++] = r;
 }
+void bk_tip_avoid_seat(bk_tip *t, cw_rect r, int seat) {
+  bk_tip_avoid(t, r);
+  if (r.w > 0 && r.h > 0) t->avoid_seat[t->navoid - 1] = seat;
+}
 void bk_tip_avoid(bk_tip *t, cw_rect r) {
   if (t->navoid == BK_TIP_KEEPOUTS_MAX) CW_FATAL("bk_tip_avoid: more than %d rectangles in a frame", BK_TIP_KEEPOUTS_MAX);
-  if (r.w > 0 && r.h > 0) t->avoid[t->navoid++] = r;
+  if (r.w > 0 && r.h > 0) t->avoid_seat[t->navoid] = -1, t->avoid[t->navoid++] = r;
 }
 
 /* ── describing ── */
@@ -509,7 +514,7 @@ static void draw_box(bk_tip *t, bk_select *sel, int seat, float a) {
   const bk_tip_text *x = &t->shown;
   cw_vec2 sz = cw_r2d_canvas_size();
   float s = scale1080(), pad = 18 * s, ts = 34 * s, ls = 27 * s, ps = 25 * s;
-  float maxw = fminf(sz.x * 0.3f, 560 * s), wrap = maxw - 2 * pad;
+  float maxw = fminf(sz.x * 0.3f, (t->d.max_width > 0 ? t->d.max_width : 560) * s), wrap = maxw - 2 * pad;
   cw_font f = font_of(t);
   float w = 0, tw, th = text_h(f, x->title, ts, wrap, &tw), lh[BK_TIP_LINES], lines_h = 0;
   w = tw;
@@ -538,17 +543,22 @@ static void draw_box(bk_tip *t, bk_select *sel, int seat, float a) {
   cw_rect thing = t->thing_r;
   float arrow = 14 * s;
   int side;
-  cw_rect b = bk_tip_place_avoiding(sz, thing, cw_v2(w + 2 * pad, h), t->keep, t->nkeep, t->avoid, t->navoid, t->other, t->nother, arrow + 6 * s, &side);
+  /* the rectangles of the shown thing's own seat (bk_tip_avoid_seat, desc.seat_of) are not avoided: its own words */
+  cw_rect av[BK_TIP_KEEPOUTS_MAX];
+  int nav = 0, own = t->d.seat_of ? t->d.seat_of(t->shown_thing, t->d.user) : -1;
+  for (int k = 0; k < t->navoid; k++)
+    if (own < 0 || t->avoid_seat[k] != own) av[nav++] = t->avoid[k];
+  cw_rect b = bk_tip_place_avoiding(sz, thing, cw_v2(w + 2 * pad, h), t->keep, t->nkeep, av, nav, t->other, t->nother, arrow + 6 * s, &side);
   if (face) { /* a smaller close-up when that hides clearly less (the look closer still shows it big): 70% or 50% of the
               * full close-up, never less (each try scales the full size: a box that took 70% and then 50% ended at 35%,
               * where a card painter's words fell under the text size floor) */
-    float cost = place_cost_avoid(b, t->keep, t->nkeep, t->avoid, t->navoid, t->other, t->nother);
+    float cost = place_cost_avoid(b, t->keep, t->nkeep, av, nav, t->other, t->nother);
     const float fh0 = fh, fw0 = fw, h0 = h;
     for (float k = 0.7f; k > 0.45f && cost > 0.01f; k -= 0.2f) {
       float fh2 = fh0 * k, fw2 = fw0 * k, w2 = fmaxf(fmaxf(text_w, fw2), fmaxf(psz.x, 240 * s)), h2 = h0 - (fh0 - fh2);
       int side2;
-      cw_rect b2 = bk_tip_place_avoiding(sz, thing, cw_v2(w2 + 2 * pad, h2), t->keep, t->nkeep, t->avoid, t->navoid, t->other, t->nother, arrow + 6 * s, &side2);
-      float c2 = place_cost_avoid(b2, t->keep, t->nkeep, t->avoid, t->navoid, t->other, t->nother);
+      cw_rect b2 = bk_tip_place_avoiding(sz, thing, cw_v2(w2 + 2 * pad, h2), t->keep, t->nkeep, av, nav, t->other, t->nother, arrow + 6 * s, &side2);
+      float c2 = place_cost_avoid(b2, t->keep, t->nkeep, av, nav, t->other, t->nother);
       if (c2 < cost - 0.5f) b = b2, side = side2, cost = c2, fh = fh2, fw = fw2, w = w2, h = h2;
     }
   }

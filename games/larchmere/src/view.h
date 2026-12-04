@@ -25,6 +25,11 @@ int view_marked(void);
 cw_vec2 view_project(t3_vec3 p);
 const ly_table *view_layout(void);
 int view_tile_face(int tile); /* a tile's bk_card face (its close-up) */
+/* a seat's plate (its name, points, farmhands and silver) as the HUD drew it this frame, canvas pixels; w 0 for none */
+cw_rect view_plate_rect(int seat);
+/* the same plate in its groups of words: 0 the name, 1 the points, 2 the farmhands, 3 the silver */
+#define VIEW_PLATE_PARTS 4
+cw_rect view_plate_part(int seat, int part);
 #define VIEW_BOARD_TOP 0.14f
 
 #endif

@@ -106,6 +106,9 @@ typedef struct bk_tip_desc {
   cw_font font;                  /* (cw_ui_font_sans) */
   float radius;                  /* a target's half size about its point, canvas px at 1080 high, when describe gives
                                     no bounds; also how near the pointer must rest (48) */
+  int (*seat_of)(int thing, void *user); /* the seat a thing belongs to, -1 none (NULL: none): bk_tip_avoid_seat */
+  float max_width;               /* the box at its widest, canvas px at 1080 high (0: 560): a table whose free gaps are
+                                    narrower (Larchmere's middle column between four estates) keeps the box inside them */
   bool no_look;                  /* no close look: no look action, and the second button and a finger held still do
                                     nothing here (a game whose things read at the table camera, or whose second button
                                     is its own) */
@@ -125,6 +128,9 @@ void bk_tip_keepout(bk_tip *t, cw_rect r);
  * panel, the prompt bar): it counts far above a card or a stretch of map, below a keep-out. A thing inside one (a card
  * on a seat's panel) has its box beside that whole rectangle. */
 void bk_tip_avoid(bk_tip *t, cw_rect r);
+/* bk_tip_avoid for a rectangle that is one seat's own (its plate): not avoided while the box shows a thing of that seat
+ * (desc.seat_of), which may cover its own seat's words when no place spares every seat's */
+void bk_tip_avoid_seat(bk_tip *t, cw_rect r, int seat);
 /* In the HUD's 2D pass, last: the box for the focused thing of `seat` (its pad cursor in sel, or the pointer;
  * seat -1: the pointer alone, sel may be NULL: regions only), the close look while it is held. Ends the frame's
  * regions and keep-outs. */

@@ -403,6 +403,13 @@ int th_option_face(const th_state *s, bk_move m) {
  * (bigger cards and text) and no empty space is left where a fourth would sit */
 cw_rect th_hud_panel_rect(int seat);
 static cw_rect panel_rect(int seat) { return th_hud_panel_rect(seat); }
+/* the setup card's title bar (the tooltips keep off it: tips.c) */
+#define SETUP_TITLE "Choose the island for this game"
+cw_rect th_hud_setup_title_rect(void) {
+  cw_vec2 sz = cw_r2d_canvas_size();
+  float bw = text_w(sz.y * 0.04f, SETUP_TITLE) + sz.y * 0.08f;
+  return cw_rect_make(sz.x * 0.54f - bw * 0.5f, sz.y * 0.02f, bw, sz.y * 0.07f);
+}
 cw_rect th_hud_panel_rect(int seat) {
   cw_vec2 sz = cw_r2d_canvas_size();
   int n = TV.g && TV.g->match ? th_game_state(TV.g)->players : 4;
@@ -856,10 +863,8 @@ void th_view_hud(float dt, bool help) {
   cw_font f = cw_ui_font_sans();
   draw_panels();
   if (TV.g->setup_open) { /* the setup card: the island is chosen before the first hamlet */
-    const char *title = "Choose the island for this game";
-    float bw = text_w(sz.y * 0.04f, title) + sz.y * 0.08f;
-    cw_r2d_round_rect(cw_rect_make(sz.x * 0.54f - bw * 0.5f, sz.y * 0.02f, bw, sz.y * 0.07f), sz.y * 0.02f, 8, cw_rgba(0.07f, 0.06f, 0.05f, 0.88f));
-    text(sz.x * 0.54f, sz.y * 0.032f, sz.y * 0.04f, cw_hex(0xf6e7bdff), title, 1, 0);
+    cw_r2d_round_rect(th_hud_setup_title_rect(), sz.y * 0.02f, 8, cw_rgba(0.07f, 0.06f, 0.05f, 0.88f));
+    text(sz.x * 0.54f, sz.y * 0.032f, sz.y * 0.04f, cw_hex(0xf6e7bdff), SETUP_TITLE, 1, 0);
     cw_r2d_rect(cw_rect_make(0, sz.y * 0.865f, sz.x, sz.y * 0.135f), cw_rgba(0.03f, 0.03f, 0.04f, 0.9f));
     int p = 0;
     while (p < s->players && th_game_is_cpu(TV.g, p)) p++;

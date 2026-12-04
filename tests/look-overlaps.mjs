@@ -12,6 +12,13 @@
 //   ashlar-tips, atlasmarch-tips, hoardwake-tips  the tooltip swept over every thing in turn (BK_TIP_SWEEP), and in
 //                     Hoardwake the pointer resting on the Gate Hall: the box the kit drew (bk.tip_box) hides no other
 //                     seat's panel words, nor Hoardwake's prompt bar or the dragon's panel
+//   larchmere-tips    the self-playing cart, four seats, the tooltip swept over every thing: no box hides another seat's
+//                     plate words (name, points, farmhands, silver; the plates as drawn, lm.plate_px); the plate of the
+//                     estate the thing is on is that seat's own (a box too tall for the gap between plates may cover it)
+//   tideholm-tips     the self-playing cart, four seats on the Wildwater island, the tooltip swept over every thing: no
+//                     box hides the words of a seat's panel down the left that is not the thing's own
+//   tideholm-setup-tips  a person choosing the island on the setup card, the pointer resting on each island plaque: the
+//                     card's title and the seats' panels stay clear
 //   cupola-tips       a person's turn, the tooltip swept over every thing: the computer's panel and the line under the
 //                     panels saying what happens now stay clear (the Gate Hall fix's pattern)
 //   atlasmarch-dice   the self-playing cart: the words under the dice ("attack -1, defence -2") show only while that
@@ -59,8 +66,9 @@ const inZone = (t, zones) => { const [x, y] = mid(t); return zones.some(([x0, y0
 const covered = (a) => (a?.texts || []).filter((t) => t.covered && !t.transient);
 /* a tooltip judge: the box the kit drew this frame (bk.tip_box) against the words of the protected zones (a third of a
  * text's height hidden counts); the frame counts as seen when a box was drawn */
-function tipJudge(zones, what) {
+function tipJudge(zonesOf, what, more = []) {
   const j = (a, st) => {
+    const zones = typeof zonesOf === 'function' ? zonesOf(st) : zonesOf;
     const b = st['bk.tip_box'] || [];
     if (!(b[2] > 0 && b[4] > 0)) return { bad: [], seen: 0 };
     const r = [b[0] / b[4], b[1] / b[5], (b[0] + b[2]) / b[4], (b[1] + b[3]) / b[5]];
@@ -79,9 +87,10 @@ function tipJudge(zones, what) {
       return w > 0 && hh > (t.box[3] - t.box[1]) / 3;
     });
     const foc = num(st['bk.tip_focus']);
-    return { bad: hit.map((t) => `"${t.t}" (${t.at}) under the tooltip (thing ${foc}) on ${what}`), seen: 1 };
+    const f2 = (q) => q.map((x) => x.toFixed(3)).join(',');
+    return { bad: hit.map((t) => `"${t.t}" (${t.at}, at ${f2(t.box)}) under the tooltip (thing ${foc}, box ${f2(r)}) on ${what}`), seen: 1 };
   };
-  j.fields = ['bk.tip_box', 'bk.tip_focus'];
+  j.fields = ['bk.tip_box', 'bk.tip_focus', ...more];
   return j;
 }
 const range = (a, b, step) => { const o = []; for (let f = a; f <= b; f += step) o.push(f); return o; };
@@ -203,6 +212,52 @@ const SCENARIOS = {
        * panel (right) and the line under the panels saying what happens now stay clear */
       const zones = [[0, 0.01, 0.5, 0.155], [0.5, 0.01, 1, 0.155], [0.2, 0.16, 0.8, 0.225]];
       return sampled('cupola', { CUPOLA_SEATS: 'p,c1', CUPOLA_SEED: '3', CUPOLA_HELP: '0', CUPOLA_GIFTS: '0', BK_TIP_SWEEP: '1', ...extra }, range(300, 700, 4), [400], tag, tipJudge(zones, 'a seat panel or the line under them'));
+    },
+  },
+  'larchmere-tips': {
+    switchControl: { BK_TIP_TEST_NO_AVOID: '1' },
+    async run(tag, extra = {}) {
+      /* four computer seats, the box swept over every space, tile, die, plate part and the season track */
+      const plates = (st) => {
+        const p = st['lm.plate_px'] || [];
+        const W = p[16], H = p[17];
+        if (!(W > 0 && H > 0)) throw new Error('no lm.plate_px canvas size (a cart before the plates were published?)');
+        const z = [];
+        for (let i = 0; i < 16; i += 4) if (p[i + 2] > 0) z.push([p[i] / W, p[i + 1] / H, (p[i] + p[i + 2]) / W, (p[i + 1] + p[i + 3]) / H]);
+        /* the plate of the estate the thing is on (the nearest plate above it, across it) is that seat's own words: a box
+         * too tall for the gap between two plates may cover it, never another seat's */
+        const b = st['bk.tip_box'] || [];
+        const tx = (b[6] + b[8] / 2) / b[4], ty = (b[7] + b[9] / 2) / b[5];
+        let own = -1;
+        z.forEach(([x0, y0, x1], k) => { if (tx >= x0 && tx <= x1 && y0 <= ty && (own < 0 || y0 > z[own][1])) own = k; });
+        return z.filter((_, k) => k !== own);
+      };
+      return sampled('larchmere_auto', { LARCHMERE_SEED: '5', BK_TIP_SWEEP: '1', ...extra }, range(600, 1400, 4), [1000], tag, tipJudge(plates, 'another seat\'s plate', ['lm.plate_px']));
+    },
+  },
+  'tideholm-tips': {
+    switchControl: { BK_TIP_TEST_NO_AVOID: '1' },
+    async run(tag, extra = {}) {
+      /* four computer seats, the box swept over every land, token, harbour, piece and panel part: the panels down the
+       * left (th_hud_panel_rect with four seats) */
+      const h = (0.832 - 0.01 * 3) / 4, zones = [0, 1, 2, 3].map((i) => [0.008, 0.012 + (h + 0.01) * i, 0.236, 0.012 + (h + 0.01) * i + h]);
+      return sampled('tideholm_auto', { TIDEHOLM_SEATS: 'c1,c2,c0,c1', TIDEHOLM_SEED: '5', TIDEHOLM_MAP: 'wild', BK_TIP_SWEEP: '1', ...extra }, range(900, 1700, 4), [1300], tag, tipJudge(zones, 'a seat panel'));
+    },
+  },
+  'tideholm-setup-tips': {
+    switchControl: { BK_TIP_TEST_NO_AVOID: '1' },
+    async run(tag, extra = {}) {
+      /* a person and two computers on the setup card (no map named: people choose the island), the box swept over the
+       * island plaques: the card's title bar and the three panels (th_hud_panel_rect with three seats) */
+      const zones = [[0.3, 0.02, 0.78, 0.09], ...[0, 1, 2].map((i) => [0.008, 0.012 + 0.28 * i, 0.258, 0.012 + 0.28 * i + 0.27])];
+      /* the pointer resting on each island plaque down the pier in turn (shares of the canvas), a box beside each */
+      const plaques = ['0.855,0.28', '0.862,0.345', '0.87,0.415', '0.88,0.485', '0.89,0.555', '0.9,0.625'];
+      const res = { bad: [], seen: 0, frames: 0 };
+      for (const [k, at] of plaques.entries()) {
+        const r = await sampled('tideholm', { TIDEHOLM_SEATS: 'p,c1,c1', TIDEHOLM_SEED: '5', BK_TIP_POINTER: at, ...extra }, range(200, 240, 8), [240], `${tag}-p${k}`, tipJudge(zones, 'the island card\'s title or a seat panel'));
+        res.bad.push(...r.bad.map((x) => `plaque ${k}, ${x}`)), res.seen += r.seen, res.frames += r.frames;
+      }
+      return res;
     },
   },
   'atlasmarch-dice': {

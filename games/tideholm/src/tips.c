@@ -116,6 +116,7 @@ void th_choice_words(const th_state *s, int seat, bk_move m, char *l1, char *l2,
 void th_lands_words(const th_state *s, int v, char *buf, size_t cap);
 void th_icon_chart(int k, float cx, float cy, float r);
 cw_rect th_hud_panel_rect(int seat);
+cw_rect th_hud_setup_title_rect(void);
 
 static int turn_seat(void) { return TV.g->match && !bk_match_over(TV.g->match) ? bk_match_turn(TV.g->match) : -1; }
 static cw_color seat_rgb(int p) { return cw_hex((TH_SEAT_RGB[p] << 8) | 0xff); }
@@ -527,6 +528,8 @@ void th_tips_draw(float dt, bool covered) {
     int p = 0;
     while (p < s->players && th_game_is_cpu(TV.g, p)) p++;
     bk_tip_keepout(TIP, cw_rect_make(0, sz.y * 0.865f, sz.x, sz.y * 0.135f));
+    bk_tip_avoid(TIP, th_hud_setup_title_rect()); /* the card's title and the seats' panels stay readable */
+    for (int q = 0; q < s->players; q++) bk_tip_avoid(TIP, th_hud_panel_rect(q));
     bk_tip_draw(TIP, TV.g->sel, p, dt);
     return;
   }
@@ -598,5 +601,7 @@ void th_tips_draw(float dt, bool covered) {
   }
   if (person) bk_tip_keepout(TIP, th_hud_panel_rect(turn));
   bk_tip_keepout(TIP, cw_rect_make(0, sz.y * 0.865f, sz.x, sz.y * 0.135f)); /* the band: the choice in words and the prompt */
+  for (int p = 0; p < s->players; p++) /* every other seat's panel: the box covers the island before another seat's words */
+    if (!(person && p == turn)) bk_tip_avoid(TIP, th_hud_panel_rect(p));
   bk_tip_draw(TIP, TV.g->sel, person ? turn : -1, dt);
 }
