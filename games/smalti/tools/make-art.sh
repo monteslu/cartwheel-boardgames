@@ -9,6 +9,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 OUT="$ROOT/out/art/smalti"; ART="$ROOT/games/smalti/art"; FONT="$ROOT/games/smalti/tools/fonts/Cinzel.ttf"
 mkdir -p "$OUT" "$ART" "$ROOT/docs/screenshots"
 PLAN="$ROOT/games/smalti/tools/art-plan.mjs"
+# every frame with its text audit and HUD-less twin (scripts/art-shots.mjs): trim lines and scripts/shot-crops.mjs read them
+export ART_TEXTS=1
 if [ "${1:-}" = --shots-inner ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"; exit 0; fi
 if [ "${1:-}" != --compose-only ]; then
   if [ -n "${CW_GPU_SUITE_INNER:-}" ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"
@@ -23,10 +25,12 @@ convert -size 2600x760 xc:none -font "$FONT" -pointsize 440 -gravity center \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop play-1 2880x1620+120+200 shot-1.jpg   # a person's pick: the workshop chosen and its tiles named
-crop play-2 2880x1620+0+224 shot-2.jpg   # the tiles held, their ghost on the staging row
-crop play-3 3200x1800+96+152 shot-3.jpg   # four players mid-game: a board and the workshops
-crop play-4 3200x1800+96+176 shot-4.jpg   # a board filling, a tile falling into place
+# a trim line cuts as crop does and leaves out every text and HUD piece its edge would cut (scripts/shot-crops.mjs --trim)
+trim() { node "$ROOT/scripts/shot-crops.mjs" --trim "$OUT/$1.png" "$2" "$OUT/$3.png" > /dev/null; convert "$OUT/$3.png" -resize 1920x1080! -quality 90 "$ART/$3"; rm -f "$OUT/$3.png"; }
+trim play-1 2496x1404+560+232 shot-1.jpg   # focus=2190x1350+715+255 a person's pick: the workshop chosen and its tiles named
+crop play-2 2496x1404+16+600 shot-2.jpg   # focus=1600x900+640+900 the tiles held, their ghost on the staging row
+crop play-3 2112x1188+248+328 shot-3.jpg   # focus=1600x900+720+470 four players mid-game: a board and the workshops
+crop play-4 1920x1080+248+896 shot-4.jpg   # focus=1600x900+560+990 a board filling, a tile falling into place
 COVER_CX=0.49 ICON_CX=0.5 ICON_CY=0.55 ICON_S=0.85 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-wide.png" "$OUT/stage-icon.png" "$OUT/stage-wide.png"
 convert "$ART/shot-3.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/smalti.jpg"
 ls -la "$ART"

@@ -177,7 +177,7 @@ function problems(k, W, focus, t, trim, tight = TIGHT) {
   if (trim) { // the cut ones are left out of the shot (trimmed), so none may lie mostly in its focus, and a text on a band
     // (the bar stays, so its words could not be left out) may not be cut at all
     const bands = t.filter((e) => e.band);
-    const onBand = hit.filter((e) => bands.some((b) => e.y0 >= b.y0 - PAD && e.y1 <= b.y1 + PAD));
+    const onBand = hit.filter((e) => bands.some((b) => e.y1 > b.y0 && e.y0 < b.y1));
     if (onBand.length) why.push(`${onBand.length} on a bar cut by the frame edge: ${onBand.slice(0, 3).map((e) => e.t).join(', ')}`);
     const share = (e) => (Math.max(0, Math.min(e.x1, focus.x + focus.w) - Math.max(e.x0, focus.x)) * Math.max(0, Math.min(e.y1, focus.y + focus.h) - Math.max(e.y0, focus.y))) / ((e.x1 - e.x0) * (e.y1 - e.y0));
     const lost = focus ? hit.filter((e) => share(e) >= 0.5) : [];

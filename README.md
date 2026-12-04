@@ -111,7 +111,7 @@ and back steps out of a pick one stone at a time.
 
 ### Smokestack
 
-![Four railways hauling goods: track across the large valley between cities and towns](docs/screenshots/smokestack.jpg)
+![Railways hauling goods: track across the large valley between cities and towns](docs/screenshots/smokestack.jpg)
 Bid for first place, take a job card, then lay track tiles to link towns and cities across hills, forests and a
 river. Haul goods over finished links to the city of their colour: every link a good uses pays its owner a point,
 and your own links pay you as points or as income. After the last round each finished link adds two points, every $4
@@ -136,7 +136,7 @@ score.
 
 ### Rose Window
 
-![Round seven: four windows filling with glass dice, the goals and tools to buy above them](docs/screenshots/rosewindow.jpg)
+![Round seven: windows filling with glass dice, the tools to buy above them](docs/screenshots/rosewindow.jpg)
 Each round coloured glass dice are rolled into a pool and everyone takes two, setting them into their own window
 of twenty panes: colours and numbers marked on a pane must match, and dice side by side never share a colour or a
 number. Tools paid with favour bend the rules. After ten rounds the shared goal cards, your own colour and your
@@ -226,7 +226,7 @@ five seasons the most points wins.
 
 ### Northlight Fair
 
-![Mid-fair up close: four goods on the row and a field on the sky board, each trader's stones and goods along the front](docs/screenshots/northlightfair.jpg)
+![Mid-fair up close: goods on the row and a field on the sky board, two traders' stones and goods along the front](docs/screenshots/northlightfair.jpg)
 A winter fair over three seasons. On your turn draw a good from the bag onto the row, or ring the bell to sell the
 whole row: everyone bids once in the open with a numbered seal stone, and the best bid takes the row and swaps its
 stone for the one in the middle. Amber, banners, fields and rain, sets of crafts and landmarks score; hazards cost the
