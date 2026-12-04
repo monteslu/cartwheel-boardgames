@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.8
+
+- **Sunpeak Trail:** the camera no longer swings out to a computer's reach and back, so the bright terrain no longer
+  flickers across the screen during their turns.
+- **Screenshots:** every game's screenshots are cut close again, readable on a phone, with no panel cut at the edge.
+
 ## 0.9.7
 
 - **Crokinole:** the small level word beside a player's name is large enough to read.
