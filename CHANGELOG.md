@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.9
+
+- **Fever Line:** the hand tags sit on whole pixels, so they draw the same on every host.
+- **Bolt Haulers:** the nebulae in the starfield sit in the same place on every host.
+
 ## 0.9.8
 
 - **Sunpeak Trail:** the camera no longer swings out to a computer's reach and back, so the bright terrain no longer
