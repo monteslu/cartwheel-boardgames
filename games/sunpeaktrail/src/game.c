@@ -295,7 +295,9 @@ static void camera_tick(tg_game *g) {
     float ahead = d > 0.01f ? fminf(3.0f, d * 0.6f) / d : 0; /* a look ahead that keeps the explorer in view */
     dist = 23.0f; /* far enough to see the piece ahead and the explorers around */
     focus = (t3_vec3){ a.x + dx * ahead, 0, a.z + dz * ahead };
-    if (g->mode == UI_DEST) { /* frame the reach */
+    /* frame the reach for a person choosing only: a computer picks in a few frames, and swinging the camera out to its
+     * reach and back that fast swept the bright map and the dark table through the middle of the screen like a flash */
+    if (g->mode == UI_DEST && !(p < SP_MAX_P && g->cpu[p])) { /* frame the reach */
       float sx = a.x, sz = a.z;
       int k = 1;
       for (int i = 0; i < g->ntargets; i++)
@@ -308,7 +310,7 @@ static void camera_tick(tg_game *g) {
   t3_vec3 look = { focus.x + dist * 0.02f, 0, focus.z + dist * 0.14f };
   t3_vec3 at = { look.x, dist * 0.82f, look.z + dist * 0.62f };
   if (!g->cam_placed) g->cam_at = at, g->cam_look = look, g->cam_placed = true;
-  float k = g->fast ? 0.2f : 0.08f;
+  float k = g->fast ? 0.1f : 0.08f; /* a gentle glide even sped up: a quick swing reads as a flash (sunpeaktrail-flash) */
   g->cam_at.x += (at.x - g->cam_at.x) * k, g->cam_at.y += (at.y - g->cam_at.y) * k, g->cam_at.z += (at.z - g->cam_at.z) * k;
   g->cam_look.x += (look.x - g->cam_look.x) * k, g->cam_look.y += (look.y - g->cam_look.y) * k, g->cam_look.z += (look.z - g->cam_look.z) * k;
   cw_node3d_set_position(g->camera, g->cam_at);
