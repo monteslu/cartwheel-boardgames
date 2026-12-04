@@ -26,7 +26,8 @@
 //                                                     names near the edge, a seat panel half in). A trim may leave out
 //                                                     nothing in its focus, and no text on a bar (the bar stays).
 //
-// Words painted on the table's own pieces (card faces, tiles) are not HUD: look at each shot for those.
+// A crop of `<frame>.png.nohud` cuts the frame's HUD-less twin: the HUD hidden for that shot, where the HUD is not what
+// it is about. Words painted on the table's own pieces (card faces, tiles) are not HUD: look at each shot for those.
 // CONTROL: --control checks Bottleworks' shot-1 cut from before this check (2560x1440+940+300 of the person frame),
 // which halves the seat panels along its top edge: it must be reported cut; and the whole person frame, which must be
 // reported too wide.
@@ -46,6 +47,7 @@ const CLEAR = 6; // --fix: a new edge keeps this far from any text or HUD piece,
 const TRIM_GROW = 8; // --trim: px around a left-out box (its outline and shadow) also taken from the HUD-less twin
 const TIGHT = 2 / 3; // the widest crop, as a share of the frame's width
 const WIDE = 4 / 5; // the widest crop of a line that says wide=<why>
+const BAND_ROWS = 4; // a band is at least this many cells high
 const BAND = 0.9; // a row of HUD cells this share of the frame's width wide is part of a band
 const CELL = 8, DIFF = 40, GROW = 1, MIN_CELLS = 6, OPEN = 2; // the HUD mask: 8 px cells, a channel off by 40, neighbours joined; solid: opened by 2 cells
 
@@ -87,7 +89,8 @@ function hudPieces(a, b) {
     if (run(cy) < BAND * cw) continue;
     let y1 = cy;
     while (y1 + 1 < ch && run(y1 + 1) >= BAND * cw) y1++;
-    for (let y = cy; y <= y1; y++) on.fill(0, y * cw, (y + 1) * cw);
+    for (let y = cy; y <= y1; y++) on.fill(0, y * cw, (y + 1) * cw); // (a thin one still parts what is above from below)
+    if (y1 - cy + 1 < BAND_ROWS) { cy = y1; continue; } // a few rows only: the aligned edges of a row of panels, not a bar
     out.push({ t: `HUD band across the frame, ${(y1 - cy + 1) * CELL} high at y ${cy * CELL}`, band: true, x0: 0, y0: cy * CELL, x1: a.w, y1: Math.min(a.h, (y1 + 1) * CELL) });
     cy = y1;
   }
@@ -136,6 +139,11 @@ function hudPieces(a, b) {
 
 /* the texts and HUD pieces of a frame, in its pixels */
 function items(game, frame, png = join(ROOT, 'out', 'art', game, `${frame}.png`)) {
+  if (frame.endsWith('.png.nohud')) { // a shot of the HUD-less twin (crop <frame>.png.nohud ...): no HUD to cut
+    if (!existsSync(png)) throw new Error(`${game}: no ${png.slice(ROOT.length + 1)} (ART_TEXTS=1 scripts/art-shots.mjs)`);
+    const img = readImage(png);
+    return { W: img.w, H: img.h, t: [], img, bare: img };
+  }
   for (const f of [png, png + '.texts.json', png + '.nohud.png'])
     if (!existsSync(f)) throw new Error(`${game}: no ${f.slice(ROOT.length + 1)} (ART_TEXTS=1 scripts/art-shots.mjs)`);
   const img = readImage(png), W = img.w, H = img.h;
@@ -159,7 +167,8 @@ const clear = (c, W, H, t) => t.every((e) => {
 });
 const holds = (c, f) => f.x >= c.x && f.y >= c.y && f.x + f.w <= c.x + c.w && f.y + f.h <= c.y + c.h;
 /* what a trim of crop k leaves out: what its edge cuts, whatever lies inside a cut piece (a panel goes whole, with
-   its words) and every small piece that meets a cut text (the bits of its plate, no larger than twice its box) */
+   its words), every small piece that meets a cut text (the bits of its plate, no larger than twice its box) and
+   whatever small touches a left-out piece four times its size (a score box on a seat panel) */
 function trimmed(k, t) {
   const hit = cut(k, t);
   for (let more = true; more;) {
@@ -167,7 +176,8 @@ function trimmed(k, t) {
     for (const e of t)
       if (!hit.includes(e) && !e.band && hit.some((p) => p.band ? false : p.t.startsWith('"')
         ? !e.t.startsWith('"') && e.x1 > p.x0 && e.x0 < p.x1 && e.y1 > p.y0 && e.y0 < p.y1 && (e.x1 - e.x0) * (e.y1 - e.y0) <= 2 * (p.x1 - p.x0) * (p.y1 - p.y0)
-        : e.x0 >= p.x0 && e.x1 <= p.x1 && e.y0 >= p.y0 && e.y1 <= p.y1)) hit.push(e), more = true;
+        : (e.x0 >= p.x0 && e.x1 <= p.x1 && e.y0 >= p.y0 && e.y1 <= p.y1) || (e.x1 >= p.x0 - CELL && e.x0 <= p.x1 + CELL && e.y1 >= p.y0 - CELL && e.y0 <= p.y1 + CELL
+          && 4 * (e.x1 - e.x0) * (e.y1 - e.y0) <= (p.x1 - p.x0) * (p.y1 - p.y0)))) hit.push(e), more = true;
   }
   return hit;
 }

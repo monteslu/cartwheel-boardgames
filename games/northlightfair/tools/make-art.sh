@@ -29,8 +29,8 @@ crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90
 # a trim line cuts as crop does and leaves out every text and HUD piece its edge would cut (scripts/shot-crops.mjs --trim)
 trim() { node "$ROOT/scripts/shot-crops.mjs" --trim "$OUT/$1.png" "$2" "$OUT/$3.png" > /dev/null; convert "$OUT/$3.png" -resize 1920x1080! -quality 90 "$ART/$3"; rm -f "$OUT/$3.png"; }
 trim person 2240x1260+816+776 shot-1.jpg   # focus=2130x1100+870+860 a person's bid: its stone named in words, the row's worth on the seat panel
-trim play-2 2368x1332+1112+560 shot-2.jpg   # focus=1600x900+1120+780 goods on the row, two traders' stones and goods
-trim play-3 2368x1332+1120+560 shot-3.jpg   # focus=1600x900+1120+780 the first season: light on the sky board, bids on the stones
+trim play-2 2112x1188+1392+544 shot-2.jpg   # focus=2096x880+1398+700 goods on the row, two traders' stones and goods
+trim play-3 2112x1188+1392+544 shot-3.jpg   # focus=2096x880+1398+700 the first season: light on the sky board, bids on the stones
 COVER_CX=0.5 ICON_CX=0.5 ICON_CY=0.5 ICON_S=0.75 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-b.png" "$OUT/stage-cover-b.png" "$OUT/stage-wide.png"
 convert "$ART/shot-2.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/northlightfair.jpg"
 ls -la "$ART"

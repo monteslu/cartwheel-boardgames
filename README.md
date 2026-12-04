@@ -251,7 +251,7 @@ points wins.
 
 ### Sunpeak Trail
 
-![The trail through water and jungle: an explorer moving toward the terrace, the market of cards beside it](docs/screenshots/sunpeaktrail.jpg)
+![The trail through water and jungle: an explorer moving toward the terrace](docs/screenshots/sunpeaktrail.jpg)
 Race your explorer from the landing to the sun terrace. Each card moves you through hexes of its own terrain (jungle,
 water or village coins), and you buy one better card a turn with the rest of your hand. Open barriers, climb rubble,
 leave weak cards behind at camps and raid caves on the way; the first to the terrace ends the race at the end of the
@@ -274,7 +274,7 @@ wins. Tiles clank and bolt home, rocks thud, cannons zap, a soft chime marks you
 - **Credits:** inspired by Galaxy Trucker
 ### Wealdmark
 
-![Late in a game: wardens on roads and towns across the spreading land, a warden just stood on the town](docs/screenshots/wealdmark.jpg)
+![Late in a game: wardens on roads and towns across the spreading land](docs/screenshots/wealdmark.jpg)
 Each turn, draw a land tile and lay it so every edge matches its neighbours: lane to lane, town wall to town wall,
 meadow to meadow. Then you may stand one of your seven wardens on a lane, town, chapel or meadow of that tile.
 Finished lanes, towns and chapels score at once and send their wardens home; when the tiles run out, the rest and

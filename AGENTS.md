@@ -99,7 +99,8 @@ a manifest without its cover is the control that must fail):
     view: a crop of 2560 or less), at least one a person's turn with the choice lit, few dominated by a score panel;
     labelled screenshots keep their HUD. A crop line names its focus (`focus=WxH+X+Y`); a `trim` line cuts like
     `crop` and leaves out the place names, panels and badges its edge would cut (`scripts/shot-crops.mjs --trim`
-    takes the HUD-less twin's pixels there), for a map or a table whose labels leave no clean edge. The art tool sets
+    takes the HUD-less twin's pixels there), for a map or a table whose labels leave no clean edge; a crop of
+    `<frame>.png.nohud` hides the HUD for a shot it is not about. The art tool sets
     `ART_TEXTS=1` so every frame comes with its twin; `node scripts/shot-crops.mjs <game>` must pass. A seeded load (`seeded`) ignores the preferred size, so a 4K frame loads unseeded.
 - `docs/screenshots/<game>.jpg`: a real mid-game frame (16:9), shown in the game's README section with alt text
   describing the scene.
