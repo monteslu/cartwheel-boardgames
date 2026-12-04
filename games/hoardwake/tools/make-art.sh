@@ -10,6 +10,8 @@ OUT="$ROOT/out/art/hoardwake"; ART="$ROOT/games/hoardwake/art"
 FONT="$ROOT/deps/cartwheel-engine/samples/ui_assets/fonts/FiraSans-Bold.ttf"
 mkdir -p "$OUT" "$ART" "$ROOT/docs/screenshots"
 PLAN="$ROOT/games/hoardwake/tools/art-plan.mjs"
+# every frame with its text audit and HUD-less twin (scripts/art-shots.mjs): trim lines and scripts/shot-crops.mjs read them
+export ART_TEXTS=1
 if [ "${1:-}" = --shots-inner ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"; exit 0; fi
 if [ "${1:-}" != --compose-only ]; then
   if [ -n "${CW_GPU_SUITE_INNER:-}" ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"
@@ -24,9 +26,11 @@ convert -size 3400x720 xc:none -font "$FONT" -pointsize 420 -gravity center \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person 3840x2160+0+0 shot-1.jpg   # a person's turn: the Gate Hall named, the dragon's anger and the bag
-crop play-2 3840x2160+0+0 shot-2.jpg   # the warren under the dragon, burglars in the halls
-crop play-3 3840x2160+0+0 shot-3.jpg   # the deep row of cards in words
+# a trim line cuts as crop does and leaves out every text and HUD piece its edge would cut (scripts/shot-crops.mjs --trim)
+trim() { node "$ROOT/scripts/shot-crops.mjs" --trim "$OUT/$1.png" "$2" "$OUT/$3.png" > /dev/null; convert "$OUT/$3.png" -resize 1920x1080! -quality 90 "$ART/$3"; rm -f "$OUT/$3.png"; }
+trim person 1984x1116+0+1040 shot-1.jpg   # focus=1880x620+10+1390 a person's turn: the Gate Hall named, the dragon's anger and the bag
+trim play-2 1920x1080+960+176 shot-2.jpg   # focus=1600x900+1120+270 the warren under the dragon, burglars in the halls
+trim play-3 2944x1656+896+0 shot-3.jpg   # focus=970x1620+2860+20 wide=the deep row and reserve are one panel 1616 px tall; the deep row of cards in words
 COVER_CX=0.45 ICON_CX=0.5 ICON_CY=0.45 ICON_S=0.6 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover.png" "$OUT/stage-cover.png" "$OUT/stage-wide.png"
 convert "$ART/shot-2.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/hoardwake.jpg"
 ls -la "$ART"

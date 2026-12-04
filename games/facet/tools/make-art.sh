@@ -9,6 +9,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 OUT="$ROOT/out/art/facet"; ART="$ROOT/games/facet/art"; FONT="$ROOT/games/facet/assets/fonts/Cinzel.ttf"
 mkdir -p "$OUT" "$ART" "$ROOT/docs/screenshots"
 PLAN="$ROOT/games/facet/tools/art-plan.mjs"
+# every frame with its text audit and HUD-less twin (scripts/art-shots.mjs): trim lines and scripts/shot-crops.mjs read them
+export ART_TEXTS=1
 if [ "${1:-}" = --shots-inner ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"; exit 0; fi
 if [ "${1:-}" != --compose-only ]; then
   if [ -n "${CW_GPU_SUITE_INNER:-}" ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"
@@ -23,10 +25,12 @@ convert -size 2400x720 xc:none -font "$FONT" -pointsize 440 -gravity center \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person 3840x2160+0+0 shot-1.jpg   # a person's turn: a commission lifted, Set aside lit and explained
-crop person 2880x1620+880+0 shot-2.jpg   # the chosen commission's cost and the market
-crop play-2 2688x1512+1072+272 shot-3.jpg   # guild mats mid-game
-crop play-3 3392x1908+360+104 shot-4.jpg   # the stone tray with its counts, early
+# a trim line cuts as crop does and leaves out every text and HUD piece its edge would cut (scripts/shot-crops.mjs --trim)
+trim() { node "$ROOT/scripts/shot-crops.mjs" --trim "$OUT/$1.png" "$2" "$OUT/$3.png" > /dev/null; convert "$OUT/$3.png" -resize 1920x1080! -quality 90 "$ART/$3"; rm -f "$OUT/$3.png"; }
+crop person 2304x1296+1184+864 shot-1.jpg   # focus=1600x900+1540+900 a person's turn: a commission lifted, Set aside lit and explained
+trim person 2368x1332+1016+0 shot-2.jpg   # focus=1720x1000+1070+10 the chosen commission's cost and the market
+crop play-2 2560x1440+1280+304 shot-3.jpg   # focus=1600x900+1760+830 guild mats mid-game
+crop play-3 2240x1260+104+472 shot-4.jpg   # focus=1600x900+480+670 the stone tray with its counts, early
 COVER_CX=0.48 ICON_CX=0.5 ICON_CY=0.42 ICON_S=0.6 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-b.png" "$OUT/stage-cover.png" "$OUT/stage-wide.png"
 convert "$ART/shot-1.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/facet.jpg"
 ls -la "$ART"

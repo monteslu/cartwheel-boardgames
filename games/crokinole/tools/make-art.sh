@@ -10,6 +10,8 @@ OUT="$ROOT/out/art/crokinole"; ART="$ROOT/games/crokinole/art"
 FONT="$ROOT/deps/cartwheel-engine/samples/ui_assets/fonts/FiraSans-Bold.ttf"
 mkdir -p "$OUT" "$ART" "$ROOT/docs/screenshots"
 PLAN="$ROOT/games/crokinole/tools/art-plan.mjs"
+# every frame with its text audit and HUD-less twin (scripts/art-shots.mjs): trim lines and scripts/shot-crops.mjs read them
+export ART_TEXTS=1
 if [ "${1:-}" = --shots-inner ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"; exit 0; fi
 if [ "${1:-}" != --compose-only ]; then
   if [ -n "${CW_GPU_SUITE_INNER:-}" ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"
@@ -24,9 +26,11 @@ convert -size 2600x700 xc:none -font "$FONT" -pointsize 400 -gravity center \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person-charge 3840x2160+0+0 shot-1.jpg   # a person's shot: the aim line, the charge on the power meter
-crop play-2 3840x2160+0+0 shot-2.jpg   # a computer lining up a shot
-crop play-3 3840x2160+0+0 shot-3.jpg   # a shot at an opposing disc by the pegs
+# a trim line cuts as crop does and leaves out every text and HUD piece its edge would cut (scripts/shot-crops.mjs --trim)
+trim() { node "$ROOT/scripts/shot-crops.mjs" --trim "$OUT/$1.png" "$2" "$OUT/$3.png" > /dev/null; convert "$OUT/$3.png" -resize 1920x1080! -quality 90 "$ART/$3"; rm -f "$OUT/$3.png"; }
+trim person-charge 2240x1260+1488+720 shot-1.jpg   # focus=2220x1200+1500+750 a person's shot: the aim line, the charge on the power meter
+trim play-2 1920x1080+976+912 shot-2.jpg   # focus=1600x900+1000+1000 a computer lining up a shot
+crop play-3 1920x1080+920+512 shot-3.jpg   # focus=1600x900+1080+603 a shot at an opposing disc by the pegs
 COVER_CX=0.4 ICON_CX=0.38 ICON_CY=0.62 ICON_S=0.6 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-b.png" "$OUT/stage-cover-b.png" "$OUT/stage-wide.png"
 convert "$ART/shot-1.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/crokinole.jpg"
 ls -la "$ART"

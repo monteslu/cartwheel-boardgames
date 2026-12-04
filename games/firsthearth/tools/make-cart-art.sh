@@ -10,6 +10,8 @@ OUT="$ROOT/out/art/firsthearth"; ART="$ROOT/games/firsthearth/art"
 FONT="$ROOT/deps/cartwheel-engine/samples/ui_assets/fonts/FiraSans-Bold.ttf"
 mkdir -p "$OUT" "$ART" "$ROOT/docs/screenshots"
 PLAN="$ROOT/games/firsthearth/tools/art-plan.mjs"
+# every frame with its text audit and HUD-less twin (scripts/art-shots.mjs): trim lines and scripts/shot-crops.mjs read them
+export ART_TEXTS=1
 if [ "${1:-}" = --shots-inner ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"; exit 0; fi
 if [ "${1:-}" != --compose-only ]; then
   if [ -n "${CW_GPU_SUITE_INNER:-}" ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"
@@ -24,10 +26,12 @@ convert -size 3000x720 xc:none -font "$FONT" -pointsize 380 -gravity center \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
 # the screenshots: each frame cut around what it shows, so the words read on a phone
 crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-crop person 3840x2160+0+0 shot-1.jpg   # a person's turn: the River named in words, what it gives below
-crop play-3 3840x2160+0+0 shot-2.jpg   # a roll at the hunting grounds worked out, the round's feast
-crop play-4 3840x2160+0+0 shot-3.jpg   # four villages' mats late in the game
-crop play-2 3840x2160+0+0 shot-4.jpg   # the board mid season
+# a trim line cuts as crop does and leaves out every text and HUD piece its edge would cut (scripts/shot-crops.mjs --trim)
+trim() { node "$ROOT/scripts/shot-crops.mjs" --trim "$OUT/$1.png" "$2" "$OUT/$3.png" > /dev/null; convert "$OUT/$3.png" -resize 1920x1080! -quality 90 "$ART/$3"; rm -f "$OUT/$3.png"; }
+trim person 1920x1080+0+96 shot-1.jpg   # focus=1140x620+248+328 a person's turn: the River named in words, its rule and room
+trim play-3 1984x1116+976+248 shot-2.jpg   # focus=1600x900+1280+360 a roll at the hunting grounds worked out, the round's feast
+trim play-4 2240x1260+568+720 shot-3.jpg   # focus=1600x900+1120+900 villages' mats late in the game
+crop play-2 2240x1260+800+240 shot-4.jpg   # focus=1600x900+1120+360 the board mid season
 COVER_CX=0.6 ICON_CX=0.62 ICON_CY=0.5 ICON_S=0.55 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover.png" "$OUT/stage-cover.png" "$OUT/stage-wide.png"
 convert "$ART/shot-1.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/firsthearth.jpg"
 ls -la "$ART"

@@ -75,7 +75,7 @@ played, discs score 15, 10 or 5 by ring and the higher side scores the differenc
 
 ### First Hearth
 
-![A person's turn: the cursor on the river, its rule in words, and the line that says what sending kin there gives](docs/screenshots/firsthearth.jpg)
+![A person's turn: the River named in words, its rule, the gold left and how many kin may go](docs/screenshots/firsthearth.jpg)
 Each round, take turns sending your kin to hunt, to gather wood, clay, stone or gold, to grow the village, to make
 tools, or to claim a lore card or a building. Every kin at a gathering place rolls a die and the pips decide the
 haul; then every kin must eat. When the cards run out or a building pile is empty, the most points wins.
@@ -203,7 +203,7 @@ harbour, to win.
 
 ### Cupola
 
-![Four seats in two teams, each holding a gift that bends one rule: builders on white towers on the sandstone terrace, a domed tower already standing](docs/screenshots/cupola.jpg)
+![Four seats in two teams: builders on white towers on the sandstone terrace, a domed tower already standing](docs/screenshots/cupola.jpg)
 Each turn, step one of your builders to a space next to it, up one level at most, then build a level next to it.
 Step up onto a third level and you win at once, so cap the towers your rivals could climb with a cupola. A side
 that cannot step and build is out. Optional gifts give each seat one rule to bend.
@@ -263,7 +263,7 @@ round.
 
 ### Bolt Haulers
 
-![Flight: the Scrap Corsairs raid card over the three haulers, its firepower, credits and days lost in words](docs/screenshots/bolthaulers.jpg)
+![Flight: the Scrap Corsairs raid card over two of the haulers, its firepower, credits and days lost in words](docs/screenshots/bolthaulers.jpg)
 Each round you take tiles from an open yard one at a time and bolt them to your hull, clamp to clamp, then fly it
 along a route of rocks, raiders, depots and markets. Rocks and raider shots knock tiles off, and a hull can split in
 two. Payday pays for finish place, the tidiest hull and cargo, less every tile lost; most credits after three rounds
@@ -312,7 +312,7 @@ and by being the last crew left racing; a crew with no car left rolls boulders d
 
 ### Bottleworks
 
-![Round four: four works full of bottlers, robot arms and racks, a computer raising a bid for an order tile](docs/screenshots/bottleworks.jpg)
+![Round four: works full of bottlers, robot arms and racks, a computer picking an order tile to auction](docs/screenshots/bottleworks.jpg)
 Run a soda bottling works for five rounds. Bid crew for your place in line, bring tiles to the market belt, then
 buy bottlers, robot arms, crew bots and crate racks for your floor. Each shift pays for every batch you can both bottle
 and store, less the power you draw at a price that keeps rising; the last round pays double, and the most cash wins.
@@ -408,7 +408,7 @@ out with nothing. Most points wins, from treasures, gold, cards, caches and crow
 
 ### Atlas March
 
-![An attack: Amber's army rolling against Thule, the roll plaques and the odds in words](docs/screenshots/atlasmarch.jpg)
+![An attack: Amber's army rolling against Thule, the roll plaques and the attack's odds over the map](docs/screenshots/atlasmarch.jpg)
 Each turn raise troops from the regions and whole continents you hold, trade sets of cards for more, then attack your
 neighbours with the dice: up to three for the attacker, two for the defender, highest against highest. Take a region
 and earn a card; end with one move of troops through your own land. Every hand of cards lies face up. Put every rival
