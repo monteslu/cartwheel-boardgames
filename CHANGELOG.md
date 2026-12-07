@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.11
+
+- **Screenshots** show the whole table again for 21 games, in the README and the launcher; the rest follow.
+
 ## 0.9.10
 
 - **Larchmere and Tideholm:** tooltips keep off the other players' panels and Tideholm's island card; Larchmere,
