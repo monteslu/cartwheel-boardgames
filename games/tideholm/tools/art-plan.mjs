@@ -1,5 +1,5 @@
 // Tideholm's launcher art frames (scripts/art-shots.mjs): the staged table for the cover, title, background and icon,
-// and the screenshots at 4K (make-art.sh cuts each around what it shows).
+// and the screenshots: whole 4K frames as a player sees them.
 import { press, idle } from '../../../scripts/art-plan-lib.mjs';
 const K = '3840x2160';
 const near = (node, eye, at, fov, range, blur) => ({ node, eye, at, fov, range, blur });
@@ -15,6 +15,6 @@ export default {
     // a person's turn
     { name: 'person', cart: 'tideholm.wasc', size: K, env: { TIDEHOLM_SEATS: 'p,c1,c1', TIDEHOLM_SEED: '7' }, steps: [...idle(300), ...press('right', 30)] },
     { name: 'play-2', cart: 'tideholm_auto.wasc', size: K, env: wild, frames: 1300 },
-    { name: 'play-3', cart: 'tideholm_auto.wasc', size: K, env: wild, frames: 3100 },
+    { name: 'play-3', cart: 'tideholm_auto.wasc', size: K, env: wild, frames: 2400 },
   ],
 };

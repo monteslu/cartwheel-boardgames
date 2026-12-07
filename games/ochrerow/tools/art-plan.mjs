@@ -1,5 +1,5 @@
 // Ochre Row's launcher art frames (scripts/art-shots.mjs): the staged table for the cover, title, background and icon,
-// and the screenshots at 4K (make-art.sh crops each around what it shows, so the words read on a phone).
+// and the screenshots: whole 4K frames as a player sees them.
 import { press, idle, cover } from '../../../scripts/art-plan-lib.mjs';
 const person = { cart: 'ochrerow.wasc', size: '3840x2160', env: { OCHREROW_SEATS: 'p:c1', OCHREROW_SEED: '4', BK_TIP_POINTER: '0.01,0.02' } };
 export default {

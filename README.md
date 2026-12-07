@@ -341,7 +341,7 @@ hands. The neutral city fights both players and is scored, but it cannot win.
 
 ### Ochre Row
 
-![A person's turn up close: the Refine card chosen, Refine lit beside the bowls of ochre, cinnabar, malachite and lapis cubes, and the prompt to raise another cube or finish](docs/screenshots/ochrerow.jpg)
+![A person's turn: the Refine card chosen, Refine lit beside the bowls of ochre, cinnabar, malachite and lapis cubes, and the prompt to raise another cube or finish](docs/screenshots/ochrerow.jpg)
 Trade pigments on a street of colourmen. Gather ochre, then refine and swap it up into cinnabar, malachite and lapis
 with the trade cards in your hand, buy better cards from the open row, and spend the pigments on painters'
 commissions; the first two carry gold and silver coins. When someone claims their sixth commission (fifth with four
@@ -382,7 +382,7 @@ city. Most points wins once a company runs down to its last two trains.
 - **Credits:** inspired by Ticket to Ride and Ticket to Ride: Europe
 ### Kitamae
 
-![The coast roads up close: travellers, houses and goods along the ports](docs/screenshots/kitamae.jpg)
+![Round 27: the coast roads across the map, travellers, houses and goods along the ports, a computer player moving its builder](docs/screenshots/kitamae.jpg)
 Each turn play one card from your hand, all of it face up: move your porters and boats and build houses in the towns
 they reach, make goods in a province, trade at the market, buy new cards, or take your played cards back. The game ends
 when someone builds a fifteenth house or buys the market's last card (a safety cap of 100 rounds never comes near).
