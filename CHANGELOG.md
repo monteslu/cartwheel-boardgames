@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.12
+
+- **Screenshots** show the whole table again for the last nine games, so every game's README and launcher pictures
+  are whole frames.
+
 ## 0.9.11
 
 - **Screenshots** show the whole table again for 21 games, in the README and the launcher; the rest follow.
