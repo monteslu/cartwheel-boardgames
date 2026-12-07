@@ -11,14 +11,10 @@
     },
     {
       "path": "shot-2.jpg",
-      "label": "A person's turn: the works below, the choice in words and the buttons to choose, confirm or take back"
-    },
-    {
-      "path": "shot-3.jpg",
       "label": "Round four: works full of bottlers, robot arms and racks, a computer picking an order tile to auction"
     },
     {
-      "path": "shot-4.jpg",
+      "path": "shot-3.jpg",
       "label": "Round two: tiles bought off the belt with their prices, one being placed in a works"
     }
   ]

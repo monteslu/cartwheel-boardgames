@@ -1,5 +1,5 @@
 // Smalti's launcher art frames (scripts/art-shots.mjs): the staged table for the cover, title, background and icon,
-// and the screenshots at 4K (make-art.sh crops each around what it shows, so the words read on a phone).
+// and the screenshots: whole 4K frames as a player sees them.
 import { press, idle, cover } from '../../../scripts/art-plan-lib.mjs';
 const person = { cart: 'smalti.wasc', size: '3840x2160', env: { SMALTI_SEATS: 'p,c1', SMALTI_SEED: '5' } };
 export default {

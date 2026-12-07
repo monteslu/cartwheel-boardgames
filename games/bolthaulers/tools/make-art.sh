@@ -2,15 +2,13 @@
 # Bolt Haulers's launcher art (games/bolthaulers/art) and the README's screenshot. The frames come from the carts through romdev
 # in one run (tools/art-plan.mjs, scripts/art-shots.mjs, under the GPU lock): the cover, title, background and icon
 # are the table staged with the cover switch (BK_COVER: a close camera on a hauler bolted together from cannons, crew and cockpit), the screenshots
-# frames cut around what each shows. Composed with ImageMagick (scripts/art-staged.sh); the logo is the name set in Bungee (tools/fonts).
+# whole frames. Composed with ImageMagick (scripts/art-staged.sh); the logo is the name set in Bungee (tools/fonts).
 #   games/bolthaulers/tools/make-art.sh [--shots-only | --compose-only]     (build the carts first: scripts/build.sh bolthaulers bolthaulers_auto)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 OUT="$ROOT/out/art/bolthaulers"; ART="$ROOT/games/bolthaulers/art"; FONT="$ROOT/games/bolthaulers/tools/fonts/Bungee-Regular.ttf"
 mkdir -p "$OUT" "$ART" "$ROOT/docs/screenshots"
 PLAN="$ROOT/games/bolthaulers/tools/art-plan.mjs"
-# every frame with its text audit and HUD-less twin (scripts/art-shots.mjs): trim lines and scripts/shot-crops.mjs read them
-export ART_TEXTS=1
 if [ "${1:-}" = --shots-inner ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"; exit 0; fi
 if [ "${1:-}" != --compose-only ]; then
   if [ -n "${CW_GPU_SUITE_INNER:-}" ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"
@@ -23,13 +21,11 @@ convert -size 2600x700 xc:none -font "$FONT" -pointsize 300 -gravity center \
   -fill "#e8a33a" -stroke "#e8a33a" -strokewidth 6 -annotate +0+0 "BOLT HAULERS" \
   -fill "#ffe2a0" -stroke none -annotate +0-4 "BOLT HAULERS" \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
-# the screenshots: each frame cut around what it shows, so the words read on a phone
-crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-# a trim line cuts as crop does and leaves out every text and HUD piece its edge would cut (scripts/shot-crops.mjs --trim)
-trim() { node "$ROOT/scripts/shot-crops.mjs" --trim "$OUT/$1.png" "$2" "$OUT/$3.png" > /dev/null; convert "$OUT/$3.png" -resize 1920x1080! -quality 90 "$ART/$3"; rm -f "$OUT/$3.png"; }
-crop person 2560x1440+0+720 shot-1.jpg   # focus=1600x900+640+990 a person's turn: a part held over the ship, where it bolts on in words
-crop play-2 2560x1440+1240+616 shot-2.jpg   # focus=1600x900+1280+900 flight: a raider card over two of the ships
-crop play-3 1920x1080+960+744 shot-3.jpg   # focus=1600x900+1120+900 building: a ship taking shape
+# the screenshots: each the whole frame as a player sees it (the whole table and its HUD), resized
+shot() { convert "$OUT/$1.png" -resize 1920x1080! -quality 90 "$ART/$2"; }
+shot person shot-1.jpg   # a person's turn: a part held over the ship, where it bolts on in words
+shot play-2 shot-2.jpg   # flight: the Scrap Corsairs raid card above the three haulers, its firepower, credits and days lost in words
+shot play-3 shot-3.jpg   # building: a ship taking shape
 COVER_CX=0.5 ICON_CX=0.55 ICON_CY=0.6 ICON_S=0.75 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-b.png" "$OUT/stage-cover-b.png" "$OUT/stage-wide.png"
 convert "$ART/shot-2.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/bolthaulers.jpg"
 ls -la "$ART"

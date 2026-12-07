@@ -62,7 +62,7 @@ second; the keyboard reaches a game as pad 0 through the host (see "The keyboard
 | `node tests/look-overlaps.mjs [scenario ...] [--gpu gl\|webgpu]` | nothing drawn over the seats' panels and prompt bars: Tideholm's flying cards, Lantern Harbor's change badges, Facet's move line, the tooltips of Ashlar, Atlas March, Hoardwake, Larchmere and Tideholm (swept over every thing, `bk.tip_box`; Tideholm's island card too), Atlas March's dice words; switch controls always run, `--old-carts DIR` the rest |
 | `node tests/kitdemo-play.mjs [--gpu gl,webgpu]` | kitdemo through romdev on GL and WebGPU: pad, CPU, pointer, undo, the die, a replay of the match (and its control), pictures in out/kitdemo |
 | `node tests/cart-version.mjs [game ...]` | every cart's manifest carries this build's version, with a control |
-| `node scripts/shot-crops.mjs <game> ... [--fix]` | every launcher screenshot is cut close (at most 2560 of a 4K frame's 3840, so its words read at a third of 1080p; a line's `wide=<why>` allows 3072 for one panel too tall) around its `focus=` and cuts no HUD text, panel, bar or tooltip with its edge (a bar across the whole frame may run off its sides), from the frames `ART_TEXTS=1 scripts/art-shots.mjs` writes (each frame's text audit and its HUD-less twin); `--fix` moves a failing crop to the tightest clean cut holding its focus, or makes it a trim line (`--trim`: what the edge would cut is left out, the twin's pixels there); control: `--control` |
+| `node scripts/shot-crops.mjs <game> ...` | every launcher screenshot and the README picture is the whole game frame (the whole table, its HUD): the art tool makes each with a `shot` line (no crop or trim, no HUD-less frame), each shot matches its frame in out/art when the frames are there, and the README picture is one of the shots; control: `--control` (a crop line, a crop of 90% of a frame, a README picture cut from a shot) |
 | `node deps/cartwheel-engine/tools/check-prompts.mjs games/<game>` | the prompt check below (CI runs it for every game) |
 
 Anything that uses the GPU goes through the engine's GPU lock, headless:
@@ -95,14 +95,11 @@ a manifest without its cover is the control that must fail):
     art: the cover switch `BK_COVER=ex,ey,ez,tx,ty,tz,fov,focus_range,blur` (bk_shell.h) hides the HUD and puts the
     camera close on one hero piece with depth of field. The cover is a portrait cut of a 4K frame with the name across
     it; the icon a square cut of a closer frame that must read at 64 and 128 px.
-  - screenshots are 4K frames cut around one thing each (the words must read at a third of 1920x1080, a phone's
-    view: a crop of 2560 or less), at least one a person's turn with the choice lit, few dominated by a score panel;
-    labelled screenshots keep their HUD. A crop line names its focus (`focus=WxH+X+Y`); a `trim` line cuts like
-    `crop` and leaves out the place names, panels and badges its edge would cut (`scripts/shot-crops.mjs --trim`
-    takes the HUD-less twin's pixels there), for a map or a table whose labels leave no clean edge; a crop of
-    `<frame>.png.nohud` hides the HUD for a shot it is not about. The art tool sets
-    `ART_TEXTS=1` so every frame comes with its twin; `node scripts/shot-crops.mjs <game>` must pass. A seeded load (`seeded`) ignores the preferred size, so a 4K frame loads unseeded.
-- `docs/screenshots/<game>.jpg`: a real mid-game frame (16:9), shown in the game's README section with alt text
+  - screenshots are whole 4K frames as a player sees them (the whole table with its HUD), each resized to 1920x1080
+    by a `shot <frame> shot-N.jpg` line: never a crop into the table, never the HUD hidden. At least one is a person's
+    turn with the choice lit, few dominated by a score panel. `node scripts/shot-crops.mjs <game>` must pass. A seeded
+    load (`seeded`) ignores the preferred size, so a 4K frame loads unseeded.
+- `docs/screenshots/<game>.jpg`: one of the game's screenshots at 1600x900 (a whole mid-game frame), shown in the game's README section with alt text
   describing the scene.
 - Look at every image: the cover's name must read at a launcher grid's size, and the screenshots must show the
   game at its best.

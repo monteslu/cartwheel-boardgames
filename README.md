@@ -86,7 +86,7 @@ haul; then every kin must eat. When the cards run out or a building pile is empt
 
 ### Smalti
 
-![Four players mid-game: a board of coloured glass beside the round trays of tiles on a teal runner](docs/screenshots/smalti.jpg)
+![Round five: four players' boards of coloured glass around the round trays and the centre pool](docs/screenshots/smalti.jpg)
 Take every tile of one colour from a tray and stage it on your rows. At the end of a round each full row sets one
 tile into your 5x5 mosaic, scoring for the run it joins across and down. Tiles that don't fit break and cost
 points. The game ends after the round in which someone completes a mosaic row.
@@ -164,7 +164,7 @@ plant that burns either, and pale green for wind and sun, which need no fuel.
 
 ### Mandible
 
-![Mid-game up close: the group of carved ivory and walnut insects, gold rings marking where the chosen piece can reach](docs/screenshots/mandible.jpg)
+![Mid-game: the group of carved ivory and walnut insects in the middle of the table, a gold ring where a piece can reach](docs/screenshots/mandible.jpg)
 No board: carved hexagonal pieces are placed and moved on an open table, always touching as one group. Surround
 the other side's Empress on all six sides to win. Each insect moves its own way: the Empress one step, the Ram
 one step and over the top of others, the Locust in a straight jump, the Weaver exactly three steps, the Runner as
@@ -176,7 +176,7 @@ far around the group as it likes.
 
 ### Fever Line
 
-![The fever spreading across the world map: cubes in every colour, clinics and the roads between the cities](docs/screenshots/feverline.jpg)
+![Late in a game: three cures found, the fever's cubes and clinics across the world map, four roles' hands along the front](docs/screenshots/feverline.jpg)
 Four fevers spread across a night map of real cities, and your team of agents races to cure them all. Each turn an
 agent takes four actions (travel, treat a city, build a clinic, share a card, cure a fever at a clinic), draws two
 cards, and then the fever spreads; a city that gets a fourth cube breaks out into its neighbours. Cure all four to
@@ -214,7 +214,7 @@ that cannot step and build is out. Optional gifts give each seat one rule to ben
 
 ### Larchmere
 
-![A lake filled on a computer player's estate: the +12 for the region shown over its hex tiles, beside the stalls of the market](docs/screenshots/larchmere.jpg)
+![Four estates around the market's stalls in season three, a lake filled on a computer player's estate with its +12 shown](docs/screenshots/larchmere.jpg)
 Each turn you roll two dice and use each one: take a hex tile from the stall with that number, build a stored tile
 on a space of its colour that shows that number, sell crates of that number, or hire farmhands, who turn a die up or
 down. Tiles act when built, and filling a whole region scores its size plus a bonus that shrinks each season. After
@@ -226,7 +226,7 @@ five seasons the most points wins.
 
 ### Northlight Fair
 
-![Mid-fair up close: goods on the row and a field on the sky board, two traders' stones and goods along the front](docs/screenshots/northlightfair.jpg)
+![Season two: goods on the row and a field on the sky board, three traders' stones and goods along the front](docs/screenshots/northlightfair.jpg)
 A winter fair over three seasons. On your turn draw a good from the bag onto the row, or ring the bell to sell the
 whole row: everyone bids once in the open with a numbered seal stone, and the best bid takes the row and swaps its
 stone for the one in the middle. Amber, banners, fields and rain, sets of crafts and landmarks score; hazards cost the
@@ -263,7 +263,7 @@ round.
 
 ### Bolt Haulers
 
-![Flight: the Scrap Corsairs raid card over two of the haulers, its firepower, credits and days lost in words](docs/screenshots/bolthaulers.jpg)
+![Flight: the Scrap Corsairs raid card above the three haulers, its firepower, credits and days lost in words](docs/screenshots/bolthaulers.jpg)
 Each round you take tiles from an open yard one at a time and bolt them to your hull, clamp to clamp, then fly it
 along a route of rocks, raiders, depots and markets. Rocks and raider shots knock tiles off, and a hull can split in
 two. Payday pays for finish place, the tidiest hull and cargo, less every tile lost; most credits after three rounds
@@ -286,7 +286,7 @@ the meadows score, and the most points wins.
 
 ### Saltmark
 
-![Traders and offices of four companies across the sea chart of the northern ports, the lit routes between them](docs/screenshots/saltmark.jpg)
+![Traders and offices of three companies across the sea chart of the northern ports, a computer pushing a rival's trader aside](docs/screenshots/saltmark.jpg)
 Place traders on the posts of the routes between real medieval trading towns. Hold every post of a route to claim it:
 open an office in one of its towns, learn the ability a town teaches, or take a point, while each town scores for
 whoever holds the most offices there. Push rivals off posts (they get a trader back for it), and at the end add your

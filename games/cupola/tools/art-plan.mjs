@@ -1,7 +1,7 @@
 // Cupola's launcher art frames (scripts/art-shots.mjs): the staged village for the cover, title, background and icon,
 // and the screenshots.
 import { press, idle, cover } from '../../../scripts/art-plan-lib.mjs';
-// (4K screenshots, cut close in make-art.sh: a seeded load would ignore the size, the game's own seed keeps it the same)
+// (4K screenshots, whole frames: a seeded load would ignore the size, the game's own seed keeps it the same)
 const person = { cart: 'cupola.wasc', size: '3840x2160', env: { CUPOLA_SEATS: 'p:c1', CUPOLA_SEED: '7' } };
 const setOut = [...idle(60), ...press('south', 30), ...press('south', 20), ...press('south', 20), ...press('right', 12), ...press('south', 30), ...idle(500)];
 const four = { CUPOLA_SEATS: 'c2,c1,c2,c1', CUPOLA_GIFTS: '1', CUPOLA_SEED: '31' };

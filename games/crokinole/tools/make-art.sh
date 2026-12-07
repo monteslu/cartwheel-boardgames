@@ -2,7 +2,7 @@
 # Crokinole's launcher art (games/crokinole/art) and the README's screenshot. The frames come from the carts through romdev
 # in one run (tools/art-plan.mjs, scripts/art-shots.mjs, under the GPU lock): the cover, title, background and icon
 # are the table staged with the cover switch (BK_COVER: a close camera on its dark discs among the pegs by the centre hole), the screenshots
-# frames cut around what each shows. Composed with ImageMagick (scripts/art-staged.sh); the logo is the name in Fira Sans Bold (the engine's UI font).
+# whole frames. Composed with ImageMagick (scripts/art-staged.sh); the logo is the name in Fira Sans Bold (the engine's UI font).
 #   games/crokinole/tools/make-art.sh [--shots-only | --compose-only]     (build the carts first: scripts/build.sh crokinole crokinole_auto)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -10,8 +10,6 @@ OUT="$ROOT/out/art/crokinole"; ART="$ROOT/games/crokinole/art"
 FONT="$ROOT/deps/cartwheel-engine/samples/ui_assets/fonts/FiraSans-Bold.ttf"
 mkdir -p "$OUT" "$ART" "$ROOT/docs/screenshots"
 PLAN="$ROOT/games/crokinole/tools/art-plan.mjs"
-# every frame with its text audit and HUD-less twin (scripts/art-shots.mjs): trim lines and scripts/shot-crops.mjs read them
-export ART_TEXTS=1
 if [ "${1:-}" = --shots-inner ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"; exit 0; fi
 if [ "${1:-}" != --compose-only ]; then
   if [ -n "${CW_GPU_SUITE_INNER:-}" ]; then node "$ROOT/scripts/art-shots.mjs" "$PLAN"
@@ -24,13 +22,11 @@ convert -size 2600x700 xc:none -font "$FONT" -pointsize 400 -gravity center \
   -fill "#8a5a2b" -stroke "#8a5a2b" -strokewidth 18 -annotate +0+0 CROKINOLE \
   -fill "#f7e6c4" -stroke "#f7e6c4" -strokewidth 4 -annotate +0+0 CROKINOLE \
   -trim +repage -bordercolor none -border 24 "$ART/logo.png"
-# the screenshots: each frame cut around what it shows, so the words read on a phone
-crop() { convert "$OUT/$1.png" -crop "$2" +repage -resize 1920x1080! -quality 90 "$ART/$3"; }
-# a trim line cuts as crop does and leaves out every text and HUD piece its edge would cut (scripts/shot-crops.mjs --trim)
-trim() { node "$ROOT/scripts/shot-crops.mjs" --trim "$OUT/$1.png" "$2" "$OUT/$3.png" > /dev/null; convert "$OUT/$3.png" -resize 1920x1080! -quality 90 "$ART/$3"; rm -f "$OUT/$3.png"; }
-trim person-charge 2240x1260+1488+720 shot-1.jpg   # focus=2220x1200+1500+750 a person's shot: the aim line, the charge on the power meter
-trim play-2 1920x1080+976+912 shot-2.jpg   # focus=1600x900+1000+1000 a computer lining up a shot
-crop play-3 1920x1080+920+512 shot-3.jpg   # focus=1600x900+1080+603 a shot at an opposing disc by the pegs
+# the screenshots: each the whole frame as a player sees it (the whole table and its HUD), resized
+shot() { convert "$OUT/$1.png" -resize 1920x1080! -quality 90 "$ART/$2"; }
+shot person-charge shot-1.jpg   # a person's shot: the aim line, the charge on the power meter
+shot play-2 shot-2.jpg   # a computer lining up a shot
+shot play-3 shot-3.jpg   # a computer lining up a shot at an opposing disc by the pegs, discs already in the ditch
 COVER_CX=0.4 ICON_CX=0.38 ICON_CY=0.62 ICON_S=0.6 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-b.png" "$OUT/stage-cover-b.png" "$OUT/stage-wide.png"
 convert "$ART/shot-1.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/crokinole.jpg"
 ls -la "$ART"

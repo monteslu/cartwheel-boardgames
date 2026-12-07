@@ -1,5 +1,5 @@
 // Facet's launcher art frames (scripts/art-shots.mjs): the staged table for the cover, title, background and icon,
-// and the screenshots at 4K (make-art.sh cuts each around what it shows).
+// and the screenshots: whole 4K frames as a player sees them.
 import { press, idle } from '../../../scripts/art-plan-lib.mjs';
 const K = '3840x2160';
 const near = (node, eye, at, fov, range, blur) => ({ node, eye, at, fov, range, blur });

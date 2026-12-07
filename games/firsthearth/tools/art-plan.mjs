@@ -1,5 +1,5 @@
 // First Hearth's launcher art frames (scripts/art-shots.mjs): the staged board for the cover, title, background and
-// icon, and the screenshots at 4K (make-cart-art.sh cuts each around what it shows).
+// icon, and the screenshots: whole 4K frames as a player sees them.
 import { plan, idle } from '../../../scripts/art-plan-lib.mjs';
 const K = '3840x2160';
 const near = (node, eye, at, fov, range, blur) => ({ node, eye, at, fov, range, blur });
