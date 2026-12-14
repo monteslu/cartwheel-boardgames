@@ -8,7 +8,7 @@ set(CR_SRC src/main.c src/tips.c src/game.c src/view.c src/fx.c src/art.c src/ge
 set(CR_META TITLE "Cinder Run" DESCRIPTION "Three cars a crew, one black-sand road through the ash badlands that falls away behind you. Roll the dice, ram, shove and shoot your way to the finish against friends or the computer, two to four crews." AUTHOR "Luis Montes")
 set(CR_ASSETS ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ART ${CMAKE_CURRENT_SOURCE_DIR}/art)
 set(CR_PROGRAMS PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/cinderrun.txt)
-bk_add_app(cinderrun SOURCES ${CR_SRC} ${CR_ASSETS} ${CR_PROGRAMS} ${CR_META})
+bk_add_app(cinderrun PLAYERS 4 SOURCES ${CR_SRC} ${CR_ASSETS} ${CR_PROGRAMS} ${CR_META})
 bk_add_app(cinderrun_auto SOURCES ${CR_SRC} ${CR_ASSETS} ${CR_PROGRAMS} ${CR_META})
 target_compile_definitions(cinderrun_auto PRIVATE CINDERRUN_AUTOPILOT=1)
 foreach(t cinderrun cinderrun_auto)

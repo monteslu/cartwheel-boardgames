@@ -4,7 +4,7 @@
 #   tramontane_test_rules   the rules tests (native only; tests/tramontane-rules.mjs runs them)
 set(TM_SRC src/main.c src/match.c src/rules.c src/art.c src/sound.c src/tips.c)
 set(TM_ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets)
-bk_add_app(tramontane SOURCES ${TM_SRC} ASSETS ${TM_ASSETS} ART ${CMAKE_CURRENT_SOURCE_DIR}/art TITLE "Tramontane" DESCRIPTION "Two fleets on a chart table, five wind cards between them: sail by a wind you hold, then pass it on. Sink the other flagship or take its harbour." AUTHOR "Luis Montes")
+bk_add_app(tramontane PLAYERS 2 SOURCES ${TM_SRC} ASSETS ${TM_ASSETS} ART ${CMAKE_CURRENT_SOURCE_DIR}/art TITLE "Tramontane" DESCRIPTION "Two fleets on a chart table, five wind cards between them: sail by a wind you hold, then pass it on. Sink the other flagship or take its harbour." AUTHOR "Luis Montes")
 bk_add_app(tramontane_auto SOURCES ${TM_SRC} ASSETS ${TM_ASSETS} PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/tramontane.txt TITLE "Tramontane Self-Playing" DESCRIPTION "Tramontane played by two CPU seats." AUTHOR "Luis Montes")
 target_compile_definitions(tramontane_auto PRIVATE TRAMONTANE_AUTO=1)
 foreach(t tramontane tramontane_auto)

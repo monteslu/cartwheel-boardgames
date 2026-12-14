@@ -6,7 +6,7 @@
 set(BH_RULES_SRC src/rules.c src/cpu.c)
 set(BH_SRC ${BH_RULES_SRC} src/game.c src/view.c src/sound.c src/main.c src/tips.c)
 set(BH_DESC "Salvage crews bolt freighters together from a yard of scrap modules, then fly them past rocks, raiders and markets. Tiles knocked off can split a hull in two. Three rounds with bigger hulls, most credits wins. One to four players on one screen, computer crews at Easy, Normal and Hard")
-bk_add_app(bolthaulers SOURCES ${BH_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ART art PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/bolthaulers.txt TITLE "Bolt Haulers"
+bk_add_app(bolthaulers PLAYERS 4 SOURCES ${BH_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ART art PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/bolthaulers.txt TITLE "Bolt Haulers"
            DESCRIPTION "${BH_DESC}" AUTHOR "Luis Montes")
 bk_add_app(bolthaulers_auto SOURCES ${BH_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ART art PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/bolthaulers.txt TITLE "Bolt Haulers Autoplay"
            DESCRIPTION "Bolt Haulers with computer crews on every seat" AUTHOR "Luis Montes")

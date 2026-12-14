@@ -4,7 +4,7 @@
 #   crokinole_test     the rules and physics tests, headless (native only; tests/crokinole-rules.mjs runs it)
 set(CRK_RULES src/crk.c src/crk_cpu.c src/rules.c)
 set(CRK_SRC src/main.c src/game.c src/view.c src/art.c src/sound.c ${CRK_RULES})
-bk_add_app(crokinole SOURCES ${CRK_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ART ${CMAKE_CURRENT_SOURCE_DIR}/art TITLE "Crokinole"
+bk_add_app(crokinole PLAYERS 4 SOURCES ${CRK_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ART ${CMAKE_CURRENT_SOURCE_DIR}/art TITLE "Crokinole"
   DESCRIPTION "Flick turned wooden discs across a lacquered maple board toward the hole in the middle, past eight rubber pegs. Two to four players or two teams, against the computer at three levels or each other, on a pad, by touch or with the mouse." AUTHOR "Luis Montes")
 bk_add_app(crokinole_auto SOURCES ${CRK_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/crokinole.txt TITLE "Crokinole self-playing"
   DESCRIPTION "Crokinole played by the computer on every seat." AUTHOR "Luis Montes")

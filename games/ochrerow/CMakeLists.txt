@@ -14,7 +14,7 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/main.c)
   if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/art/art.json)
     set(OCHREROW_ART ART ${CMAKE_CURRENT_SOURCE_DIR}/art)
   endif()
-  bk_add_app(ochrerow SOURCES ${OCHREROW_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ${OCHREROW_ART} ${OCHREROW_PROGRAMS} TITLE "Ochre Row"
+  bk_add_app(ochrerow PLAYERS 4 SOURCES ${OCHREROW_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ${OCHREROW_ART} ${OCHREROW_PROGRAMS} TITLE "Ochre Row"
              DESCRIPTION "Pigment traders on a street of colourmen for one to four players on one screen. Gather ochre, refine and swap it up into cinnabar, malachite and lapis with your trade cards, buy better cards from the open row and paint commissions for points. Computer traders at Easy, Normal and Hard." ${OCHREROW_META})
   bk_add_app(ochrerow_auto SOURCES ${OCHREROW_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ${OCHREROW_ART} ${OCHREROW_PROGRAMS} TITLE "Ochre Row Autoplay"
              DESCRIPTION "Ochre Row with computer traders on every seat" ${OCHREROW_META})

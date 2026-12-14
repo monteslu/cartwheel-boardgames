@@ -6,7 +6,7 @@
 set(NF_RULES src/rules.c src/cpu.c)
 set(NF_SRC ${NF_RULES} src/game.c src/art.c src/main.c)
 set(NF_DESC "A trading fair in the far north over three seasons, for one to four players on one screen. Draw goods onto the row or ring the bell, then bid with numbered seal stones in the open. Hazards cost the winner, northern lights end the season. Computer traders at Easy, Normal and Hard")
-bk_add_app(northlightfair SOURCES ${NF_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ART art PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/northlightfair.txt
+bk_add_app(northlightfair PLAYERS 4 SOURCES ${NF_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ART art PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/northlightfair.txt
            TITLE "Northlight Fair" DESCRIPTION "${NF_DESC}" AUTHOR "Luis Montes")
 bk_add_app(northlightfair_auto SOURCES ${NF_SRC} ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets ART art PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/programs/northlightfair.txt
            TITLE "Northlight Fair Autoplay" DESCRIPTION "Northlight Fair with computer traders on every seat" AUTHOR "Luis Montes")

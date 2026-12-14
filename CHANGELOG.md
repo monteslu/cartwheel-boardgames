@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0
+
+- **Every game** says in its cart how many can play at once, each on a pad of their own (the manifest's `players`), so
+  a launcher or play.wasmcart.org can offer it to several people: two for Mandible and Tramontane, four for the rest.
+- **Built with cartwheel-engine 0.128.0** (from 0.93.1), which writes that count into the cart.
+
 ## 0.9.12
 
 - **Screenshots** show the whole table again for the last nine games, so every game's README and launcher pictures
