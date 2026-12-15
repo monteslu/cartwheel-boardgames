@@ -1,0 +1,183 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  background: #101614;
+  color: #f9f3de;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+h1 {
+  font:
+    normal clamp(36px, 5vw, 80px) Georgia,
+    serif;
+  margin: 0;
+}
+p {
+  color: #c3c9be;
+}
+a {
+  color: #ffc57b;
+  text-underline-offset: 4px;
+}
+section,
+main {
+  display: grid;
+  gap: 1.4vw;
+}
+section {
+  grid-template-columns: repeat(3, 1fr);
+}
+img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 6px;
+}
+article {
+  background: #1f2925;
+  border-radius: 6px;
+}
+footer,
+nav {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px;
+}
+b {
+  margin-right: auto;
+}
+nav {
+  position: sticky;
+  top: 0;
+  background: #101614f5;
+  padding: 16px 0;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  background: #26332d;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #54675a;
+}
+button {
+  cursor: pointer;
+}
+button[aria-pressed="true"] {
+  background: #ffc57b;
+  color: #191f1b;
+}
+input {
+  margin-left: auto;
+  max-width: 100%;
+}
+article[hidden] {
+  display: none;
+}
+a:focus-visible img,
+a:hover img {
+  outline: 2px solid #ffc57b;
+}
+
+html {
+  background: #101614;
+}
+body {
+  max-width: 1920px;
+  padding: 0;
+  margin: auto;
+}
+body > p,
+h1,
+section,
+nav {
+  margin-inline: clamp(12px, 2vw, 32px);
+}
+h1 {
+  padding-top: 12px;
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 26px;
+}
+main.grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+}
+article {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+footer {
+  order: -1;
+}
+nav {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 10px clamp(8px, 1.5vw, 24px);
+  gap: 8px;
+  background: #101614fa;
+}
+button,
+input {
+  min-height: 40px;
+}
+.view {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+input {
+  margin-left: 0;
+  min-width: 0;
+}
+article > a {
+  display: block;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+}
+article > a > img {
+  border-radius: 0;
+  cursor: zoom-in;
+}
+.native article > a > img {
+  width: var(--original);
+  max-width: none;
+  cursor: zoom-out;
+}
+.native article > a {
+  max-height: calc(100dvh - var(--bar) - 64px);
+  background: #111;
+}
+article > a:hover img,
+article > a:focus-visible img {
+  outline-offset: -2px;
+}
+@media (max-width: 760px) {
+  nav {
+    font-size: 14px;
+    gap: 4px;
+  }
+  button,
+  input {
+    padding: 5px 8px;
+  }
+  input {
+    width: 0;
+    flex: 1 1 86px;
+  }
+  .view {
+    margin: 0;
+  }
+  footer {
+    gap: 9px;
+  }
+}

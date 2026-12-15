@@ -123,6 +123,40 @@ gate control `CW_TEST_POINTER_UNRECORDED=1` leaves the pointer out of a recordin
 
 ## Animation and drawing
 
+### Tabletop materials and lighting
+
+Set `.surface` on the game's `bk_title` to describe a horizontal tabletop. The four
+values are its world Y, grain scale, grain strength and gloss. Positive strength
+gives wood, negative gives cloth. A negative scale turns the grain by 90 degrees.
+Leave the descriptor zero for terrain. All scenes receive the depth-based contact
+shadows, edge reflections and colour adjustments in `bk_finish.c`. These run in
+linear light before focus, bloom, tone mapping and the HUD.
+
+Place a shadow-casting directional light above the play area with the board
+inside its shadow camera. Check corners as well as the centre. The finish pass
+estimates surface slopes from depth for grazing highlights and fades fine grain
+with distance. It cannot restore shadows clipped by the light camera.
+
+Use `bk_turned_pawn` for turned pieces and `bk_mill_box` in a batched mesh.
+Reserve `BK_BODY_VERTS` vertices and `BK_BODY_INDICES` indices per milled block.
+Use `bk_bevel_box` for solid blocks and `bk_counter_disc` for round counters. Both
+preserve the requested outer dimensions. Card faces default to pressed linen
+paper. Choose `BK_STEEL` for metal plates or `BK_PLAIN` for an already textured
+face. Use the same stock for all cards sharing a face id. The `bk_leather`
+painter adds grain and a stitched border to a plain mat.
+
+Check both renderers with the same dual carts, substituting `webgpu` for `gl`
+on the second run. The test pauses play, turns the pass off with
+`BK_NO_FINISH=1` and compares the change against a second capture with the pass disabled.
+Use `tests/contrast.mjs` and `tests/colour.mjs` to check legibility and colour.
+
+```sh
+node deps/cartwheel-engine/tools/with-gpu-suite.mjs finish node tests/finish.mjs gl smalti crokinole
+```
+
+
+### Counters and pieces
+
 - Counters: `bk_counter_set` when the rules change a number; `bk_counter_value` while drawing.
 - Score deltas: `bk_deltas_add` at the canvas point where the change happened (`cw_camera3d_world_to_screen`
   for a 3D spot), drawn inside a 2D pass. They fade in and out, never flash.
@@ -297,3 +331,29 @@ The game publishes where its targets sit on the canvas (`kd.target_px`) so a tes
 `node tests/boardkit.mjs` builds and runs `games/common/boardkit/tests/test_*.c` headless. Each prints a line
 per check and at least one `CONTROL ... caught` for a control that must fail; the runner fails a test without
 one. Add a test with each new part.
+
+## Reviewing the tabletop renders
+
+Open `docs/gallery/index.html` locally. The gallery keeps the full 1920 × 1080
+frame. Select a board to see one image pixel per display pixel. The GL and
+WebGPU views use the paused gameplay captures from `tests/finish.mjs`. The
+Original tab preserves the earlier build as a reference.
+
+After building both carts for every game, refresh the current frames through
+romdev. Run the following from the repository root with Bash and ImageMagick.
+Each batch releases the shared GPU before the next starts.
+
+```sh
+set -eo pipefail
+suite=deps/cartwheel-engine/tools/with-gpu-suite.mjs
+for gpu in gl webgpu; do
+  scripts/games.sh | xargs -n 3 node "$suite" tables node tests/finish.mjs "$gpu"
+done
+for kind in maps detail studies; do
+  node scripts/gallery-shots.mjs "$kind" | xargs -n 3 node "$suite" gallery node scripts/gallery-shots.mjs "$kind"
+done
+node scripts/finish-gallery.mjs
+```
+
+The encoder leaves the archived Original frames intact unless a new baseline
+is supplied in `out/finish/before`. Launcher art uses the separate 4K art plans.

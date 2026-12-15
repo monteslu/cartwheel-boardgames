@@ -13,6 +13,13 @@ Thirty tabletop games for one shared screen, built with
 Each game is a [wasmcart](https://github.com/wasmcart/wasmcart) cart (`.wasc`): one file that runs in a browser,
 in Node, in a native player and in RetroArch, on GL or WebGPU.
 
+## Tabletop gallery
+
+Open [the gallery](docs/gallery/index.html) in a local checkout to compare GL,
+WebGPU and earlier captures. Select a board to inspect its text at 1:1 scale.
+The gallery includes [component close-ups](docs/gallery/studies/index.html)
+and [all seven Lampline maps](docs/gallery/maps/index.html).
+
 ## Play
 
 Download the `.wasc` files from the [latest release](https://github.com/monteslu/cartwheel-boardgames/releases/latest)
