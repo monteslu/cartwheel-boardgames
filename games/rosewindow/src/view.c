@@ -27,10 +27,10 @@
 /* the glass colours, in the rules' order: ruby, cobalt, amber, verdigris, violet. Chosen to stay apart under the common
  * colour blindnesses too (tests/rosewindow-dice-look.mjs measures them on the table): red, amber and green differ in
  * lightness (deep ruby, mid green, pale amber), and blue and violet as well (deep cobalt, light violet). */
-static const uint32_t GLASS_HEX_SET[RW_COLOURS] = { 0xa80c24ff, 0x1838c8ff, 0xffcc30ff, 0x2aa868ff, 0xb066e8ff };
+static const uint32_t GLASS_HEX_SET[RW_COLOURS] = { 0xa80c24ff, 0x1838c8ff, 0xffde34ff, 0x229965ff, 0xb066e8ff };
 /* the colours before 2026-11-30 (blue and violet ran together for red-green colour blindness): the look check's control */
 static const uint32_t GLASS_HEX_OLD[RW_COLOURS] = { 0xd0243cff, 0x2a5ce0ff, 0xf2a41eff, 0x1fae7aff, 0x8c3ad8ff };
-static uint32_t GLASS_HEX[RW_COLOURS] = { 0xa80c24ff, 0x1838c8ff, 0xffcc30ff, 0x2aa868ff, 0xb066e8ff };
+static uint32_t GLASS_HEX[RW_COLOURS] = { 0xa80c24ff, 0x1838c8ff, 0xffde34ff, 0x229965ff, 0xb066e8ff };
 static t3_color glass_rgb(int c) {
   cw_color k = cw_hex(GLASS_HEX[c]);
   return (t3_color){ k.r, k.g, k.b };
@@ -592,8 +592,8 @@ void view_init(cw_tree *t) {
      * where the path through is longest */
     /* a little frosted (roughness), as cast resin is: what shows through is softened, so the pips on the far faces
      * stay a blur of colour behind the near face's crisp ones */
-    t3_material *m = physical(glass_u24(c), 0.245f, 0);
-    m->transmission = 0.62f;
+    t3_material *m = physical(glass_u24(c), 0.19f, 0);
+    m->transmission = 0.82f;
     m->thickness = LY_DIE * 0.9f;
     m->attenuation_color = g;
     m->attenuation_distance = 0.9f;

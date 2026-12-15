@@ -461,6 +461,8 @@ together.
 
 ## For developers
 
+See [match simulation and gallery checks](docs/simulation.md) for seeded CPU runs and renderer comparisons.
+
 ```sh
 scripts/fetch-deps.sh   # the pinned engine SDKs (scripts/deps.lock)
 scripts/build.sh        # build/native and build/cart-wgpu/carts/<game>.wasc

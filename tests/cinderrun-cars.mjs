@@ -106,9 +106,9 @@ function judge(by, label, { size = true } = {}) {
 let failed = 0;
 const report = {};
 for (const gpu of gpusArg(process.argv)) {
-  const h = await openCart('cinderrun_auto', { gpu, seed: null, tag: `cars-${gpu}`, load: { preferredSize: { width: 1920, height: 1080 } } });
+  const h = await openCart('cinderrun', { gpu, seed: null, tag: `cars-${gpu}`, load: { preferredSize: { width: 1920, height: 1080 } } });
   try {
-    await h.command('env CINDERRUN_SEATS=c1,c2,c0 CINDERRUN_SEED=5 BK_NO_HUD=1');
+    await h.command('env CINDERRUN_SEATS=p,h CINDERRUN_IDLE=0 CINDERRUN_SEED=5 CINDERRUN_TEST_LINEUP=none BK_NO_HUD=1');
     await h.step(240);
     const got = {};
     for (const spec of ['ddd', 'hhh', 'sss', 'DDD', 'HHH', 'SSS']) {

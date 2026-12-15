@@ -5,6 +5,9 @@ import { mkdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
+// Optional relative names let a targeted capture leave other games alone.
+const selected = new Set(process.argv.slice(2));
+const partial = selected.size > 0;
 const titles = [...readFileSync('README.md', 'utf8').matchAll(/^\| \[([^\]]+)\]/gm)].map((m) => m[1]);
 const games = titles.map((t) => t.toLowerCase().replaceAll(' ', '')).concat('kitdemo');
 const studies =
@@ -21,6 +24,7 @@ for (const [dir, names] of Object.entries({
 })) {
   mkdirSync('docs/gallery/' + dir, { recursive: true });
   for (const game of names) {
+    if (partial && !selected.delete(dir + '/' + game)) continue;
     const src = resolve('out/finish', dir, game + '.png');
     const out = resolve('docs/gallery', dir, game + '.webp');
     if (dir === 'before' && !statSync(src, { throwIfNoEntry: false }) && statSync(out)) continue;
@@ -31,3 +35,4 @@ for (const [dir, names] of Object.entries({
     execFileSync('magick', [src, '-strip', '-quality', '94', '-define', 'webp:use-sharp-yuv=true', out]);
   }
 }
+if (selected.size) throw Error('Unknown captures ' + [...selected].join(', '));

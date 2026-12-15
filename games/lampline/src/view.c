@@ -996,6 +996,23 @@ static cw_rect LABELS[LL_MAX_CITY];
 static int NLABELS;
 static int32_t BANNER_HITS, BANNER_SHOWN;
 
+/* Pixel bounds of the plates actually drawn, for gallery readability checks. */
+static cw_rect plates[LL_MAX_CITY];
+static cw_vec2 markers[LL_MAX_CITY];
+static void cmd_labels(int argc, const char **argv, cw_reply *r) {
+  (void)argc;
+  (void)argv;
+  cw_reply_raw(r, "[");
+  for (int i = 0; i < NLABELS; i++) {
+    cw_rect b = plates[i];
+    cw_reply_printf(r, "%s{\"box\":[%.0f,%.0f,%.0f,%.0f],\"marker\":[%.0f,%.0f],\"name\":",
+                    i ? "," : "", b.x, b.y, b.w, b.h, markers[i].x, markers[i].y);
+    cw_reply_str(r, LL_MAP->city[i].name);
+    cw_reply_raw(r, "}");
+  }
+  cw_reply_raw(r, "]");
+}
+
 static bool near_label(cw_rect r, cw_vec2 p, float pad) {
   return p.x > r.x-pad && p.x < r.x+r.w+pad && p.y > r.y-pad && p.y < r.y+r.h+pad;
 }
@@ -1019,7 +1036,9 @@ static void place_names(float u, float fs) {
    * and the ticket tray, then prefer the fewest covered train spaces. */
   static const float offsets[][2] = {
     {0,1}, {0,-1}, {-1,0}, {1,0}, {-0.65f,1}, {0.65f,1}, {-0.65f,-1}, {0.65f,-1},
-    {-1,1}, {1,1}, {-1,-1}, {1,-1}
+    {-1,1}, {1,1}, {-1,-1}, {1,-1},
+    {1,-0.4f}, {-1,-0.4f}, {1,0.4f}, {-1,0.4f},
+    {0,1.8f}, {0,-1.8f}, {-0.65f,1.8f}, {0.65f,1.8f}, {-0.65f,-1.8f}, {0.65f,-1.8f}
   };
   for (int i = 0; i < NLABELS; i++) {
     float w = ceilf(text_w(LL_MAP->city[i].name, fs) + 5*u), h = ceilf(fs * 1.22f);
@@ -1028,7 +1047,7 @@ static void place_names(float u, float fs) {
       float x = city[i].x + offsets[k][0] * (w*0.5f + 8*u);
       float y = city[i].y + offsets[k][1] * (h*0.5f + 8*u);
       cw_rect r = { roundf(x - w*0.5f), roundf(y - h*0.5f), w, h };
-      int score = k;
+      int score = k + (k >= 12 ? 1000 : 0);
       if (r.y < 76*u || r.y+h > 542*u || r.x < 2*u || r.x+w > sz.x-298*u) score += 5000;
       for (int j = 0; j < i; j++) {
         cw_rect b = LABELS[j];
@@ -1079,6 +1098,8 @@ static void hud_labels(const tg_game *g, float u) {
     float left = roundf(r.x*ratio), top = roundf(r.y*ratio);
     cw_rect plate = {left/ratio, top/ratio, (roundf((r.x+r.w)*ratio)-left)/ratio,
                      (roundf((r.y+r.h)*ratio)-top)/ratio};
+    plates[i] = (cw_rect){left, top, plate.w*ratio, plate.h*ratio};
+    markers[i] = cw_v2(p.x*ratio, p.y*ratio);
     cw_r2d_round_rect(plate, 3*u, 5, active ? navy : hexc(0xfff8e7, 1));
     if (active) cw_r2d_round_rect_lines(plate, 3*u, 1.5f*u, 5, gold);
     text_plain(LL_MAP->city[i].name, r.x + r.w*0.5f, r.y, fs, active ? CW_WHITE : navy, CW_ALIGN_CENTER);
@@ -1406,6 +1427,7 @@ void view_hud(const tg_game *g, float dt) {
   static bool dbg;
   if (!dbg) { /* the banner check: frames a banner showed, and the city names the last one covered */
     dbg = true;
+    cw_debug_command("city_labels", "city_labels: city plates and markers in output pixels", cmd_labels);
     cw_debug_i32("lampline.banner_frames", &BANNER_SHOWN);
     cw_debug_i32("lampline.banner_hits", &BANNER_HITS);
   }

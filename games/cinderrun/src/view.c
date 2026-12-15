@@ -246,6 +246,9 @@ static t3_material *part_mat(int md, const md_part *p, int team, int look) {
 
 static cw_node car_group(cw_node parent, const char *name, int md, int team, int look) {
   cw_node n = holder(parent, name);
+  /* Give the Sting a raised cab profile that reads above the roofline
+   * even from the far lane. The child group follows the same transform. */
+  if (md == MD_STING) cw_node3d_set_scale(n, (t3_vec3){ 1, 1.42f, 0.75f });
   t3_object *grp = look == LOOK_GHOST ? NULL : group_of(n);
   for (int i = 0; i < MD[md].n; i++) {
     const md_part *p = &MD[md].p[i];

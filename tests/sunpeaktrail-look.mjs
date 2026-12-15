@@ -33,6 +33,7 @@ if (!process.env.CW_GPU_SUITE_INNER) {
 }
 const REPORT = process.argv.includes('--report'), TIMING = process.argv.includes('--timing');
 const TAG = process.env.BG_CART_DIR ? 'other-' : '';
+const controls = !TAG || process.argv.includes('--controls');
 const OUT = join(ROOT, 'out', 'gate', 'sunpeaktrail-look');
 mkdirSync(OUT, { recursive: true });
 const KINDS = ['jungle', 'water', 'village', 'rubble', 'camp', 'mountain', 'cave', 'terrace'];
@@ -158,7 +159,7 @@ for (const gpu of gpusArg(process.argv)) {
     all.push(...s);
     const st = c.st;
     console.log(`${TAG}${gpu} ${shot.name}: ${s.length} hexes measured; map ${st['sunpeaktrail.map_tris']} triangles in ${st['sunpeaktrail.map_draws']} meshes, explorer ${st['sunpeaktrail.pawn_tris']} triangles, ${st['sunpeaktrail.props']} scenery pieces, ${st['sunpeaktrail.floating']} floating`);
-    if (!TAG) check(st['sunpeaktrail.props'] > 0 && st['sunpeaktrail.floating'] === 0, `${gpu} ${shot.name}: nothing floats (${st['sunpeaktrail.floating']} of ${st['sunpeaktrail.props']} pieces)`);
+    if (controls) check(st['sunpeaktrail.props'] > 0 && st['sunpeaktrail.floating'] === 0, `${gpu} ${shot.name}: nothing floats (${st['sunpeaktrail.floating']} of ${st['sunpeaktrail.props']} pieces)`);
     if (shot.name === 'riverbend') await capture(gpu, shot, '', true);
   }
   const c = classify(all);
@@ -171,7 +172,7 @@ for (const gpu of gpusArg(process.argv)) {
   for (let i = 0; i + 5 < px.length; i += 6) if (px[i] === 7) gx += px[i + 2], gy += px[i + 3], gn++;
   if (gn) crop(late.file, join(OUT, `${TAG}${gpu}-peak.png`), gx / gn * 3 - 700, gy / gn * 3 - 700, 1400, 900);
   crop(shots.riverbend.file, join(OUT, `${TAG}${gpu}-pawns.png`), 3840 / 2 - 800, 2160 / 2 - 450, 1600, 900);
-  if (!TAG) {
+  if (controls) {
     // CONTROLS: villages dressed as jungle must be told apart no longer; lifted scenery must float
     const ctl = [];
     for (const shot of SHOTS.filter((s) => s.name === 'riverbend' || s.name === 'market')) ctl.push(...samples(await capture(gpu, shot, 'SUNPEAKTRAIL_TEST_LOOK=1')));

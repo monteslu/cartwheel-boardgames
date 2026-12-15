@@ -312,6 +312,10 @@ static void place(mb *props, mb *glow, int md, float x, float y, float z, float 
     t3_mat4_multiply(&m, &at, &p->m);
     float c[3];
     part_colour(p, NULL, k, c);
+    /* Cool, exposed granite against warm ironstone around the cave mouths.
+     * Preserve the shading of each rock and the glow of the crystals. */
+    if (md == MD_MOUNTAIN) { c[0] *= 0.86f; c[1] *= 1.18f; c[2] *= 1.65f; }
+    if (md == MD_CAVE) { c[0] *= 1.18f; c[1] *= 0.64f; c[2] *= 0.55f; }
     if (p->role == ROLE_GLOW) mb_add_lin(glow, p->geo, &m, p->col, NULL);
     else mb_add_lin(props, p->geo, &m, c, &miny);
   }
@@ -360,8 +364,8 @@ static uint32_t top_colour(int kind, int need) {
   case SP_VILLAGE: return V[i];
   case SP_RUBBLE: return need > 1 ? 0x7a7068 : 0x8a8178;
   case SP_CAMP: return need > 1 ? 0x8a4a34 : 0x9a5a3e;
-  case SP_MOUNTAIN: return 0x6e6a66;
-  case SP_CAVE: return 0x5a5650;
+  case SP_MOUNTAIN: return 0x8896aa;
+  case SP_CAVE: return 0x563b39;
   case SP_GOAL: return 0xe0b850;
   default: return 0x808080;
   }

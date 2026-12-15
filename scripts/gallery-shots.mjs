@@ -1,6 +1,6 @@
 // Extra frames for the review gallery. Run through with-gpu-suite.mjs.
 // Camera poses are in table coordinates, in the order BK_COVER accepts.
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { openCart } from '../tests/lib/romdev.mjs';
 import { looker, planSteps } from '../tests/lib/seqlook.mjs';
 
@@ -67,6 +67,12 @@ for (const key of keys) {
     const state = await h.state();
     if (state['cw.three.missing'] !== 0 || state['render.skipped']) throw Error('Incomplete render for ' + key);
     await h.shot('out/finish/' + dir + '/' + key + '.png');
+    if (dir === 'maps') {
+      const reply = await h.command('city_labels');
+      const labels = typeof reply === 'string' ? JSON.parse(reply) : reply;
+      if (!Array.isArray(labels) || !labels.length) throw Error('Missing city labels for ' + key);
+      writeFileSync('out/finish/maps/' + key + '.json', JSON.stringify(labels) + '\n');
+    }
   } finally {
     await h.close();
   }

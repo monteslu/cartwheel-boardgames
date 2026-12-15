@@ -50,7 +50,7 @@ for (const g of names.length ? names : games) {
   try {
     if (!games.includes(g)) throw Error('unknown game');
     h = await openCart(g + '_auto', { gpu });
-    await h.command('env BK_NO_FINISH=0');
+    await h.command('env BK_NO_FINISH=0' + (g === 'feverline' ? ' FEVERLINE_SEED=7' : ''));
     await h.step(180 - h.frame);
     await h.command('tree_pause 1');
     const shot = async suffix => {
@@ -62,6 +62,7 @@ for (const g of names.length ? names : games) {
     const table = await shot('');
     checkBoard(table);
     const state = await h.state();
+    if (g === 'feverline') console.log(g, gpu, 'turn', state['feverline.turn'], 'hash', state['feverline.hash']);
     if (state['cw.three.missing'] !== 0) throw Error('missing shaders: ' + state['cw.three.missing_states']);
     if (state['render.skipped']) throw Error('skipped draws: ' + state['render.skipped']);
     await h.command('env BK_NO_FINISH=1');
