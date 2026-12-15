@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.0
+
+- **Every game**: the tabletop components are lit and modelled. One material pass on GL and WebGPU, milled and turned
+  pieces and textured surfaces; Lampline's city plates stay aligned to output pixels and Fever Line's cube faces read
+  in shadow. The README links a gallery that compares each game on both backends.
+- **Built with cartwheel-engine 0.129.3** (from 0.129.2), which lets a debug build of a game close without stopping
+  over the models and materials the game still holds, and compiles text drawn with a style written in the call in a
+  debug build. Release builds and carts draw and play as before.
+
 ## 0.11.0
 
 - **Every game** has a Display resolution setting in the Graphics page: Auto (the size the player's host asks for, as
