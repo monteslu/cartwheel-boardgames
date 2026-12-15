@@ -145,7 +145,7 @@ void ki_view_init(cw_tree *tree, cw_node world, cw_node cam, ki_game *g) {
   /* the board: a dark lacquer slab with the map on top */
   t3_material *edge = t3_mesh_standard_material_new(0x1a1210);
   edge->roughness = 0.6f;
-  t3_geometry *bg = t3_box_geometry_new(LY_BOARD_W + 0.3f, LY_BOARD_Y - 0.01f, LY_BOARD_D + 0.3f, 1, 1, 1);
+  t3_geometry *bg = bk_bevel_box(LY_BOARD_W + 0.3f, LY_BOARD_Y - 0.01f, LY_BOARD_D + 0.3f);
   mesh_node(world, "BoardSlab", bg, edge, true, true);
   cw_node3d_set_position(cw_node_get(world, "BoardSlab"), v3(0, (LY_BOARD_Y - 0.01f) * 0.5f, 0));
   t3_release(bg), t3_release(edge);

@@ -11,6 +11,7 @@
 //             1154 pixels; src/layout.h and src/map_data.h use the same numbers)
 // table.png   the cedar of the table
 // icons.png   the 2D art the HUD and the card faces use (256 px cells, 8 x 4; src/icons.h names the cells)
+import { timber } from '../../common/geo/timber.mjs';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -390,17 +391,7 @@ function board() {
 
 // ── the table: cedar ───────────────────────────────────────────────
 function table() {
-  const S = 512, img = image(S, S, [0, 0, 0, 1]);
-  for (let y = 0; y < S; y++)
-    for (let x = 0; x < S; x++) {
-      const plank = Math.floor(y / 128), u = x / S, v = y / S;
-      const g = fbm(u * 40, v * 3 + plank * 7.1, 5, 5), ring2 = Math.sin((u * 50 + g * 9 + plank * 3) * 1.0) * 0.5 + 0.5;
-      let c = mix(hex(0x4a2a18), hex(0x6e4228), 0.35 + ring2 * 0.3 + (g - 0.5) * 0.6);
-      if (y % 128 < 2 || y % 128 > 125) c = shade(c, 0.5);
-      img.px.set(c.slice(0, 3), (y * S + x) * 4);
-      img.px[(y * S + x) * 4 + 3] = 1;
-    }
-  writePng(join(OUT, 'table.png'), img, true);
+  timber(join(OUT, 'table.png'), 0x5b3821, 3589800230);
 }
 
 // ── HUD and card icons: 8 x 4 cells of 256 px, white silhouettes (the game tints them) ─────

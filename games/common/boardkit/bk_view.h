@@ -18,10 +18,16 @@
 
 #include "cartwheel/render2d.h"
 #include "cartwheel/scene.h"
+#include "three.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/* Moulded solid with a rounded lip. Dimensions include the bevel. Caller releases. */
+t3_geometry *bk_bevel_box(float w, float h, float d);
+t3_geometry *bk_counter_disc(float radius, float height);
+t3_geometry *bk_turned_pawn(float radius, float height);
 
 /* ── counters ── */
 typedef struct bk_counter {

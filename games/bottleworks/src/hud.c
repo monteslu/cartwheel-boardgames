@@ -532,7 +532,7 @@ static void draw_foot(const char *const *names) {
   } else if (turn >= 0) {
     phase_words(s, line, sizeof line);
     float ps = fit_size(line, sz.y * 0.028f, min_size, 2 * half);
-    text(sz.x * 0.5f, sz.y * 0.876f, ps, rgb(BW_SEAT_RGB[turn], 1), line, 1, sz.y * 0.002f);
+    text(sz.x * 0.5f, sz.y * 0.876f, ps, bk_readable(rgb(BW_SEAT_RGB[turn], 1), cw_hex(0x2c383bff)), line, 1, sz.y * 0.002f);
     int tg = bk_select_target(BV.g->sel, turn);
     bk_move m = tg >= 0 ? BV.g->tmove[tg] : BK_MOVE_NONE;
     if (m != BK_MOVE_NONE) {
@@ -542,7 +542,7 @@ static void draw_foot(const char *const *names) {
     }
     if (bw_game_is_cpu(BV.g, turn)) {
       snprintf(line, sizeof line, "%s is thinking", names[turn]);
-      text(sz.x * 0.5f, sz.y * 0.952f, sz.y * 0.026f, rgb(BW_SEAT_RGB[turn], 1), line, 1, 0);
+      text(sz.x * 0.5f, sz.y * 0.952f, sz.y * 0.026f, bk_readable(rgb(BW_SEAT_RGB[turn], 1), cw_hex(0x2c383bff)), line, 1, 0);
     } else {
       const char *pr = prompt_for(s);
       float ps2 = sz.y * 0.027f;

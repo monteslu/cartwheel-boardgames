@@ -177,6 +177,7 @@ static void title_menu_update(cw_shell_screen screen, void *user) {
   static bool cover_hooked;
   if (!cover_hooked && cw_scene_app_tree()) {
     static int focus_tag;
+    bk_finish_install(cw_scene_app_tree(), &TITLE->surface);
     cw_tree_add_hook(cw_scene_app_tree(), 2, -1000, cover_pre_render, NULL);
     cw_tree_add_hook(cw_scene_app_tree(), 2, 1000, cover_pre_render, &focus_tag);
     cover_hooked = true;

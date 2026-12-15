@@ -1023,7 +1023,9 @@ static void menu_update(cw_shell_screen screen, void *user) {
   }
 }
 
-static const bk_title TITLE = { .credits = &CREDITS, .how_to_play = how_to_play, .menu_update = menu_update };
+static const bk_title TITLE = {
+  .surface = { 0, 1, -0.6f, 0.009f },
+  .credits = &CREDITS, .how_to_play = how_to_play, .menu_update = menu_update };
 
 static void render(void *user, double alpha) {
   bk_prompt_pad(); /* a keyboard or mouse seat reads the pad's glyphs: the game binds no keys */

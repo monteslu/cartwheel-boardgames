@@ -384,7 +384,7 @@ cw_vec2 as_hud_panel_point(int seat) {
 }
 
 static void draw_panels(void) {
-  as_text_ground(0x2c261f, AS_SEAT_RGB, AS_MAX_P);
+  as_text_ground(0x25221f, AS_SEAT_RGB, AS_MAX_P);
   const as_state *s = as_game_state(AV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
   int turn = bk_match_over(AV.g->match) ? -1 : bk_match_turn(AV.g->match);
@@ -393,7 +393,7 @@ static void draw_panels(void) {
     cw_rect r = panel_rect(p);
     float u = r.h;
     bool now = p == turn || (p == s->neutral && turn >= 0 && as_neutral_turn(s));
-    cw_r2d_round_rect(r, u * 0.08f, 6, cw_rgba(0.08f, 0.07f, 0.06f, now ? 0.92f : 0.82f));
+    cw_r2d_round_rect(r, u * 0.08f, 6, cw_rgba(0.08f, 0.07f, 0.06f, now ? 0.96f : 0.93f));
     if (now) cw_r2d_round_rect_lines(r, u * 0.08f, u * 0.03f, 6, as_rgb(as_city_rgb(p), 1));
     cw_r2d_rect(cw_rect_make(r.x + u * 0.05f, r.y + u * 0.1f, u * 0.045f, u * 0.8f), as_rgb(as_city_rgb(p), 1));
     const as_player *pl = &s->p[p];

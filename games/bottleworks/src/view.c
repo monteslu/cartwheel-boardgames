@@ -457,7 +457,7 @@ static void build_table(void) {
   t3_texture *tt = texture("textures/table.png");
   tt->wrap_s = tt->wrap_t = T3_REPEAT;
   t3_material *floor = t3_mesh_standard_material_new(0xffffff);
-  floor->roughness = 0.85f;
+  floor->roughness = 0.51f;
   t3_material_set_map(floor, tt);
   t3_geometry *tg = t3_plane_geometry_new(90, 60, 1, 1);
   float *f = (float *)tg->attributes[T3_ATTR_UV]->array;

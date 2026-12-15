@@ -11,6 +11,7 @@
 // pdeck.png, fdeck.png   the backs of the city deck and the fever deck
 // art.png     2D art the HUD and the card faces draw: the four fever emblems, the surge, the clinic, and the five
 //             role portraits (256 px cells; src/view.c names the cells). Loaded as a 2D picture, so no .cwimport.
+import { timber } from '../../common/geo/timber.mjs';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -264,17 +265,7 @@ function board(m) {
 
 // ── the table: dark walnut ─────────────────────────────────────────
 function table() {
-  const S = 512, img = image(S, S, [0, 0, 0, 1]);
-  for (let y = 0; y < S; y++)
-    for (let x = 0; x < S; x++) {
-      const plank = Math.floor(x / 128), u = x / S, v = y / S;
-      const g = fbm(u * 3 + plank * 7.1, v * 40, 5, 5), ring2 = Math.sin((v * 60 + g * 9 + plank * 3) * 1.0) * 0.5 + 0.5;
-      let c = mix(hex(0x1c120c), hex(0x3a2418), 0.35 + ring2 * 0.35 + (g - 0.5) * 0.6);
-      if (x % 128 < 2 || x % 128 > 125) c = shade(c, 0.45);
-      img.px.set(c.slice(0, 3), (y * S + x) * 4);
-      img.px[(y * S + x) * 4 + 3] = 1;
-    }
-  writePng('table.png', img);
+  timber(join(OUT, 'table.png'), 0x312016, 604822648);
 }
 
 // ── deck backs ─────────────────────────────────────────────────────

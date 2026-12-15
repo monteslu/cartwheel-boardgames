@@ -623,7 +623,7 @@ void view_init(cw_tree *t) {
   wool->wrap_s = wool->wrap_t = T3_REPEAT;
   t3_material *cloth = physical(0xffffff, 0.95f, 0);
   t3_material_set_map(cloth, wool);
-  t3_geometry *cg = t3_box_geometry_new(48, 0.04f, 28.4f, 1, 1, 1);
+  t3_geometry *cg = bk_bevel_box(48, 0.04f, 28.4f);
   {
     t3_attribute *uv = cg->attributes[T3_ATTR_UV];
     float *f = (float *)uv->array;
@@ -639,17 +639,17 @@ void view_init(cw_tree *t) {
   V.hexface = hex_face_geometry(LY_TILE_R * 0.985f);
   for (int k = 0; k < LM_KINDS; k++) V.body_mat[k] = physical(KIND_DARK[k] >> 8, 0.75f, 0);
   for (int tl = 0; tl < LM_TILES; tl++) V.face_mat[tl] = face_material(FACE_TILE + tl, 256, 256, 0.82f);
-  V.crate_geo = t3_box_geometry_new(0.62f, 0.34f, 0.62f, 1, 1, 1);
+  V.crate_geo = bk_bevel_box(0.62f, 0.34f, 0.62f);
   for (int g = 0; g < 6; g++) V.crate_mat[g] = physical(CRATE_HEX[g] >> 8, 0.78f, 0);
   float pawn[] = { 0, 0, 0.2f, 0, 0.21f, 0.05f, 0.14f, 0.13f, 0.1f, 0.34f, 0.08f, 0.4f, 0.13f, 0.47f, 0.13f, 0.56f, 0.08f, 0.62f, 0, 0.65f };
   V.pawn_geo = lathe(pawn, 10, 14);
   V.pawn_mat = physical(0xd8b47a, 0.8f, 0);
-  V.coin_geo = t3_cylinder_geometry_new(0.28f, 0.28f, 0.07f, 24, 1, false);
+  V.coin_geo = bk_counter_disc(0.28f, 0.07f);
   V.coin_mat = physical(0xc8ccd4, 0.32f, 1.0f);
 
   /* the centre board */
   t3_material *cm = face_material(FACE_CENTRE, CENTRE_PX_W, CENTRE_PX_H, 0.9f);
-  t3_geometry *cb = t3_box_geometry_new(CENTRE_W + 0.3f, BOARD_TOP, CENTRE_H + 0.3f, 1, 1, 1);
+  t3_geometry *cb = bk_bevel_box(CENTRE_W + 0.3f, BOARD_TOP, CENTRE_H + 0.3f);
   t3_material *edge = physical(0x3a2614, 0.6f, 0);
   cw_node cbn = mesh_node(V.root, "CentreBoard", cb, edge, true, true);
   cw_node3d_set_position(cbn, v3(0, BOARD_TOP * 0.5f, 0));
@@ -720,7 +720,7 @@ static void build_table(int players) {
   ly_table_make(&V.lay, players);
   frame_camera(&V.lay);
   t3_material *bm = face_material(FACE_BOARD, BOARD_PX_W, BOARD_PX_H, 0.88f);
-  t3_geometry *bg = t3_box_geometry_new(LY_BOARD_W, BOARD_TOP, LY_BOARD_H, 1, 1, 1);
+  t3_geometry *bg = bk_bevel_box(LY_BOARD_W, BOARD_TOP, LY_BOARD_H);
   t3_material *rim = physical(0x2a1a0e, 0.6f, 0);
   for (int i = 0; i < players; i++) {
     ly_point o = V.lay.board[i];
@@ -730,7 +730,7 @@ static void build_table(int players) {
     cw_node3d_set_scale(V.boards[i], v3(bs, 1, bs));
     cw_node top = plane(V.boards[i], "Estate", LY_BOARD_W, LY_BOARD_H, bm);
     cw_node3d_set_position(top, v3(0, BOARD_TOP * 0.5f + 0.002f, 0));
-    t3_geometry *fg = t3_box_geometry_new(LY_BOARD_W + 0.4f, 0.05f, LY_BOARD_H + 0.4f, 1, 1, 1);
+    t3_geometry *fg = bk_bevel_box(LY_BOARD_W + 0.4f, 0.05f, LY_BOARD_H + 0.4f);
     t3_material *own = t3_material_clone(rim);
     cw_color sc = bk_seat_color(i);
     own->color = (t3_color){ sc.r * 0.5f, sc.g * 0.5f, sc.b * 0.5f };

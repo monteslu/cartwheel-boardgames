@@ -299,7 +299,7 @@ static bool describe(int thing, bk_tip_text *t, void *user) {
     if (x->kind == TG_KEEP && !t->absent) {
       cw_vec2 p = view_to_screen(x->at);
       float u = cw_r2d_canvas_size().y / 720.0f;
-      t->bounds = (cw_rect){ p.x - 125 * u, p.y - 29 * u, 250 * u, 58 * u };
+      t->bounds = (cw_rect){ p.x - LY_OFFER_WIDTH * 0.5f * u, p.y - 29 * u, LY_OFFER_WIDTH * u, 58 * u };
     }
     return !t->absent;
   }
@@ -389,12 +389,14 @@ void ll_tips_draw(const tg_game *g, float dt, bool covered) {
   if (bk_tip_rules_on()) rules_check();
   /* the map: routes, then cities with their names (a city wins over a route end under the pointer) */
   for (int r = 0; r < LL_MAP->nroute && r < 96; r++) bk_tip_region(TIP, R_ROUTE0 + r, around(ly_route_mid(r), 12 * u));
+  cw_rect names = LL_TIPGEO.city[0];
   for (int c = 0; c < LL_MAP->ncity; c++) {
-    cw_vec2 p = view_to_screen(ly_city(c));
-    float w = cw_font_measure(cw_ui_font_sans(), LL_MAP->city[c].name, &(cw_text_style){ .size = 15 * u }).width;
-    w = fmaxf(w, 22 * u);
-    bk_tip_region(TIP, R_CITY0 + c, (cw_rect){ p.x - w * 0.5f, p.y - 11 * u, w, 36 * u });
+    cw_rect r = LL_TIPGEO.city[c];
+    bk_tip_region(TIP, R_CITY0 + c, r);
+    float x = fminf(names.x, r.x), y = fminf(names.y, r.y);
+    names = (cw_rect){ x, y, fmaxf(names.x+names.w, r.x+r.w)-x, fmaxf(names.y+names.h, r.y+r.h)-y };
   }
+  if (g->mode == UI_KEEP) bk_tip_keepout(TIP, names);
   /* the wing */
   for (int k = 0; k < LL_MARKET; k++)
     if (s->market[k] != LL_SLOT_EMPTY) bk_tip_region(TIP, R_MARKET0 + k, flat(ly_market(k), LY_CARD_W * 0.5f, LY_CARD_H * 0.5f));

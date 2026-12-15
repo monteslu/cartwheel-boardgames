@@ -20,7 +20,7 @@ static struct {
   cw_tree *tree;
   bk_card_paint_fn paint;
   void *user;
-  struct { int face; cw_texture target; t3_material *mat, *ghost; t3_render_target *mips; bool dirty, copy; } faces[BK_CARD_FACES_MAX];
+  struct { int face; cw_texture target; t3_material *mat, *ghost; t3_render_target *mips; bool dirty, copy, paper; } faces[BK_CARD_FACES_MAX];
   /* the copy pass: one quad wearing a face's flat 3D texture, drawn into its mipmapped target */
   t3_scene *copy_scene;
   t3_camera *copy_cam;
@@ -115,6 +115,34 @@ static bool copy_face(int i) {
   return true;
 }
 
+/* Pressed linen paper. Bake into print once, before mip generation, so the
+ * fibres travel with flipped and lifted cards and disappear at distance. */
+static void paper(cw_vec2 size) {
+  static cw_texture linen;
+  enum { N = 128 };
+  if (!linen.id) {
+    uint8_t rgba[N*N*4];
+    uint32_t seed = 0x5ef21;
+    for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) {
+      seed = 1664525u * seed + 1013904223u;
+      int strand = (((x >> 2) ^ (y >> 2)) & 1) ? x : y;
+      static const int ridge[] = { -8, 3, 7, -2 };
+      int tone = ridge[strand & 3] + (int)(seed >> 28) - 8;
+      uint8_t *p = &rgba[4*(y*N+x)];
+      p[0] = tone > 0 ? 255 : 45;
+      p[1] = tone > 0 ? 248 : 29;
+      p[2] = tone > 0 ? 222 : 15;
+      p[3] = (uint8_t)(abs(tone) * 2);
+    }
+    linen = cw_texture_from_pixels(N, N, rgba, &(cw_texture_desc){ .repeat = true });
+    if (!linen.id) CW_FATAL("bk_card: linen texture creation failed");
+  }
+  float w = size.x, h = size.y;
+  cw_vec2 pos[] = {{0,0}, {w,0}, {w,h}, {0,h}};
+  cw_vec2 uv[] = {{0,0}, {w/N,0}, {w/N,h/N}, {0,h/N}};
+  cw_r2d_quad(linen, pos, uv, CW_WHITE);
+}
+
 static void paint_pending(cw_node n, void *data, double dt) {
   (void)n, (void)data, (void)dt;
   bool flat = !K.mipmapped || cw_test_env("BK_TEST_FACE_FLAT") != NULL;
@@ -127,6 +155,7 @@ static void paint_pending(cw_node n, void *data, double dt) {
       K.faces[i].dirty = false;
       cw_r2d_begin(&(cw_r2d_pass_desc){ .target = K.faces[i].target, .clear = true, .clear_color = CW_WHITE });
       if (K.paint) K.paint(K.faces[i].face, cw_r2d_canvas_size(), K.user);
+      if (K.faces[i].paper) paper(cw_r2d_canvas_size());
       cw_r2d_end(); /* the flat 3D texture follows (cw_target_texture3d) */
       K.faces[i].copy = true;
     }
@@ -198,7 +227,9 @@ static t3_material *face_material(int face, const bk_card_desc *d) {
   int i = face_index(face);
   if (!K.faces[i].mat) {
     t3_material *m = t3_mesh_standard_material_new(0xffffff);
-    m->roughness = 0.62f;
+    K.faces[i].paper = d->stock == BK_PAPER;
+    m->roughness = d->stock == BK_STEEL ? 0.39f : d->stock == BK_PLAIN ? 0.9f : 0.49f;
+    if (d->stock == BK_STEEL) m->metalness = 0.26f;
     t3_texture *tx = cw_target_texture3d(target);
     if (!tx) CW_FATAL("bk_card: face %d: the engine gave its render target no 3D texture", face);
     t3_material_set_texture(m, T3_MAP, K.faces[i].mips && !K.flat ? K.faces[i].mips->texture : tx);
@@ -224,16 +255,25 @@ static t3_geometry *shape(float w, float h, float t, float r) {
       pz[k] = ccz - r * sinf(a + (float)M_PI * 0.5f);
       k++;
     }
-  int nv = 2 * (RIM + 1) + 4 * RIM;
+  /* Two fine rolled shoulders around the cut edge. The printed face ends
+   * at the inner contour, leaving the stock visible under grazing light. */
+  float bevel = fminf(t * 0.24f, r * 0.4f);
+  float ix[RIM], iz[RIM];
+  for (int j = 0; j < RIM; j++) {
+    int c = j / (SEG + 1);
+    ix[j] = px[j] - bevel * (px[j] - CX[c] * (w * 0.5f - r)) / r;
+    iz[j] = pz[j] - bevel * (pz[j] - CZ[c] * (h * 0.5f - r)) / r;
+  }
+  int nv = 2 * (RIM + 1) + 8 * RIM;
   float *pos = calloc((size_t)nv * 3, sizeof(float)), *nor = calloc((size_t)nv * 3, sizeof(float)), *uv = calloc((size_t)nv * 2, sizeof(float));
-  int ni = 2 * RIM * 3 + RIM * 6;
+  int ni = 2 * RIM * 3 + RIM * 18;
   uint32_t *idx = calloc((size_t)ni, sizeof(uint32_t));
   int v = 0, ii = 0;
   for (int side = 0; side < 2; side++) { /* fans: centre then rim */
     float y = side ? -t * 0.5f : t * 0.5f, ny = side ? -1.0f : 1.0f;
     int base = v;
     for (int j = -1; j < RIM; j++) {
-      float x = j < 0 ? 0 : px[j], z = j < 0 ? 0 : pz[j];
+      float x = j < 0 ? 0 : ix[j], z = j < 0 ? 0 : iz[j];
       pos[v * 3] = x, pos[v * 3 + 1] = y, pos[v * 3 + 2] = z;
       nor[v * 3 + 1] = ny;
       /* the front reads with its top toward -Z; the back mirrored so it reads right after a turn about Z */
@@ -253,15 +293,25 @@ static t3_geometry *shape(float w, float h, float t, float r) {
     float ex = pz[j2] - pz[j], ez = -(px[j2] - px[j]);
     float l = sqrtf(ex * ex + ez * ez);
     float nx = -ex / l, nz = -ez / l;
-    float q[4][3] = { { px[j], t * 0.5f, pz[j] }, { px[j2], t * 0.5f, pz[j2] }, { px[j2], -t * 0.5f, pz[j2] }, { px[j], -t * 0.5f, pz[j] } };
-    int base = v;
-    for (int c = 0; c < 4; c++) {
-      memcpy(&pos[v * 3], q[c], sizeof q[c]);
-      nor[v * 3] = nx, nor[v * 3 + 2] = nz;
-      v++;
+    float yt = t * 0.5f;
+    for (int row = 0; row < 4; row++) {
+      bool inner = row == 0 || row == 3;
+      for (int e = 0; e < 2; e++) {
+        int a = e ? j2 : j;
+        pos[3*v] = inner ? ix[a] : px[a];
+        pos[3*v+1] = (row < 2 ? 1 : -1) * (inner ? yt : yt - bevel);
+        pos[3*v+2] = inner ? iz[a] : pz[a];
+        nor[3*v] = inner ? 0 : nx;
+        nor[3*v+1] = inner ? (row == 0 ? 1 : -1) : 0;
+        nor[3*v+2] = inner ? 0 : nz;
+        v++;
+      }
+      if (row) {
+        uint32_t b = (uint32_t)v - 4;
+        idx[ii++] = b, idx[ii++] = b + 3, idx[ii++] = b + 1;
+        idx[ii++] = b, idx[ii++] = b + 2, idx[ii++] = b + 3;
+      }
     }
-    uint32_t b = (uint32_t)base;
-    idx[ii++] = b, idx[ii++] = b + 2, idx[ii++] = b + 1, idx[ii++] = b, idx[ii++] = b + 3, idx[ii++] = b + 2;
   }
   t3_geometry *g = t3_geometry_new();
   t3_geometry_set_attribute(g, T3_ATTR_POSITION, t3_attribute_new(T3_FLOAT32, pos, v, 3));

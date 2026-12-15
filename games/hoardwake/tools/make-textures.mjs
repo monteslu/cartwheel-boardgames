@@ -8,6 +8,7 @@
 // board.png   the warren board: rooms, tunnels with their footprints, fangs, locks and one-way arrows, the deep line
 // art.png     2D icons the cards and the HUD draw (256 px cells, 8 to a row; src/view.c names the cells ART_*).
 //             Loaded as a 2D picture, so no .cwimport.
+import { timber } from '../../common/geo/timber.mjs';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -378,18 +379,7 @@ function atlas() {
 
 // ── the table ──────────────────────────────────────────────────────
 function table() {
-  const S = 512, img = image(S, S, [0, 0, 0, 1]);
-  for (let y = 0; y < S; y++)
-    for (let x = 0; x < S; x++) {
-      const plank = Math.floor(y / 128), u = x / S, v = y / S;
-      const g = fbm(u * 40 + plank * 5.3, v * 3, 23, 5), grain = Math.sin((u * 64 + g * 8 + plank * 2) * 1.0) * 0.5 + 0.5;
-      // a calm grain: a busy one is all weak edges round the board and its pieces
-      let c = mix(hex(0x1e140e), hex(0x4a3020), 0.42 + grain * 0.14 + (g - 0.5) * 0.32);
-      if (y % 128 < 2 || y % 128 > 125) c = shade(c, 0.78);
-      img.px.set(c.slice(0, 3), (y * S + x) * 4);
-      img.px[(y * S + x) * 4 + 3] = 1;
-    }
-  writePng('table.png', img);
+  timber(join(OUT, 'table.png'), 0x392416, 434976656);
 }
 
 // ── the board ──────────────────────────────────────────────────────

@@ -13,6 +13,7 @@ set(BOARDKIT_RULES_SOURCES
   ${BOARDKIT_DIR}/bk_cpu.c)
 set(BOARDKIT_VIEW_SOURCES
   ${BOARDKIT_DIR}/bk_view.c
+  ${BOARDKIT_DIR}/bk_finish.c
   ${BOARDKIT_DIR}/bk_card.c
   ${BOARDKIT_DIR}/bk_select.c
   ${BOARDKIT_DIR}/bk_tip.c

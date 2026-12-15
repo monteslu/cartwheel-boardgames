@@ -10,6 +10,14 @@ hemi_energy = 1.6
 [node name="Post" parent="." type="PostProcess"]
 tonemap = NEUTRAL
 exposure = 1.5
+msaa = 1
+ssao = true
+ssao_radius = 0.26
+ssao_power = 2.3
+ssao_intensity = 1
+bloom = true
+bloom_intensity = 0.035
+bloom_threshold = 0.9
 
 [node name="Sky" parent="." type="ProceduralSky"]
 sun = "../Sun"
@@ -26,6 +34,8 @@ ground_color = color(0.1, 0.2, 0.24, 1)
 rotation = vec3(-0.95, 0.45, 0)
 energy = 3.9
 shadow = true
+shadow_size = 2048
+shadow_extent = 14
 
 [node name="Camera" parent="." type="Camera3D"]
 position = vec3(0, 15, 8)

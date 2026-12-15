@@ -156,7 +156,9 @@ static void menu_update(cw_shell_screen screen, void *user) {
   }
 }
 
-static const bk_title TITLE = { .test_env = HOARDWAKE_AUTOPILOT ? NULL : "HOARDWAKE_SEATS", .credits = &CREDITS,
+static const bk_title TITLE = {
+  .surface = { 0, 0.8f, 0.28f, 0.016f },
+  .test_env = HOARDWAKE_AUTOPILOT ? NULL : "HOARDWAKE_SEATS", .credits = &CREDITS,
                                 .how_to_play = how_to_play, .menu_update = menu_update };
 
 #define DBG_ARR(name, arr, n) cw_debug_field("hoardwake." name, arr, CW_DBG_I32, n)

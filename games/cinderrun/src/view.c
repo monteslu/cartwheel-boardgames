@@ -218,6 +218,9 @@ static void load_models(void) {
     for (int t = 0; t < CR_MAX_TEAMS; t++) { /* the crew's colour through the wear map: matte, dusty, chipped */
       t3_material *m = t3_material_clone(paint);
       m->color = crew_paint(t);
+      /* Satin enamel on the intact panels, with the existing chipped wear map. */
+      m->roughness = 0.42f;
+      m->metalness = 0.14f;
       m->version++;
       MD[md].paint[t] = m;
     }
@@ -397,7 +400,7 @@ static void build_road(void) {
     snprintf(nm, sizeof nm, "Section%d", s);
     V.slab[s] = holder(V.road, nm);
     t3_retain(edge);
-    cw_node base = piece(V.slab[s], "Board", t3_box_geometry_new(w, 0.24f, d + 0.06f, 1, 1, 1), edge, true, true);
+    cw_node base = piece(V.slab[s], "Board", bk_bevel_box(w, 0.24f, d + 0.06f), edge, true, true);
     cw_node3d_set_position(base, (t3_vec3){ 0, -0.125f, 0 });
     V.slab_top[s] = holder(V.slab[s], "Top");
     V.slab_kind[s] = -99;
@@ -524,10 +527,10 @@ static void build_marks(void) {
   cw_node_set(V.ddie, "visible", cw_val_bool(false));
   {
     t3_material *tray = std_mat(0.08f, 0.065f, 0.055f, 0.8f, 0.1f);
-    cw_node n = piece(V.world, "Tray", t3_box_geometry_new(3.4f, 0.08f, 1.1f, 1, 1, 1), tray, false, true);
+    cw_node n = piece(V.world, "Tray", bk_bevel_box(3.4f, 0.08f, 1.1f), tray, false, true);
     cw_node3d_set_position(n, (t3_vec3){ tray_slot(1).x, -0.04f, TRAY.z });
     t3_material *tok = std_mat(0.55f, 0.5f, 0.42f, 0.55f, 0.4f);
-    V.hold_token = piece(V.world, "HoldToken", t3_cylinder_geometry_new(0.42f, 0.45f, 0.1f, 32, 1, false), tok, true, true);
+    V.hold_token = piece(V.world, "HoldToken", bk_counter_disc(0.45f, 0.1f), tok, true, true);
     cw_node3d_set_position(V.hold_token, TOKEN_AT);
   }
   for (int t = 0; t < CR_TARGETS; t++) {

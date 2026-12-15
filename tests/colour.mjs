@@ -149,6 +149,7 @@ async function one(game) {
       if (!reqs.length) row.control = 'none: the lighting is as it was before the pass';
       else {
         const pre = await scenePrefix(h);
+        await h.command('env BK_NO_FINISH=1'); // restore the old lighting without the tabletop pass
         for (const r of reqs) await h.command(r.replace(/^set /, `set ${pre}`));
         await h.step(2);
         const opng = join(OUT, `${GPU}-${game}-old.png`);

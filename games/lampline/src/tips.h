@@ -10,6 +10,7 @@
 typedef struct ll_tipgeo {
   cw_rect top;                                   /* the map and the turn */
   cw_rect choice;                                /* the turn's words at the top: the person's key information */
+  cw_rect city[LL_MAX_CITY];                    /* city dots and their labels */
   cw_rect seat[LL_MAX_P], pieces[LL_MAX_P];      /* each company's panel, its trains and stations line */
   cw_rect hand[LL_MAX_P][LL_NCOL];               /* the open hand: one small card per colour */
   cw_rect ticket[LL_MAX_P][LL_TIP_TICKETS];      /* the open tickets' lines (and "+n more") */

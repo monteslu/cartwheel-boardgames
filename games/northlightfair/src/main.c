@@ -159,7 +159,21 @@ static void build_table(void) {
     snprintf(nm, sizeof nm, "LanternTop%d", i);
     mesh(V.world, nm, "CYLINDER", v3(x, 1.08f, z), v3(0.3f, 0.14f, 0.3f), 0x26211dff, 0.5f, 0.6f);
     snprintf(nm, sizeof nm, "LanternRing%d", i);
-    mesh(V.world, nm, "CYLINDER", v3(x, 1.22f, z), v3(0.08f, 0.2f, 0.08f), 0x26211dff, 0.5f, 0.6f);
+    cw_node handle = cw_node_new("MeshInstance3D", nm);
+    cw_node_add_child(V.world, handle);
+    t3_geometry *loop = t3_torus_geometry_new(0.108f, 0.019f, 10, 36, 6.2831853f);
+    t3_material *bronze = t3_mesh_standard_material_new(0xa6753d);
+    bronze->metalness = 0.52f;
+    bronze->roughness = 0.32f;
+    t3_mesh *hoop = t3_mesh_new(loop, bronze);
+    hoop->base.cast_shadow = hoop->base.receive_shadow = true;
+    if (!cw_mesh3d_set_procedural(handle, hoop)) CW_FATAL("northlightfair: cannot attach lantern handle");
+    t3_release(hoop), t3_release(bronze), t3_release(loop);
+    cw_node3d_set_position(handle, v3(x, 1.237f, z));
+    for (int k = 0; k < 2; k++) {
+      snprintf(nm, sizeof nm, "LanternRim%d%d", i, k);
+      mesh(V.world, nm, "CYLINDER", v3(x, 0.17f + 0.66f*k, z), v3(0.52f, 0.036f, 0.52f), 0xbd8b44ff, 0.32f, 0.5f);
+    }
     snprintf(nm, sizeof nm, "LanternLight%d", i);
     cw_node lt = cw_node_new("OmniLight3D", nm);
     cw_node_add_child(V.world, lt);
@@ -1084,7 +1098,9 @@ static void menu_update(cw_shell_screen screen, void *user) {
 #endif
 }
 
-static const bk_title TITLE = { .test_env = "NF_SEATS", .credits = &CREDITS, .how_to_play = how_to_play, .menu_update = menu_update };
+static const bk_title TITLE = {
+  .surface = { -0.02f, 1, 1.2f, 0.03f },
+  .test_env = "NF_SEATS", .credits = &CREDITS, .how_to_play = how_to_play, .menu_update = menu_update };
 
 static void debug_register(void) {
   cw_debug_f32("bk.seat_cover", &seat_cover);

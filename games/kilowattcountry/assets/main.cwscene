@@ -5,24 +5,33 @@
 [node name="Env" parent="." type="WorldEnvironment"]
 background = color(0.7, 0.574, 0.448, 1)
 ambient_color = color(0.72, 0.8, 1, 1)
-ambient_energy = 1.1
+ambient_energy = 1.167
 sky_color = color(0.62, 0.7, 0.9, 1)
 ground_color = color(0.18, 0.12, 0.08, 1)
-hemi_energy = 1.4
+hemi_energy = 1.462
 
 [node name="Post" parent="." type="PostProcess"]
 tonemap = NEUTRAL
 bloom = true
 bloom_intensity = 0.05
 exposure = 2
+msaa = 4
+ssao = true
+ssao_radius = 0.37
+ssao_power = 2.3
+ssao_intensity = 1
+bloom_threshold = 0.9
 
 [node name="Moon" parent="." type="DirectionalLight3D"]
-rotation = vec3(-1.05, 0.5, 0)
+position = vec3(-23.732, 37.681, -21.615)
+rotation = vec3(1.05, -2.641593, 0)
 color = color(0.84, 0.88, 1, 1)
-energy = 5.4
+energy = 5.248
 shadow = true
 shadow_extent = 30
 shadow_far = 140
+shadow_size = 2048
+shadow_bias = -0.000025
 
 [node name="Lamp" parent="." type="DirectionalLight3D"]
 rotation = vec3(-0.7, -2.4, 0)

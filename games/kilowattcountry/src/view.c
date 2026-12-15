@@ -365,7 +365,7 @@ static cw_node make_house(cw_node parent, const char *name, t3_material *body, t
   static t3_geometry *walls, *roof, *win;
   static t3_material *roof_m;
   if (!walls) {
-    walls = t3_box_geometry_new(0.24f, 0.18f, 0.21f, 1, 1, 1);
+    walls = bk_bevel_box(0.24f, 0.18f, 0.21f);
     roof = t3_cone_geometry_new(0.21f, 0.14f, 4, 1, false);
     win = t3_box_geometry_new(0.15f, 0.07f, 0.01f, 1, 1, 1);
     roof_m = matte(0x2a2422, 0.8f);
@@ -475,7 +475,7 @@ void view_init(cw_tree *t) {
   /* the map board: a slab with a brass-coloured rim, the night map on top */
   float cx = LY_MAP_X0 + LY_MAP_W * 0.5f, cz = LY_MAP_Z0 + LY_MAP_D * 0.5f;
   t3_material *rim = matte(0x1a1612, 0.7f);
-  t3_geometry *bg = t3_box_geometry_new(LY_MAP_W + 0.3f, LY_BOARD_Y - 0.01f, LY_MAP_D + 0.3f, 1, 1, 1);
+  t3_geometry *bg = bk_bevel_box(LY_MAP_W + 0.3f, LY_BOARD_Y - 0.01f, LY_MAP_D + 0.3f);
   cw_node slab = mesh_node(V.root, "BoardSlab", bg, rim, true, true);
   cw_node3d_set_position(slab, v3(cx, (LY_BOARD_Y - 0.01f) * 0.5f, cz));
   t3_release(bg);
@@ -581,12 +581,12 @@ void view_init(cw_tree *t) {
   V.deck_top = bk_card_new(V.root, "DeckTop", &(bk_card_desc){ .width = LY_CARD_W, .height = LY_CARD_D, .thickness = 0.02f, .corner = 0.07f,
                                                                 .front = BK_FACE_BACK, .back = BK_FACE_BACK, .face_px = 320 });
   t3_material *deck_m = matte(0x18223a, 0.8f);
-  t3_geometry *dg = t3_box_geometry_new(LY_CARD_W - 0.04f, 1.0f, LY_CARD_D - 0.04f, 1, 1, 1);
+  t3_geometry *dg = bk_bevel_box(LY_CARD_W - 0.04f, 1.0f, LY_CARD_D - 0.04f);
   V.deck_slab = mesh_node(V.root, "DeckSlab", dg, deck_m, true, true);
   t3_release(dg);
   t3_release(deck_m);
   /* fuel: wood cubes, oil barrels, garbage bins, uranium rods */
-  V.fuel_geo[KC_WOOD] = t3_box_geometry_new(0.16f, 0.16f, 0.16f, 1, 1, 1);
+  V.fuel_geo[KC_WOOD] = bk_bevel_box(0.16f, 0.16f, 0.16f);
   V.fuel_geo[KC_OIL] = t3_cylinder_geometry_new(0.08f, 0.08f, 0.2f, 14, 1, false);
   V.fuel_geo[KC_GARBAGE] = t3_cylinder_geometry_new(0.1f, 0.08f, 0.17f, 4, 1, false);
   V.fuel_geo[KC_URANIUM] = t3_cylinder_geometry_new(0.055f, 0.055f, 0.24f, 12, 1, false);
@@ -604,13 +604,13 @@ void view_init(cw_tree *t) {
   /* the fuel market's tracks: a dark wooden strip per fuel with a cell per price */
   t3_material *strip_m = matte(0x2a1e16, 0.75f), *cell_m = matte(0x3a2c22, 0.85f);
   for (int f = 0; f < KC_NFUEL; f++) {
-    t3_geometry *sg = t3_box_geometry_new(LY_FUEL_W + 0.2f, 0.04f, 1.0f, 1, 1, 1);
+    t3_geometry *sg = bk_bevel_box(LY_FUEL_W + 0.2f, 0.04f, 1.0f);
     cw_node sn = mesh_node(V.root, "FuelTrack", sg, strip_m, true, true);
     cw_node3d_set_position(sn, v3(LY_FUEL_X0 + LY_FUEL_W * 0.5f, 0.02f, ly_fuel_row_z(f)));
     t3_release(sg);
     int cells = f == KC_URANIUM ? 12 : 8;
     float cw_ = LY_FUEL_W / (float)cells;
-    t3_geometry *cg = t3_box_geometry_new(cw_ - 0.06f, 0.01f, 0.86f, 1, 1, 1);
+    t3_geometry *cg = bk_bevel_box(cw_ - 0.06f, 0.01f, 0.86f);
     for (int k = 0; k < cells; k++) {
       t3_vec3 at = ly_fuel_cell(f, k);
       cw_node cn = mesh_node(V.root, "Cell", cg, cell_m, false, true);
@@ -670,7 +670,7 @@ void view_start(const kg_game *g) {
     V.tray[i] = group(V.root, "Tray");
     t3_vec3 at = ly_tray(i, n);
     float ts = ly_tray_s(i, n); /* fewer seats, a bigger tray and everything on it */
-    t3_geometry *tray_g = t3_box_geometry_new(LY_TRAY_W * ts, 0.04f, LY_TRAY_D * ts, 1, 1, 1);
+    t3_geometry *tray_g = bk_bevel_box(LY_TRAY_W * ts, 0.04f, LY_TRAY_D * ts);
     t3_geometry *band_g = t3_box_geometry_new((LY_TRAY_W - 0.2f) * ts, 0.05f, 0.12f * ts, 1, 1, 1);
     cw_node tn = mesh_node(V.tray[i], "Felt", tray_g, felt, true, true);
     cw_node3d_set_position(tn, v3(at.x, 0.02f, at.z));

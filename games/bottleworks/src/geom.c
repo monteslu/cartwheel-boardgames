@@ -1,5 +1,6 @@
 /* Bottleworks geometry (geom.h). */
 #include "geom.h"
+#include "boardkit/bk_milling.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -104,6 +105,16 @@ static void quad_out(bw_gb *b, t3_vec3 a, t3_vec3 c1, t3_vec3 c2, t3_vec3 d, t3_
 }
 
 void bw_gb_box(bw_gb *b, t3_vec3 c, t3_vec3 h, float yaw, uint32_t rgb) {
+  /* Keep fine wire, printed lines and flat layers inexpensive. */
+  if (fminf(h.x, fminf(h.y, h.z)) >= 0.022f) {
+    grow(b, BK_BODY_VERTS, BK_BODY_INDICES);
+    int offset = 3 * b->nv;
+    bk_mill_box(b->pos + offset, b->nor + offset, b->col + offset, b->idx + b->ni,
+                (uint32_t)b->nv, c, h, yaw, bw_lin(rgb));
+    b->nv += BK_BODY_VERTS;
+    b->ni += BK_BODY_INDICES;
+    return;
+  }
   float cs = cosf(yaw), sn = sinf(yaw);
   t3_vec3 p[8];
   for (int i = 0; i < 8; i++) {

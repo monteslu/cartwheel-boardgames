@@ -13,6 +13,7 @@
 #include <math.h>
 
 #include "boardkit/bk_card.h"
+#include "boardkit/bk_milling.h"
 #include "boardkit/bk_view.h"
 #include "check.h"
 
@@ -21,7 +22,68 @@ static float quat_angle(t3_quat a, t3_quat b) {
   return 2 * acosf(d > 1 ? 1 : d);
 }
 
+static bool rounded(t3_geometry *g) {
+  float *p = g->attributes[T3_ATTR_POSITION]->array;
+  float *n = g->attributes[T3_ATTR_NORMAL]->array;
+  int edges = 0;
+  for (int i = 0; i < g->attributes[T3_ATTR_POSITION]->count; i++, p += 3, n += 3) {
+    if (fabsf(p[0]) > 1 || fabsf(p[1]) > 0.25f || fabsf(p[2]) > 2) return false;
+    if (fabsf(n[0]*n[0] + n[1]*n[1] + n[2]*n[2] - 1) > 1e-5f) return false;
+    if (fabsf(n[0]) > 0 && fabsf(n[1]) > 0) edges++;
+  }
+  return edges > 0;
+}
+
+/* A unit-radius counter has a recessed field inside the raised rim. */
+static bool milled(t3_geometry *g) {
+  const float *p = g->attributes[T3_ATTR_POSITION]->array;
+  float centre = -1, rim = -1;
+  for (int i = 0; i < g->attributes[T3_ATTR_POSITION]->count; i++, p += 3) {
+    float r = hypotf(p[0], p[2]);
+    if (r < 0.01f) centre = fmaxf(centre, p[1]);
+    if (r > 0.8f) rim = fmaxf(rim, p[1]);
+  }
+  return centre > 0 && rim > centre + 0.01f;
+}
+
+static bool outward(const float *pos, const uint32_t *idx) {
+  for (int i = 0; i < BK_BODY_INDICES; i += 3) {
+    for (int j = i; j < i + 3; j++) if (idx[j] >= BK_BODY_VERTS) return false;
+    const float *a = pos + 3*idx[i], *b = pos + 3*idx[i+1], *c = pos + 3*idx[i+2];
+    /* Signed volume relative to the centre catches collapsed faces too. */
+    float volume = a[0]*(b[1]*c[2]-b[2]*c[1]) + a[1]*(b[2]*c[0]-b[0]*c[2]) + a[2]*(b[0]*c[1]-b[1]*c[0]);
+    if (!(volume > 0)) return false;
+  }
+  return true;
+}
+
 int main(void) {
+  float pos[3*BK_BODY_VERTS], nor[3*BK_BODY_VERTS], col[3*BK_BODY_VERTS];
+  uint32_t idx[BK_BODY_INDICES];
+  bk_mill_box(pos, nor, col, idx, 0, (t3_vec3){0}, (t3_vec3){1, 0.25f, 2}, 0.7f, (t3_color){1,1,1});
+  CHECK(outward(pos, idx), "all triangles face out on the milled box");
+  for (int i = 0; i < BK_BODY_VERTS; i++) {
+    float *p = pos + 3*i, *n = nor + 3*i;
+    CHECK(fabsf(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]-1) < 1e-5f, "unit milling normal");
+    CHECK(fabsf(p[0]*cosf(0.7f)-p[2]*sinf(0.7f)) <= 1.00001f && fabsf(p[1]) <= 0.25f &&
+          fabsf(p[2]*cosf(0.7f)+p[0]*sinf(0.7f)) <= 2.00001f, "bevel inside stock");
+  }
+  uint32_t swap = idx[1];
+  idx[1] = idx[0];
+  idx[0] = swap;
+  CONTROL(!outward(pos, idx), "a reversed triangle faces inward");
+  t3_geometry *disc = bk_counter_disc(1, 0.25f);
+  t3_geometry *cylinder = t3_cylinder_geometry_new(1, 1, 0.25f, 36, 1, false);
+  CHECK(milled(disc), "the counter has a raised rim");
+  CONTROL(!milled(cylinder), "a cylinder has a flat face");
+  t3_release(disc);
+  t3_release(cylinder);
+  t3_geometry *solid = bk_bevel_box(2, 0.5f, 4);
+  t3_geometry *flat = t3_box_geometry_new(2, 0.5f, 4, 1, 1, 1);
+  CHECK(rounded(solid), "rounded lip with unit normals within the original slab");
+  CONTROL(!rounded(flat), "square edges have no blended normals");
+  t3_release(solid);
+  t3_release(flat);
   bk_counter c;
   bk_counter_init(&c, 10);
   bk_counter_set(&c, 25);

@@ -13,6 +13,7 @@
 //             2048 x 1154 pixels; src/layout.h uses the same numbers)
 // table.png   the oak of the table
 // icons.png   the HUD's 2D art: the five ability emblems, a trader, an office (256 px cells; src/view.c names the cells)
+import { timber } from '../../common/geo/timber.mjs';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -404,17 +405,7 @@ function board() {
 
 // ── the table: oak ─────────────────────────────────────────────────
 function table() {
-  const S = 512, img = image(S, S, [0, 0, 0, 1]);
-  for (let y = 0; y < S; y++)
-    for (let x = 0; x < S; x++) {
-      const plank = Math.floor(y / 128), u = x / S, v = y / S;
-      const g = fbm(u * 40, v * 3 + plank * 7.1, 5, 5), ring2 = Math.sin((u * 50 + g * 9 + plank * 3) * 1.0) * 0.5 + 0.5;
-      let c = mix(hex(0x3a2516), hex(0x5c3c22), 0.35 + ring2 * 0.3 + (g - 0.5) * 0.6);
-      if (y % 128 < 2 || y % 128 > 125) c = shade(c, 0.5);
-      img.px.set(c.slice(0, 3), (y * S + x) * 4);
-      img.px[(y * S + x) * 4 + 3] = 1;
-    }
-  writePng(join(OUT, 'table.png'), img, true);
+  timber(join(OUT, 'table.png'), 0x4b321e, 1950657571);
 }
 
 // ── HUD icons: 0..4 abilities, 5 a trader, 6 an office, 7 a point (a laurel coin) ─────

@@ -195,7 +195,7 @@ cw_vec2 bk_prompt_plain(cw_font f, const char *text, int player, cw_vec2 pos, fl
         while (a < it[i].len && it[i].s[a] == ' ') a++;
         while (b < it[i].len - a && it[i].s[it[i].len - 1 - b] == ' ') b++;
         int cl = it[i].len - a - b;
-        if (cl >= (int)sizeof word) CW_FATAL("bk_prompt_plain: a run of %d characters", cl);
+        if (cl < 0 || cl >= (int)sizeof word) CW_FATAL("bk_prompt_plain: a run of %d characters", cl);
         memcpy(word, it[i].s + a, (size_t)cl);
         word[cl] = 0;
         it[i].lead = pp_spaces(f, &st, a);
@@ -491,4 +491,70 @@ float bk_seat_areas_cover(const bk_seat_layout *L, int n, const bk_seat_area a[]
   float sum = 0;
   for (int i = 0; i < n; i++) sum += a[i].r.w * a[i].r.h;
   return sum / (L->space.w * L->space.h);
+}
+
+/* Start with a three-segment grid on each face. Move its inner two
+ * divisions to the tangencies of a fillet. Each seam vertex is projected
+ * onto the same quarter cylinder (sphere at corners) from either face.
+ * Keep the original six UV charts, including their orientations. */
+t3_geometry *bk_bevel_box(float w, float h, float d) {
+  if (!(w > 0 && h > 0 && d > 0)) CW_FATAL("bk_bevel_box: invalid dimensions %g %g %g", w, h, d);
+  float r = 0.105f * fminf(w, fminf(h, d));
+  const float half[] = { w * 0.5f, h * 0.5f, d * 0.5f };
+  t3_geometry *g = t3_box_geometry_new(w, h, d, 3, 3, 3);
+  float *pos = g->attributes[T3_ATTR_POSITION]->array;
+  float *nor = g->attributes[T3_ATTR_NORMAL]->array;
+  float *uv = g->attributes[T3_ATTR_UV]->array;
+  for (int i = 0; i < g->attributes[T3_ATTR_POSITION]->count; i++, pos += 3, nor += 3, uv += 2) {
+    int axis = nor[0] ? 0 : nor[1] ? 1 : 2;
+    float sum = 0;
+    for (int j = 0; j < 3; j++) {
+      nor[j] = fabsf(pos[j]) > half[j] * 0.7f ? copysignf(1, pos[j]) : 0;
+      sum += nor[j] * nor[j];
+    }
+    float k = 1 / sqrtf(sum);
+    for (int j = 0; j < 3; j++) {
+      nor[j] *= k;
+      pos[j] = copysignf(half[j] - r, pos[j]) + r * nor[j];
+    }
+    int a = axis == 0 ? 2 : 0, b = axis == 1 ? 2 : 1;
+    uv[0] = 0.5f + copysignf(0.5f * fabsf(pos[a]) / half[a], uv[0] - 0.5f);
+    uv[1] = 0.5f + copysignf(0.5f * fabsf(pos[b]) / half[b], uv[1] - 0.5f);
+  }
+  return g;
+}
+
+/* Turned counter. A flat foot for stacking, a step around the outside and
+ * two changes of slope at the struck rim catch the key and the fill. */
+t3_geometry *bk_counter_disc(float radius, float height) {
+  float r = radius, h = 0.5f * height, cut = fminf(0.08f * r, 0.32f * h);
+  const t3_vec2 profile[] = {
+    {0, -h}, {r-cut, -h}, {r, cut-h},
+    {r, -0.17f*h}, {r-0.35f*cut, 0}, {r, 0.17f*h},
+    {r, h-cut}, {r-0.42f*cut, h-0.23f*cut}, {r-cut, h},
+    {0.83f*r, h}, {0.78f*r, h-cut}, {0.73f*r, h-0.55f*cut},
+    {0.67f*r, h-0.55f*cut}, {0.62f*r, h-cut}, {0, h-cut}
+  };
+  return t3_lathe_geometry_new(profile, sizeof profile / sizeof *profile, 36, 0, 6.2831853f);
+}
+
+/* Turned pawn body. Two beads around the foot, a hollow between the
+ * shoulders and a rolled collar. The head sits in the flared socket. */
+t3_geometry *bk_turned_pawn(float radius, float height) {
+  t3_vec2 profile[] = {
+    {0,0}, {.88f,0}, {.95f,.009f}, {.991f,.024f}, {1,.046f},
+    {.99f,.064f}, {.95f,.075f}, {.913f,.08f}, {.916f,.094f},
+    {.966f,.10f}, {.98f,.113f}, {.958f,.13f}, {.895f,.142f},
+    {.83f,.16f}, {.76f,.195f}, {.69f,.248f}, {.614f,.334f},
+    {.55f,.438f}, {.50f,.55f}, {.46f,.67f}, {.45f,.754f},
+    {.47f,.79f}, {.515f,.81f}, {.635f,.828f}, {.687f,.843f},
+    {.697f,.867f}, {.68f,.89f}, {.633f,.904f}, {.486f,.924f},
+    {.432f,.946f}, {.417f,.973f}, {.43f,1}, {0,1}
+  };
+  int count = (int)(sizeof profile / sizeof *profile);
+  for (int i = 0; i < count; i++) {
+    profile[i].x *= radius;
+    profile[i].y *= height;
+  }
+  return t3_lathe_geometry_new(profile, count, 56, 0, 6.2831853f);
 }

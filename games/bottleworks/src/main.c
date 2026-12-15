@@ -97,7 +97,9 @@ static void menu_update(cw_shell_screen screen, void *user) {
 #endif
 }
 
-static const bk_title TITLE = { .test_env = "BOTTLEWORKS_SEATS", .credits = &CREDITS, .how_to_play = how_to_play, .menu_update = menu_update };
+static const bk_title TITLE = {
+  .surface = { 0, 0.8f, 0, 0.038f },
+  .test_env = "BOTTLEWORKS_SEATS", .credits = &CREDITS, .how_to_play = how_to_play, .menu_update = menu_update };
 
 static void cmd_replay(int argc, const char **argv, cw_reply *r) {
   (void)argc, (void)argv;

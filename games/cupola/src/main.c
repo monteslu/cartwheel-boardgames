@@ -140,7 +140,7 @@ static void build_scene(void) {
   V.tree = cw_scene_app_tree();
   V.world = cw_node_get(cw_tree_root(V.tree), "World");
   V.cam = cw_node_get(V.world, "Camera");
-  t3_material *stone = standard(0.86f), *grass = standard(0.95f), *wash = standard(0.78f), *glaze = standard(0.32f);
+  t3_material *stone = standard(0.86f), *grass = standard(0.95f), *wash = standard(0.78f), *glaze = standard(0.21f);
   t3_geometry *g;
   g = art_island_geometry(); mesh_node("Island", g, grass, false); t3_release(g);
   g = art_terrace_geometry(); mesh_node("Terrace", g, stone, true); t3_release(g);

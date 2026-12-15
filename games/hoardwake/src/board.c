@@ -1,5 +1,6 @@
 /* Hoardwake: the table in 3D. See board.h. */
 #include "board.h"
+#include "boardkit/bk_view.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -183,7 +184,7 @@ cw_node hb_burglar(cw_node parent, const char *name, uint32_t rgb, int variant) 
 cw_node hb_cube(cw_node parent, int owner) {
   static t3_geometry *box;
   static t3_material *mat[5];
-  if (!box) box = t3_box_geometry_new(0.2f, 0.2f, 0.2f, 1, 1, 1);
+  if (!box) box = bk_bevel_box(0.2f, 0.2f, 0.2f);
   if (!mat[owner]) {
     uint32_t rgb = 0x18161a;
     if (owner < 4) {
@@ -471,7 +472,7 @@ static void bag_and_tray(hb_board *b, cw_node parent) {
   /* the noise tray: a shallow wooden tray the cubes are thrown into */
   t3_material *wood = matte(0x5a3a22, 0.75f), *felt = matte(0x2a3a2a, 0.95f);
   b->tray_at = v3(-9.0f, 0.12f + HB_TABLE_Y, -10.0f); /* (its floor on the table) */
-  t3_geometry *floor = t3_box_geometry_new(4.2f, 0.1f, 1.9f, 1, 1, 1), *side = t3_box_geometry_new(4.4f, 0.26f, 0.12f, 1, 1, 1), *end = t3_box_geometry_new(0.12f, 0.26f, 1.9f, 1, 1, 1);
+  t3_geometry *floor = bk_bevel_box(4.2f, 0.1f, 1.9f), *side = bk_bevel_box(4.4f, 0.26f, 0.12f), *end = bk_bevel_box(0.12f, 0.26f, 1.9f);
   at(hb_mesh_node(parent, "TrayFloor", floor, felt, false, true), b->tray_at.x, 0.05f + HB_TABLE_Y, b->tray_at.z);
   at(hb_mesh_node(parent, "TraySide", side, wood, true, true), b->tray_at.x, 0.13f + HB_TABLE_Y, b->tray_at.z - 1.0f);
   at(hb_mesh_node(parent, "TraySide", side, wood, true, true), b->tray_at.x, 0.13f + HB_TABLE_Y, b->tray_at.z + 1.0f);
@@ -501,7 +502,7 @@ void hb_build(hb_board *b, cw_node parent) {
   t3_release(tg), t3_release(wood);
   /* the board: a dark slab and the warren picture on top */
   t3_material *slab = matte(0x2a221c, 0.8f);
-  t3_geometry *sg = t3_box_geometry_new(LY_BOARD_W + 0.3f, 0.32f, LY_BOARD_D + 0.3f, 1, 1, 1);
+  t3_geometry *sg = bk_bevel_box(LY_BOARD_W + 0.3f, 0.32f, LY_BOARD_D + 0.3f);
   at(hb_mesh_node(b->root, "Slab", sg, slab, true, true), 0, -0.05f, LY_BOARD_CZ);
   t3_material *paint = matte(0xffffff, 0.85f);
   t3_material_set_map(paint, texture("textures/board.png"));

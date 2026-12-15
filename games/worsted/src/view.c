@@ -243,7 +243,7 @@ void wo_view_init(cw_tree *tree, cw_node world, cw_node cam, wo_game *g) {
   /* the board: a dark slab with the map on top */
   t3_material *edge = t3_mesh_standard_material_new(0x2a1c12);
   edge->roughness = 0.8f;
-  t3_geometry *bg = t3_box_geometry_new(LY_BOARD_W + 0.3f, LY_BOARD_Y - 0.01f, LY_BOARD_D + 0.3f, 1, 1, 1);
+  t3_geometry *bg = bk_bevel_box(LY_BOARD_W + 0.3f, LY_BOARD_Y - 0.01f, LY_BOARD_D + 0.3f);
   cw_node slab = mesh_node(world, "BoardSlab", bg, edge, true, true);
   cw_node3d_set_position(slab, v3(0, (LY_BOARD_Y - 0.01f) * 0.5f, 0));
   t3_release(bg);
@@ -258,7 +258,7 @@ void wo_view_init(cw_tree *tree, cw_node world, cw_node cam, wo_game *g) {
   t3_release(pg), t3_release(map);
   /* the price board */
   {
-    t3_geometry *sg = t3_box_geometry_new(4.5f, 0.08f, 3.7f, 1, 1, 1);
+    t3_geometry *sg = bk_bevel_box(4.5f, 0.08f, 3.7f);
     cw_node s2 = mesh_node(world, "PriceSlab", sg, edge, true, true);
     cw_node3d_set_position(s2, v3(LY_COL_X, 0.04f, LY_PRICE_Z));
     t3_release(sg);

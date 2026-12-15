@@ -16,6 +16,7 @@
 
 #include "boardkit/bk_rules.h"
 #include "boardkit/bk_card.h"
+#include "boardkit/bk_leather.h"
 #include "boardkit/bk_tip.h"
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
@@ -224,7 +225,13 @@ static void paint_comm(int k, cw_vec2 px) {
   cube_row(c->cost, w * 0.5f, h * 0.84f, n > 3 ? w * 0.16f : w * 0.2f, n > 3 ? 5 : 3);
 }
 
+enum { FACE_LEATHER = BK_FACE_BACK - 1 };
+
 static void paint(int face, cw_vec2 px, void *user) {
+  if (face == FACE_LEATHER) {
+    bk_leather(px, cw_rgba(0.46f, 0.33f, 0.21f, 1));
+    return;
+  }
   (void)user;
   float w = px.x, h = px.y;
   if (face == FACE_BACK_TRADE || face == FACE_BACK_COMM) {
@@ -388,7 +395,10 @@ static void build_table(void) {
     snprintf(nm, sizeof nm, "MatTrim%d", s);
     V.mat_trim[s] = box(w, nm, (t3_vec3){0, -0.006f, 0}, (t3_vec3){OR_MAT_W + 0.14f, 0.02f, 1}, bk_seat_color(s), 0.5f, 0.1f);
     snprintf(nm, sizeof nm, "Mat%d", s);
-    V.mats[s] = box(w, nm, (t3_vec3){0, 0.002f, 0}, (t3_vec3){OR_MAT_W, 0.02f, 1}, cw_rgba(0.2f, 0.115f, 0.06f, 1), 0.75f, 0);
+    V.mats[s] = bk_card_new(w, nm, &(bk_card_desc){
+      .width = OR_MAT_W, .height = 1, .thickness = 0.02f, .corner = 0.04f,
+      .front = FACE_LEATHER, .back = -1, .face_px = 144, .stock = BK_PLAIN,
+      .edge = cw_rgba(0.09f, 0.042f, 0.022f, 1) });
     for (int g = 0; g < OR_GOODS; g++) {
       snprintf(nm, sizeof nm, "Comp%d_%d", s, g);
       V.comp[s][g] = box(w, nm, (t3_vec3){0, 0.01f, 0}, (t3_vec3){0.84f, 0.04f, 1}, cw_rgba(0.09f, 0.055f, 0.03f, 1), 0.85f, 0);
@@ -1537,7 +1547,9 @@ static void menu_update(cw_shell_screen screen, void *user) {
 #endif
 }
 
-static const bk_title TITLE = {.test_env = "OCHREROW_SEATS", .credits = &CREDITS, .how_to_play = how_to_play, .menu_update = menu_update};
+static const bk_title TITLE = {
+  .surface = { -0.002f, 0.75f, -1.2f, 0.012f },
+  .test_env = "OCHREROW_SEATS", .credits = &CREDITS, .how_to_play = how_to_play, .menu_update = menu_update};
 
 static void init(void *user) {
   (void)user;

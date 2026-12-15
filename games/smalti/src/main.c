@@ -187,7 +187,9 @@ static void menu_update(cw_shell_screen screen, void *user) {
 #endif
 }
 
-static const bk_title TITLE = { .test_env = "SMALTI_SEATS", .credits = &CREDITS, .how_to_play = how_to_play, .menu_update = menu_update };
+static const bk_title TITLE = {
+  .surface = { 0, 0.5f, 0.7f, 0.033f },
+  .test_env = "SMALTI_SEATS", .credits = &CREDITS, .how_to_play = how_to_play, .menu_update = menu_update };
 
 static void init(void *user) {
   (void)user;

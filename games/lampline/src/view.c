@@ -21,6 +21,7 @@
 #include "cartwheel/shell.h"
 #include "cartwheel/ui.h"
 #include "layout.h"
+#include "boardkit/bk_milling.h"
 #include "three.h"
 
 /* the cards' colours (tools/make-textures.mjs paints the routes with the same): 0 the engine, 1..8 the colours */
@@ -49,7 +50,7 @@ static struct {
   float ribbon_a[LL_MAX_ROUTE];
   cw_node car[LL_MAX_ROUTE][MAX_CARS];
   float car_t[LL_MAX_ROUTE]; /* < 0 none; 0..1 the cars dropping in */
-  t3_geometry *box, *lamp_geo, *ring_geo, *roof_geo;
+  t3_geometry *hardware, *box, *lamp_geo, *ring_geo, *roof_geo;
   t3_material *seat_mat[LL_MAX_P], *roof_mat, *lamp_mat, *stone_mat, *tile_mat, *cream_mat;
   char last[120];
   cw_node ghost_car[LL_MAX_P][GHOSTS];
@@ -106,6 +107,7 @@ static t3_texture *texture(const char *path) {
   if (cw_res_wait(r) != CW_RES_STATE_READY) CW_FATAL("lampline: texture %s did not load", path);
   t3_texture *t = cw_res_texture(r);
   if (!t) CW_FATAL("lampline: %s is not a texture", path);
+  t->anisotropy = 8;
   return t;
 }
 static cw_node mesh_node(cw_node parent, const char *name, t3_geometry *geo, t3_material *mat, bool cast, bool receive) {
@@ -306,7 +308,54 @@ static void paint(int face, cw_vec2 px, void *user) {
 
 /* ── pieces ──────────────────────────────────────────────────────────── */
 
-/* a rail car: a body in the company's paint, a dark roof; the lead car carries the lamp */
+/* Four recessed window lights, a running board and paired wheelsets.
+ * Draw all the dark hardware in the existing window pass. The same mesh
+ * serves every carriage, scaled along X to fit the painted route slot. */
+static t3_geometry *coach_hardware(void) {
+  enum { PANES = 4, BOXES = PANES + 1, SEG = 20, RINGS = 6,
+         NV = BOXES * BK_BODY_VERTS + 4 * RINGS * SEG,
+         NI = BOXES * BK_BODY_INDICES + 4 * (2*RINGS-3) * SEG * 3 };
+  float pos[3*NV], nor[3*NV], scratch[3*BK_BODY_VERTS];
+  uint32_t idx[NI];
+  for (int i = 0; i < BOXES; i++) {
+    int start = i * BK_BODY_VERTS;
+    bool sill = i == PANES;
+    t3_vec3 centre = sill ? v3(0,.089f,0) : v3(.198f*(i-1.5f),.194f,0);
+    t3_vec3 half = sill ? v3(.487f,.012f,.179f) : v3(.077f,.034f,.164f);
+    bk_mill_box(pos + 3*start, nor + 3*start, scratch, idx + i*BK_BODY_INDICES, start,
+                centre, half, 0, (t3_color){1,1,1});
+  }
+  int n = BOXES*BK_BODY_VERTS, k = BOXES*BK_BODY_INDICES;
+  const float radii[RINGS] = {.047f,.047f,.039f,.022f,.014f,0};
+  const float depth[RINGS] = {.155f,.18f,.186f,.182f,.191f,.191f};
+  for (int i = 0; i < 4; i++) {
+    float side = i & 1 ? 1 : -1;
+    for (int j = 0; j < RINGS; j++) {
+      for (int s = 0; s < SEG; s++, n++) {
+        float a = side*6.2831853f*s/SEG, x = cosf(a), y = sinf(a);
+        pos[n*3] = (i & 2 ? .295f : -.295f) + 1.5f*x*radii[j];
+        pos[n*3+1] = .103f + y*radii[j];
+        pos[n*3+2] = side*depth[j];
+        float axial = j == 0 ? 0 : j == 1 ? .6f : 1;
+        float radial = j == 0 ? 1 : j == 1 ? .8f : 0;
+        nor[n*3] = x*radial;
+        nor[n*3+1] = y*radial;
+        nor[n*3+2] = side*axial;
+        if (j == RINGS-1) continue;
+        int next = s+1 == SEG ? n+1-SEG : n+1;
+        idx[k++] = n, idx[k++] = next, idx[k++] = n+SEG;
+        if (j < RINGS-2) { idx[k++] = next, idx[k++] = next+SEG, idx[k++] = n+SEG; }
+      }
+    }
+  }
+  t3_geometry *g = t3_geometry_new();
+  t3_geometry_set_attribute(g, T3_ATTR_POSITION, t3_attribute_new(T3_FLOAT32, pos, n, 3));
+  t3_geometry_set_attribute(g, T3_ATTR_NORMAL, t3_attribute_new(T3_FLOAT32, nor, n, 3));
+  t3_geometry_set_index(g, t3_attribute_new(T3_UINT32, idx, k, 1));
+  t3_geometry_compute_bounding_sphere(g);
+  return g;
+}
+/* A rail car carries its company colour across the roof and sides. */
 static cw_node make_car(cw_node parent, t3_material *body, bool lamp, float len) {
   cw_node g = group(parent, "Car");
   cw_node base = mesh_node(g, "Base", V.box, V.cream_mat, true, true);
@@ -318,9 +367,8 @@ static cw_node make_car(cw_node parent, t3_material *body, bool lamp, float len)
   cw_node r = mesh_node(g, "Roof", V.box, body, true, true); /* the roof in the company's paint: the colour reads from above */
   cw_node3d_set_scale(r, v3(len * 0.86f, 0.05f, 0.26f));
   cw_node3d_set_position(r, v3(0, 0.275f, 0));
-  cw_node band = mesh_node(g, "Windows", V.box, V.roof_mat, false, true);
-  cw_node3d_set_scale(band, v3(len * 0.7f, 0.05f, 0.325f));
-  cw_node3d_set_position(band, v3(0, 0.19f, 0));
+  cw_node band = mesh_node(g, "Windows", V.hardware, V.roof_mat, false, true);
+  cw_node3d_set_scale(band, v3(len, 1, 1));
   if (lamp) {
     cw_node l = mesh_node(g, "Lamp", V.lamp_geo, V.lamp_mat, false, false);
     cw_node3d_set_position(l, v3(len * 0.47f + 0.02f, 0.17f, 0));
@@ -376,11 +424,12 @@ void view_init(cw_tree *t) {
   if (!cw_node_valid(V.camera)) CW_FATAL("lampline: main.cwscene has no Camera");
   V.root = group(V.world, "Table");
   bk_cards_init(t, paint, NULL);
-  V.box = t3_box_geometry_new(1, 1, 1, 1, 1, 1);
+  V.hardware = coach_hardware();
+  V.box = bk_bevel_box(1, 1, 1);
   V.lamp_geo = t3_sphere_geometry_new(0.045f, 12, 8);
   V.ring_geo = t3_ring_geometry_new(0.36f, 0.48f, 40, 1);
   V.roof_geo = t3_cylinder_geometry_new(0.5f, 0.5f, 1.0f, 3, 1, false);
-  V.roof_mat = matte(0x2e2a28, 0.8f);
+  V.roof_mat = matte(0x252836, 0.32f);
   V.lamp_mat = glow(0xffd889, 0.5f, 3.0f);
   V.stone_mat = matte(0xcfc6b0, 0.9f);
   V.tile_mat = matte(0x9a4a2a, 0.8f); /* clay roof tiles */
@@ -401,7 +450,7 @@ void view_init(cw_tree *t) {
   t3_release(tg), t3_release(wood);
   /* the board: a slab with a painted face */
   t3_material *edge = matte(0x6b4a2e, 0.75f);
-  t3_geometry *bg = t3_box_geometry_new(LY_BOARD_W + 0.4f, LY_BOARD_Y - 0.01f, LY_BOARD_D + 0.4f, 1, 1, 1);
+  t3_geometry *bg = bk_bevel_box(LY_BOARD_W + 0.4f, LY_BOARD_Y - 0.01f, LY_BOARD_D + 0.4f);
   cw_node slab = mesh_node(V.root, "BoardSlab", bg, edge, true, true);
   cw_node3d_set_position(slab, v3(0, (LY_BOARD_Y - 0.01f) * 0.5f, 0));
   t3_release(bg);
@@ -415,7 +464,7 @@ void view_init(cw_tree *t) {
   t3_release(pg);
   /* the wing: a felt tray under the market, the deck, the tickets and the station stand */
   t3_material *felt = matte(0x2f4a3a, 0.95f);
-  t3_geometry *tray = t3_box_geometry_new(3.0f, 0.04f, 14.4f, 1, 1, 1);
+  t3_geometry *tray = bk_bevel_box(3.0f, 0.04f, 14.4f);
   cw_node tr = mesh_node(V.root, "Tray", tray, felt, false, true);
   cw_node3d_set_position(tr, v3(LY_WING_X, 0.02f, 0.05f));
   t3_release(tray), t3_release(felt), t3_release(edge);
@@ -941,22 +990,98 @@ static void hud_seats(const tg_game *g, float u0) {
   }
 }
 
-/* city names under each city: dark ink with a pale halo on the light map */
-/* the city labels as drawn this frame (the banner keeps off them) and how many the last banner drawn covered */
+/* Keep the type in screen pixels. Reserve the same space whether or not the
+ * ticket is selected, so cycling through destinations never moves a name. */
 static cw_rect LABELS[LL_MAX_CITY];
 static int NLABELS;
 static int32_t BANNER_HITS, BANNER_SHOWN;
-static void hud_labels(const tg_game *g, float u) {
-  int t = tg_cursor(g), hot = -1;
-  if (t >= 0 && t < g->ntargets && !tg_busy(g)) {
-    if (g->target[t].kind == TG_CITY) hot = g->target[t].value;
+
+static bool near_label(cw_rect r, cw_vec2 p, float pad) {
+  return p.x > r.x-pad && p.x < r.x+r.w+pad && p.y > r.y-pad && p.y < r.y+r.h+pad;
+}
+
+static void place_names(float u, float fs) {
+  static const ll_map *last;
+  static cw_vec2 canvas;
+  cw_vec2 sz = cw_r2d_canvas_size();
+  NLABELS = LL_MAP->ncity;
+  if (last == LL_MAP && sz.x == canvas.x && sz.y == canvas.y) return;
+  last = LL_MAP;
+  canvas = sz;
+  cw_vec2 city[LL_MAX_CITY], slots[LL_MAX_ROUTE * MAX_CARS];
+  int count = 0;
+  for (int i = 0; i < NLABELS; i++) city[i] = view_to_screen(ly_city(i));
+  for (int i = 0; i < LL_MAP->nroute; i++)
+    for (int k = 0; k < LL_MAP->route[i].len && k < MAX_CARS; k++)
+      slots[count++] = view_to_screen(ly_slot(i, k, NULL, NULL));
+
+  /* Try below and above first. Keep names off other names, station dots
+   * and the ticket tray, then prefer the fewest covered train spaces. */
+  static const float offsets[][2] = {
+    {0,1}, {0,-1}, {-1,0}, {1,0}, {-0.65f,1}, {0.65f,1}, {-0.65f,-1}, {0.65f,-1},
+    {-1,1}, {1,1}, {-1,-1}, {1,-1}
+  };
+  for (int i = 0; i < NLABELS; i++) {
+    float w = ceilf(text_w(LL_MAP->city[i].name, fs) + 5*u), h = ceilf(fs * 1.22f);
+    int best = 1000000;
+    for (int k = 0; k < (int)(sizeof offsets / sizeof *offsets); k++) {
+      float x = city[i].x + offsets[k][0] * (w*0.5f + 8*u);
+      float y = city[i].y + offsets[k][1] * (h*0.5f + 8*u);
+      cw_rect r = { roundf(x - w*0.5f), roundf(y - h*0.5f), w, h };
+      int score = k;
+      if (r.y < 76*u || r.y+h > 542*u || r.x < 2*u || r.x+w > sz.x-298*u) score += 5000;
+      for (int j = 0; j < i; j++) {
+        cw_rect b = LABELS[j];
+        if (r.x < b.x+b.w+u && r.x+w+u > b.x && r.y < b.y+b.h+u && r.y+h+u > b.y) score += 20000;
+      }
+      for (int j = 0; j < NLABELS; j++)
+        if (j != i && near_label(r, city[j], 9*u)) score += 10000;
+      for (int j = 0; j < count; j++) {
+        if (near_label(r, slots[j], 2*u)) score += 10;
+        else if (near_label(r, slots[j], 6*u)) score += 3;
+      }
+      if (score < best) best = score, LABELS[i] = r;
+    }
   }
-  for (int i = 0; i < LL_MAP->ncity; i++) {
-    cw_vec2 p = view_to_screen(v3(LL_MAP->city[i].x, LY_BOARD_Y, LL_MAP->city[i].z + 0.26f));
-    bool big = i == hot;
-    float fs = (big ? 18 : 15) * u, lw = text_w(LL_MAP->city[i].name, fs);
-    text(LL_MAP->city[i].name, p.x, p.y, fs, big ? hexc(0x7a2a10, 1) : INK, CW_ALIGN_CENTER);
-    if (NLABELS < LL_MAX_CITY) LABELS[NLABELS++] = (cw_rect){ p.x - lw * 0.5f, p.y, lw, fs * 1.2f };
+}
+
+static void hud_labels(const tg_game *g, float u) {
+  int t = tg_cursor(g), hot = -1, other = -1;
+  if (t >= 0 && t < g->ntargets && !tg_busy(g)) {
+    const tg_target *target = &g->target[t];
+    if (target->kind == TG_CITY) hot = target->value;
+    if (target->kind == TG_KEEP || target->kind == TG_RETURN) {
+      const ll_ticket *ticket = &LL_MAP->ticket[target->value];
+      hot = ticket->a;
+      other = ticket->b;
+    }
+  }
+  float fs = roundf(16*u);
+  place_names(u, fs);
+  float ratio = cw_pixel_ratio();
+  for (int i = 0; i < NLABELS; i++) {
+    bool active = i == hot || i == other;
+    cw_rect r = LABELS[i];
+    cw_vec2 p = view_to_screen(ly_city(i));
+    cw_color navy = hexc(0x11284a, 1), gold = hexc(0xffcf43, 1);
+    float x0 = fminf(r.x, p.x - 8*u), y0 = fminf(r.y, p.y - 8*u);
+    LL_TIPGEO.city[i] = (cw_rect){ x0, y0, fmaxf(r.x+r.w, p.x+8*u)-x0, fmaxf(r.y+r.h, p.y+8*u)-y0 };
+    /* A short stem connects each name to its own dot in dense junctions. */
+    cw_vec2 q = cw_v2(clampf(p.x, r.x+3*u, r.x+r.w-3*u), clampf(p.y, r.y+3*u, r.y+r.h-3*u));
+    float k = 5*u / fmaxf(1, hypotf(q.x-p.x, q.y-p.y));
+    cw_r2d_line(cw_v2(p.x + k*(q.x-p.x), p.y + k*(q.y-p.y)), q, 2*u, navy);
+    if (active) {
+      cw_r2d_circle_lines(p, 9*u, 4*u, 28, navy);
+      cw_r2d_circle_lines(p, 9*u, 2*u, 28, gold);
+    }
+    /* Snap the plate to output pixels. At 1.5x scale an odd canvas
+     * coordinate falls on a pixel centre and can round either way. */
+    float left = roundf(r.x*ratio), top = roundf(r.y*ratio);
+    cw_rect plate = {left/ratio, top/ratio, (roundf((r.x+r.w)*ratio)-left)/ratio,
+                     (roundf((r.y+r.h)*ratio)-top)/ratio};
+    cw_r2d_round_rect(plate, 3*u, 5, active ? navy : hexc(0xfff8e7, 1));
+    if (active) cw_r2d_round_rect_lines(plate, 3*u, 1.5f*u, 5, gold);
+    text_plain(LL_MAP->city[i].name, r.x + r.w*0.5f, r.y, fs, active ? CW_WHITE : navy, CW_ALIGN_CENTER);
   }
   /* the wing's words */
   cw_vec2 d = view_to_screen(v3(ly_deck().x, 0.1f, ly_deck().z + LY_CARD_H * 0.5f + 0.05f));
@@ -1056,14 +1181,17 @@ static void hud_plates(const tg_game *g, const tg_target *target, int ntargets, 
     cw_vec2 p = view_to_screen(tt->at);
     if (tt->kind == TG_KEEP) {
       const ll_ticket *T = &LL_MAP->ticket[tt->value];
-      float w = 250 * u, h = 58 * u, x = snap(p.x - w * 0.5f), y = snap(p.y - h * 0.5f);
+      float w = LY_OFFER_WIDTH * u, h = 58 * u, x = snap(p.x - w * 0.5f), y = snap(p.y - h * 0.5f);
       cw_r2d_round_rect((cw_rect){ x, y, w, h }, 8 * u, 6, on ? hexc(0xfff6d8, a) : hexc(0xefe4c8, 0.97f * a));
       cw_r2d_round_rect_lines((cw_rect){ x, y, w, h }, 8 * u, on ? 3 * u : 1.5f * u, 6, on ? hexc(0xc0601a, a) : hexc(0x8a6a40, a));
       char v[8];
       snprintf(v, sizeof v, "%d", T->value);
       cw_r2d_circle(cw_v2(x + 30 * u, y + h * 0.5f), 21 * u, 28, T->is_long ? hexc(0x7a4a1a, a) : hexc(0x4a5a6a, a));
       text_plain(v, x + 30 * u, y + h * 0.5f - 14 * u, 24 * u, hexc(0xfbf7ee, a), CW_ALIGN_CENTER);
-      text_plain(LL_MAP->city[T->a].name, x + 60 * u, y + 4 * u, 19 * u, with_a(INK, a), CW_ALIGN_LEFT);
+      float fs = 19 * u, room = w - (T->is_long ? 101 : 70) * u;
+      float width = text_w(LL_MAP->city[T->a].name, fs);
+      if (width > room) fs *= room / width;
+      text_plain(LL_MAP->city[T->a].name, x + 60 * u, y + 4 * u, fs, with_a(INK, a), CW_ALIGN_LEFT);
       text_plain(LL_MAP->city[T->b].name, x + 60 * u, y + 29 * u, 19 * u, with_a(INK, a), CW_ALIGN_LEFT);
       if (T->is_long) text_plain("long", x + w - 10 * u, y + 4 * u, 15 * u, hexc(0x7a4a1a, a), CW_ALIGN_RIGHT);
       continue;

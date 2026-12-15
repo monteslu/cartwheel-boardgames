@@ -17,14 +17,21 @@ bloom = true
 bloom_intensity = 0.05
 bloom_threshold = 1.1
 exposure = 1.8
+ssao = true
+ssao_radius = 0.36
+ssao_power = 2.3
+ssao_intensity = 1
 
 [node name="Sun" parent="." type="DirectionalLight3D"]
-rotation = vec3(-1.05, 0.45, 0)
+position = vec3(-21.531, 38.663, -22.178)
+rotation = vec3(1.05, -2.691593, 0)
 color = color(1, 0.88, 0.72, 1)
 energy = 5.1
 shadow = true
 shadow_extent = 30
 shadow_far = 120
+shadow_size = 2048
+shadow_bias = -0.000025
 
 [node name="Camera" parent="." type="Camera3D"]
 position = vec3(0, 21, 15)

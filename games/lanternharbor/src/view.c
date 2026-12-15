@@ -405,7 +405,7 @@ static cw_node part(cw_node parent, const char *name, t3_geometry *geo, t3_mater
   return n;
 }
 static cw_node box_part(cw_node parent, const char *name, t3_vec3 size, uint32_t rgb, float rough, t3_vec3 at) {
-  return part(parent, name, t3_box_geometry_new(size.x, size.y, size.z, 1, 1, 1), physical(rgb, rough, 0), at, true);
+  return part(parent, name, bk_bevel_box(size.x, size.y, size.z), physical(rgb, rough, 0), at, true);
 }
 
 /* Three cargo ships (a fine pointed bow, a sheer rising to a high bow and a raised stern, a flat transom, a keel
@@ -472,7 +472,7 @@ static void make_boat(int k, bool ferry) {
     lamp_x = 2.75f, lamp_y = 1.12f;
   }
   /* the boat's lamp: a small glass box that glows, under an iron cap, as the quay's lanterns */
-  t3_geometry *lg = t3_box_geometry_new(0.15f, 0.2f, 0.15f, 1, 1, 1);
+  t3_geometry *lg = bk_bevel_box(0.15f, 0.2f, 0.15f);
   part(b, "LampCap", t3_cone_geometry_new(0.15f, 0.1f, 4, 1, false), physical(0x1c1a18, 0.45f, 0.6f), v3(lamp_x, lamp_y + 0.15f, 0), true);
   t3_material *lm = physical(0xffd9a0, 0.6f, 0);
   lm->emissive = (t3_color){ 1.0f, 0.62f, 0.25f };
@@ -831,7 +831,7 @@ void view_init(cw_tree *t) {
   stone_tex->wrap_s = T3_REPEAT;
   t3_material *stone = physical(0xffffff, 0.85f, 0);
   t3_material_set_map(stone, stone_tex);
-  t3_geometry *qg = t3_box_geometry_new(130, 1.6f, 1.1f, 1, 1, 1);
+  t3_geometry *qg = bk_bevel_box(130, 1.6f, 1.1f);
   {
     t3_attribute *uv = qg->attributes[T3_ATTR_UV];
     float *f = (float *)uv->array;
@@ -867,7 +867,7 @@ void view_init(cw_tree *t) {
 
   /* the far shore: the old town's houses across the water, their windows lit for the evening */
   {
-    t3_geometry *box = t3_box_geometry_new(1, 1, 1, 1, 1, 1);
+    t3_geometry *box = bk_bevel_box(1, 1, 1);
     t3_geometry *roof = t3_cone_geometry_new(0.75f, 1.0f, 4, 1, false);
     t3_geometry *win = t3_box_geometry_new(0.3f, 0.36f, 0.04f, 1, 1, 1);
     t3_material *wall = physical(0xcdb898, 0.9f, 0), *tile = physical(0xa4503a, 0.85f, 0), *lamp = physical(0x40261a, 0.9f, 0);
@@ -919,7 +919,7 @@ void view_init(cw_tree *t) {
     static const uint32_t SHIRT[4] = { 0xe0b070, 0xc0583a, 0x4f8a86, 0x8e6aa8 };
     V.pawn_mat[i] = physical(SHIRT[i], 0.85f, 0);
   }
-  V.coin_geo = t3_cylinder_geometry_new(0.3f, 0.3f, 1.0f, 24, 1, false);
+  V.coin_geo = bk_counter_disc(0.3f, 1.0f);
   V.coin_mat = physical(0xd6a640, 0.32f, 1.0f);
   V.ghost_mat = t3_mesh_standard_material_new(0xfff0c0);
   V.ghost_mat->transparent = true;
@@ -933,9 +933,9 @@ void view_init(cw_tree *t) {
 
   /* the quay's lanterns: a post and, on it, a harbour lamp box: a base plate, four dark iron corner bars, a pyramid cap
    * with a ring, and the glass pane inside that glows warm when the lantern is lit (set_glow) */
-  t3_geometry *glass = t3_box_geometry_new(0.27f, 0.4f, 0.27f, 1, 1, 1);
+  t3_geometry *glass = bk_bevel_box(0.27f, 0.4f, 0.27f);
   t3_geometry *bar = t3_box_geometry_new(0.045f, 0.46f, 0.045f, 1, 1, 1);
-  t3_geometry *plate = t3_box_geometry_new(0.37f, 0.05f, 0.37f, 1, 1, 1);
+  t3_geometry *plate = bk_bevel_box(0.37f, 0.05f, 0.37f);
   t3_geometry *cap = t3_cone_geometry_new(0.27f, 0.2f, 4, 1, false);
   t3_geometry *ring = t3_torus_geometry_new(0.05f, 0.012f, 6, 12, 6.2832f);
   t3_geometry *pg = t3_cylinder_geometry_new(0.05f, 0.07f, 1.5f, 8, 1, false);
@@ -983,7 +983,7 @@ void view_init(cw_tree *t) {
       set_visible(V.role_coins[r][c], false);
     }
   }
-  t3_geometry *stack_geo = t3_box_geometry_new(1.0f, 1.0f, 1.0f, 1, 1, 1);
+  t3_geometry *stack_geo = bk_bevel_box(1.0f, 1.0f, 1.0f);
   t3_material *stack_mat = physical(0x2a1d12, 0.8f, 0);
   for (int b = 0; b < HB_BUILDINGS; b++) {
     char n[24];
@@ -1113,7 +1113,7 @@ void view_start(const mg_game *g) {
     t3_texture *bt = texture(f ? "textures/board-tall.png" : "textures/board.png");
     bm[f] = physical(0xffffff, 0.8f, 0);
     t3_material_set_map(bm[f], bt);
-    bg[f] = t3_box_geometry_new(f ? LY_TALL_W : LY_BOARD_W, BOARD_TOP, f ? LY_TALL_H : LY_BOARD_H, 1, 1, 1);
+    bg[f] = bk_bevel_box(f ? LY_TALL_W : LY_BOARD_W, BOARD_TOP, f ? LY_TALL_H : LY_BOARD_H);
     /* the top face reads the texture with v toward -z (the texture's row 0 is v 0) */
     t3_attribute *uv = bg[f]->attributes[T3_ATTR_UV];
     float *uvf = (float *)uv->array;
@@ -1127,7 +1127,7 @@ void view_start(const mg_game *g) {
     V.boards[i] = mesh_node(V.root, "Board", bg[f], bm[f], true, true);
     cw_node3d_set_position(V.boards[i], v3(o.x + bw * bs * 0.5f, BOARD_TOP * 0.5f, o.z + bh * bs * 0.5f));
     cw_node3d_set_scale(V.boards[i], v3(bs, 1, bs));
-    t3_geometry *fg = t3_box_geometry_new(bw * bs + 0.36f, 0.05f, bh * bs + 0.36f, 1, 1, 1);
+    t3_geometry *fg = bk_bevel_box(bw * bs + 0.36f, 0.05f, bh * bs + 0.36f);
     t3_material *own = t3_material_clone(rim);
     cw_color sc = bk_seat_color(i);
     own->emissive = (t3_color){ sc.r, sc.g, sc.b };

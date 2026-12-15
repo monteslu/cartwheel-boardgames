@@ -19,7 +19,7 @@
 #define BOARD_T 0.045f   /* the board's thickness under the surface (it stands on the table) */
 #define TABLE_Y (-BOARD_T)
 
-const float SIDE_COL[3][3] = { { 0.80f, 0.62f, 0.40f }, { 0.055f, 0.045f, 0.04f }, { 0.50f, 0.07f, 0.05f } };
+const float SIDE_COL[3][3] = { { 0.95f, 0.83f, 0.60f }, { 0.032f, 0.041f, 0.066f }, { 0.50f, 0.07f, 0.05f } };
 
 typedef struct disc_view {
   float x, y, h;       /* drawn (board frame) */
@@ -118,7 +118,7 @@ static void build_board(void) {
   /* the playing surface: lacquered maple (a clear coat over the painted wood) */
   {
     t3_material *m = t3_mesh_physical_material_new(0xffffff);
-    m->roughness = 0.42f, m->metalness = 0;
+    m->roughness = 0.51f, m->metalness = 0;
     m->clearcoat = 1.0f, m->clearcoat_roughness = 0.12f;
     t3_material_set_map(m, tex_from(art_board(1536), 1536, false, 1));
     t3_release(m->map);
@@ -164,13 +164,27 @@ static void build_board(void) {
   }
   /* the pegs: brass posts in black rubber sleeves */
   {
+    /* Rounded rubber shoulders and two compression grooves. Dimensions
+     * match the playing surface, including the outside contact radius. */
+    const float r = CRK_R_PEG;
+    const float rubber[][2] = {
+      {0,-.008f}, {r-.0006f,-.008f}, {r-.0001f,-.0077f}, {r,-.0073f},
+      {r,-.0065f}, {r-.00022f,-.0063f}, {r,-.0061f},
+      {r,.0061f}, {r-.00022f,.0063f}, {r,.0065f},
+      {r,.0072f}, {r-.00016f,.0077f}, {r-.0006f,.008f}, {0,.008f}
+    };
+    const float brass[][2] = {
+      {0,-.003f}, {.0033f,-.003f}, {.0035f,-.0028f}, {.0035f,-.0024f},
+      {.0030f,-.0022f}, {.0030f,.0019f}, {.00285f,.0024f},
+      {.00255f,.0028f}, {.0021f,.003f}, {.0014f,.003f}, {.00115f,.0028f}, {0,.0028f}
+    };
     for (int i = 0; i < CRK_NPEG; i++) {
       float x, y;
       crk_peg(i, &x, &y);
       t3_vec3 c = bw(x, y, 0);
-      cw_node sleeve = piece(b, "PegSleeve", t3_cylinder_geometry_new(CRK_R_PEG, CRK_R_PEG, 0.016f, 24, 1, false), std_mat(0.02f, 0.02f, 0.022f, 0.75f, 0), true, true);
+      cw_node sleeve = piece(b, "PegSleeve", lathe(rubber, sizeof rubber / sizeof *rubber, 48), std_mat(0.02f, 0.02f, 0.022f, 0.75f, 0), true, true);
       cw_node3d_set_position(sleeve, (t3_vec3){ c.x, 0.008f, c.z });
-      cw_node top = piece(b, "PegTop", t3_cylinder_geometry_new(0.0030f, 0.0034f, 0.006f, 20, 1, false), std_mat(0.95f, 0.72f, 0.36f, 0.25f, 1), true, true);
+      cw_node top = piece(b, "PegTop", lathe(brass, sizeof brass / sizeof *brass, 48), std_mat(0.95f, 0.72f, 0.36f, 0.26f, 0.76f), true, true);
       cw_node3d_set_position(top, (t3_vec3){ c.x, 0.019f, c.z });
     }
   }
@@ -193,7 +207,14 @@ static t3_geometry *disc_geo(void) {
   const float p[][2] = { { 0, 0 },           { r - 0.0012f, 0 },        { r, 0.0012f },          { r, h - 0.0012f },
                          { r - 0.0012f, h }, { r * 0.70f, h },          { r * 0.66f, h - 0.0006f }, { r * 0.62f, h },
                          { 0, h } };
-  return lathe(p, 9, 40);
+  t3_geometry *g = lathe(p, 9, 40);
+  /* Project the circular inlay onto the top so its dark line follows the actual groove. */
+  float *pos = g->attributes[T3_ATTR_POSITION]->array, *uv = g->attributes[T3_ATTR_UV]->array;
+  for (int i = 0; i < g->attributes[T3_ATTR_POSITION]->count; i++) {
+    uv[2*i] = 0.5f + 0.5f * pos[3*i] / r;
+    uv[2*i+1] = 0.5f + 0.5f * pos[3*i+2] / r;
+  }
+  return g;
 }
 
 void view_init(cw_node root, cw_node camera) {

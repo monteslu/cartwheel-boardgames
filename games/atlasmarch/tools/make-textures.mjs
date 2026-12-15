@@ -10,6 +10,7 @@
 // table.png   the walnut of the table
 // icons.png   the HUD's and the cards' 2D art (256 px cells; src/view_internal.h names them): 0 foot, 1 horse,
 //             2 cannon (the three card designs), 3 wild, 4 capital, 5 a troop, 6 a card, 7 a die
+import { timber } from '../../common/geo/timber.mjs';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -224,18 +225,7 @@ export function board(path = join(OUT, 'board.png')) {
 
 // ── the table: walnut ──────────────────────────────────────────────
 function table() {
-  const S = 512, img = image(S, S, [0, 0, 0, 1]);
-  for (let y = 0; y < S; y++)
-    for (let x = 0; x < S; x++) {
-      const plank = Math.floor(y / 128), u = x / S, v = y / S;
-      const g = fbm(u * 40, v * 3 + plank * 7.1, 5, 5), ring2 = Math.sin((u * 50 + g * 9 + plank * 3) * 1.0) * 0.5 + 0.5;
-      // a calm grain: a busy one is all weak edges round the board
-      let c = mix(hex(0x2a1a10), hex(0x4a3020), 0.4 + ring2 * 0.16 + (g - 0.5) * 0.3);
-      if (y % 128 < 2 || y % 128 > 125) c = shade(c, 0.75);
-      img.px.set(c.slice(0, 3), (y * S + x) * 4);
-      img.px[(y * S + x) * 4 + 3] = 1;
-    }
-  writePng(join(OUT, 'table.png'), img, true);
+  timber(join(OUT, 'table.png'), 0x3c281b, 1736223896);
 }
 
 // ── icons: 0 foot, 1 horse, 2 cannon, 3 wild, 4 capital, 5 troop, 6 card, 7 die ─────

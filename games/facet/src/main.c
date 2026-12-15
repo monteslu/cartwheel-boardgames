@@ -9,6 +9,7 @@
 #include "boardkit/bk_rules.h"
 #include "boardkit/bk_contrast.h"
 #include "boardkit/bk_card.h"
+#include "boardkit/bk_leather.h"
 #include "boardkit/bk_shell.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/debug.h"
@@ -419,7 +420,13 @@ static void cost_rows(const uint8_t *need, cw_vec2 px, float x0, float y0, float
   }
 }
 
+enum { FACE_LEATHER = BK_FACE_BACK - 1 };
+
 static void paint(int face, cw_vec2 px, void *user) {
+  if (face == FACE_LEATHER) {
+    bk_leather(px, cw_rgba(0.37f, 0.26f, 0.18f, 1));
+    return;
+  }
   (void)user;
   cw_color ink = cw_rgba(0.16f, 0.11f, 0.07f, 1);
   if (face >= FACE_BACK_TIER) { /* a deck's back: dark leather, the guild's mark, the tier's pips */
@@ -568,7 +575,8 @@ static t3_geometry *cut_geometry(int cut, float scale) {
   return g;
 }
 
-static t3_geometry *G_CUT[GM_NTOK];
+static t3_geometry *G_CUT[GM_NTOK], *G_CHIP, *G_BEZEL;
+static t3_material *M_BRASS;
 static t3_material *M_GEM[GM_NTOK], *M_CHIP[GM_NTOK];
 
 static cw_node make_token(int i, int colour) {
@@ -579,10 +587,16 @@ static cw_node make_token(int i, int colour) {
   /* the setting: a low brass-rimmed disc of velvet the stone sits in */
   cw_node chip = cw_node_new("MeshInstance3D", "Setting");
   cw_node_add_child(n, chip);
-  t3_mesh *cm = t3_mesh_new(t3_cylinder_geometry_new(0.25f, 0.27f, 0.07f, 28, 1, false), M_CHIP[colour]);
+  t3_mesh *cm = t3_mesh_new(G_CHIP, M_CHIP[colour]);
   cm->base.cast_shadow = cm->base.receive_shadow = true;
   cw_mesh3d_set_procedural(chip, cm);
   t3_release(cm);
+  cw_node bezel = cw_node_new("MeshInstance3D", "Bezel");
+  cw_node_add_child(n, bezel);
+  t3_mesh *bm = t3_mesh_new(G_BEZEL, M_BRASS);
+  bm->base.receive_shadow = true;
+  cw_mesh3d_set_procedural(bezel, bm);
+  t3_release(bm);
   cw_node gem = cw_node_new("MeshInstance3D", "Gem");
   cw_node_add_child(n, gem);
   t3_mesh *gm = t3_mesh_new(G_CUT[colour], M_GEM[colour]);
@@ -610,7 +624,10 @@ static void build_table(void) {
     snprintf(nm, sizeof nm, "MatTrim%d", s);
     V.mat_trim[s] = box(w, nm, (t3_vec3){0, -0.004f, 0}, (t3_vec3){GM_MAT_W + 0.12f, 0.02f, GM_MAT_H + 0.12f}, bk_seat_color(s), 0.5f, 0.2f, 0);
     snprintf(nm, sizeof nm, "Mat%d", s);
-    V.mats[s] = box(w, nm, (t3_vec3){0, 0.004f, 0}, (t3_vec3){GM_MAT_W, 0.02f, GM_MAT_H}, cw_rgba(0.13f, 0.07f, 0.04f, 1), 0.55f, 0, 0);
+    V.mats[s] = bk_card_new(w, nm, &(bk_card_desc){
+      .width = GM_MAT_W, .height = GM_MAT_H, .thickness = 0.02f, .corner = 0.04f,
+      .front = FACE_LEATHER, .back = -1, .face_px = 216, .stock = BK_PLAIN,
+      .edge = cw_rgba(0.09f, 0.042f, 0.022f, 1) });
   }
   for (int i = 0; i < 2; i++) {
     V.plaque[i] = box(w, i ? "PlaqueAlt" : "PlaqueOk", (t3_vec3){0, 0.04f, 0}, (t3_vec3){2.1f, 0.08f, 0.6f},
@@ -632,6 +649,17 @@ static void build_table(void) {
   }
   /* stones' materials and cuts */
   jw_cuts_build();
+  /* Spun brass with a rolled shoulder and a hollow seat for the pavilion. */
+  const t3_vec2 bezel[] = {
+    {0.116f,0.023f}, {0.119f,0.035f}, {0.115f,0.040f}, {0.101f,0.044f},
+    {0.095f,0.051f}, {0.101f,0.065f}, {0.113f,0.077f}, {0.114f,0.082f},
+    {0.110f,0.086f}, {0.099f,0.086f}, {0.088f,0.079f}, {0.055f,0.029f}
+  };
+  G_CHIP = bk_counter_disc(0.27f, 0.07f);
+  G_BEZEL = t3_lathe_geometry_new(bezel, sizeof bezel / sizeof *bezel, 64, 0, 2*PI);
+  M_BRASS = t3_mesh_physical_material_new(0xe3a642);
+  M_BRASS->roughness = 0.24f;
+  M_BRASS->metalness = 0.68f;
   for (int c = 0; c < GM_NTOK; c++) {
     G_CUT[c] = cut_geometry(CUT_OF[c], 0.235f);
     t3_material *m = t3_mesh_physical_material_new(0xffffff);
@@ -949,6 +977,7 @@ static void sync(float dt) {
     int count = t->holder == 0 ? st->bank[t->colour] : st->s[t->holder - 1].tok[t->colour];
     bool top = t->slot == count - 1;
     bool gem_on = top || d > 0.05f;
+    set_visible(cw_node_get(t->node, "Bezel"), gem_on);
     set_visible(cw_node_get(t->node, "Gem"), gem_on && !trace);
     if (gem_on && trace && ntraced < GM_TRACE_MAX) { /* the stone traced per pixel, sitting in its setting */
       const jw_cut *cut = &jw_cuts[CUT_OF[t->colour]];
@@ -1560,7 +1589,9 @@ static void menu_update(cw_shell_screen screen, void *user) {
 #endif
 }
 
-static const bk_title TITLE = {.test_env = "FACET_SEATS", .credits = &CREDITS, .how_to_play = how_to_play, .menu_update = menu_update};
+static const bk_title TITLE = {
+  .surface = { -0.002f, 0.8f, -1.35f, 0.017f },
+  .test_env = "FACET_SEATS", .credits = &CREDITS, .how_to_play = how_to_play, .menu_update = menu_update};
 
 static void init(void *user) {
   (void)user;

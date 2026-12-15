@@ -148,7 +148,7 @@ static t3_geometry *lathe(const float *xy, int n, int seg) {
   return t3_lathe_geometry_new(pts, n, seg, 0, 6.2831853f);
 }
 static void box_at(cw_node parent, const char *name, float w, float h, float d, t3_material *m, t3_vec3 at, bool cast) {
-  t3_geometry *g = t3_box_geometry_new(w, h, d, 1, 1, 1);
+  t3_geometry *g = bk_bevel_box(w, h, d);
   cw_node n = mesh_node(parent, name, g, m, cast, true);
   cw_node3d_set_position(n, at);
   t3_release(g);
@@ -652,7 +652,7 @@ static cw_node make_building(cw_node parent, int st, int seat) {
     cw_node hub = group(g, "Blades");
     cw_node3d_set_position(hub, v3(0, 1.85f, 0.2f));
     for (int k = 0; k < 4; k++) {
-      t3_geometry *bg = t3_box_geometry_new(0.14f, 0.75f, 0.02f, 1, 1, 1);
+      t3_geometry *bg = bk_bevel_box(0.14f, 0.75f, 0.02f);
       cw_node b = mesh_node(hub, "Blade", bg, white, true, false);
       cw_node3d_set_rotation(b, v3(0, 0, (float)k * 1.5708f));
       cw_node3d_set_position(b, v3(sinf((float)k * 1.5708f) * -0.36f, cosf((float)k * 1.5708f) * 0.36f, 0));
@@ -785,7 +785,7 @@ void view_init(cw_tree *t) {
   V.grape_geo = t3_icosahedron_geometry_new(0.4f, 1);
   V.grape_mat[0] = physical(GRAPE_HEX[0] >> 8, 0.35f, 0);
   V.grape_mat[1] = physical(GRAPE_HEX[1] >> 8, 0.35f, 0);
-  V.coin_geo = t3_cylinder_geometry_new(0.3f, 0.3f, 1.0f, 24, 1, false);
+  V.coin_geo = bk_counter_disc(0.3f, 1.0f);
   V.coin_mat = physical(0xd6a640, 0.32f, 1.0f);
   V.trunk_geo = t3_cylinder_geometry_new(0.06f, 0.09f, 0.7f, 7, 1, false);
   V.arm_geo = t3_cylinder_geometry_new(0.04f, 0.04f, 0.9f, 6, 1, false);
@@ -847,7 +847,7 @@ static void make_estate(int seat) {
   grass->wrap_s = grass->wrap_t = T3_REPEAT;
   t3_material *gm = physical(0xffffff, 0.95f, 0);
   t3_material_set_map(gm, grass);
-  t3_geometry *tg = t3_box_geometry_new(LY_EST_W * s, EST_TOP, LY_EST_H * s, 1, 1, 1);
+  t3_geometry *tg = bk_bevel_box(LY_EST_W * s, EST_TOP, LY_EST_H * s);
   {
     t3_attribute *uv = tg->attributes[T3_ATTR_UV];
     float *f = (float *)uv->array;
@@ -862,7 +862,7 @@ static void make_estate(int seat) {
   cw_color sc = bk_seat_color(seat);
   rim->emissive = (t3_color){ sc.r, sc.g, sc.b };
   rim->emissive_intensity = 0;
-  t3_geometry *rg = t3_box_geometry_new(LY_EST_W * s + 0.4f, 0.1f, LY_EST_H * s + 0.4f, 1, 1, 1);
+  t3_geometry *rg = bk_bevel_box(LY_EST_W * s + 0.4f, 0.1f, LY_EST_H * s + 0.4f);
   e->glow = mesh_node(g, "Rim", rg, rim, false, false);
   cw_node3d_set_position(e->glow, v3(o.x + LY_EST_W * s * 0.5f, 0.05f, o.z + LY_EST_H * s * 0.5f));
   t3_release(rg);
@@ -870,13 +870,13 @@ static void make_estate(int seat) {
   /* fields */
   for (int f = 0; f < VW_FIELDS; f++) {
     ly_point c = ly_field(&V.lay, seat, f);
-    t3_geometry *sgeo = t3_box_geometry_new(LY_FIELD_W * s, 0.14f, LY_FIELD_H * s, 1, 1, 1);
+    t3_geometry *sgeo = bk_bevel_box(LY_FIELD_W * s, 0.14f, LY_FIELD_H * s);
     e->soil[f] = mesh_node(g, "Soil", sgeo, V.soil_mat, false, true);
     cw_node3d_set_position(e->soil[f], v3(c.x, EST_TOP + 0.05f, c.z));
     t3_release(sgeo);
     t3_material *wood = physical(0x7a5232, 0.75f, 0);
     for (int k = 0; k < 2; k++) {
-      t3_geometry *pg = t3_box_geometry_new(0.1f, 1.2f, 0.1f, 1, 1, 1);
+      t3_geometry *pg = bk_bevel_box(0.1f, 1.2f, 0.1f);
       e->post[f][k] = mesh_node(g, "Post", pg, wood, true, false);
       cw_node3d_set_position(e->post[f][k], v3(c.x + (k ? 1.9f : -1.9f) * s, EST_TOP + 0.6f, c.z - 2.3f * s));
       t3_release(pg);
@@ -906,7 +906,7 @@ static void make_estate(int seat) {
   t3_material *plot = physical(0x5a4a32, 0.95f, 0);
   for (int st = 0; st < VW_STRUCTS; st++) {
     ly_point p = ly_struct(&V.lay, seat, st);
-    t3_geometry *pg = t3_box_geometry_new(LY_STRUCT_W * s, 0.06f, 1.7f * s, 1, 1, 1);
+    t3_geometry *pg = bk_bevel_box(LY_STRUCT_W * s, 0.06f, 1.7f * s);
     e->plot[st] = mesh_node(g, "Plot", pg, plot, false, true);
     cw_node3d_set_position(e->plot[st], v3(p.x, EST_TOP + 0.03f, p.z));
     t3_release(pg);

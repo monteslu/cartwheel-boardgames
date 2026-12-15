@@ -22,6 +22,9 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const runner = join(ROOT, 'deps/cartwheel-engine/tests/gate.mjs');
 const args = process.argv.slice(2);
+// Full matches can run for 30,000 frames. Allow 20 ms per frame on
+// the test GPU, keeping the engine's two-minute minimum for short runs.
+let nativeTimeout = 120000;
 
 if (process.env.BG_GATE_NO_CART_CHECK !== '1') {
   const valued = new Set(['--hosts', '--gpu', '--gates-file']);
@@ -36,6 +39,7 @@ if (process.env.BG_GATE_NO_CART_CHECK !== '1') {
     const list = JSON.parse(readFileSync(p, 'utf8'));
     for (const g of Array.isArray(list) ? list : list.gates || []) {
       if (g.script || !g.app || (only.length && !only.includes(g.name))) continue;
+      nativeTimeout = Math.max(nativeTimeout, 20 * (g.frames || 0));
       const hosts = (g.hosts || ['native', 'romdev', 'chromium']).filter((h) => !(g.skip || []).includes(h));
       const romdevOnly = hosts.length === 1 && hosts[0] === 'romdev';
       if ((romdevOnly || hostsArg === 'romdev') && !existsSync(join(ROOT, 'build', 'cart-wgpu', 'carts', `${g.app}.wasc`)))
@@ -49,5 +53,8 @@ if (process.env.BG_GATE_NO_CART_CHECK !== '1') {
 }
 if (process.env.BG_GATE_CHECK_ONLY === '1') { console.log('ok   every romdev gate has its cart'); process.exit(0); }
 
-const p = spawn('node', [runner, ...args], { stdio: 'inherit', env: { ...process.env, CW_PROJECT_ROOT: ROOT } });
+const p = spawn('node', [runner, ...args], {
+  stdio: 'inherit',
+  env: { CW_RUN_TIMEOUT_MS: String(nativeTimeout), ...process.env, CW_PROJECT_ROOT: ROOT }
+});
 p.on('close', (code) => process.exit(code ?? 1));

@@ -35,3 +35,17 @@ physical+flat+shadow+cc+l1011+s100
 physical+flat+shadow+cc+l1011+s100+xplain
 # surveyed (tools/programs.mjs): 1 state(s) the runs drew
 basic+map+trans+nearest
+# Shared chip geometry and spun settings, single and instanced draws
+physical+instbig+shadow+l1011+s100
+physical+instbig+shadow+sheen+l1011+s100
+physical+shadow+l1011+s100
+# closure (tools/programs.mjs): 9 state(s), the surveyed materials in the environments surveyed for their class
+physical+instbig+l1011
+physical+instbig+l1011+xplain
+physical+instbig+shadow+l1011+s100+xplain
+physical+instbig+shadow+sheen+l1011+s100+xplain
+physical+instbig+sheen+l1011
+physical+instbig+sheen+l1011+xplain
+physical+l1011
+physical+l1011+xplain
+physical+shadow+l1011+s100+xplain

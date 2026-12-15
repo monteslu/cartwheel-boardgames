@@ -13,9 +13,18 @@ hemi_energy = 1.3
 [node name="Post" parent="." type="PostProcess"]
 tonemap = NEUTRAL
 exposure = 1.2
+msaa = 4
+ssao = true
+ssao_radius = 1.53
+ssao_power = 2.3
+ssao_intensity = 1
+bloom = true
+bloom_intensity = 0.035
+bloom_threshold = 0.9
 
 [node name="Sun" parent="." type="DirectionalLight3D"]
-rotation = vec3(-0.92, 0.6, 0)
+position = vec3(-37.266, 43.338, -33.000)
+rotation = vec3(0.92, -2.541593, 0)
 color = color(1, 0.93, 0.8, 1)
 energy = 2.4
 shadow = true
@@ -23,6 +32,7 @@ shadow_extent = 40
 shadow_far = 180
 ; a 2048 map and a little depth and normal bias: flat card and board faces no longer shade themselves in diagonal stripes, and the pawns' shadows still meet their feet
 shadow_size = 2048
+shadow_bias = -0.000025
 shadow_bias = -0.0002
 shadow_normal_bias = 0.04
 

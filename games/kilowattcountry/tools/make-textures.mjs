@@ -16,6 +16,7 @@
 // fuel-oil-side.png    an oil barrel's side: glossy black with light steel hoops and light rims top and bottom (a light
 //                      edge so the black piece reads on the dark market, the plant cards and the night maps)
 // fuel-oil-cap.png     an oil barrel's lid: black with a light steel rim and a bung
+import { timber } from '../../common/geo/timber.mjs';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -191,17 +192,7 @@ function regionMasks(m) {
 }
 
 function table() {
-  const S = 512, px = new Float32Array(S * S * 4);
-  for (let y = 0; y < S; y++)
-    for (let x = 0; x < S; x++) {
-      const plank = Math.floor(x / 128), u = x / S, v = y / S;
-      const g = fbm(u * 3 + plank * 7.1, v * 40, 5, 5), ring = Math.sin(v * 60 + g * 9 + plank * 3) * 0.5 + 0.5;
-      let c = mix(hex(0x1e140d), hex(0x3d2818), 0.3 + ring * 0.35 + (g - 0.5) * 0.6);
-      if (x % 128 < 2 || x % 128 > 125) c = c.map((t) => t * 0.45);
-      const i = (y * S + x) * 4;
-      px[i] = c[0], px[i + 1] = c[1], px[i + 2] = c[2], px[i + 3] = 1;
-    }
-  writePng('table.png', S, S, px);
+  timber(join(OUT, 'table.png'), 0x322115, 1748990859);
 }
 
 function glow() {

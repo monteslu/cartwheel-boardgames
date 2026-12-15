@@ -150,7 +150,7 @@ static float hull_w(float t) {
 
 /* a sail between two yards, bellied toward -z (the wind behind it), u across, v down */
 static void sail(mesh_buf *b, float z, float y_top, float y_bot, float half_top, float half_bot, float belly, const float col[3]) {
-  enum { NU = 12, NV = 10 }; /* fine enough that the belly reads as cloth, not as flat facets, at a cover's size */
+  enum { NU = 24, NV = 16 }; /* fine enough that the belly reads as cloth, not as flat facets, at a cover's size */
   float p[NV + 1][NU + 1][3];
   for (int j = 0; j <= NV; j++)
     for (int i = 0; i <= NU; i++) {
@@ -159,11 +159,16 @@ static void sail(mesh_buf *b, float z, float y_top, float y_bot, float half_top,
       float bulge = belly * (1 - u * u) * sinf(3.14159f * (0.15f + 0.85f * v));
       p[j][i][0] = u * half;
       p[j][i][1] = y_top + (y_bot - y_top) * v;
-      p[j][i][2] = z - bulge;
+      /* The panel seams are flatter where canvas is doubled. The loose
+       * foot scallops between the stitches. Keep both yard edges fixed. */
+      float stitch = 0.5f + 0.5f*cosf(u * 18.84956f);
+      p[j][i][1] += 0.008f * v*v * stitch;
+      p[j][i][2] = z - bulge + stitch * 0.008f * sinf(v * 3.14159f);
     }
   for (int j = 0; j < NV; j++)
     for (int i = 0; i < NU; i++) {
-      float shade = 0.92f + 0.08f * (float)((i / 2) & 1); /* the canvas cloths: vertical strips, two quads wide */
+      float shade = 0.88f + 0.105f * (float)((i / 4) & 1) + 0.045f * hash2(i, j, 7);
+      if (i % 4 == 0 || j == NV-1 || i == NU-1) shade *= 0.83f;
       float c[3] = { col[0] * shade, col[1] * shade, col[2] * shade };
       quad_both(b, p[j][i], p[j][i + 1], p[j + 1][i + 1], p[j + 1][i], c);
     }
@@ -213,6 +218,21 @@ static void sail_colour(int side, float out[3]) {
   else out[0] = 0.16f, out[1] = 0.36f, out[2] = 0.84f;
 }
 
+/* Two taut stays running from the masthead down to the gunwales. */
+static void stays(mesh_buf *b, float z, float foot, float top, float width) {
+  const float rope[3] = {0.19f, 0.105f, 0.043f};
+  for (int k = -1; k <= 1; k += 2) {
+    float x = k * width;
+    float p[3] = { x-.004f,foot,z+.09f }, q[3] = { x+.004f,foot,z+.09f };
+    float r[3] = { .004f,top,z }, t[3] = { -.004f,top,z };
+    quad_both(b,p,q,r,t,rope);
+    p[0] = q[0] = x;
+    r[0] = t[0] = 0;
+    p[2] -= .004f; q[2] += .004f; r[2] += .004f; t[2] -= .004f;
+    quad_both(b,p,q,r,t,rope);
+  }
+}
+
 /* a boat: one mast and one sail on a small hull */
 static void boat(mesh_buf *b, int side) {
   float base_r = 0.40f, base_h = 0.075f;
@@ -223,6 +243,7 @@ static void boat(mesh_buf *b, int side) {
   float mz = -0.04f, top = deck + 0.60f, half = 0.23f;
   box(b, 0, (deck + top) * 0.5f, mz, 0.014f, (top - deck) * 0.5f, 0.014f, mast);
   box(b, 0, top - 0.04f, mz - 0.012f, half + 0.03f, 0.01f, 0.01f, mast);
+  stays(b, mz, deck, top, 0.155f);
   sail(b, mz - 0.02f, top - 0.04f, deck + 0.09f, half, half * 1.12f, 0.08f, sailc);
 }
 
@@ -230,6 +251,7 @@ static void boat(mesh_buf *b, int side) {
 static void rigged_mast(mesh_buf *b, float mz, float deck, float top, float half, int n, const float sailc[3]) {
   float mast[3] = { 0.38f, 0.25f, 0.13f };
   box(b, 0, (deck + top) * 0.5f, mz, 0.018f, (top - deck) * 0.5f, 0.018f, mast);
+  stays(b, mz, deck, top, half * 0.56f);
   float lo = deck + 0.09f, span = (top - 0.06f - lo) / (float)n;
   for (int k = 0; k < n; k++) {
     float y_bot = lo + span * (float)k + (k ? 0.03f : 0), y_top = lo + span * (float)(k + 1);

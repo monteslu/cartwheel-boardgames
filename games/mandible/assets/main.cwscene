@@ -4,10 +4,10 @@
 
 [node name="Env" parent="." type="WorldEnvironment"]
 background = color(0.7, 0.574, 0.448, 1)
-ambient_energy = 0.5
+ambient_energy = 1.488
 sky_color = color(0.70, 0.78, 0.92, 1)
 ground_color = color(0.28, 0.18, 0.10, 1)
-hemi_energy = 0.83
+hemi_energy = 1.749
 
 [node name="Post" parent="." type="PostProcess"]
 tonemap = NEUTRAL
@@ -17,12 +17,22 @@ ssao_intensity = 1.2
 vignette = true
 vignette_intensity = 0.55
 exposure = 1.43
+msaa = 4
+ssao_power = 2.3
+bloom = true
+bloom_intensity = 0.035
+bloom_threshold = 0.9
 
 [node name="Sun" parent="." type="DirectionalLight3D"]
-rotation = vec3(-0.95, 0.65, 0)
-energy = 9.58
+position = vec3(-6.990, 7.479, -5.348)
+rotation = vec3(0.95, -2.491593, 0)
+energy = 6.95
 color = color(1, 0.93, 0.82, 1)
 shadow = true
+shadow_far = 21
+shadow_size = 2048
+shadow_bias = -0.000025
+shadow_extent = 7
 
 [node name="Fill" parent="." type="OmniLight3D"]
 position = vec3(-7, 6, 7)

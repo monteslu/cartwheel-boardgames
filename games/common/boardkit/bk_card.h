@@ -36,6 +36,7 @@ typedef struct bk_card_desc {
   int front, back;       /* face ids (back < 0: plain `edge` colour) */
   cw_color edge;         /* the card stock's edge (alpha 0: warm white) */
   int face_px;           /* face texture height in px (256); width by aspect */
+  enum { BK_PAPER, BK_STEEL, BK_PLAIN } stock; /* shared by face id */
 } bk_card_desc;
 
 /* Once, in init: the painter for every face. Registers the face node type. */

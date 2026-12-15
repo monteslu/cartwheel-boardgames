@@ -14,6 +14,7 @@
 //                  (ETOPO 2022, public domain, NOAA NCEI) from pale low desert to the tan plateaus and the high ranges,
 //                  lit from the north-west, Natural Earth's deserts stippled with sand and the state lines dashed
 // table.png        the pale oak of the table
+import { timber } from '../../common/geo/timber.mjs';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -298,15 +299,7 @@ function board(m) {
 
 // ── the table: pale oak boards ─────────────────────────────────────
 function table() {
-  const W = 512, H = 512, img = image(W, H, hex(0xc8a47a));
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      const plank = Math.floor(x / 128), grain = fbm(x / 160 + plank * 7, y / 14, 5 + plank, 4), streak = Math.sin(y / 9 + grain * 6 + plank) * 0.5 + 0.5;
-      let c = mix(hex(0xd6b48a), hex(0xb08458), grain * 0.7 + streak * 0.2);
-      if (x % 128 < 2) c = mix(c, hex(0x6a4a2a), 0.6);
-      img.px.set(c, (y * W + x) * 3);
-    }
-  writePng('table.png', img);
+  timber(join(OUT, 'table.png'), 0xc6a077, 2660799948);
 }
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];

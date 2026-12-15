@@ -186,7 +186,9 @@ static void add_q(mesh_buf *b, const float *pa, const float *pb, const float *pc
   const float *ps[4] = { pa, pb, pc, pd };
   for (int k = 0; k < 4; k++) {
     body_color(side, ps[k][0], ps[k][1], ps[k][2], col);
-    float shade = 0.92f + 0.08f * clampf(ps[k][1] / ART_PIECE_HEIGHT, 0, 1);
+    float shade = 0.74f + 0.26f * clampf(ps[k][1] / ART_PIECE_HEIGHT, 0, 1);
+    float lip = fminf(ps[k][1], ART_PIECE_HEIGHT - ps[k][1]);
+    if (lip > 0.06f && lip < 0.068f) shade *= 0.48f;
     col[0] *= shade, col[1] *= shade, col[2] *= shade;
     i[k] = add_v(b, ps[k][0], ps[k][1], ps[k][2], col);
   }
@@ -215,20 +217,23 @@ t3_geometry *art_piece_geometry(int side, int kind) {
   const float R = ART_PIECE_RADIUS, H = ART_PIECE_HEIGHT, B = 0.035f;
   const float rt = R - B; /* the top's corner radius */
   mesh_buf b = { 0 };
-  /* walls and chamfers: per side of the hexagon, three bands (bottom chamfer, wall, top chamfer) */
+  /* A pair of small tool cuts in the edge between the two rolled lips. */
+  const float profile[][2] = {
+    {rt,0}, {R-.020f,.003f}, {R-.009f,.010f}, {R-.002f,.021f}, {R,B},
+    {R,.057f}, {R-.005f,.061f}, {R-.005f,.067f}, {R,.071f},
+    {R,H-.071f}, {R-.005f,H-.067f}, {R-.005f,H-.061f}, {R,H-.057f},
+    {R,H-B}, {R-.002f,H-.021f}, {R-.009f,H-.010f}, {R-.020f,H-.003f}, {rt,H}
+  };
   for (int i = 0; i < 6; i++) {
-    float x0, z0, x1, z1, xi0, zi0, xi1, zi1;
-    corner(i, R, &x0, &z0), corner(i + 1, R, &x1, &z1);
-    corner(i, rt, &xi0, &zi0), corner(i + 1, rt, &xi1, &zi1);
-    float a0[3] = { xi0, 0, zi0 }, a1[3] = { xi1, 0, zi1 };
-    float w0[3] = { x0, B, z0 }, w1[3] = { x1, B, z1 };
-    float u0[3] = { x0, H - B, z0 }, u1[3] = { x1, H - B, z1 };
-    float t0[3] = { xi0, H, zi0 }, t1[3] = { xi1, H, zi1 };
-    /* counterclockwise from outside: corners go counterclockwise seen from above (+y), so from outside a face
-     * the order is bottom i+1, bottom i... keep the winding facing out */
-    add_q(&b, a1, a0, w0, w1, side);
-    add_q(&b, w1, w0, u0, u1, side);
-    add_q(&b, u1, u0, t0, t1, side);
+    float edge[2][2][3];
+    for (int j = 0; j < (int)(sizeof profile / sizeof *profile); j++) {
+      float (*row)[3] = edge[j & 1], (*prev)[3] = edge[1 - (j & 1)];
+      for (int k = 0; k < 2; k++) {
+        corner(i + k, profile[j][0], &row[k][0], &row[k][2]);
+        row[k][1] = profile[j][1];
+      }
+      if (j) add_q(&b, prev[1], prev[0], row[0], row[1], side);
+    }
   }
   /* the bottom */
   {
@@ -244,7 +249,7 @@ t3_geometry *art_piece_geometry(int side, int kind) {
     for (int i = 0; i < 6; i++) add_t(&b, c, k[i], k[(i + 1) % 6]);
   }
   /* the carved top: a triangular lattice in the basis of corners 0 and 1, M steps from the centre to a corner */
-  enum { M = 30 };
+  enum { M = 42 };
   const int span = 2 * M + 1;
   int *at = malloc(sizeof(int) * (size_t)span * (size_t)span);
   for (int i = 0; i < span * span; i++) at[i] = -1;
@@ -278,7 +283,12 @@ t3_geometry *art_piece_geometry(int side, int kind) {
       /* the inlay: brightest on the crest of the relief, darker toward its foot */
       float t = smooth(0.05f, 0.35f, relief) * (1 - field);
       float lift = 0.55f + 0.45f * relief;
-      for (int c = 0; c < 3; c++) col[c] = col[c] * (1 - t) + inl[c] * lift * t;
+      /* The legend uses display colours. Convert to linear pigment and use a
+       * denser stain on limestone so the carving survives direct light. */
+      for (int c = 0; c < 3; c++) {
+        float pigment = powf(inl[c], 2.2f) * (side == 0 ? 0.32f : 1.0f);
+        col[c] = col[c] * (1 - t) + pigment * lift * t;
+      }
       if (rec > 0) for (int c = 0; c < 3; c++) col[c] *= 1 - 0.55f * rec;
       (void)rr;
       at[(i + M) * span + (j + M)] = add_v(&b, x, y, z, col);

@@ -599,10 +599,10 @@ static void init(void *user) {
   cw_node edge = mesh(V.world, "DeckEdge", "BOX", (t3_vec3){ 0, -0.3f, 0.35f }, (t3_vec3){ 23.2f, 0.56f, 11.4f }, 0x23262aff, 0.5f);
   cw_node_set(edge, "metalness", cw_val_float(0.6f));
   cw_node deckn = bk_card_new(V.world, "Deck", &(bk_card_desc){ .width = 22.6f, .height = 10.8f, .thickness = 0.04f, .corner = 0.2f,
-                                                               .front = BH_FACE_DECK, .back = -1, .face_px = 1024 });
+                                                               .stock = BK_STEEL, .front = BH_FACE_DECK, .back = -1, .face_px = 1024 });
   cw_node3d_set_position(deckn, (t3_vec3){ 0, -0.03f, 0.35f });
   cw_node sky = bk_card_new(V.world, "Stars", &(bk_card_desc){ .width = 80.0f, .height = 26.0f, .thickness = 0.1f, .corner = 0.0f,
-                                                              .front = BH_FACE_STARS, .back = -1, .face_px = 768 });
+                                                              .stock = BK_PLAIN, .front = BH_FACE_STARS, .back = -1, .face_px = 768 });
   cw_node3d_set_position(sky, (t3_vec3){ 0, 4.0f, -14.0f });
   cw_node3d_set_quaternion(sky, t3_quat_from_axis_angle((t3_vec3){ 1, 0, 0 }, (float)M_PI * 0.5f));
   cw_node lanen = bk_card_new(V.world, "Lane", &(bk_card_desc){ .width = 20.0f, .height = 0.9f, .thickness = 0.03f, .corner = 0.1f,

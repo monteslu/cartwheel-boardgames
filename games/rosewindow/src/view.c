@@ -554,8 +554,8 @@ void view_init(cw_tree *t) {
   /* the table: an oak top, thick, on a dark floor */
   t3_material *wood = physical(0xffffff, 0.6f, 0);
   t3_material_set_map(wood, V.oak_tex);
-  wood->clearcoat = 0.25f;
-  wood->clearcoat_roughness = 0.45f;
+  wood->clearcoat = 0.42f;
+  wood->clearcoat_roughness = 0.32f;
   gb b = { 0 };
   gb_box(&b, (t3_vec3){ 0, -0.25f, 0 }, (t3_vec3){ 34, 0.5f, 22 }, 8.0f);
   t3_geometry *tg = gb_finish(&b);
@@ -564,9 +564,9 @@ void view_init(cw_tree *t) {
   /* the runner under the pool */
   t3_texture *rt = texture("textures/runner.png");
   rt->wrap_s = rt->wrap_t = T3_REPEAT;
-  t3_material *cloth = physical(0xffffff, 1.0f, 0);
+  t3_material *cloth = physical(0xb48599, 1.0f, 0);
   t3_material_set_map(cloth, rt);
-  cloth->sheen = 0.7f;
+  cloth->sheen = 0.48f;
   cloth->sheen_roughness = 0.6f;
   cloth->sheen_color = (t3_color){ 0.6f, 0.25f, 0.3f };
   gb_box(&b, (t3_vec3){ 0, 0.01f, 0 }, (t3_vec3){ 34, 0.02f, 1.7f }, 1.2f);
@@ -592,13 +592,13 @@ void view_init(cw_tree *t) {
      * where the path through is longest */
     /* a little frosted (roughness), as cast resin is: what shows through is softened, so the pips on the far faces
      * stay a blur of colour behind the near face's crisp ones */
-    t3_material *m = physical(glass_u24(c), 0.3f, 0);
+    t3_material *m = physical(glass_u24(c), 0.245f, 0);
     m->transmission = 0.62f;
     m->thickness = LY_DIE * 0.9f;
     m->attenuation_color = g;
     m->attenuation_distance = 0.9f;
     m->ior = 1.5f;
-    m->clearcoat = 0.6f;
+    m->clearcoat = 0.83f;
     m->clearcoat_roughness = 0.05f;
     t3_material_set_texture(m, T3_EMISSIVE_MAP, V.edge_tex);
     m->emissive = g;

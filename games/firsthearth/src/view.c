@@ -216,10 +216,8 @@ static void sfx(cw_sound s, float vol, float pitch) {
 static cw_node make_kin(cw_node parent, const char *name, t3_material *m) {
   static t3_geometry *body, *head;
   if (!body) {
-    t3_vec2 prof[] = { { 0.0f, 0.0f }, { 0.15f, 0.0f }, { 0.155f, 0.03f }, { 0.13f, 0.07f }, { 0.095f, 0.2f },
-                       { 0.075f, 0.29f }, { 0.11f, 0.31f }, { 0.07f, 0.34f }, { 0.0f, 0.345f } };
-    body = t3_lathe_geometry_new(prof, 9, 20, 0, 6.2832f);
-    head = t3_sphere_geometry_new(0.085f, 16, 12);
+    body = bk_turned_pawn(0.155f, 0.345f);
+    head = t3_sphere_geometry_new(0.085f, 56, 36);
   }
   cw_node g = group(parent, name);
   cw_node3d_set_scale(g, (t3_vec3){ 1.2f, 1.2f, 1.2f });
@@ -236,7 +234,7 @@ static cw_node make_hut(cw_node parent, int b) {
   if (!walls) {
     walls = t3_cylinder_geometry_new(0.2f, 0.22f, 0.18f, 18, 1, false);
     roof = t3_cone_geometry_new(0.29f, 0.24f, 18, 1, false);
-    box = t3_box_geometry_new(0.52f, 0.17f, 0.3f, 1, 1, 1);
+    box = bk_bevel_box(0.52f, 0.17f, 0.3f);
     prism = t3_cylinder_geometry_new(0.21f, 0.21f, 0.6f, 3, 1, false);
     knob = t3_octahedron_geometry_new(0.06f, 0);
     wall_m[0] = matte(0x7a5232, 0.9f);  /* timber */
@@ -294,7 +292,7 @@ static cw_node make_card(cw_node parent, int c, t3_texture *atlas, t3_material *
   snprintf(nm, sizeof nm, "Card%d", c);
   cw_node g = group(parent, nm);
   static t3_geometry *slab;
-  if (!slab) slab = t3_box_geometry_new(LY_CARD_W, 0.02f, LY_CARD_D, 1, 1, 1);
+  if (!slab) slab = bk_bevel_box(LY_CARD_W, 0.02f, LY_CARD_D);
   cw_node s = mesh_node(g, "Slab", slab, edge, true, true);
   cw_node3d_set_position(s, v3(0, 0.01f, 0));
   cw_node fc = mesh_node(g, "Face", face, m, false, true);
@@ -352,7 +350,7 @@ static void props(cw_node root) {
   cw_node3d_set_position(e, v3(-1.55f, LY_BOARD_Y + 0.04f, 0.0f));
   cw_node3d_set_scale(e, v3(1.2f, 0.4f, 1.2f));
   /* the tool bench: a flat stone anvil */
-  t3_geometry *anvil = t3_box_geometry_new(0.9f, 0.18f, 0.55f, 1, 1, 1);
+  t3_geometry *anvil = bk_bevel_box(0.9f, 0.18f, 0.55f);
   cw_node a = mesh_node(root, "Anvil", anvil, grey, true, true);
   cw_node3d_set_position(a, v3(6.6f, LY_BOARD_Y + 0.09f, -0.5f));
   cw_node3d_set_rotation(a, v3(0, 0.3f, 0));
@@ -399,7 +397,7 @@ void view_init(cw_tree *t) {
   t3_release(wood);
   /* the village board: a thick slab, its painted face on top */
   t3_material *edge = matte(0x3a2616, 0.8f);
-  t3_geometry *bg = t3_box_geometry_new(18.0f, LY_BOARD_Y - 0.01f, 10.0f, 1, 1, 1);
+  t3_geometry *bg = bk_bevel_box(18.0f, LY_BOARD_Y - 0.01f, 10.0f);
   cw_node slab = mesh_node(V.root, "BoardSlab", bg, edge, true, true);
   cw_node3d_set_position(slab, v3(0, (LY_BOARD_Y - 0.01f) * 0.5f, -1.0f));
   t3_release(bg);
@@ -415,7 +413,7 @@ void view_init(cw_tree *t) {
   props(V.root);
   /* materials for pieces */
   for (int s = 0; s < TR_MAX_P; s++) {
-    V.seat_mat[s] = matte(SEAT_HEX[s], 0.7f);
+    V.seat_mat[s] = matte(SEAT_HEX[s], 0.32f);
   }
   t3_texture *grain = texture("textures/grain.png");
   V.res_mat[TR_FOOD] = matte(0x9a3a24, 0.75f);
@@ -427,9 +425,9 @@ void view_init(cw_tree *t) {
   V.res_mat[TR_GOLD]->roughness = 0.35f;
   V.res_mat[TR_GOLD]->metalness = 0.25f; /* full metal reads black with no reflections to show */
   V.res_mat[TR_GOLD]->emissive = (t3_color){ 0.25f, 0.17f, 0.02f };
-  V.res_geo[TR_FOOD] = t3_cylinder_geometry_new(0.12f, 0.12f, 0.05f, 16, 1, false);
+  V.res_geo[TR_FOOD] = bk_counter_disc(0.12f, 0.05f);
   V.res_geo[TR_WOOD] = t3_cylinder_geometry_new(0.055f, 0.055f, 0.3f, 10, 1, false);
-  V.res_geo[TR_CLAY] = t3_box_geometry_new(0.22f, 0.08f, 0.12f, 1, 1, 1);
+  V.res_geo[TR_CLAY] = bk_bevel_box(0.22f, 0.08f, 0.12f);
   V.res_geo[TR_STONE] = t3_icosahedron_geometry_new(0.09f, 0);
   V.res_geo[TR_GOLD] = t3_octahedron_geometry_new(0.075f, 0);
   V.slab_mat = matte(0x6a6460, 0.9f);
@@ -443,7 +441,7 @@ void view_init(cw_tree *t) {
   }
   /* the deck: face-down cards at the left of the card row */
   t3_material *back = matte(0x5a3a26, 0.9f);
-  t3_geometry *dg = t3_box_geometry_new(LY_CARD_W, 0.3f, LY_CARD_D, 1, 1, 1);
+  t3_geometry *dg = bk_bevel_box(LY_CARD_W, 0.3f, LY_CARD_D);
   V.deck = mesh_node(V.root, "Deck", dg, back, true, true);
   t3_release(dg);
   t3_release(back);
@@ -529,7 +527,7 @@ void view_start(const tg_game *g) {
   int n = g->players;
   t3_material *hide = matte(0xffffff, 1.0f);
   t3_material_set_map(hide, texture("textures/mat.png"));
-  t3_geometry *tslab = t3_box_geometry_new(0.36f, 0.05f, 0.24f, 1, 1, 1);
+  t3_geometry *tslab = bk_bevel_box(0.36f, 0.05f, 0.24f);
   t3_geometry *peg = t3_cylinder_geometry_new(0.11f, 0.12f, 0.12f, 16, 1, false);
   t3_geometry *dot = t3_cylinder_geometry_new(0.04f, 0.04f, 0.01f, 8, 1, false);
   for (int s = 0; s < n; s++) {

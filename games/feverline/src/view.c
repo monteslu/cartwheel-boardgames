@@ -158,8 +158,8 @@ static cw_node group(cw_node parent, const char *name) {
   return n;
 }
 /* a fever cube: an edge s, every edge and corner cut by a bevel b (drawn dark: the texel uv 0.75), standing on a dark
- * spacer gap tall and foot * s across (its contact shadow on the cube or board below); the faces sample the light
- * texel (uv 0.25). The same 4 x 4 picture is the colour and the glow map, so the bevels stay dark in the glow. */
+ * spacer gap tall and foot * s across (its contact shadow on the cube or board below); the sides sample the bright texel
+ * and the upward face a slightly darker one to balance the overhead light. The same 4 x 4 picture is the colour and the glow map, so the bevels stay dark in the glow. */
 static void tri(float *P, float *N, float *U, int *n, t3_vec3 a, t3_vec3 b, t3_vec3 c, t3_vec3 nrm, float uv) {
   t3_vec3 e1 = v3(b.x - a.x, b.y - a.y, b.z - a.z), e2 = v3(c.x - a.x, c.y - a.y, c.z - a.z);
   t3_vec3 x = v3(e1.y * e2.z - e1.z * e2.y, e1.z * e2.x - e1.x * e2.z, e1.x * e2.y - e1.y * e2.x);
@@ -188,7 +188,7 @@ static t3_geometry *bevel_cube(float s, float b, float gap, float foot) {
       int t1 = (a + 1) % 3, t2 = (a + 2) % 3;
       t3_vec3 c = AX(a, sg * h);
       quad(P, N, U, &n, ADD3(c, AX(t1, -k), AX(t2, -k)), ADD3(c, AX(t1, k), AX(t2, -k)), ADD3(c, AX(t1, k), AX(t2, k)), ADD3(c, AX(t1, -k), AX(t2, k)),
-           AX(a, (float)sg), 0.25f);
+           AX(a, (float)sg), a == 1 && sg > 0 ? 0.375f : 0.125f);
     }
   for (int a = 0; a < 3; a++) /* the twelve edges: along axis a, between faces t1 and t2 */
     for (int s1 = -1; s1 <= 1; s1 += 2)
@@ -369,10 +369,8 @@ static void paint(int face, cw_vec2 px, void *user) {
 static cw_node make_pawn(cw_node parent, const char *name, t3_material *m) {
   static t3_geometry *body, *head;
   if (!body) {
-    t3_vec2 prof[] = { { 0.0f, 0.0f }, { 0.17f, 0.0f }, { 0.175f, 0.04f }, { 0.12f, 0.08f }, { 0.085f, 0.3f },
-                       { 0.07f, 0.42f }, { 0.12f, 0.45f }, { 0.07f, 0.49f }, { 0.0f, 0.5f } };
-    body = t3_lathe_geometry_new(prof, 9, 24, 0, 6.2832f);
-    head = t3_sphere_geometry_new(0.1f, 18, 12);
+    body = bk_turned_pawn(0.175f, 0.515f);
+    head = t3_sphere_geometry_new(0.1f, 56, 36);
   }
   cw_node g = group(parent, name);
   cw_node3d_set_scale(g, v3(1.35f, 1.35f, 1.35f));
@@ -386,7 +384,7 @@ static cw_node make_clinic(cw_node parent) {
   static t3_geometry *walls, *roof, *win;
   static t3_material *wm, *rm, *lit;
   if (!walls) {
-    walls = t3_box_geometry_new(0.34f, 0.2f, 0.26f, 1, 1, 1);
+    walls = bk_bevel_box(0.34f, 0.2f, 0.26f);
     roof = t3_cylinder_geometry_new(0.21f, 0.21f, 0.4f, 3, 1, false);
     win = t3_box_geometry_new(0.07f, 0.07f, 0.01f, 1, 1, 1);
     wm = matte(0xe6dcc6, 0.85f);
@@ -412,7 +410,7 @@ static cw_node make_clinic(cw_node parent) {
 static cw_node make_deck(cw_node parent, const char *name, const char *tex, float x, float z) {
   cw_node g = group(parent, name);
   t3_material *edge = matte(0xd8ceb6, 0.9f);
-  t3_geometry *box = t3_box_geometry_new(LY_CARD_W, 1.0f, LY_CARD_H, 1, 1, 1);
+  t3_geometry *box = bk_bevel_box(LY_CARD_W, 1.0f, LY_CARD_H);
   cw_node b = mesh_node(g, "Block", box, edge, true, true);
   cw_node3d_set_position(b, v3(0, 0.5f, 0));
   t3_material *top = matte(0xffffff, 0.8f);
@@ -460,7 +458,7 @@ void view_init(cw_tree *t) {
   t3_release(tg), t3_release(wood);
   /* the map board: a slab, its painted face on top */
   t3_material *edge = matte(0x15110c, 0.7f);
-  t3_geometry *bg = t3_box_geometry_new(LY_BOARD_W + 0.3f, LY_BOARD_Y - 0.01f, LY_BOARD_D + 0.3f, 1, 1, 1);
+  t3_geometry *bg = bk_bevel_box(LY_BOARD_W + 0.3f, LY_BOARD_Y - 0.01f, LY_BOARD_D + 0.3f);
   cw_node slab = mesh_node(V.root, "BoardSlab", bg, edge, true, true);
   cw_node3d_set_position(slab, v3(0, (LY_BOARD_Y - 0.01f) * 0.5f, 0));
   t3_release(bg);
@@ -475,7 +473,7 @@ void view_init(cw_tree *t) {
   cw_node3d_set_position(face, v3(0, LY_BOARD_Y, 0));
   t3_release(pg);
   /* the left wing: a tray holding the two tracks */
-  t3_geometry *tray = t3_box_geometry_new(3.4f, 0.1f, 6.4f, 1, 1, 1);
+  t3_geometry *tray = bk_bevel_box(3.4f, 0.1f, 6.4f);
   cw_node tr = mesh_node(V.root, "Tray", tray, edge, true, true);
   cw_node3d_set_position(tr, v3((LY_OB_X + LY_RATE_X) * 0.5f, 0.05f, LY_TRACK_Z0 + 2.6f));
   t3_release(tray);
@@ -492,7 +490,7 @@ void view_init(cw_tree *t) {
     cw_node3d_set_position(h, v3(p.x, 0.105f, p.z));
   }
   t3_release(hole), t3_release(obh), t3_release(rth);
-  t3_geometry *tok = t3_cylinder_geometry_new(0.21f, 0.22f, 0.1f, 28, 1, false);
+  t3_geometry *tok = bk_counter_disc(0.22f, 0.1f);
   t3_material *obm = glow(0xff4a30, 0.6f, 0.8f), *rtm = glow(0x40e0ff, 0.6f, 0.7f);
   V.ob_mark = mesh_node(V.root, "OutbreakMarker", tok, obm, true, true);
   V.rate_mark = mesh_node(V.root, "RateMarker", tok, rtm, true, true);
@@ -520,21 +518,21 @@ void view_init(cw_tree *t) {
   /* the cubes' map: light faces (left half), dark bevels and spacer (right half); colour and glow alike */
   uint8_t px[4 * 4 * 4];
   for (int i = 0; i < 16; i++) {
-    uint8_t v = (i % 4) < 2 ? 255 : 8; /* the bevels near black: the bands between cubes stay dark on the lit table */
+    uint8_t v = i % 4 == 0 ? 255 : i % 4 == 1 ? 156 : 8; /* the bevels near black: the bands between cubes stay dark on the lit table */
     px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v, px[i * 4 + 3] = 255;
   }
   t3_texture *edges = t3_data_texture_new(4, 4, px);
   edges->color_space = T3_SRGB_COLOR_SPACE;
   for (int c = 0; c < FV_NCOL; c++) {
     cm[c] = V.city_mat[c] = glow(FEVER_HEX[c], 0.3f, 0.45f);
-    V.cube_mat[c] = glow(FEVER_HEX[c], 0.45f, 0.25f); /* a soft glow: on the lit table the faces keep their colour (a stronger one clips them toward white) */
+    V.cube_mat[c] = glow(FEVER_HEX[c], 0.32f, 0.90f); /* Keep the shaded lower cubes readable. */
     t3_material_set_map(V.cube_mat[c], edges);
     t3_material_set_texture(V.cube_mat[c], T3_EMISSIVE_MAP, edges);
     V.plain_mat[c] = glow(FEVER_HEX[c], 0.75f, 0.75f);
   }
   t3_release(edges);
   t3_geometry *cube = V.cube_geo = bevel_cube(LY_CUBE, LY_CUBE * 0.09f, LY_CUBE_GAP, 0.8f);
-  V.plain_geo = t3_box_geometry_new(LY_CUBE_PLAIN, LY_CUBE_PLAIN, LY_CUBE_PLAIN, 1, 1, 1);
+  V.plain_geo = bk_bevel_box(LY_CUBE_PLAIN, LY_CUBE_PLAIN, LY_CUBE_PLAIN);
   V.stone_geo = stone;
   V.map_shown = -1;
   for (int i = 0; i < FV_NCITY; i++) {
@@ -566,7 +564,7 @@ void view_init(cw_tree *t) {
   }
   t3_release(rg);
   /* agents' materials, the cursor marker */
-  for (int r = 0; r < FV_NROLES; r++) V.role_mat[r] = matte(ROLE_HEX[r], 0.45f);
+  for (int r = 0; r < FV_NROLES; r++) V.role_mat[r] = matte(ROLE_HEX[r], 0.32f);
   t3_material *mk = glow(0xfff0c0, 0.4f, 1.6f);
   t3_geometry *tor = t3_torus_geometry_new(0.4f, 0.035f, 10, 40, 6.2832f);
   V.marker = mesh_node(V.root, "Marker", tor, mk, false, false);

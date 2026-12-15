@@ -270,8 +270,8 @@ void view_init(cw_tree *t) {
   walnut->wrap_s = walnut->wrap_t = T3_REPEAT;
   t3_material *wood = physical(0xffffff, 0.55f, 0);
   t3_material_set_map(wood, walnut);
-  wood->clearcoat = 0.35f;
-  wood->clearcoat_roughness = 0.35f;
+  wood->clearcoat = 0.48f;
+  wood->clearcoat_roughness = 0.28f;
   t3_geometry *tg = t3_plane_geometry_new(90, 60, 1, 1);
   {
     t3_attribute *uv = tg->attributes[T3_ATTR_UV];
@@ -297,7 +297,7 @@ void view_init(cw_tree *t) {
     ly_table three;
     if (k == 2) ly_table_make(&three, 3, MS_MAX_TRAYS);
     float w = k == 2 ? three.runner_w : k ? 90.0f : 10.2f, d = k == 2 ? three.runner_d : k ? 7.7f : 60.0f;
-    t3_geometry *rg = t3_box_geometry_new(w, 0.04f, d, 1, 1, 1);
+    t3_geometry *rg = bk_bevel_box(w, 0.04f, d);
     t3_attribute *uv = rg->attributes[T3_ATTR_UV];
     float *f = (float *)uv->array;
     for (int i = 0; i < uv->count * 2; i += 2) f[i] *= w / 2.55f, f[i + 1] *= d / 2.5f;
@@ -321,7 +321,7 @@ void view_init(cw_tree *t) {
     t3_material *m = physical(0xffffff, c == 4 ? 0.22f : 0.14f, 0);
     t3_material_set_map(m, albedo);
     t3_material_set_texture(m, T3_NORMAL_MAP, normal);
-    m->normal_scale = (t3_vec2){ 0.6f, 0.6f };
+    m->normal_scale = (t3_vec2){ 0.78f, 0.78f };
     /* Venetian glass: a hard glossy skin over a body that stays matte enough to read, and a thin oily film that
      * turns the highlights a little rainbow at a glancing angle (the pearl, mother-of-pearl, the most) */
     m->clearcoat = 1.0f;
@@ -363,8 +363,8 @@ void view_init(cw_tree *t) {
     cw_node_set(V.ghost_nodes[i], "visible", cw_val_bool(false));
   }
   /* the first-player marker: a gilded glass roundel */
-  t3_geometry *mg = t3_cylinder_geometry_new(0.52f, 0.56f, 0.34f, 40, 1, false);
-  t3_material *gold = physical(0xe8b440, 0.18f, 0);
+  t3_geometry *mg = bk_counter_disc(0.56f, 0.34f);
+  t3_material *gold = physical(0xe8b440, 0.26f, 0.68f);
   gold->emissive = (t3_color){ 0.12f, 0.07f, 0.0f };
   gold->clearcoat = 1;
   gold->clearcoat_roughness = 0.05f;
@@ -428,7 +428,7 @@ void view_start(const mg_game *g) {
   t3_material *bm = physical(0xcfc6b8, 0.7f, 0);
   t3_material_set_map(bm, bt);
   bm->diffuse_roughness = 0.4f;
-  t3_geometry *bg = t3_box_geometry_new(LY_BOARD_W, BOARD_TOP, LY_BOARD_H, 1, 1, 1);
+  t3_geometry *bg = bk_bevel_box(LY_BOARD_W, BOARD_TOP, LY_BOARD_H);
   { /* the texture loads with row 0 at v 0 (KTX2 orientation): the top face reads it with v toward -z */
     t3_attribute *uv = bg->attributes[T3_ATTR_UV];
     float *f = (float *)uv->array;
@@ -447,7 +447,7 @@ void view_start(const mg_game *g) {
     cw_node3d_set_position(V.boards[s], (t3_vec3){ o.x + LY_BOARD_W * bs * 0.5f, BOARD_TOP * 0.5f, o.z + LY_BOARD_H * bs * 0.5f });
     cw_node3d_set_scale(V.boards[s], (t3_vec3){ bs, 1, bs });
     /* the turn glow: a low lit rim under the board's edge */
-    t3_geometry *fg = t3_box_geometry_new(LY_BOARD_W + 0.45f, 0.05f, LY_BOARD_H + 0.45f, 1, 1, 1);
+    t3_geometry *fg = bk_bevel_box(LY_BOARD_W + 0.45f, 0.05f, LY_BOARD_H + 0.45f);
     t3_material *own = t3_material_clone(fm);
     cw_color sc = bk_seat_color(s);
     own->emissive = (t3_color){ sc.r, sc.g, sc.b };
@@ -477,18 +477,32 @@ void view_start(const mg_game *g) {
   t3_material_set_map(tm, tt);
   tm->clearcoat = 0.6f;
   tm->clearcoat_roughness = 0.2f;
-  t3_geometry *trg = t3_cylinder_geometry_new(LY_TRAY_R, LY_TRAY_R + 0.06f, TRAY_TOP, 48, 1, false);
+  t3_geometry *trg = t3_cylinder_geometry_new(LY_TRAY_R, LY_TRAY_R + 0.06f, TRAY_TOP, 96, 1, false);
+  /* A rolled cobalt lip around the printed well. Keep the tile bed flat. */
+  const float r = LY_TRAY_R, lip_y = TRAY_TOP * 0.5f;
+  const t3_vec2 lip[] = {
+    {r+0.010f,lip_y-0.044f}, {r+0.024f,lip_y-0.034f}, {r+0.025f,lip_y-0.015f},
+    {r+0.019f,lip_y+0.007f}, {r+0.008f,lip_y+0.018f}, {r-0.014f,lip_y+0.020f},
+    {r-0.029f,lip_y+0.012f}, {r-0.036f,lip_y-0.004f}
+  };
+  t3_geometry *edge = t3_lathe_geometry_new(lip, sizeof lip / sizeof *lip, 96, 0, 6.2831853f);
+  t3_material *glaze = physical(0x19458c, 0.28f, 0);
+  glaze->clearcoat = 0.8f;
+  glaze->clearcoat_roughness = 0.16f;
   for (int i = 0; i < V.trays_n; i++) {
     V.trays[i] = mesh_node(V.table_root, "Tray", trg, tm, true, true);
+    mesh_node(V.trays[i], "Lip", edge, glaze, false, true);
     cw_node3d_set_position(V.trays[i], (t3_vec3){ V.lay.tray[i].x, TRAY_TOP * 0.5f, V.lay.tray[i].z });
   }
+  t3_release(edge);
+  t3_release(glaze);
   t3_release(trg);
   t3_release(tm);
   /* the centre pool: a low walnut frame lined with dark felt */
   t3_material *rim = physical(0x3b2416, 0.45f, 0);
   rim->clearcoat = 0.5f;
   rim->clearcoat_roughness = 0.3f;
-  t3_geometry *pg = t3_box_geometry_new(V.lay.pool_w, POOL_TOP, V.lay.pool_h, 1, 1, 1);
+  t3_geometry *pg = bk_bevel_box(V.lay.pool_w, POOL_TOP, V.lay.pool_h);
   V.pool = mesh_node(V.table_root, "Pool", pg, rim, true, true);
   cw_node3d_set_position(V.pool, (t3_vec3){ V.lay.pool.x, POOL_TOP * 0.5f, V.lay.pool.z });
   t3_release(pg);
@@ -498,7 +512,7 @@ void view_start(const mg_game *g) {
   felt->sheen = 0.5f;
   felt->sheen_roughness = 0.7f;
   felt->sheen_color = (t3_color){ 0.75f, 0.8f, 0.7f };
-  t3_geometry *fg2 = t3_box_geometry_new(V.lay.pool_w - 0.5f, 0.02f, V.lay.pool_h - 0.5f, 1, 1, 1);
+  t3_geometry *fg2 = bk_bevel_box(V.lay.pool_w - 0.5f, 0.02f, V.lay.pool_h - 0.5f);
   cw_node felt_n = mesh_node(V.pool, "Felt", fg2, felt, false, true);
   cw_node3d_set_position(felt_n, (t3_vec3){ 0, POOL_TOP * 0.5f, 0 });
   t3_release(fg2);

@@ -57,3 +57,4 @@ ssao_intensity = 0.9
 vignette = true
 vignette_intensity = 0.16
 vignette_smoothness = 0.6
+ssao_power = 2.3

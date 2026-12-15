@@ -152,10 +152,10 @@ void as_view_init(cw_tree *tree, cw_node world, cw_node cam, as_game *g) {
   as_tips_init();
   as_sound_init();
   /* the table: dark walnut, a deep blue cloth on it, and each seat's quarter a cloth of its own */
-  box_node(world, "Table", v3(0, -0.32f, 0.2f), v3(17, 0.3f, 10.5f), 0x6a4428, 0.62f, false);
-  box_node(world, "Cloth", v3(0, -0.012f, 0.0f), v3(13.6f, 0.01f, 7.7f), 0x587090, 0.97f, false);
+  box_node(world, "Table", v3(0, -0.32f, 0.2f), v3(17, 0.3f, 10.5f), 0x512f20, 0.45f, false);
+  box_node(world, "Cloth", v3(0, -0.012f, 0.0f), v3(13.6f, 0.01f, 7.7f), 0x405580, 0.97f, false);
   for (int p = 0; p < AS_MAX_P; p++) {
-    uint32_t tint = as_mix(0x7286a2, as_city_rgb(p), 0.2f); /* mid-light mats: the table reads lit, the cream cards still stand off them */
+    uint32_t tint = as_mix(0x7889a5, as_city_rgb(p), 0.31f); /* mid-light mats: the table reads lit, the cream cards still stand off them */
     AV.seat_mat[p] = box_node(world, "SeatCloth", v3(0, -0.004f, 0), v3(LY_MAT_HW, 0.004f, LY_MAT_HD), tint, 0.97f, false);
   }
   AV.neutral_mat = box_node(world, "SeatCloth", v3(0, -0.004f, 0), v3(LY_MAT_HW, 0.004f, LY_MAT_HD), as_mix(0x7286a2, AS_NEUTRAL_RGB, 0.2f), 0.97f, false);

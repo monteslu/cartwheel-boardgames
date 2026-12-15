@@ -157,7 +157,9 @@ static void menu_update(cw_shell_screen screen, void *user) {
   }
 }
 
-static const bk_title TITLE = { .test_env = SUNPEAKTRAIL_AUTOPILOT ? NULL : "SUNPEAKTRAIL_SEATS", .credits = &CREDITS,
+static const bk_title TITLE = {
+  .surface = { -0.13f, 0.7f, 0.8f, 0.018f },
+  .test_env = SUNPEAKTRAIL_AUTOPILOT ? NULL : "SUNPEAKTRAIL_SEATS", .credits = &CREDITS,
                                 .how_to_play = how_to_play, .menu_update = menu_update };
 
 static void init(void *user) {

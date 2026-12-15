@@ -10,11 +10,24 @@ hemi_energy = 0.98
 [node name="Post" parent="." type="PostProcess"]
 tonemap = NEUTRAL
 exposure = 2.13
+msaa = 4
+ssao = true
+ssao_radius = 0.17
+ssao_power = 2.3
+ssao_intensity = 1
+bloom = true
+bloom_intensity = 0.035
+bloom_threshold = 0.9
 
 [node name="Sun" parent="." type="DirectionalLight3D"]
-rotation = vec3(-0.9, 0.5, 0)
+position = vec3(-7.119, 10.208, -8.101)
+rotation = vec3(0.9, -2.641593, 0)
 energy = 11.25
 shadow = true
+shadow_far = 27
+shadow_size = 2048
+shadow_bias = -0.000025
+shadow_extent = 9
 
 [node name="Camera" parent="." type="Camera3D"]
 position = vec3(0, 10, 8)

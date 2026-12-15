@@ -202,10 +202,10 @@ static void build_targets(tg_game *g) {
       bool can_ret = false;
       for (int i = 0; i < n; i++) can_ret |= mv[i] == rm;
       if (km == h) keep = g->ntargets;
-      add_target(g, (tg_target){ TG_KEEP, off[j], 0, km, { LY_WING_X - 1.0f, 0.3f, z } });
+      add_target(g, (tg_target){ TG_KEEP, off[j], 0, km, { LY_WING_X, 0.3f, z } });
       if (can_ret) {
         if (rm == h) keep = g->ntargets;
-        add_target(g, (tg_target){ TG_RETURN, off[j], 0, rm, { LY_WING_X - 1.0f, 0.3f, z + 1.5f } });
+        add_target(g, (tg_target){ TG_RETURN, off[j], 0, rm, { LY_WING_X, 0.3f, z + 1.5f } });
       }
     }
     break;

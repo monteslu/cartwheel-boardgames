@@ -163,7 +163,7 @@ void am_view_init(cw_tree *tree, cw_node world, cw_node cam, am_game *g) {
   /* the board: a dark frame with the map on top */
   t3_material *edge = t3_mesh_standard_material_new(0x2a1c12);
   edge->roughness = 0.8f;
-  t3_geometry *bg = t3_box_geometry_new(AM_BOARD_W + 0.36f, LY_BOARD_Y - 0.01f, AM_BOARD_D + 0.36f, 1, 1, 1);
+  t3_geometry *bg = bk_bevel_box(AM_BOARD_W + 0.36f, LY_BOARD_Y - 0.01f, AM_BOARD_D + 0.36f);
   cw_node slab = mesh_node(world, "BoardSlab", bg, edge, true, true);
   cw_node3d_set_position(slab, v3(0, (LY_BOARD_Y - 0.01f) * 0.5f, 0));
   t3_release(bg), t3_release(edge);

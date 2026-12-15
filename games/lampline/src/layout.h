@@ -18,6 +18,7 @@
 
 /* the right wing: the market's five cards, the deck, the ticket pile and the station stand, top to bottom */
 #define LY_WING_X 15.6f
+#define LY_OFFER_WIDTH 220.0f /* ticket width in 720p HUD units */
 #define LY_CARD_W 2.3f
 #define LY_CARD_H 1.5f
 static inline t3_vec3 ly_market(int k) { return (t3_vec3){ LY_WING_X, 0.07f, -6.0f + (float)k * 1.64f }; } /* 0.14 apart, the fifth clear of the deck */

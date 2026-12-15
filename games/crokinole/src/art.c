@@ -47,7 +47,7 @@ static void wood(float u, float v, uint32_t seed, const float base[3], float lin
 uint8_t *art_board(int n) {
   uint8_t *px = malloc((size_t)n * (size_t)n * 4);
   const float R = CRK_R_SURF;
-  const float maple[3] = { 0.72f, 0.47f, 0.25f }; /* amber lacquer over maple */
+  const float maple[3] = { 0.56f, 0.34f, 0.16f }; /* amber lacquer over maple */
   const float line_col[3] = { 0.05f, 0.03f, 0.02f };
   const float px_m = 2 * R / (float)n; /* metres per pixel */
   for (int j = 0; j < n; j++)
@@ -56,10 +56,10 @@ uint8_t *art_board(int n) {
       float r = sqrtf(x * x + y * y);
       /* planks 7 cm wide, each its own tint and grain offset */
       int plank = (int)floorf((x + R) / 0.07f);
-      float tint = 0.92f + 0.14f * rnd2(plank, 3, 77u);
+      float tint = 0.88f + 0.20f * rnd2(plank, 3, 77u);
       float base[3] = { maple[0] * tint, maple[1] * tint, maple[2] * (0.95f + 0.1f * rnd2(plank, 5, 78u)) };
       float c[3];
-      wood(y * 1.3f + (float)plank * 3.1f, x * 1.1f + (float)plank * 0.37f, 100u + (uint32_t)plank, base, 0.22f, c);
+      wood(y * 1.3f + (float)plank * 3.1f, x * 1.1f + (float)plank * 0.37f, 100u + (uint32_t)plank, base, 0.34f, c);
       /* the rings: the 10 band a touch lighter, the 5 band stained a little deeper, the 15 natural */
       if (r > CRK_R_15 && r < CRK_R_10) c[0] *= 1.05f, c[1] *= 1.05f, c[2] *= 1.06f;
       else if (r >= CRK_R_10 && r < CRK_R_5) c[0] *= 0.86f, c[1] *= 0.80f, c[2] *= 0.74f;
@@ -140,9 +140,9 @@ uint8_t *art_disc_top(int n) {
       float x = ((float)i + 0.5f) / (float)n * 2 - 1, y = ((float)j + 0.5f) / (float)n * 2 - 1;
       float r = sqrtf(x * x + y * y);
       float k = 0.92f + 0.08f * sinf(r * 70.0f + fbm(x * 3, y * 3, 900u, 3) * 8.0f);
-      if (fabsf(r - 0.66f) < 0.035f) k *= 0.55f;             /* the turned groove */
+      if (fabsf(r - 0.66f) < 0.056f) k *= 0.24f;             /* the turned groove */
       if (fabsf(r - 0.66f) < 0.06f && r > 0.66f) k *= 1.08f; /* its lit lip */
-      if (r > 0.93f) k *= 0.85f;                             /* the bevel */
+      if (r > 0.92f) k *= 0.52f;                             /* the bevel */
       put(px + ((size_t)j * (size_t)n + (size_t)i) * 4, k, k, k);
     }
   return px;

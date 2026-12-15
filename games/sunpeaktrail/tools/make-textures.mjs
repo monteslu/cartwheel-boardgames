@@ -7,6 +7,7 @@
 // art.png     2D icons the cards and the HUD draw (256 px cells, 8 to a row; src/view.c names the cells): jungle,
 //             water, coins, any terrain, the five actions, a cave find, rubble, a camp, the goal sun, a cave, a
 //             barrier, the explorer, removing a card, drawing a card. Loaded as a 2D picture, so no .cwimport.
+import { timber } from '../../common/geo/timber.mjs';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -147,18 +148,7 @@ const stroke = (img, pts, t, col) => { for (let i = 1; i < pts.length; i++) line
 
 // ── the table ──────────────────────────────────────────────────────
 function table() {
-  const S = 512, img = image(S, S, [0, 0, 0, 1]);
-  for (let y = 0; y < S; y++)
-    for (let x = 0; x < S; x++) {
-      const plank = Math.floor(y / 128), u = x / S, v = y / S;
-      const g = fbm(u * 40 + plank * 5.3, v * 3, 11, 5), grainLine = Math.sin((u * 70 + g * 8 + plank * 2) * 1.0) * 0.5 + 0.5;
-      // a calm grain: a busy one is all weak edges round the map and its pieces
-      let c = mix(hex(0x160d07), hex(0x452a18), 0.4 + grainLine * 0.14 + (g - 0.5) * 0.32);
-      if (y % 128 < 2 || y % 128 > 125) c = shade(c, 0.78);
-      img.px.set(c.slice(0, 3), (y * S + x) * 4);
-      img.px[(y * S + x) * 4 + 3] = 1;
-    }
-  writePng('table.png', img);
+  timber(join(OUT, 'table.png'), 0x342011, 454282171);
 }
 
 // ── icons ──────────────────────────────────────────────────────────

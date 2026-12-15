@@ -12,12 +12,25 @@ ground_color = color(0.35, 0.26, 0.17, 1)
 [node name="Post" parent="." type="PostProcess"]
 tonemap = NEUTRAL
 exposure = 1.25
+msaa = 4
+ssao = true
+ssao_radius = 0.27
+ssao_power = 2.3
+ssao_intensity = 1
+bloom = true
+bloom_intensity = 0.035
+bloom_threshold = 0.9
 
 [node name="Key" parent="." type="DirectionalLight3D"]
-rotation = vec3(-1.0, 0.5, 0)
+position = vec3(-11.075, 17.058, -10.953)
+rotation = vec3(1, -2.641593, 0)
 energy = 3
 color = color(1, 0.94, 0.84, 1)
 shadow = true
+shadow_far = 42
+shadow_size = 2048
+shadow_bias = -0.000025
+shadow_extent = 14
 
 [node name="Lamp" parent="." type="SpotLight3D"]
 position = vec3(0.5, 9.5, 2.0)

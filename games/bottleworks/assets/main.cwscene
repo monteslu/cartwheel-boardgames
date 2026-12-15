@@ -5,23 +5,33 @@
 [node name="Env" parent="." type="WorldEnvironment"]
 background = color(0.514, 0.557, 0.6, 1)
 ambient_color = color(0.95, 0.97, 1, 1)
-ambient_energy = 0.54
+ambient_energy = 1.336
 sky_color = color(0.82, 0.88, 0.95, 1)
 ground_color = color(0.3, 0.28, 0.25, 1)
-hemi_energy = 0.88
+hemi_energy = 1.621
 
 [node name="Post" parent="." type="PostProcess"]
 tonemap = NEUTRAL
 msaa = 4
 exposure = 1.5
+ssao = true
+ssao_radius = 0.46
+ssao_power = 2.3
+ssao_intensity = 1
+bloom = true
+bloom_intensity = 0.035
+bloom_threshold = 0.9
 
 [node name="Sun" parent="." type="DirectionalLight3D"]
-rotation = vec3(-1.0, 0.35, 0)
+position = vec3(-12.447, 28.694, -18.424)
+rotation = vec3(1, -2.791593, 0)
 color = color(1, 0.96, 0.9, 1)
-energy = 7.41
+energy = 5.673
 shadow = true
 shadow_extent = 22
 shadow_far = 90
+shadow_size = 2048
+shadow_bias = -0.000025
 
 [node name="Camera" parent="." type="Camera3D"]
 position = vec3(0, 27, 15.6)

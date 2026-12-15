@@ -21,6 +21,7 @@
 
 #include <stdbool.h>
 
+#include "bk_finish.h"
 #include "cartwheel/input.h"
 #include "cartwheel/render2d.h"
 #include "cartwheel/shell.h"
@@ -93,6 +94,7 @@ typedef struct bk_title {
   /* the game's own menu tick, after the kit's (cw_shell_desc.menu_update; an autopilot's start goes here) */
   void (*menu_update)(cw_shell_screen screen, void *user);
   void *user;
+  bk_surface surface;
 } bk_title;
 /* Fill a shell desc's title items ("How to play", "Credits"), draw_page and menu_update from t (kept by pointer:
  * static). Call after bk_lobby_desc, before cw_shell_init. */

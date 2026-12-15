@@ -17,14 +17,21 @@ bloom = true
 bloom_intensity = 0.06
 bloom_threshold = 1.8
 exposure = 1.8
+ssao = true
+ssao_radius = 0.46
+ssao_power = 2.3
+ssao_intensity = 1
 
 [node name="Moon" parent="." type="DirectionalLight3D"]
+position = vec3(-23.732, 37.681, 21.615)
 rotation = vec3(-1.05, 0.5, 0)
 color = color(0.62, 0.72, 1, 1)
 energy = 4.8
 shadow = true
 shadow_extent = 30
 shadow_far = 120
+shadow_size = 2048
+shadow_bias = -0.000025
 
 [node name="Lamp" parent="." type="SpotLight3D"]
 position = vec3(-3, 16, 9)
@@ -35,6 +42,7 @@ range = 60
 angle = 0.75
 penumbra = 0.6
 shadow = true
+shadow_size = 2048
 
 [node name="Camera" parent="." type="Camera3D"]
 position = vec3(0.6, 27, 15.5)

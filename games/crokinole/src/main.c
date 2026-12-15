@@ -167,7 +167,9 @@ static void menu_update(cw_shell_screen screen, void *u) {
 #endif
 }
 
-static const bk_title TITLE = { .test_env = "CRK_SEATS", .credits = &CREDITS, .how_to_play = how_to_play, .menu_update = menu_update };
+static const bk_title TITLE = {
+  .surface = { 0, -19, 0.65f, 0.044f },
+  .test_env = "CRK_SEATS", .credits = &CREDITS, .how_to_play = how_to_play, .menu_update = menu_update };
 
 static void cmd_input_replay(int argc, const char **argv, cw_reply *r) {
   (void)argc, (void)argv;

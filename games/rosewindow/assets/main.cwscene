@@ -15,16 +15,25 @@ tonemap = NEUTRAL
 bloom = true
 bloom_intensity = 0.12
 vignette = true
-vignette_intensity = 0.09
-exposure = 1.4
+vignette_intensity = 0.38
+exposure = 1.54
+msaa = 4
+ssao = true
+ssao_radius = 0.51
+ssao_power = 2.3
+ssao_intensity = 1
+bloom_threshold = 0.9
 
 [node name="Sun" parent="." type="DirectionalLight3D"]
-rotation = vec3(-1.0, 0.45, 0)
+position = vec3(-18.660, 32.505, -20.871)
+rotation = vec3(1, -2.691593, 0)
 color = color(1, 0.88, 0.7, 1)
 energy = 2.76
 shadow = true
 shadow_extent = 26
 shadow_far = 120
+shadow_size = 2048
+shadow_bias = -0.000025
 
 [node name="Fill" parent="." type="DirectionalLight3D"]
 rotation = vec3(-0.6, -2.5, 0)
@@ -41,9 +50,9 @@ far = 140
 position = vec3(-8, 70, -10)
 rotation = vec3(3.14159, 0, 0)
 primitive = "PLANE"
-size = vec3(60, 1, 30)
+size = vec3(51, 1, 19)
 color = color(0, 0, 0, 1)
-emissive = color(1.6, 1.45, 1.25, 1)
+emissive = color(2.8, 2.62, 2.4, 1)
 
 [node name="Probe" parent="." type="ReflectionProbe3D"]
 position = vec3(0, 3, 0)
@@ -51,4 +60,4 @@ size = vec3(80, 160, 60)
 ambient = false
 resolution = 256
 far = 150
-intensity = 0.5
+intensity = 0.73

@@ -5,6 +5,7 @@
 //
 // The village board's regions use the same numbers as src/layout.h (board 18 x 10 world units, x -9..9,
 // z -6..4; a texture pixel is 2048/18 units across). Card faces follow data/firsthearth-data.mjs.
+import { timber } from '../../common/geo/timber.mjs';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -337,18 +338,7 @@ function dice() {
 
 // ── the table: oiled dark wood planks ──
 function table() {
-  const img = image(512, 512, [0, 0, 0, 1]);
-  for (let y = 0; y < 512; y++)
-    for (let x = 0; x < 512; x++) {
-      const plank = Math.floor(x / 128), u = x / 512, v = y / 512;
-      const g = fbm(u * 3 + plank * 7.1, v * 40, 5, 5), ring2 = Math.sin((v * 60 + g * 9 + plank * 3) * 1.0) * 0.5 + 0.5;
-      // a calm grain (a busy one is all weak edges round the pieces), darker than the hides so they stand off it
-      let c = mix(hex(0x33200f), hex(0x5e3a20), 0.38 + ring2 * 0.2 + (g - 0.5) * 0.35);
-      if (x % 128 < 2 || x % 128 > 125) c = shade(c, 0.72);
-      img.px.set(c.slice(0, 3), (y * 512 + x) * 4);
-      img.px[(y * 512 + x) * 4 + 3] = 1;
-    }
-  writePng('table.png', img);
+  timber(join(OUT, 'table.png'), 0x4b2d18, 3848742802);
 }
 
 // ── a player mat: a stretched hide, darker toward its ragged edge, with hair-grain, a few old scars and a painted

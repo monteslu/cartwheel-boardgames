@@ -86,9 +86,16 @@ static t3_geometry *hex_geometry(int t) {
   th_gb *b = th_gb_new();
   float top = LAND_TOP[t];
   uint32_t side = t == 5 ? 0x3c3f47 : t == 3 ? 0x2f7d70 : th_shade(LAND_RGB[t], 0.62f);
-  th_gb_prism(b, (t3_vec3){ 0, 0, 0 }, 0.985f, 6, (float)M_PI / 6, -0.04f, top, 0xffffff, side);
-  /* a darker lip round the top edge so neighbouring lands of one kind still read as hexes */
-  th_gb_ring(b, (t3_vec3){ 0, 0, 0 }, 0.9f, 0.985f, 6, (float)M_PI / 6, top + 0.002f, th_shade(0xffffff, 0.8f));
+  /* A milled bevel catches the sun along the high side of each island. */
+  th_gb_prism(b, (t3_vec3){ 0, 0, 0 }, 0.985f, 6, (float)M_PI / 6, -0.04f, top - 0.033f, side, side);
+  for (int i = 0; i < 6; i++) {
+    float a = (i + 0.5f) * (float)M_PI / 3, b1 = (i + 1.5f) * (float)M_PI / 3;
+    t3_vec3 p = {0.946f*cosf(a), top, 0.946f*sinf(a)}, q = {0.946f*cosf(b1), top, 0.946f*sinf(b1)};
+    th_gb_tri(b, (t3_vec3){0, top, 0}, q, p, 0xffffff);
+    th_gb_quad(b, p, q, (t3_vec3){0.985f*cosf(b1), top-0.033f, 0.985f*sinf(b1)},
+               (t3_vec3){0.985f*cosf(a), top-0.033f, 0.985f*sinf(a)}, 0xe4e4e4);
+  }
+  th_gb_ring(b, (t3_vec3){ 0, 0, 0 }, 0.91f, 0.946f, 6, (float)M_PI / 6, top + 0.002f, 0xd4d4d4);
   t3_geometry *g = th_gb_geometry(b);
   th_gb_free(b);
   return g;
