@@ -69,9 +69,8 @@ cw_search_stats bk_cpu_last_stats(const bk_cpu *c);
 
 /* For next_press with the engine's cursors: the press that moves player's cursor toward `target`, or
  * `confirm` when it stands there. Tries the eight stick ways through cw_cursor_hop_select (the hop a pad would
- * make) and picks the one landing nearest the target on that player's screen, so it walks any layout the
- * cursor module can. d: the cursors' desc (NULL = the defaults). False when no way gets nearer (an
- * unreachable target: a bug the caller should report). */
+ * make) and prefers hops that get closer on screen. If that walk stalls, follows a shortest path through
+ * the same eight directions. d: the cursors' desc (NULL = the defaults). False for an unreachable target. */
 bool bk_cpu_press_toward(const cw_cursors *cur, const cw_cursor_desc *d, int player, int target, cw_action left,
                          cw_action right, cw_action up, cw_action down, cw_action confirm, bk_press *out);
 /* bk_cpu_press_toward with the targets a hop may land on: allow(player, target, allow_user) false skips a target,

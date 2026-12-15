@@ -130,7 +130,35 @@ static int walks(int n, bool use_allow, int *stood_refused) {
   return arrived;
 }
 
+/* Atlas March seed 26. Every neighbour is farther from the goal, but two presses suffice. */
+static void test_detour(void) {
+  const t3_vec3 layout[] = {
+    { 394.25f, 388.23f, 0 }, { 370.55f, 439.02f, 0 }, { 460.20f, 423.94f, 0 }, { 463.27f, 457.29f, 0 },
+    { 641.85f, 220.96f, 0 }, { 595.88f, 380.86f, 0 }, { 707.66f, 366.26f, 0 }, { 671.47f, 425.43f, 0 },
+    { 681.44f, 483.50f, 0 }, { 806.98f, 300.49f, 0 }, { 826.47f, 243.92f, 0 }, { 844.33f, 376.47f, 0 },
+    { 914.70f, 354.64f, 0 }, { 956.36f, 325.93f, 0 }, { 967.83f, 254.79f, 0 }, { 875.47f, 314.61f, 0 },
+    { 957.69f, 410.47f, 0 }, { 1047.58f, 425.43f, 0 }, { 996.01f, 471.11f, 0 }, { 1066.31f, 494.38f, 0 }
+  };
+  cw_cursors *cur = cw_cursors_new(NULL);
+  cw_cursors_set_points(cur, layout, CW_ARRAY_LEN(layout));
+  cw_cursors_place(cur, 0, 6);
+  for (int step = 0; step < 2; step++) {
+    bk_press p;
+    if (!bk_cpu_press_toward(cur, NULL, 0, 4, A_LEFT, A_RIGHT, A_UP, A_DOWN, A_OK, &p)) break;
+    cw_vec2 dir = { 0 };
+    for (int i = 0; i < p.count; i++) {
+      cw_action a = p.v[i].action;
+      dir.x += (a == A_RIGHT) - (a == A_LEFT);
+      dir.y += (a == A_DOWN) - (a == A_UP);
+    }
+    cw_cursors_hop(cur, 0, dir);
+  }
+  CHECK(cw_cursors_target(cur, 0) == 4, "walk around a local minimum in two pad presses");
+  cw_cursors_free(cur);
+}
+
 int main(void) {
+  test_detour();
   {
     int bad = 0, bad0 = 0;
     int with = walks(300, true, &bad), without = walks(300, false, &bad0);

@@ -110,27 +110,53 @@ bool bk_cpu_press_toward_allow(const cw_cursors *cur, const cw_cursor_desc *d, c
   memset(out, 0, sizeof *out);
   out->hold = 1;
   int from = cw_cursors_target(cur, player);
+  int n = cw_cursors_count(cur);
+  if (from < 0 || from >= n || target < 0 || target >= n || (allow && !allow(player, target, allow_user))) return false;
   if (from == target) {
     out->v[0] = (cw_action_value){ confirm, 1 };
     out->count = 1;
     return true;
   }
-  int n = cw_cursors_count(cur);
-  if (n <= 0 || target < 0 || target >= n) return false;
   cw_vec2 *pts = malloc(sizeof *pts * (size_t)n);
+  if (!pts) return false;
   for (int i = 0; i < n; i++) pts[i] = cw_cursors_screen(cur, player, i);
   cw_vec2 goal = pts[target];
-  float here = from >= 0 ? hypotf(pts[from].x - goal.x, pts[from].y - goal.y) : INFINITY;
   static const int DX[8] = { 1, 1, 0, -1, -1, -1, 0, 1 }, DY[8] = { 0, 1, 1, 1, 0, -1, -1, -1 };
-  int best = -1;
-  float best_d = here;
-  for (int k = 0; k < 8; k++) {
-    float len = (DX[k] && DY[k]) ? 0.70710678f : 1.0f;
-    int to = cw_cursor_hop_select(pts, n, from, (cw_vec2){ (float)DX[k] * len, (float)DY[k] * len }, d, allow, player, allow_user);
-    if (to < 0) continue;
-    float dist = hypotf(pts[to].x - goal.x, pts[to].y - goal.y);
-    if (to == target) dist = -1; /* a hop straight there wins */
-    if (dist < best_d) best_d = dist, best = k;
+  /* Keep existing successful routes. Look ahead to avoid walking straight
+   * back into a local minimum on the tick after a detour. */
+  int best = -1, at = from;
+  while (at >= 0 && at != target) {
+    float nearest = hypotf(pts[at].x - goal.x, pts[at].y - goal.y);
+    int next = -1, dir = -1;
+    for (int k = 0; k < 8; k++) {
+      int to = cw_cursor_hop_select(pts, n, at, cw_v2((float)DX[k], (float)DY[k]), d, allow, player, allow_user);
+      if (to < 0) continue;
+      float dist = to == target ? -1 : hypotf(pts[to].x - goal.x, pts[to].y - goal.y);
+      if (dist < nearest) nearest = dist, next = to, dir = k;
+    }
+    if (at == from) best = dir;
+    at = next;
+  }
+  if (at != target && from >= 0) {
+    /* Breadth-first search of the actual directed pad hops, one visit per
+     * target. Each entry remembers the first press of its shortest route. */
+    int *queue = malloc(sizeof *queue * (size_t)n * 2);
+    if (!queue) { free(pts); return false; }
+    int *first = queue + n;
+    for (int i = 0; i < n; i++) first[i] = -1;
+    queue[0] = from;
+    first[from] = 0;
+    for (int head = 0, tail = 1; head < tail && first[target] < 0; head++) {
+      int src = queue[head];
+      for (int k = 0; k < 8; k++) {
+        int to = cw_cursor_hop_select(pts, n, src, cw_v2((float)DX[k], (float)DY[k]), d, allow, player, allow_user);
+        if (to < 0 || first[to] >= 0) continue;
+        first[to] = src == from ? k : first[src];
+        queue[tail++] = to;
+      }
+    }
+    best = first[target];
+    free(queue);
   }
   free(pts);
   if (best < 0) return false;
