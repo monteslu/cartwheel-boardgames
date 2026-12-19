@@ -795,6 +795,7 @@ void ki_view_hud(float dt, bool help, const char *const *names) {
   if (!KV.g->match) return;
   const ki_state *s = ki_game_state(KV.g);
   cw_vec2 sz = cw_r2d_canvas_size();
+  bk_marks_draw(&KV.accents, KV.cam);
   draw_labels();
   draw_pile_names(names);
   draw_panels(names);

@@ -1,6 +1,7 @@
 /* Sevenfold Vale HUD and painted faces (view_internal.h): option plaques, power actions, boons, the path board, the
  * player panels with their power bowls, the round tiles, the focus panel, prompts, the how-to-play card and the
  * results. Plain words for players; prompts name actions, never buttons. */
+#include "boardkit/bk_accent.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -521,6 +522,7 @@ static void draw_panels(const char *const *names) {
     float u = t->t * t->t * (3 - 2 * t->t);
     cw_vec2 b = t->to >= 0 ? sv_hud_bowl_point(t->seat, t->to) : cw_v2(a.x, a.y - r.h * 0.5f);
     float x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u - r.h * 0.32f * sinf(u * (float)M_PI);
+    if (t->to >= 0) bk_accent(BK_BEAD, b, (t->t - .4f) / .6f, i);
     float alpha = t->to >= 0 ? 1 : 1 - u;
     cw_r2d_circle(cw_v2(x, y), r.h * 0.05f, 14, cw_rgba(0.25f, 0.12f, 0.4f, alpha));
     cw_r2d_circle(cw_v2(x, y), r.h * 0.04f, 14, cw_rgba(0.82f, 0.62f, 1.0f, alpha));

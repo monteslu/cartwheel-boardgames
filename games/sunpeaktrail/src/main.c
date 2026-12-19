@@ -302,6 +302,7 @@ static void render(void *user, double alpha) {
   cw_r2d_begin(&(cw_r2d_pass_desc){ .clear = false });
   if (M.started && cw_shell_hud_shown() && !bk_hud_hidden()) {
     cw_xform2d st = { M.g.st_u, 0, 0, M.g.st_u, M.g.st_x, M.g.st_y };
+    view_accents();
     cw_r2d_set_transform(&st);
     view_hud(&M.g, 1.0f / 60.0f);
     cw_xform2d id = cw_xform2d_identity();

@@ -28,6 +28,7 @@ shot() { convert "$OUT/$1.png" -resize 1920x1080! -quality 90 "$ART/$2"; }
 shot person-way shot-1.jpg   # a person's turn: the way chosen, straight on for seven rows
 shot play-1 shot-2.jpg   # four crews mid-race, a sting fired
 shot play-4 shot-3.jpg   # the road falls away into the ash
+shot blast-c shot-4.jpg   # A wreck erupts in the middle of the pack on the burning road
 COVER_CX=0.5 ICON_CX=0.5 ICON_CY=0.55 ICON_S=0.7 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover.png" "$OUT/stage-cover.png" "$OUT/stage-wide.png"
 convert "$ART/shot-2.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/cinderrun.jpg"
 ls -la "$ART"

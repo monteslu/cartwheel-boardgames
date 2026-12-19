@@ -1,4 +1,5 @@
 /* Fever Line: the map table at night and the HUD over it. See view.h. */
+#include "boardkit/bk_accent.h"
 #include "view.h"
 
 #include <math.h>
@@ -110,6 +111,7 @@ static struct {
   float time;
   cw_sound snd_tick, snd_drop, snd_chime, snd_boom;
   bool sound_ok;
+  bk_marks accents;
 } V;
 
 /* ── helpers ─────────────────────────────────────────────────────────── */
@@ -847,7 +849,7 @@ void view_update(const tg_game *g, float dt) {
   /* pawns */
   for (int r = 0; r < g->roles; r++) {
     glide_to(&V.pawn_g[r], ly_pawn(s->loc[r], r), 0.42f, 0.12f, 0);
-    glide_step(&V.pawn_g[r], dt);
+    if (glide_step(&V.pawn_g[r], dt)) bk_mark_add(&V.accents, BK_PULSE, V.pawn_g[r].pos);
     t3_vec3 p = V.pawn_g[r].pos;
     bool active = !g->over && r == s->cur && s->phase == FV_PH_ACT;
     p.y += active ? 0.06f + 0.04f * sinf(V.time * 3.0f) : 0;
@@ -1410,6 +1412,7 @@ static void hud_setup(const tg_game *g, float u) {
 }
 
 void view_hud(const tg_game *g, float dt) {
+  bk_marks_draw(&V.accents, V.camera);
   cw_vec2 sz = cw_r2d_canvas_size();
   float u = sz.y / 720.0f;
   memset(&FV_TIPGEO, 0, sizeof FV_TIPGEO); /* what the HUD draws this frame (tips.c) */

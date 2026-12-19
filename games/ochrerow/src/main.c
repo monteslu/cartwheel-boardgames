@@ -9,6 +9,7 @@
  * the results), OCHREROW_FAST=1 (CPUs without pauses), BK_NO_HUD=1 (the art script's frames),
  * OCHREROW_TEST_STALE_CHEST=1 (a gate's control: cubes that never follow the rules), OCHREROW_TEST_HIDE=<kind> (a
  * control: the table never offers that kind of move). Debug command `replay` (or.replay_match). */
+#include "boardkit/bk_accent.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1275,6 +1276,7 @@ static void hud(float dt) {
   const or_state *st = or_game_state(&V.g);
   hud_labels(u);
   hud_mats(st, u);
+  bk_gain(&V.deltas, BK_PAINT);
   bk_deltas_draw(&V.deltas, V.serif, 44 * u);
   if (V.flow == FLOW_PLAY && !or_game_over(&V.g) && !V.hands_shown) {
     hud_prompt(st, u, cs);

@@ -1,6 +1,7 @@
 /* Facet: the app. The shell (lobby, pause, settings), the table in 3D (velvet, brass, cards drawn once into
  * textures, faceted stones from the cuts in cuts.c), the HUD and the flow from the how-to-play card through a match
  * to the results. Rules and the selection live in rules.c and game.c; this file only reads them. */
+#include "boardkit/bk_accent.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -97,6 +98,7 @@ static struct {
   float land_quiet;    /* seconds until the next clink may sound */
   /* what the sounds last heard (listen) */
   struct { uint64_t match_no; int turns, npick, nret, mode, card, patron, cursor, seat, over, flow, points; bool have; } heard;
+  bk_marks accents;
 } V;
 
 /* the replay check (debug command replay) */
@@ -966,7 +968,10 @@ static void sync(float dt) {
     t3_vec3 home = token_home(st, t);
     if (t->pos.x == 0 && t->pos.z == 0) t->pos = home, t->landed = true; /* set out at the start: no clink */
     float d = dist3(t->pos, home);
-    if (!t->landed && d < 0.02f) t->landed = true, V.landed_now++;
+    if (!t->landed && d < 0.02f) {
+      t->landed = true, V.landed_now++;
+      if (t->holder > 0) bk_mark_add(&V.accents, BK_GLINT, home);
+    }
     t3_vec3 p = approach(t->pos, home, 1 - expf(-dt * 9.0f));
     p.y = home.y + fminf(d, 2.5f) * 0.35f;
     t->pos = p;
@@ -1441,6 +1446,7 @@ static void hud(float dt) {
   const gm_state *st = gm_game_state(&V.g);
   V.info_rect = V.prompt_rect = V.ghost_rect = (cw_rect){0};
   hud_mats(st, u);
+  bk_marks_draw(&V.accents, V.cam);
   hud_bank(st, u);
   bk_deltas_draw(&V.deltas, V.serif, 40 * u);
   for (int k = 0; k < 16; k++) { /* a bought card's bonus stone on its way to its column */
@@ -1450,6 +1456,7 @@ static void hud(float dt) {
     to.y -= 4 * u;
     cw_vec2 p = cw_v2(V.fly[k].from.x + (to.x - V.fly[k].from.x) * e, V.fly[k].from.y + (to.y - V.fly[k].from.y) * e - sinf(PI * t) * 80 * u);
     printed_gem(V.fly[k].colour, p, (64 - 34 * e) * u);
+    bk_accent(BK_GLINT, p, t, k);
     text_c(V.sans, "+1", p.x + 30 * u, p.y - 28 * u, 26 * u, cw_rgba(1, 0.86f, 0.42f, 1 - 0.6f * e), CW_ALIGN_LEFT);
   }
   if (V.flow == FLOW_PLAY && !gm_game_over(&V.g)) {

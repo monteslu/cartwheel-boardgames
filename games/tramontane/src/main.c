@@ -14,6 +14,7 @@
  *   TRAMONTANE_TEST_NO_SHIPS=1  the ships hidden (the lead boat outline check takes the frame with and without them)
  *   TRAMONTANE_HELP=0      the how-to-play card stays shut at the start (tooltip screenshots)
  * Debug state: game.* fields (turn, ply, result, phase, picks, wins, cpu_moves, stray, state_hash, ...). */
+#include "boardkit/bk_accent.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -102,6 +103,7 @@ static struct {
   int32_t begun;                /* games set out (the sounds start over on a new one) */
   /* what the sounds last heard (listen) */
   struct { bool have; int begun, ply, phase, cursor, to_move; } heard;
+  bk_marks accents;
 } G;
 
 static const char *const SIDE_NAME[2] = { "Crimson", "Cobalt" };
@@ -323,6 +325,7 @@ static void update_motion(float dt) {
     if (u >= 1) {
       a->on = false;
       G.shown[a->ship] = a->to;
+      bk_mark_add(&G.accents, a->sinking ? BK_TIDE : BK_RIPPLE, a->sinking ? a->from : a->to);
       if (!a->sinking) ts_sound_play(TS_LAND, 0.7f, 1);
       if (a->seat >= 0) cw_input_rumble(a->seat, a->sinking ? 0.6f : 0.4f, a->sinking ? 0.25f : 0.12f, a->sinking ? 180 : 100);
     }
@@ -851,6 +854,7 @@ static const char *const CREDIT_LINES[] = {
 static const bk_credits CREDITS = { .title = "Tramontane", .inspired_by = "Inspired by Onitama", .lines = CREDIT_LINES };
 
 static void draw_hud(void) {
+  bk_marks_draw(&G.accents, G.cam);
   cw_vec2 sz = cw_r2d_canvas_size();
   float s = sz.y * 0.026f;
   draw_panel(0, s, s, s * 13.5f, s);

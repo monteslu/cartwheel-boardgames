@@ -1,4 +1,5 @@
 /* Wealdmark: the landscape in 3D and the HUD over it. See view.h. */
+#include "boardkit/bk_accent.h"
 #include "view.h"
 
 #include <math.h>
@@ -95,6 +96,7 @@ static struct {
   int players;
   int last_draw_cur;
   cw_texture big2d[WM_KINDS]; /* tile tops painted large for the tooltip's close-up (made when first shown) */
+  bk_marks accents;
 } V;
 
 /* ── helpers ─────────────────────────────────────────────────────────── */
@@ -524,7 +526,10 @@ static void pose_tiles(float dt) {
   for (int t = 0; t < WM_TILE_TOTAL; t++) {
     tile_view *tv = &V.tile[t];
     if (!tv->live) continue;
+    float before = tv->drop;
     if (tv->drop < 1) tv->drop = fminf(1, tv->drop + dt / 0.38f), V.moving++;
+    if (before < .75f && tv->drop >= .75f)
+      bk_mark_add(&V.accents, BK_LEAF, mg_table((float)tv->x+.5f, (float)tv->y+.5f, .1f));
     float d = tv->drop;
     /* falls from a hand's height and settles with a small, soft bounce */
     float h = d < 0.75f ? 0.9f * (1 - ease(d / 0.75f)) : 0.035f * sinf((d - 0.75f) / 0.25f * 3.14159f);
@@ -1030,6 +1035,7 @@ static void prompt_line(const mg_game *g, char *line, int cap) {
 }
 
 void view_hud(const mg_game *g, float dt) {
+  bk_marks_draw(&V.accents, V.camera);
   (void)dt;
   cw_vec2 sz = cw_r2d_canvas_size();
   float u = sz.y / 720.0f;

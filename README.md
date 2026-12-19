@@ -20,6 +20,10 @@ WebGPU and earlier captures. Select a board to inspect its text at 1:1 scale.
 The gallery includes [component close-ups](docs/gallery/studies/index.html)
 and [all seven Lampline maps](docs/gallery/maps/index.html).
 
+Watch a move finish. In [**Cinder Run**](games/cinderrun/art/shot-4.jpg), sliding cars leave twin tire marks and wrecks throw embers.
+In [**Facet**](games/facet/art/shot-4.jpg), a stone catches the light as it reaches a player’s mat. In **Crokinole**, a ring shows
+where a disc struck a peg. [See what to watch for in all 30 games](docs/boardkit.md#feedback-on-a-move).
+
 ## Play
 
 Download the `.wasc` files from the [latest release](https://github.com/monteslu/cartwheel-boardgames/releases/latest)

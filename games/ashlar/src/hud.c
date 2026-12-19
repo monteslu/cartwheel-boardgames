@@ -2,6 +2,7 @@
  * the foot), plaques, the seat panels, the age bar with the pick order, the band at the foot (what the card under the
  * cursor does and costs, the prompt, the last event), the battles after an age, the how-to-play card and the results.
  * Plain words for players; prompts name actions, never buttons. */
+#include "boardkit/bk_accent.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -677,6 +678,7 @@ void as_view_hud(float dt, bool help) {
   draw_panels();
   draw_age_bar();
   draw_foot();
+  bk_gain(&AV.deltas, BK_MASON);
   bk_deltas_draw(&AV.deltas, cw_ui_font_sans(), sz.y * 0.04f);
   draw_battles();
   if (bk_match_over(AV.g->match)) draw_results();

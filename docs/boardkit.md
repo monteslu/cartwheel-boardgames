@@ -29,6 +29,7 @@ so the engine's input recording, a replay and the input hash carry every move wh
 | `bk_cpu.h` | CPU seats: the engine's search over ticks, then the move entered by pressing the pad's actions | `bk_cpu_new`, `bk_cpu_tick` (to `cw_input_set_actions`), `bk_cpu_press_toward`, `bk_cpu_intent` |
 | `bk_pieces.h` | decks (a draw is a uniform pick when it happens), market rows, draw bags, dice, and each as weighted outcomes for search | `bk_deck_draw`, `bk_deck_outcomes`, `bk_market_refill`, `bk_bag_draw`, `bk_bag_outcomes`, `bk_die_roll`, `bk_die_outcomes`, `bk_shuffle` |
 | `bk_select.h` | choosing among targets on the table with a pad, a mouse or a finger, on the engine's cursors: legal targets only, pointer taps resolved in the tick from the recorded pointer, tap to look and tap again to play, eased highlights | `bk_select_new`, `_set_enabled`, `_pointer` (per frame), `_feed` and `_tick` (per tick), `_glow` |
+| `bk_accent.h` | [Feedback on a move](#feedback-on-a-move) for pieces, flights and gains | `bk_mark_add`, `bk_marks_draw`, `bk_accent`, `bk_gain` |
 | `bk_view.h` | counters that count to their new value, "+3" score deltas that rise and fade, ghost previews (the mesh nodes' opacity), a die that tumbles onto the rolled face | `bk_counter_*`, `bk_deltas_*`, `bk_ghost_set`, `bk_die_throw_make`, `bk_die_pose`, `bk_die_node` |
 | `bk_card.h` | cards: faces drawn once by the game's painter into 2D render targets worn in 3D (`cw_target_texture3d`), rounded slabs as procedural meshes, flip and fan poses | `bk_cards_init`, `bk_card_new`, `bk_card_set_front`, `bk_card_flip_pose`, `bk_card_fan`, `bk_pose_approach` |
 | `bk_tip.h` | tooltips: whatever the pad cursor is on or the pointer rests on shows its words (title, lines) in a box beside it, a large close-up of a card's or tile's face above them, and a held look closer that enlarges it in the middle of the screen; the per-game sweep check | `bk_tip_new`, `bk_tip_region`, `bk_tip_keepout`, `bk_tip_avoid`, `bk_tip_draw`, `bk_tip_title` / `_line` / `_card`, `bk_card_paint_big` |
@@ -122,6 +123,57 @@ recording begins: the channel records each tick's pointer (where a press landed)
 gate control `CW_TEST_POINTER_UNRECORDED=1` leaves the pointer out of a recording (its replay must then differ).
 
 ## Animation and drawing
+
+### Feedback on a move
+
+Keep the effect on the thing that changed. For a piece moving in world space, put a zeroed `bk_marks` in the
+view, call `bk_mark_add` once on the landing, and call `bk_marks_draw` in the HUD pass with the table camera.
+Draw in canvas pixels before switching to a scaled HUD stage. The camera projects each point again as it moves.
+The queue holds 12 marks, each lasting 0.62 seconds. An extra mark in a full queue is dropped.
+
+For a flight the HUD already draws, pass its position, normalized progress and a stable integer to `bk_accent`.
+For positive changes in a `bk_deltas` list, call `bk_gain` before drawing the numbers. The effect follows the
+change's lifetime. Keep the numbers legible and leave negative changes alone. No effect consumes simulation
+randomness or adds time to a turn.
+
+| Game | What to look for |
+| --- | --- |
+| Ashlar | Masonry chips on point gains |
+| Atlas March | A burst at the destination of a moving force |
+| Bolt Haulers | Sparks where a part attaches to the hull |
+| Bottleworks | Bubbles rising on a cash gain |
+| Cinder Run | Paired rubber marks on slides and stops, embers on wrecks |
+| Crokinole | Contact rings at hard hits, rays at the centre pocket |
+| Cupola | Chips as a storey lands, a highlight on a dome |
+| Facet | Glints on stones delivered to a player and on flying bonuses |
+| Fever Line | A pulse where a pawn finishes moving |
+| First Hearth | Embers rising with a gain |
+| Hoardwake | Coins or impact marks at the burglar after a fight |
+| Kilowatt Country | Electric arcs at a new or newly powered house |
+| Kitamae | Gulls over an arriving boat, dust as a porter lands |
+| Lampline | A sheen on a drawn card and rail sparks on a claimed route |
+| Lantern Harbor | Wake rings as a boat docks |
+| Larchmere | Grain scattering when points are awarded |
+| Mandible | Pollen at a landing, sharp lines when pressure increases |
+| Northlight Fair | Snow at a newly filled stall, a glint as a light settles |
+| Ochre Row | Paint drops on point gains |
+| Rose Window | A prism highlight on dice placed in the glass |
+| Saltmark | Red seals as a score rises |
+| Sevenfold Vale | A ring around the bowl receiving a bead |
+| Smalti | Glazed edges catching light as tiles settle |
+| Smokestack | Steam rising with a gain |
+| Sunpeak Trail | A sunburst at the end of a hop |
+| Tideholm | Ripples at the source of a resource card |
+| Tramontane | A ripple on landing, spray when a piece sinks |
+| Vinewright | Leaves at the end of a piece's journey |
+| Wealdmark | Leaves fluttering as a tile drops |
+| Worsted | Threads curling around newly earned points |
+
+Run `node tests/accents.mjs $(scripts/games.sh release)` through the remote GPU pool after building the
+autoplay carts. The default backend is WebGPU. Set `GPU=gl` for GL. The test waits for the cumulative
+`bk.accents` draw count to rise, then compares two frames with the same seeded match run with
+`BK_NO_ACCENTS=1`. Inspect the pairs in `out/gate/accents/<backend>` for placement, readability and timing.
+The gate detects missing feedback. A nonzero pixel difference alone cannot tell whether the effect fits the move.
 
 ### Tabletop materials and lighting
 

@@ -12,6 +12,7 @@
  *   The title carries How to play and Credits as pages (bk_title_desc). The pointer is the engine's recorded channel.
  *   Debug command `input_replay`: replay the match so far from its own input recording (the pad, the pointer and the CPU's
  *   presses) and compare the state (crk.replay_match) and the input hash (crk.replay_hash_match). */
+#include "boardkit/bk_accent.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -72,6 +73,7 @@ static struct {
   uint32_t hash;
   bk_tip *tip; /* the tooltips */
   float d_disc_x, d_disc_y, d_dir_x, d_dir_y, d_disc_wx, d_disc_wy;
+  bk_marks accents;
 } G;
 
 static const char *const CREDIT_LINES[] = {
@@ -445,6 +447,12 @@ static void fixed_update(void *u, double dt) {
   game_input(g, down, pressed, bx, by, valid);
   game_tick(g);
   sound_events(&g->ev, view_cam_angle());
+  for (int i = 0; i < g->ev.n; i++) {
+    const crk_event *hit = &g->ev.e[i];
+    if (hit->kind == CRK_EV_HOLE) bk_mark_add(&G.accents, BK_SUN, bw(0, 0, .004f));
+    else if (hit->speed > .28f && (hit->kind == CRK_EV_DISC || hit->kind == CRK_EV_PEG))
+      bk_mark_add(&G.accents, BK_DISK, bw(hit->x, hit->y, .008f));
+  }
   rumble_events(&g->ev);
   if (g->ev.game_over) { /* a match finished: what the gates read (a CPU-only match starts the next one later) */
     const crk_state *s = game_state(g);
@@ -899,6 +907,7 @@ static void hud(void) {
   cw_vec2 cs = cw_r2d_canvas_size();
   float u = cs.y / 1080.0f;
   cw_r2d_begin(NULL);
+  bk_marks_draw(&G.accents, G.camera);
   if (G.in_match && G.g.m) hud_rings(u);
   hud_scores(cs, u);
   hud_aim(cs, u);

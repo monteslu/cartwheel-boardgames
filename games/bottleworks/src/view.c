@@ -994,7 +994,9 @@ static void sync_scores(const bw_state *s, float dt) {
     if (s->p[p].cash != BV.cash[p].target) {
       int d = s->p[p].cash - BV.cash[p].target;
       bk_counter_set(&BV.cash[p], s->p[p].cash);
-      if (d) bk_deltas_add(&BV.deltas, bw_hud_panel_point(p), d, cw_hex((BW_SEAT_RGB[p] << 8) | 0xff));
+      /* One number per seat. A quick second change replaces the first before their labels can overlap. */
+      BV.deltas.d[p] = (bk_delta){ .at = bw_hud_panel_point(p), .value = d, .live = true,
+                                    .color = cw_hex((BW_SEAT_RGB[p] << 8) | 0xff) };
       if (d > 0) bw_sound_play(BW_SND_COIN, 0.45f, 1);
     }
     bk_counter_update(&BV.cash[p], dt);

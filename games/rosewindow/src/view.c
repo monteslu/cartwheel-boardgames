@@ -1,4 +1,5 @@
 /* Rose Window: the table in 3D and the HUD over it. See view.h. */
+#include "boardkit/bk_accent.h"
 #include "view.h"
 
 #include <math.h>
@@ -94,6 +95,7 @@ static struct {
   bool sound_ok;
   int last_turn;
   uint64_t throw_seed;
+  bk_marks accents;
 } V;
 
 /* debug fields: the share of the screen the seats' windows cover, and each window's scale (tests/seat-shots.mjs) */
@@ -1133,6 +1135,7 @@ static void die_pose(die_view *d, float dt) {
   if (u >= 1) {
     d->mode = 0;
     d->pos = d->to, d->rot = d->qto;
+    if (!d->hide_after && (d->key >> 16) == LOC_PANE) bk_mark_add(&V.accents, BK_PRISM, d->to);
     if (d->hide_after) { d->visible = false; d->hide_after = false; }
     else if ((d->key >> 16) == LOC_PANE) play(V.snd_clink, 0.45f, 0.9f + 0.04f * (float)d->value);
   }
@@ -1548,6 +1551,7 @@ static void prompt_line(const mg_game *g, char *line, int cap) {
 }
 
 void view_hud(const mg_game *g, float dt) {
+  bk_marks_draw(&V.accents, V.camera);
   cw_vec2 sz = cw_r2d_canvas_size();
   float u = sz.y / 720.0f;
   const rw_state *s = mg_state(g);

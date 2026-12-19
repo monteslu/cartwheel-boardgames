@@ -26,6 +26,7 @@ shot() { convert "$OUT/$1.png" -resize 1920x1080! -quality 90 "$ART/$2"; }
 shot person shot-1.jpg   # a person's turn: a commission lifted, Set aside lit and explained
 shot play-2 shot-2.jpg   # guild mats mid-game
 shot play-3 shot-3.jpg   # the stone tray with its counts, early
+shot glint-c shot-4.jpg   # New stones glint as they settle on a guild mat
 COVER_CX=0.48 ICON_CX=0.5 ICON_CY=0.42 ICON_S=0.6 "$ROOT/scripts/art-staged.sh" "$ART" "$ART/logo.png" "$OUT/stage-cover-b.png" "$OUT/stage-cover.png" "$OUT/stage-wide.png"
 convert "$ART/shot-1.jpg" -resize 1600x900 -quality 88 "$ROOT/docs/screenshots/facet.jpg"
 ls -la "$ART"

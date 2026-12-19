@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "art.h"
+#include "boardkit/bk_accent.h"
 #include "boardkit/bk_view.h"
 #include "cartwheel/debug.h"
 #include "cartwheel/pick3d.h"
@@ -47,6 +48,9 @@ static struct {
   cr_state tail, shown;
   bool have;
   /* the road */
+  cw_node skid[CR_PATH_MAX][2];
+  t3_material *rubber[CR_PATH_MAX];
+  int skid_count;
   cw_node slab[CR_SECS + 1], slab_top[CR_SECS + 1], finish_gate;
   t3_material *road_mat[3], *finish_mat;
   int slab_kind[CR_SECS + 1];
@@ -74,6 +78,7 @@ static struct {
   bk_deltas deltas;
   float frame_dt;
   bool survey;
+  bk_marks accents;
 } V;
 
 static t3_vec3 cell(float row, float lane) { return (t3_vec3){ (row - (CR_ROWS - 1) * 0.5f) * CR_CELL_X, 0, (lane - (CR_LANES - 1) * 0.5f) * CR_CELL_Z }; }
@@ -501,6 +506,20 @@ static void build_marks(void) {
     cw_node_set(V.trail[i], "visible", cw_val_bool(false));
   }
   t3_release(stud), t3_release(sm);
+  t3_geometry *strip = flat_plane(1, 1);
+  for (int i = 0; i < CR_PATH_MAX; i++) {
+    t3_material *m = V.rubber[i] = std_mat(0.026f, 0.019f, 0.012f, 1, 0);
+    m->transparent = true, m->depth_write = false;
+    for (int j = 0; j < 2; j++) {
+      char nm[24];
+      snprintf(nm, sizeof nm, "Skid%d_%d", i, j);
+      t3_retain(strip), t3_retain(m);
+      V.skid[i][j] = piece(V.road, nm, strip, m, false, false);
+      cw_node_set(V.skid[i][j], "visible", cw_val_bool(false));
+    }
+    t3_release(m);
+  }
+  t3_release(strip);
   /* the boulder a crew on the ridge would roll, see-through where it would land */
   t3_material *stone = std_mat(0.2f, 0.19f, 0.18f, 0.85f, 0);
   V.ghost_boulder = holder(V.road, "GhostBoulder");
@@ -618,6 +637,7 @@ static const char *const CREW[CR_MAX_TEAMS] = { "Ember", "Tide", "Sage", "Brass"
 static const char *const KIND_NAME[3] = { "Dart", "Hammer", "Sting" };
 
 void view_reset(const cr_game *g) {
+  V.accents.count = 0;
   V.fast = g->fast;
   V.qn = 0, V.t = 0;
   V.tail = V.shown = *cr_game_state(g);
@@ -688,6 +708,7 @@ static void item_effects(cr_game *g, item *it) {
         if (wrecked_now(a, b, c)) {
           t3_vec3 at = b->car[c].lane >= 0 && b->car[c].lane < CR_LANES ? car_world(&b->car[c], 0.25f) : cell(b->car[c].row, b->car[c].lane < 0 ? -1.2f : CR_LANES + 0.2f);
           fx_explode(at);
+          bk_mark_add(&V.accents, BK_EMBER, at);
           sound_play(CR_SND_BOOM, at.x / 9.0f);
           V.st.wrecks++, V.st.explosions++;
           rumble_all(g, 0.9f, 0.6f, 520);
@@ -731,6 +752,7 @@ static void item_effects(cr_game *g, item *it) {
       for (int c = 0; c < CR_MAX_CARS; c++)
         if (wrecked_now(a, b, c)) {
           fx_explode(car_world(&b->car[c], 0.25f));
+          bk_mark_add(&V.accents, BK_EMBER, car_world(&b->car[c], 0.25f));
           sound_play(CR_SND_BOOM, (float)b->car[c].row / 9.0f - 1);
           V.st.wrecks++, V.st.explosions++;
           rumble_all(g, 0.9f, 0.6f, 520);
@@ -871,6 +893,10 @@ static t3_vec3 pit_spot(const cr_state *s, int place) {
   return p;
 }
 
+static float drive_progress(float t) {
+  float k = clampf(t, 0, 1);
+  return k < 0.5f ? 2 * k * k : 1 - powf(-2 * k + 2, 2) / 2;
+}
 static float yaw_of(float dx, float dz) { return atan2f(-dz, dx); }
 
 /* where car c is drawn now */
@@ -898,7 +924,7 @@ static pose car_pose(int c) {
     float bump_t = (float)fast_len((d->n - 1) * STEP_T), bump_len = (float)fast_len(BUMP_T);
     if (d->car == c) {
       float k = d->n > 1 ? clampf(t / bump_t, 0, 1) : 1;
-      float e = k < 0.5f ? 2 * k * k : 1 - powf(-2 * k + 2, 2) / 2; /* ease in and out over the whole drive */
+      float e = drive_progress(k); /* ease in and out over the whole drive */
       float sx = e * (float)(d->n - 1);
       int i = (int)floorf(sx);
       if (i >= d->n - 1) i = d->n - 2 < 0 ? 0 : d->n - 2;
@@ -1283,10 +1309,55 @@ static void test_views(void) {
   }
 }
 
+/* Keep the rubber below the car and its underglow. Reconstruct both wheel
+ * tracks from the drive so a road scroll or undo never joins two moves. */
+static void skid_tracks(void) {
+  const item *it = V.qn ? &V.q[0] : NULL;
+  const cr_drive *d = it && it->kind == I_DRIVE && bk_accents_enabled() ? &it->after.drive : NULL;
+  int used = 0;
+  if (d && d->n > 1) {
+    int kind = it->before.car[d->car].kind;
+    float head = drive_progress((float)V.t / fast_len((d->n - 1) * STEP_T)) * (d->n - 1);
+    float fade = clampf((it->len - V.t) / (float)fast_len(10), 0, 1);
+    for (int i = 0; i < d->n - 1 && i < head; i++) {
+      bool turn = d->lane[i] != d->lane[i + 1];
+      bool lock = (i == d->n - 2 && d->bump != CR_B_NONE) || d->event[i + 1] == CR_E_SLICK;
+      bool straighten = i && d->lane[i] != d->lane[i - 1];
+      if (!turn && !lock && !straighten) continue;
+      float ink = clampf(1 - (head - i - 1) / 3, 0, 1) * fade;
+      if (ink <= 0) continue;
+      t3_vec3 a = cell(d->row[i], d->lane[i]), b = cell(d->row[i + 1], d->lane[i + 1]);
+      float dx = b.x - a.x, dz = b.z - a.z, yaw = yaw_of(dx, dz);
+      float len = sqrtf(dx * dx + dz * dz) * fminf(head - i, 1);
+      if (len <= .001f) continue;
+      /* Anchor each joint on the rear axle at the lane centre. Both runs
+       * meet even where the car straightens after a diagonal slide. */
+      float rear = .36f * GLOW_L[kind];
+      V.rubber[used]->opacity = (turn || lock ? .83f : .54f) * ink;
+      V.rubber[used]->version++;
+      for (int j = 0; j < 2; j++) {
+        float side = (j ? .34f : -.34f) * GLOW_W[kind];
+        cw_node n = V.skid[used][j];
+        cw_node3d_set_position(n, (t3_vec3){a.x - rear + .5f * len * cosf(yaw), .007f,
+                                           a.z + side - .5f * len * sinf(yaw)});
+        cw_node3d_set_rotation(n, (t3_vec3){0, yaw, 0});
+        cw_node3d_set_scale(n, (t3_vec3){len, 1, .15f * GLOW_W[kind]});
+        cw_node_set(n, "visible", cw_val_bool(true));
+      }
+      used++;
+      bk_accent_count();
+    }
+  }
+  for (int i = used; i < V.skid_count; i++)
+    for (int j = 0; j < 2; j++) cw_node_set(V.skid[i][j], "visible", cw_val_bool(false));
+  V.skid_count = used;
+}
+
 void view_frame(const cr_game *g, float dt) {
   if (!V.have || !g->match) return;
   V.frame_dt = dt;
   draw_road(g);
+  skid_tracks();
   draw_cars(g, dt);
   draw_dice(g, dt);
   draw_marks(g);
@@ -1323,6 +1394,7 @@ void view_hud(const cr_game *g, cw_vec2 sz, float dt) {
   (void)dt;
   cw_rect vp = { 0, 0, sz.x, sz.y };
   float u = sz.y / 54.0f; /* 20 px at 1080p */
+  bk_marks_draw(&V.accents, V.cam);
   /* a badge over each running car: its crew and the hull it has left */
   for (int c = 0; c < CR_MAX_CARS; c++) {
     pose p = car_pose(c);

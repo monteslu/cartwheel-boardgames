@@ -12,6 +12,7 @@
  *   MANDIBLE_HELP=0      no how-to card when a match begins (pictures)
  *   MANDIBLE_REPEATS_FREE=1   the CPUs' evaluation before the repeat cost (a control: CPUs shuffle into an early draw)
  * Debug state: game.* fields (turn, ply, result, phase, picks, wins, cpu_moves, stray, state_hash, tiles, rep_draws). */
+#include "boardkit/bk_accent.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -86,6 +87,7 @@ static struct {
   char last_label[96];
   float banner_t;    /* seconds the end banner has waited, counted once the last piece is at rest */
   int32_t snd_cursor, snd_phase, snd_help, snd_page; /* last tick's picks and card, for the cursor's sounds */
+  bk_marks accents;
 } G;
 
 /* the end banner waits this long after the last piece comes to rest: the surrounded Empress shows first */
@@ -347,6 +349,7 @@ static void landed(const anim *a) {
     int k = sw_empress_placed(s, side) ? sw_empress_pressure(s, side) : 0;
     if (k > a->press[side] && k > most) most = k;
   }
+  bk_mark_add(&G.accents, most ? BK_CLASH : BK_POLLEN, a->pts[a->npts-1]);
   if (most) sound_play(MS_PRESS, most);
   else if (G.m.phase != PH_OVER) sound_play(MS_TURN, s->to_move);
 }
@@ -896,6 +899,7 @@ static const char *const CREDIT_LINES[] = {
 static const bk_credits CREDITS = { .title = "Mandible", .inspired_by = "Inspired by Hive", .lines = CREDIT_LINES };
 
 static void draw_hud(void) {
+  bk_marks_draw(&G.accents, G.cam);
   cw_vec2 sz = cw_r2d_canvas_size();
   float s = sz.y * 0.026f;
   draw_panel(0, s, s, s * 19.5f, s);

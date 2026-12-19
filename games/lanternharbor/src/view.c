@@ -1,4 +1,5 @@
 /* Lantern Harbor: the harbour in 3D and the HUD over it. See view.h. */
+#include "boardkit/bk_accent.h"
 #include "view.h"
 
 #include <math.h>
@@ -114,6 +115,7 @@ static struct {
   bool attract;
   cw_rect plate[BK_MAX_SEATS], top_line; /* the HUD's plates and top line this frame (tooltip regions) */
   int warm; /* frames left of the warm-up: one of every piece drawn out of sight, so every draw state is surveyed and made */
+  bk_marks accents;
 } V;
 
 /* debug fields: the share of the screen the seats' boards cover, and each board's scale (tests/seat-shots.mjs) */
@@ -1466,6 +1468,7 @@ void view_tick(const mg_game *g) {
       if (V.boat_t[k] >= 100) { V.boat_trip[k] = 0; V.boat_x[k] = 0; }
     }
     ly_point c = k == HB_SHIPS ? ly_ferry() : ly_ship(V.nships, k);
+    if (V.boat_t[k] == 100) bk_mark_add(&V.accents, BK_TIDE, v3(c.x, BPOSE[k].y, c.z));
     if (speed > 0.05f && cw_node_valid(V.water)) cw_water_wake(V.water, c.x + V.boat_x[k] - 3.2f, c.z, speed * 60.0f, 0, 0.7f, 0.04f, 0.5f);
   }
   boat_waterlines();
@@ -1914,6 +1917,7 @@ static void look_measure(const mg_game *g) {
 }
 
 void view_hud(const mg_game *g) {
+  bk_marks_draw(&V.accents, V.camera);
   look_measure(g);
   cw_vec2 sz = cw_r2d_canvas_size();
   float u = sz.y / 720.0f;

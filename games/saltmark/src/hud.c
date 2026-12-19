@@ -1,5 +1,6 @@
 /* Saltmark HUD and painted faces (view_internal.h): the plaques, the seat panels, the town names, prompts, the
  * how-to-play card and the results. Plain words for players; prompts name actions, never buttons. */
+#include "boardkit/bk_accent.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -554,6 +555,7 @@ void sm_view_hud(float dt, bool help, const char *const *names) {
   cw_vec2 sz = cw_r2d_canvas_size();
   draw_labels();
   draw_panels(names);
+  bk_gain(&SV.deltas, BK_SEAL);
   bk_deltas_draw(&SV.deltas, cw_ui_font_sans(), sz.y * 0.04f);
   int turn = bk_match_turn(SV.g->match);
   cw_color ink = cw_rgba(1, 1, 1, 0.95f);

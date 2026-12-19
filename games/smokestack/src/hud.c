@@ -1,5 +1,6 @@
 /* Smokestack HUD and painted faces (view_internal.h): job cards, option plaques, the seat panels, prompts, the
  * how-to-play card and the results. Plain words for players; prompts name actions, never buttons. */
+#include "boardkit/bk_accent.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -413,6 +414,7 @@ void rl_view_hud(float dt, bool help, const char *const *names) {
   cw_vec2 sz = cw_r2d_canvas_size();
   cw_font f = cw_ui_font_sans();
   draw_panels(names);
+  bk_gain(&RV.deltas, BK_STEAM);
   bk_deltas_draw(&RV.deltas, f, sz.y * 0.04f);
   int turn = bk_match_turn(RV.g->match);
   cw_color ink = cw_rgba(1, 1, 1, 0.95f);

@@ -1,6 +1,7 @@
 /* Atlas March HUD and painted faces (view_internal.h): the cards and plaques, the seat panels, the region and continent
  * names, the troop counts, the band at the foot, the how-to-play card and the results. Plain words for players;
  * prompts name actions, never buttons. No word smaller than about 22 px at 1080p. */
+#include "boardkit/bk_accent.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -537,6 +538,9 @@ void am_view_hud(float dt, bool help, const char *const *names) {
   draw_battle(s);
   draw_focus();
   draw_panels(names);
+  for (int i = 0; i < AM_FLYERS; i++)
+    if (AV.fly_t[i] > .5f && AV.fly_t[i] < 1)
+      bk_accent(BK_CLASH, am_view_screen(AV.fly_to[i]), (AV.fly_t[i] - .5f) * 2, i);
   bk_deltas_draw(&AV.deltas, cw_ui_font_sans(), sz.y * 0.04f);
   int turn = bk_match_turn(AV.g->match);
   foot_draw(s, turn, names);

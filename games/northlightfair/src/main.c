@@ -11,6 +11,7 @@
  * NF_TEST_STALE_LEDGER=1 (a ledger that never follows the rules), NF_TEST_WORTH_ZERO=1 (a row worth shown as 0),
  * NF_TEST_HIDE=draw|call|bid|pass (the table never offers that kind of move, though the rules allow it).
  * Debug command `replay`: the match so far again from its own recording (nf.replay_match, nf.replay_hash_match). */
+#include "boardkit/bk_accent.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -63,6 +64,7 @@ static struct {
   int season_done;    /* the season the card is for (0..2) */
   bk_counter score[NF_MAX_SEATS];
   bk_deltas deltas;
+  bk_marks accents;
   cw_vec2 canvas;
   float t;
   cw_sound snd[5]; /* tock (a good lands), clack (stones change hands), bell, chime (a season scored), thump (a hazard) */
@@ -455,6 +457,7 @@ static void sync(float dt) {
     t3_vec3 rest = nf_slot_pos(i);
     rest.y = ROW_Y + TILE_T * 0.5f;
     float t = V.track_t[i];
+    if (was < 1 && t >= 1) bk_mark_add(&V.accents, BK_SNOW, rest);
     t3_vec3 from = v3(NF_BAG_POS.x, 1.6f, NF_BAG_POS.z);
     t3_vec3 p = t < 1 ? high_arc(from, rest, t, 3.4f) : rest;
     /* the landing: a small drop and settle in the last tenth */
@@ -467,10 +470,12 @@ static void sync(float dt) {
     bool on = i < s->lights;
     set_visible(V.light[i], on);
     if (!on) continue;
+    float was = V.light_t[i];
     V.light_t[i] = fminf(1, V.light_t[i] + dt / 0.8f);
     t3_vec3 rest = nf_light_pos(i);
     rest.y = ROW_Y + TILE_T * 0.5f;
     float t = V.light_t[i];
+    if (was < 1 && t >= 1) bk_mark_add(&V.accents, BK_GLINT, rest);
     t3_vec3 p = t < 1 ? arc(v3(NF_BAG_POS.x, 1.6f, NF_BAG_POS.z), rest, t, 1.8f) : rest;
     cw_node3d_set_position(V.light[i], p);
     cw_node3d_set_quaternion(V.light[i], t < 1 ? t3_quat_from_axis_angle((t3_vec3){ 1, 0, 0 }, (1 - ease(t)) * PI) : FACE_UP);
@@ -970,6 +975,7 @@ static void hud(float dt) {
   hud_mats(s, u, worth);
   hud_top(s, u);
   if (V.flow == FLOW_PLAY) hud_caption(s, u);
+  bk_marks_draw(&V.accents, V.cam);
   bk_deltas_draw(&V.deltas, V.display, 44 * u);
   tips_draw(s, dt, V.flow != FLOW_PLAY || bk_match_over(V.g.match)); /* the tooltip (tips.inc) */
   if (bk_rules_begin(V.flow == FLOW_HOWTO)) hud_howto(u, cs, false), bk_rules_end(); /* the card grows out of its hint (bk_rules.h) */
@@ -990,6 +996,7 @@ static void begin_match(uint64_t seed) {
   place_seats(V.players);
   place_targets(st_now());
   for (int s = 0; s < NF_MAX_SEATS; s++) bk_counter_init(&V.score[s], NF_START_SCORE);
+  V.accents.count = 0;
   bk_deltas_init(&V.deltas);
   memset(V.fly, 0, sizeof V.fly);
   memset(V.stone_pose, 0, sizeof V.stone_pose);

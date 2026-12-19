@@ -1,4 +1,5 @@
 /* Lampline: the map table by day and the HUD over it. See view.h. */
+#include "boardkit/bk_accent.h"
 #include "view.h"
 
 #include <math.h>
@@ -987,6 +988,7 @@ static void hud_seats(const tg_game *g, float u0) {
     float e = ease(V.fly[i].t), a = clampf((1 - V.fly[i].t) * 4, 0, 1);
     cw_vec2 p = cw_v2(from.x + (to.x - from.x) * e, from.y + (to.y - from.y) * e - sinf(e * 3.14159f) * 50 * u);
     mini_card(p.x - 30 * u, p.y - 20 * u, 60 * u, 40 * u, V.fly[i].colour, 1, a);
+    bk_accent(BK_TILE, cw_v2(p.x + 20 * u, p.y - 9 * u), V.fly[i].t, i);
   }
 }
 
@@ -1416,6 +1418,7 @@ void view_hud(const tg_game *g, float dt) {
     if (!g->help) hud_labels(g, u);
     hud_top(g, u);
     hud_seats(g, u);
+    bk_gain(&V.deltas, BK_RAIL);
     bk_deltas_draw(&V.deltas, font(), 24 * u);
     if (!g->over) {
       hud_tunnel(g, u);

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.13.0
+
+- All 30 games now give visual feedback on a move or a gain. Watch for rubber tracks and embers in Cinder Run,
+  glints on newly delivered stones in Facet, ripples at the docks in Lantern Harbor and sparks when a part
+  snaps onto a Bolt Haulers freighter. Rules, controls and turn timing are unchanged.
+- Cinder Run and Facet have new launcher screenshots. In Bottleworks and Kitamae, quick changes to the same
+  player’s total now share one label so the numbers stay readable.
+- Boardkit now supports short effects at a point on the table, along a flight or beside a rising score.
+  The new romdev check compares seeded matches with the effects enabled and disabled.
+
 ## 0.12.0
 
 - **Every game**: the tabletop components are lit and modelled. One material pass on GL and WebGPU, milled and turned

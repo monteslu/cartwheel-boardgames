@@ -1,4 +1,5 @@
 /* Hoardwake: the table and the HUD. See view.h. */
+#include "boardkit/bk_accent.h"
 #include "view.h"
 
 #include <math.h>
@@ -73,6 +74,7 @@ static struct {
   int moving;
   float time;
   bk_deltas deltas;
+  bk_marks accents;
   /* the grounding check (hoardwake.ground_*): props and idle burglars against the floor or table under them; the test
    * switch HOARDWAKE_TEST_LIFT=<units> lifts them all (its control) */
   float lift;
@@ -300,6 +302,7 @@ void view_start(const hg_game *g) {
   V.banner[0] = 0;
   V.nqueued = 0;
   V.head_lift = V.wake_hold = 0;
+  V.accents.count = 0;
   bk_deltas_init(&V.deltas);
 }
 
@@ -453,6 +456,7 @@ static void on_beat(const hg_game *g) {
     banner(msg, 0xff9a80ff);
     sfx(V.snd_coin, 0.6f, 0.9f);
     cw_input_rumble(g->ctl[p], 0.35f, 0.2f, 180);
+    bk_mark_add(&V.accents, z->gold[p] > a->gold[p] ? BK_COIN : BK_CLASH, V.pawn_at[p]);
     if (z->gold[p] > a->gold[p]) bk_deltas_add(&V.deltas, panel_point(p), z->gold[p] - a->gold[p], cw_hex(0xf0c040ff));
     break;
   }
@@ -1364,6 +1368,9 @@ void view_help(const hg_game *g, cw_vec2 sz, bool close_prompt) {
   }
   if (close_prompt) cw_prompt_text(font(), "{choose} close", -1, cw_v2(sz.x * 0.5f, py + ph - 42 * u), 20 * u, cw_rgba(1, 1, 1, 1), CW_ALIGN_CENTER);
 }
+
+/* Project into canvas pixels before the HUD switches to stage coordinates. */
+void view_accents(void) { bk_marks_draw(&V.accents, V.camera); }
 
 void view_hud(const hg_game *g, float dt) {
   (void)dt;

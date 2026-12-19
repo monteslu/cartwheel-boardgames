@@ -1,4 +1,5 @@
 /* Larchmere: the estates in 3D and the HUD over them. See view.h. */
+#include "boardkit/bk_accent.h"
 #include "view.h"
 
 #include <math.h>
@@ -1487,6 +1488,7 @@ void view_hud(const mg_game *g) {
     cw_r2d_round_rect_lines(pr, ph * 0.5f, 2 * u, 10, cw_rgba(0.95f, 0.78f, 0.42f, 0.9f * al));
     put_text(b->text, (cw_vec2){ cx, cy - ts.size * 0.62f }, (cw_text_style){ .size = ts.size, .color = c, .align = CW_ALIGN_CENTER, .fixed_size = true });
   }
+  bk_gain(&V.deltas, BK_GRAIN);
   bk_deltas_draw(&V.deltas, cw_ui_font_sans(), floor_size(24 * u));
   /* what the cursor or the pointer is on: the tooltip (tips.c), drawn last in this pass */
   /* the prompt line */

@@ -11,6 +11,7 @@
 void view_init(cw_tree *t, tg_game *g);
 void view_start(const tg_game *g);
 void view_update(const tg_game *g, float dt);
+void view_accents(void);
 void view_hud(const tg_game *g, float dt);
 void view_help(const tg_game *g, cw_vec2 sz, bool close_prompt);
 int view_moving(void);

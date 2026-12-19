@@ -1,6 +1,7 @@
 /* Bottleworks HUD and painted faces (view.h): tile faces, option plates, order and power tiles, the seat panels, price
  * tags over the market, the band at the foot, the how-to-play card and the results. Plain words for
  * players; prompts name actions, never buttons. */
+#include "boardkit/bk_accent.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -619,6 +620,7 @@ void bw_view_hud(float dt, bool help, const char *const *names) {
   CANVAS = sz;
   draw_tags();
   draw_panels(names);
+  bk_gain(&BV.deltas, BK_FIZZ);
   bk_deltas_draw(&BV.deltas, cw_ui_font_sans(), sz.y * 0.04f);
   draw_foot(names);
   if (bk_match_over(BV.g->match)) draw_results(names);

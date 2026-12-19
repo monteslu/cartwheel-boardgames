@@ -14,6 +14,7 @@
  *
  * Test switches (cw_test_env): BOLTHAULERS_SEATS=p,c1 (bk_lobby_test_start), BOLTHAULERS_SEED=<n>, BOLTHAULERS_FAST=1
  * (short pacing), BOLTHAULERS_ONE_MATCH=1 (the self-playing cart stops after one match), BK_NO_HUD=1 (art frames). */
+#include "boardkit/bk_accent.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -76,6 +77,7 @@ static struct {
   rock rk[ROCKS];
   bk_counter credits[BK_MAX_SEATS];
   bk_deltas deltas;
+  bk_marks accents;
   /* the view's replay of the log */
   bh_state vs, prev, undo[24];
   int undo_n, log_at, anim_t, anim_len;
@@ -491,6 +493,7 @@ static void spawn_sparks(t3_vec3 at, t3_vec3 push, int n, uint32_t seed) {
 
 /* the moment an entry's change lands: tiles fly off, numbers move */
 static void land_entry(void) {
+  if (V.fly_live) bk_mark_add(&V.accents, BK_BOLT, bh_cell_pos(V.players, V.fly_seat, V.fly_cell));
   const bh_state *a = &V.prev, *b = &V.vs;
   if (V.land_snd >= 0) bh_sound_play((bh_sound)V.land_snd, V.land_snd == BH_SND_BOLT ? 0.7f : 0.55f, 1.0f, seat_pan(V.land_seat));
   for (int i = 0; i < ROCKS; i++) { /* the rock's sound, one per hull it met */
@@ -708,6 +711,7 @@ static void init(void *user) {
   if (!bk_ghost_set(V.ghost.root, 0.5f)) CW_FATAL("bolthaulers: the ghost tile has no mesh");
   show(V.ghost.root, false);
   show(V.fly.root, false);
+  V.accents.count = 0;
   bk_deltas_init(&V.deltas);
   cw_debug_f32("bk.seat_cover", &seat_cover);
   cw_debug_f32("bk.seat_scale", &seat_scale);
@@ -1335,6 +1339,7 @@ static void hud(void) {
   for (int s = 0; s < V.players; s++) seat_hud(s, ts);
   seat_cover_measure(sz);
   labels(ts);
+  bk_marks_draw(&V.accents, V.cam);
   bk_deltas_draw(&V.deltas, f, ts * 1.2f);
   /* the round and phase, top left */
   char line[96];

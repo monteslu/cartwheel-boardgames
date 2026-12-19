@@ -16,6 +16,7 @@
  *   BK_NO_HUD=1             the island alone (the launcher art's key frames)
  * Debug commands: `setup plain|reef|gull|tide|rigger|mason|place` (a test position, seat 0 to choose), `replay`.
  * Debug fields: cu.* (see init). */
+#include "boardkit/bk_accent.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -98,6 +99,7 @@ static struct {
   int begun;                    /* matches begun (the sounds start over on a new one) */
   /* what the sounds last heard (listen) */
   struct { bool have; int begun, serial, undos, depth, cursor, scursor, gifts, seat, over, setup; } heard;
+  bk_marks accents;
 } V;
 
 /* ── nodes ───────────────────────────────────────────────────────────── */
@@ -318,6 +320,7 @@ static void update_pieces(float dt) {
       if (was < FALL && (V.drop_t[c] >= FALL || V.drop_t[c] < 0)) {
         int lv = V.shown_h[c] == CU_DOME ? V.shown_under[c] : V.shown_h[c];
         dust_at(cell_pos(c, ART_LEVEL_Y[lv > 0 ? lv - 1 : 0]), 1);
+        bk_mark_add(&V.accents, V.shown_h[c] == CU_DOME ? BK_GLINT : BK_STONE, cell_pos(c, level_top(lv)));
         if (V.shown_h[c] == CU_DOME) cs_sound_play(CS_DOME, 0.8f, 1);
         else cs_sound_play(CS_LEVEL, 0.75f, 1 + 0.07f * (float)(lv > 0 ? lv - 1 : 0)); /* a little higher up the tower */
         rumble(V.g.last_seat, V.shown_h[c] == CU_DOME ? 0.55f : 0.4f);
@@ -1020,6 +1023,7 @@ static void draw_setup(cw_vec2 sz, float u) {
 }
 
 static void draw_hud(void) {
+  bk_marks_draw(&V.accents, V.cam);
   cw_vec2 sz = cw_r2d_canvas_size();
   float u = sz.y / 720.0f;
   if (V.g.setup) { draw_setup(sz, u); return; }

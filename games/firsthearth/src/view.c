@@ -1,4 +1,5 @@
 /* First Hearth: the table in 3D and the HUD over it. See view.h. */
+#include "boardkit/bk_accent.h"
 #include "view.h"
 
 #include <math.h>
@@ -1146,6 +1147,7 @@ void view_hud(const tg_game *g, float dt) {
     text(V.banner, sz.x * 0.5f, 137 * u + drop, 21 * u, cw_rgba(1, 0.9f, 0.7f, a), CW_ALIGN_CENTER);
   }
   view_stage = 14;
+  bk_gain(&V.deltas, BK_EMBER);
   bk_deltas_draw(&V.deltas, font(), 26 * u);
   view_stage = 15;
   /* the choice in progress */

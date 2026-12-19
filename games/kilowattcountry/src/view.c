@@ -1,4 +1,5 @@
 /* Kilowatt Country: the table in 3D and the HUD over it. See view.h. */
+#include "boardkit/bk_accent.h"
 #include "view.h"
 
 #include <math.h>
@@ -92,6 +93,7 @@ static struct {
   /* HUD */
   bk_counter money[KC_MAX_P];
   bk_deltas deltas;
+  bk_marks accents;
   float delta_t[KC_MAX_P]; /* when each company's last money change showed */
   int delta_k[KC_MAX_P];
   int beat_seen;
@@ -646,6 +648,7 @@ void view_init(cw_tree *t) {
   V.snd_chime = synth(2);
   V.snd_clink = synth(3);
   V.sound_ok = true;
+  V.accents.count = 0;
   bk_deltas_init(&V.deltas);
 }
 
@@ -706,6 +709,7 @@ void view_start(const kg_game *g) {
   V.beat_seen = g->beat.serial;
   V.banner[0] = 0;
   V.payday_t = 99;
+  V.accents.count = 0;
   bk_deltas_init(&V.deltas);
   V.deltas.rise = 0; /* the badges hold still on their panel's edge and fade */
   for (int i = 0; i < KC_MAX_P; i++) V.delta_t[i] = -99, V.delta_k[i] = 0;
@@ -1035,6 +1039,7 @@ void view_update(const kg_game *g, float dt) {
           float after = t - 0.42f;
           sq = 1 - 0.18f * expf(-after * 14) * cosf(after * 30);
           if (after > 0.5f) V.house_drop[c][k] = -1;
+          if (t - dt < 0.42f) bk_mark_add(&V.accents, BK_POWER, at);
           if (after < dt + 1e-4f) sfx(V.snd_thump, 0.6f, 1.0f);
         }
         V.moving++;
@@ -1045,6 +1050,7 @@ void view_update(const kg_game *g, float dt) {
       else {
         float to = V.lit_to[c][k];
         float l = V.lit[c][k];
+        if (l == 0 && to > 0) bk_mark_add(&V.accents, BK_POWER, at);
         l += (to > l ? 1.6f : -1.0f) * dt; /* swells in over about two thirds of a second, fades slower: never a flash */
         V.lit[c][k] = clampf(l, fminf(to, l), fmaxf(to, l));
         if (fabsf(V.lit[c][k] - to) < 0.002f) V.lit[c][k] = to;
@@ -1746,6 +1752,7 @@ void view_hud(const kg_game *g, float dt) {
     }
   }
   view_stage = 14;
+  bk_marks_draw(&V.accents, V.camera);
   /* money changes: a badge on the company's panel edge that swells in, holds and fades (bk_deltas keeps the time) */
   for (int i = 0; i < BK_DELTAS_MAX; i++) {
     const bk_delta *d = &V.deltas.d[i];

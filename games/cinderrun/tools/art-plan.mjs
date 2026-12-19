@@ -7,6 +7,7 @@ const four = { CINDERRUN_SEATS: 'c1,c2,c0,c1', CINDERRUN_SEED: '3' };
 export default {
   game: 'cinderrun',
   entries: [
+    { name: 'blast', cart: 'cinderrun_auto.wasc', size: K, steps: idle(1800), stop: { field: 'cr.explosions', atLeast: 1, every: 1 }, shots: [{ name: 'a', frames: 4 }, { name: 'b', frames: 3 }, { name: 'c', frames: 3 }] },
     // a crew's car on the burning road, mid-race
     { name: 'stage', cart: 'cinderrun_auto.wasc', size: K, env: four, frames: 2950, pause: true, tree: true, shots: [
       { name: 'cover', cover: near('Road/Car1', [1.0, 0.7, 1.8], [0, 0.2, 0], 30, 1, 10) },

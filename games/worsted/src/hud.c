@@ -1,6 +1,7 @@
 /* Worsted HUD and painted faces (view_internal.h): the cards, the industry tiles, the plaques and market tiles; the
  * seat panels with every hand face up, the place names, the tiles' levels, the era, the band at the
  * foot, the how-to-play card and the results. Plain words for players; prompts name actions, never buttons. */
+#include "boardkit/bk_accent.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -726,6 +727,7 @@ void wo_view_hud(float dt, bool help) {
   draw_panels();
   draw_era(s);
   foot_draw(s, turn);
+  bk_gain(&WV.deltas, BK_THREAD);
   bk_deltas_draw(&WV.deltas, cw_ui_font_sans(), sz.y * 0.04f);
   wo_tips_draw(dt, help); /* the tooltip of the thing under the cursor or the pointer (tips.c) */
   if (bk_match_over(WV.g->match)) draw_results();

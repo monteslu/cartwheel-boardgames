@@ -273,6 +273,7 @@ void ki_view_init(cw_tree *tree, cw_node world, cw_node cam, ki_game *g) {
   /* the camera: high over the table, a little from the south, the board between the side columns and above the band */
   cw_node3d_set_position(cam, v3(0, 27.0f, 6.0f));
   cw_node3d_look_at(cam, v3(0, 0, 1.15f), v3(0, 1, 0));
+  KV.accents.count = 0;
   bk_deltas_init(&KV.deltas);
   KV.deltas.rise = 0.03f;
 }
@@ -376,6 +377,7 @@ static void sync_pieces(float dt) {
       a->t = clampf(a->t + dt / (0.35f + 0.08f * fminf(dist, 6)), 0, 1);
       if (t0 < 1 && a->t >= 1) {
         KV.stats.travellers_landed++;
+        if (dist > 0.5f) bk_mark_add(&KV.accents, i >= 3 ? BK_SAIL : BK_STONE, a->to);
         if (!knocks++) ki_sound_play(KI_SND_KNOCK, 0.5f, 0.92f + 0.16f * rnd((uint32_t)(p * 7 + i)));
       }
       float u = smooth(a->t);
@@ -597,7 +599,9 @@ static void sync_scores(float dt) {
     if (sc != KV.points[p].target) {
       int d = sc - KV.points[p].target;
       bk_counter_set(&KV.points[p], sc);
-      if (d) bk_deltas_add(&KV.deltas, ki_hud_panel_point(p), d, cw_hex((KI_SEAT_TEXT_RGB[p] << 8) | 0xff));
+      /* One number per seat. A quick second change replaces the first before their labels can overlap. */
+      KV.deltas.d[p] = (bk_delta){ .at = ki_hud_panel_point(p), .value = d, .live = true,
+                                    .color = cw_hex((KI_SEAT_TEXT_RGB[p] << 8) | 0xff) };
     }
     if (s->p[p].money != KV.money[p].target) {
       if (s->p[p].money > KV.money[p].target) ki_sound_play(KI_SND_COIN, 0.4f, 1);

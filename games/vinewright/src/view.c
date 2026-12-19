@@ -1,4 +1,5 @@
 /* Vinewright: the table in 3D and the HUD over it. See view.h. */
+#include "boardkit/bk_accent.h"
 #include "view.h"
 
 #include <math.h>
@@ -102,6 +103,7 @@ static struct {
   bool attract;
   int warm;
   bk_tip *tip;
+  bk_marks accents;
 } V;
 
 static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
@@ -1202,6 +1204,7 @@ static void tick_piece(piece *p) {
   if (p->t >= p->dur) {
     p->pos = p->to;
     p->moving = false;
+    if (p->key && d > .5f) bk_mark_add(&V.accents, BK_LEAF, p->to);
     if (!p->key && p->scale_to == 0) { p->scale = 0; set_visible(p->node, false); }
   }
 }
@@ -1923,6 +1926,7 @@ static void draw_tips(const mg_game *g) {
 static const char *const SEASON_NAME[4] = { "Spring", "Summer", "Fall", "Winter" };
 
 void view_hud(const mg_game *g) {
+  bk_marks_draw(&V.accents, V.camera);
   cw_vec2 sz = cw_r2d_canvas_size();
   float u = sz.y / 720.0f;
   const vw_state *s = &g->shown;

@@ -1,6 +1,7 @@
 /* Tideholm HUD and painted faces (view_internal.h): number tokens, harbour tokens, plaques, each player's open hand
  * down the left, the turn banner, the offer panel, the focus band with what the cursor's choice does, the how-to-play
  * card and the results. Plain words for players; prompts name actions, never buttons. */
+#include "boardkit/bk_accent.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -501,6 +502,7 @@ static void draw_panels(void) {
     float t = f->t * f->t * (3 - 2 * f->t), h = panel_rect(0).h;
     float x = f->from.x + (b.x - f->from.x) * t, y = f->from.y + (b.y - f->from.y) * t - h * 0.6f * sinf(t * (float)M_PI);
     float land = f->t > 0.6f ? (f->t - 0.6f) / 0.4f : 0, k = 1 - 0.6f * land, a = 1 - land;
+    bk_accent(BK_RIPPLE, f->from, f->t, i);
     if (a <= 0.02f) continue;
     cw_color card = cw_hex(0xf3ead6ff);
     card.a = a;

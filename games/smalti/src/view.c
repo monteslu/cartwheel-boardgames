@@ -1,4 +1,5 @@
 /* Smalti: the table in 3D and the HUD over it. See view.h. */
+#include "boardkit/bk_accent.h"
 #include "view.h"
 
 #include <math.h>
@@ -90,6 +91,7 @@ static struct {
   int nres;
   bool attract; /* the title screens' mosaic panel is laid out */
   cw_rect plate[BK_MAX_SEATS]; /* each seat's plate on the HUD (its tooltip region) */
+  bk_marks accents;
 } V;
 
 /* debug fields: the share of the screen the seats' boards cover, and each board's scale (tests/seat-shots.mjs) */
@@ -732,6 +734,7 @@ void view_tick(const mg_game *g) {
       tv->yaw = 0;
       tv->moving = false;
       tv->settle = 14;
+      if (!tv->hide_on_arrival) bk_mark_add(&V.accents, BK_TILE, tv->to);
       if (tv->hide_on_arrival) tv->visible = false;
       else if ((i & 3) == 0) play(V.snd_clack, 0.35f, 0.9f + 0.05f * (float)(i % 5));
     }
@@ -942,6 +945,7 @@ static void draw_results(const mg_game *g, cw_vec2 sz) {
 }
 
 void view_hud(const mg_game *g) {
+  bk_marks_draw(&V.accents, V.camera);
   cw_vec2 sz = cw_r2d_canvas_size();
   float u = sz.y / 720.0f;
   const ms_state *st = &g->shown;

@@ -1,4 +1,5 @@
 /* Sunpeak Trail: the map and the HUD. See view.h. */
+#include "boardkit/bk_accent.h"
 #include "view.h"
 
 #include <math.h>
@@ -53,6 +54,7 @@ static struct {
   int moving;
   float time;
   bk_deltas deltas;
+  bk_marks accents;
   cw_sound snd_step, snd_buy, snd_chime, snd_thud;
   bool sound_ok;
   cw_rect line_r; /* the line over the hand, as last drawn (stage units) */
@@ -291,6 +293,7 @@ void view_start(const tg_game *g) {
   memset(V.reach_a, 0, sizeof V.reach_a), memset(V.look_a, 0, sizeof V.look_a);
   V.hover_a = V.ghost_a = 0, V.hover_at = V.ghost_at = -1;
   V.banner[0] = 0;
+  V.accents.count = 0;
   bk_deltas_init(&V.deltas);
 }
 
@@ -482,6 +485,7 @@ void view_update(const tg_game *g, float dt) {
       int i = (int)h->t;
       if (i >= h->n) {
         h->on = false;
+        bk_mark_add(&V.accents, BK_SUN, at);
         sfx(V.snd_step, 0.4f, 1.0f);
       } else {
         float f = h->t - (float)i;
@@ -1247,6 +1251,9 @@ static void hud_minimap(const tg_game *g) {
   }
 #undef MINI
 }
+
+/* Project into canvas pixels before the HUD switches to stage coordinates. */
+void view_accents(void) { bk_marks_draw(&V.accents, V.camera); }
 
 void view_hud(const tg_game *g, float dt) {
   cw_vec2 sz = { LY_CANVAS_W, LY_CANVAS_H }; /* drawn on the stage: main.c sets the transform */

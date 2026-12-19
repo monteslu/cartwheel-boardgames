@@ -6,6 +6,7 @@ const near = (node, eye, at, fov, range, blur) => ({ node, eye, at, fov, range, 
 export default {
   game: 'facet',
   entries: [
+    { name: 'glint', cart: 'facet_auto.wasc', size: K, steps: idle(600), stop: { field: 'bk.accents', atLeast: 1, every: 1 }, shots: [{ name: 'a', frames: 6 }, { name: 'b', frames: 4 }, { name: 'c', frames: 4 }] },
     { name: 'stage', cart: 'facet_auto.wasc', size: K, env: { FACET_NO_HUD: '1' }, frames: 2400, pause: true, tree: true, shots: [
       { name: 'cover', cover: near('Stone0', [0.7, 0.8, 1.4], [0, 0.18, 0], 30, 0.6, 10) },
       { name: 'cover-b', cover: near('Stone1', [0.7, 0.8, 1.4], [0, 0.18, 0], 30, 0.6, 10) },

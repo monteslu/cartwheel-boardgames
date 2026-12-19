@@ -1,5 +1,6 @@
 /* boardkit: lobby and credits (bk_shell.h). */
 #include "bk_shell.h"
+#include "bk_accent.h"
 
 #include "bk_rules.h"
 
@@ -189,6 +190,7 @@ static void title_menu_update(cw_shell_screen screen, void *user) {
 void bk_title_desc(cw_shell_desc *d, const bk_title *t) {
   if (!t) CW_FATAL("bk_title_desc: no bk_title");
   TITLE = t;
+  bk_accent_register();
   d->title_items[0] = t->how_to_play ? "How to play" : NULL;
   d->title_items[1] = t->credits ? "Credits" : NULL;
   d->draw_page = title_page;

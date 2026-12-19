@@ -4,6 +4,7 @@
 
 #include "boardkit/bk_card.h"
 #include "boardkit/bk_view.h"
+#include "boardkit/bk_accent.h"
 #include "view.h"
 
 /* the bottom band's layout, as drawn (ki.foot): 8 boxes [x, y, w, h] in canvas pixels (0 the turn count, 1 the deck,
@@ -74,6 +75,7 @@ typedef struct ki_view_state {
   /* the HUD's numbers */
   bk_counter points[KI_MAX_P], money[KI_MAX_P];
   bk_deltas deltas;
+  bk_marks accents;
   cw_texture icons;
   char event[200];
   char log[KI_LOG][200]; /* the last things that happened (a ring) */
